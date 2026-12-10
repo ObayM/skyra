@@ -1,0 +1,328 @@
+import { afterAll, afterEach, describe, expect, test } from "bun:test"
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+import { callTool } from "./fakes/mcp.ts"
+import { collector, fakeBinary, fakeLog, removeTempDirs, sent, tempDir } from "./fakes/kit.ts"
+import { makePdf } from "./pdf.ts"
+
+type Name = "codex" | "agy"
+
+const main = join(import.meta.dir, "../src/main.ts")
+const running: ReturnType<typeof startHelper>[] = []
+afterEach(async () => {
+  for (const h of running.splice(0)) {
+    h.proc.stdin.end()
+    await h.proc.exited
+  }
+})
+afterAll(removeTempDirs)
+
+function startHelper(name: Name | null, setup: object = {}, env: Record<string, string> = {}) {
+  const data = tempDir("skyra-main-data-")
+  const bin = tempDir("skyra-main-bin-")
+  const home = join(data, "skyra/providers", name ?? "none")
+  mkdirSync(home, { recursive: true })
+  writeFileSync(join(home, "fake.json"), JSON.stringify(setup))
+  const codex = fakeBinary(bin, "codex")
+  const agy = fakeBinary(bin, "agy")
+  const proc = Bun.spawn([process.execPath, main], {
+    stdin: "pipe",
+    stdout: "pipe",
+    stderr: "pipe",
+    env: {
+      PATH: "/usr/bin:/bin",
+      HOME: tempDir("skyra-main-home-"),
+      XDG_DATA_HOME: data,
+      SKYRA_CODEX: codex,
+      SKYRA_AGY: agy,
+      ...(name ? { SKYRA_PROVIDER: name } : {}),
+      ...(process.env.LIMN ? { LIMN: process.env.LIMN } : {}),
+      ...env,
+    },
+  })
+  const events = collector()
+  const logs: string[] = []
+  ;(async () => {
+    let buffer = ""
+    for await (const chunk of proc.stdout) {
+      buffer += new TextDecoder().decode(chunk)
+      let newline
+      while ((newline = buffer.indexOf("\n")) >= 0) {
+        events.emit(JSON.parse(buffer.slice(0, newline)))
+        buffer = buffer.slice(newline + 1)
+      }
+    }
+  })()
+  ;(async () => {
+    for await (const chunk of proc.stderr) logs.push(new TextDecoder().decode(chunk))
+  })()
+  const h = {
+    proc,
+    name: name!,
+    home,
+    codex,
+    agy,
+    logs,
+    ...events,
+    write(message: object) {
+      proc.stdin.write(JSON.stringify(message) + "\n")
+      proc.stdin.flush()
+    },
+    since(from: number, test: (m: any) => boolean, timeout?: number) {
+      return events.waitFor(m => events.events.indexOf(m) >= from && test(m), timeout)
+    },
+  }
+  running.push(h)
+  return h
+}
+
+type Helper = ReturnType<typeof startHelper>
+
+function open(h: Helper, extra: object = {}) {
+  h.write({ type: "open", chat: "c1", cwd: "/tmp", model: "sonnet", ...extra })
+  return h.waitFor(m => m.chat === "c1" && (m.type === "ready" || m.type === "error"))
+}
+
+async function turn(h: Helper, message: object) {
+  const from = h.events.length
+  h.write({ chat: "c1", ...message })
+  await h.since(from, m => m.type === "done")
+  return h.events.slice(from)
+}
+
+const say = (text: string) => ({ type: "send", text })
+const tools = (...steps: object[]) => `tools ${JSON.stringify(steps)}`
+const shape = (events: any[]) => events.map(m => (m.type === "text" ? m.delta : m.type))
+const firstStart = (h: Helper) => (h.name === "codex" ? sent(h.home, "thread/start")[0] : sent(h.home, "session/new")[0])
+const prompts = (h: Helper) => (h.name === "codex" ? sent(h.home, "turn/start").map(p => p.input) : sent(h.home, "session/prompt").map(p => p.prompt))
+const toolResults = (h: Helper) => fakeLog(h.home).filter(e => e.tool)
+
+function mcpServer(h: Helper) {
+  const params = firstStart(h)
+  if (h.name === "codex") {
+    const server = params.config["mcp_servers.skyra"]
+    return { url: server.url, auth: server.http_headers.Authorization }
+  }
+  const [server] = params.mcpServers
+  return { url: server.url, auth: server.headers[0].value }
+}
+
+function makeBook(name = "chem lesson.pdf") {
+  const path = join(tempDir("skyra-main-books-"), name)
+  writeFileSync(path, makePdf(["PAGE ONE", "PAGE TWO"]))
+  return path
+}
+
+const scene = `scene plane {
+  x: [-1, 3]
+  y: [-1, 9]
+  param a = 1 { range: [-1, 3], step: 0.1 }
+  curve f = x^2
+  point p = (a, a^2) { drag: x -> a }
+}`
+
+const quiz = `quiz {
+  ask "Which is bigger?"
+  skill: "comparing numbers"
+  * "3"
+  - "2"
+}`
+
+describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
+  const session = name === "codex" ? "thread-1" : "s-1"
+
+  test("hello names the agents found, open warms a session with the book by name", async () => {
+    const h = startHelper(name)
+    const book = makeBook()
+    expect(await h.waitFor(m => m.type === "hello")).toEqual({
+      type: "hello",
+      claude: null,
+      version: null,
+      signedIn: false,
+      provider: name,
+      agents: { codex: { path: h.codex, version: "0.180.0" }, agy: { path: h.agy, version: "1.5.27" } },
+    })
+    expect(await open(h, { book, pages: 2 })).toEqual({ type: "ready", chat: "c1", session, model: name === "codex" ? "gpt-fake" : "gemini-fake" })
+    const params = firstStart(h)
+    const instructions = name === "codex" ? params.developerInstructions : params._meta.antigravity.systemPrompt.append
+    expect(instructions).toStartWith("You are Skyra")
+    expect(instructions).toContain("The learner opened a book: chem lesson.pdf (a PDF, 2 pages). Teach from it. Read its pages with read_pages")
+    expect(instructions).not.toContain(book)
+    expect(instructions).not.toContain("Read tool")
+    if (name === "codex") expect(params.model).toBeUndefined()
+    else expect(sent(h.home, "session/set_config_option")).toEqual([])
+    const listed = await fetch(mcpServer(h).url, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: mcpServer(h).auth },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+    }).then(r => r.json())
+    expect(listed.result.tools.map((t: any) => t.name)).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "remember", "read_pages"])
+    expect(h.of("error")).toEqual([])
+  })
+
+  test("without a book there is no read_pages", async () => {
+    const h = startHelper(name)
+    await open(h)
+    if (name === "codex") expect(firstStart(h).config["mcp_servers.skyra"].enabled_tools).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "remember"])
+    expect(firstStart(h).developerInstructions ?? firstStart(h)._meta.antigravity.systemPrompt.append).not.toContain("read_pages")
+  })
+
+  test("a reply streams the way Claude's does", async () => {
+    const h = startHelper(name)
+    await open(h)
+    const events = await turn(h, say("stream"))
+    expect(shape(events)).toEqual(["Hel", "lo", "drawing", "\n\n", "World", "done"])
+    expect(events.at(-1)).toEqual({ type: "done", chat: "c1", session })
+  })
+
+  test("scenes, exercises, places and notes come through Skyra's tools", async () => {
+    const h = startHelper(name)
+    const memory = join(tempDir("skyra-main-notes-"), "memory.md")
+    await open(h, { memory })
+    const events = await turn(
+      h,
+      say(
+        tools(
+          { say: "Drag the point." },
+          { call: "show_scene", args: { limn: scene, title: "Slope" } },
+          { say: "Now guess." },
+          { call: "note_place", args: { topic: "Slopes" } },
+          { call: "remember", args: { notes: "Likes pictures." } },
+          { call: "ask_exercise", args: { limn: quiz } },
+          { say: "This never shows." },
+        ),
+      ),
+    )
+    expect(shape(events)).toEqual(["Drag the point.", "drawing", "scene", "Now guess.", "place", "drawing", "exercise", "done"])
+    const shown = events.find(m => m.type === "scene")
+    expect(shown).toEqual({ type: "scene", chat: "c1", scene: expect.objectContaining({ space: { type: "plane", xDomain: [-1, 3], yDomain: [-1, 9] } }), title: "Slope" })
+    expect(events.find(m => m.type === "place")).toEqual({ type: "place", chat: "c1", topic: "Slopes" })
+    expect(events.find(m => m.type === "exercise")).toEqual({
+      type: "exercise",
+      chat: "c1",
+      exercise: { kind: "quiz", options: [{ text: "3" }, { text: "2" }], correct: 0, prompt: "Which is bigger?", hints: [], skill: "comparing numbers" },
+    })
+    expect(readFileSync(memory, "utf8").trim()).toBe("Likes pictures.")
+  })
+
+  test("a broken scene goes back to the agent and nothing reaches the app", async () => {
+    const h = startHelper(name)
+    await open(h)
+    const events = await turn(h, say(tools({ call: "show_scene", args: { limn: "scene plane { nonsense" } })))
+    expect(events.filter(m => m.type === "scene")).toEqual([])
+    expect(toolResults(h)[0].result.isError).toBe(true)
+  })
+
+  test("read_pages reads the open book and the app hears which page", async () => {
+    const h = startHelper(name)
+    await open(h, { book: makeBook(), pages: 2 })
+    const events = await turn(h, say(tools({ call: "read_pages", args: { pages: "2" } })))
+    expect(events.find(m => m.type === "reading")).toEqual({ type: "reading", chat: "c1", page: 2 })
+    const [{ result }] = toolResults(h)
+    expect(result.content[0]).toEqual({ type: "text", text: "Page 2 of chem lesson.pdf." })
+    expect(result.content[1].type).toBe("image")
+  })
+
+  test("check_pad sends the pen image as an image block", async () => {
+    const h = startHelper(name)
+    await open(h)
+    const image = join(tempDir("skyra-main-pad-"), "c1.pad.png")
+    writeFileSync(image, "fake png bytes")
+    const text = tools({ say: "I read your working on the pad." }, { call: "mark_pad", args: { line: 2 } }, { say: "Fix that line." })
+    const events = await turn(h, { type: "check_pad", text, image, lines: 3 })
+    expect(shape(events)).toEqual(["I read your working on the pad.", "pad", "Fix that line.", "done"])
+    expect(events.find(m => m.type === "pad")).toEqual({ type: "pad", chat: "c1", wrong: 2 })
+    const note = `${text}\n\n<pad_check>The learner pressed Check my work. Their pad is attached, 3 lines numbered in grey on the left.</pad_check>`
+    const data = Buffer.from("fake png bytes").toString("base64")
+    expect(prompts(h).at(-1)).toEqual([
+      { type: "text", text: note },
+      name === "codex" ? { type: "image", url: `data:image/png;base64,${data}` } : { type: "image", data, mimeType: "image/png" },
+    ])
+  })
+
+  test("check_pad sends typed working as text, and the next turn can't mark the pad", async () => {
+    const h = startHelper(name)
+    await open(h)
+    const text = tools({ say: "I read your working on the pad." }, { call: "mark_pad", args: { line: 1 } })
+    const events = await turn(h, { type: "check_pad", text, typed: "1. x = 2\n2. y = 3", lines: 2 })
+    expect(events.find(m => m.type === "pad")).toEqual({ type: "pad", chat: "c1", wrong: 1 })
+    expect(prompts(h).at(-1)).toEqual([{ type: "text", text: `${text}\n\n<pad_check>The learner pressed Check my work. They typed their working on the pad, 2 lines, numbered:\n1. x = 2\n2. y = 3</pad_check>` }])
+    const later = await turn(h, say(tools({ say: "Hm." }, { call: "mark_pad", args: { line: 1 } })))
+    expect(later.filter(m => m.type === "pad")).toEqual([])
+    expect(toolResults(h).at(-1).result).toEqual({ content: [{ type: "text", text: "There is no pad to mark. Only call mark_pad in your reply to Check my work." }], isError: true })
+  })
+
+  test("stop ends the turn without an error and the next turn works", async () => {
+    const h = startHelper(name)
+    await open(h)
+    const from = h.events.length
+    h.write({ chat: "c1", ...say("slow") })
+    await h.since(from, m => m.delta === "Hel")
+    h.write({ type: "stop", chat: "c1" })
+    await h.since(from, m => m.type === "done")
+    expect(shape(h.events.slice(from))).toEqual(["Hel", "done"])
+    expect(shape(await turn(h, say("stream")))).toEqual(["Hel", "lo", "drawing", "\n\n", "World", "done"])
+  })
+
+  test("a second send waits until the first turn is done", async () => {
+    const h = startHelper(name)
+    await open(h)
+    const from = h.events.length
+    h.write({ chat: "c1", ...say(tools({ say: "one" }, { wait: 300 }, { say: "two" })) })
+    h.write({ chat: "c1", ...say(tools({ say: "three" })) })
+    await h.since(from, m => m.type === "done" && h.events.slice(from).filter(e => e.type === "done").length === 2)
+    expect(shape(h.events.slice(from)).filter(part => part !== "\n\n")).toEqual(["one", "two", "done", "three", "done"])
+    expect(prompts(h)).toHaveLength(2)
+  })
+
+  test("close ends the session and its token stops working", async () => {
+    const h = startHelper(name)
+    await open(h)
+    const server = mcpServer(h)
+    const [{ cwd }] = fakeLog(h.home)
+    expect(existsSync(cwd)).toBe(true)
+    expect((await callTool(server, "note_place", { topic: "x" })).content).toEqual([{ type: "text", text: "Saved." }])
+    h.write({ type: "close", chat: "c1" })
+    await Bun.sleep(200)
+    expect(await callTool(server, "note_place", { topic: "x" })).toEqual({ status: 401 })
+    expect(existsSync(cwd)).toBe(false)
+    h.write({ chat: "c1", ...say("stream") })
+    expect((await h.waitFor(m => m.type === "error")).kind).toBe("unknown")
+  })
+
+  test("signed out goes out as Claude's does", async () => {
+    const h = startHelper(name, { signedOut: true })
+    expect(await open(h)).toEqual({ type: "error", chat: "c1", kind: "signed_out", message: expect.any(String) })
+  })
+
+  const failures: [string, string][] =
+    name === "codex"
+      ? [["limit", "limit"], ["unauthorized", "signed_out"], ["offline", "offline"], ["other", "unknown"]]
+      : [["quota", "limit"], ["offline", "offline"], ["crash", "unknown"]]
+
+  test.each(failures)("%s goes out as %s, then done", async (script, kind) => {
+    const h = startHelper(name)
+    await open(h)
+    const events = await turn(h, say(script))
+    const error = events.find(m => m.type === "error")
+    expect(error).toMatchObject({ type: "error", chat: "c1", kind, message: expect.any(String) })
+    if (kind === "limit") expect(error.resetsAt).toMatch(/^\d{4}-\d\d-\d\dT/)
+    expect(events.at(-1).type).toBe("done")
+  })
+
+  test(`no_${name} at start and on open when it isn't installed`, async () => {
+    const h = startHelper(name, {}, { [name === "codex" ? "SKYRA_CODEX" : "SKYRA_AGY"]: "/nonexistent" })
+    const hello = await h.waitFor(m => m.type === "hello")
+    expect(hello.agents[name]).toBeNull()
+    expect(await h.waitFor(m => m.type === "error")).toEqual({ type: "error", kind: `no_${name}`, message: `${name} not found` })
+    expect(await open(h)).toEqual({ type: "error", chat: "c1", kind: `no_${name}`, message: `${name} not found` })
+  })
+})
+
+test("with no SKYRA_PROVIDER nothing looks for codex or agy", async () => {
+  const h = startHelper(null)
+  const hello = await h.waitFor(m => m.type === "hello")
+  expect(hello).toEqual({ type: "hello", claude: null, version: null, signedIn: false })
+  expect((await h.waitFor(m => m.type === "error")).kind).toBe("no_claude")
+  expect(existsSync(`${h.codex}.lookups`) || existsSync(`${h.agy}.lookups`)).toBe(false)
+})
