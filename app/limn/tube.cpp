@@ -80,12 +80,12 @@ std::vector<Speck> speckles(int count)
 }
 
 struct Bubble {
-    double u, from, r;
+    double u, from, r, delay;
 };
 
 const Bubble bubbleSet[] = {
-    {-0.55, 0.1, 0.9}, {0.1, 0.5, 1.2}, {0.55, 0.25, 0.8},
-    {-0.15, 0.75, 1}, {0.35, 0.6, 1.1}, {-0.4, 0.35, 0.7},
+    {-0.55, 0.1, 0.9, 0}, {0.1, 0.5, 1.2, 0.35}, {0.55, 0.25, 0.8, 0.7},
+    {-0.15, 0.75, 1, 1.05}, {0.35, 0.6, 1.1, 0.2}, {-0.4, 0.35, 0.7, 0.9},
 };
 
 struct Part {
@@ -95,6 +95,9 @@ struct Part {
     QColor strokeColor = Qt::transparent;
     double width = 0;
     double opacity = 1;
+    int moves = 0;
+    double travel = 0;
+    double phase = 0;
 };
 
 Part filled(const QList<QPolygonF> &fill, const QColor &color, double opacity = 1)
@@ -225,9 +228,14 @@ std::vector<Part> liquid(const Object &o, const Scope &s, const Tube &t)
         out.push_back(filled({body}, shadeInk(o.turnShade), clamp01(o.mix.number(s))));
     if (o.bubbles.valid()) {
         const bool on = o.bubbles.truthy(s);
+        const double reach = std::max(0.0, t.top - t.g.wall - 0.06 * t.g.size);
         for (const Bubble &b : bubbleSet) {
             const QPointF c = t.at(b.u * t.g.inner * 0.8, t.g.wall + b.from * (t.top - t.g.wall));
-            out.push_back(edged(disc(c, b.r * 0.022 * t.g.size * t.u), faded(cardInk, 0.85), glassInk, 0.75, on ? 1 : 0));
+            Part p = edged(disc(c, b.r * 0.022 * t.g.size * t.u), faded(cardInk, 0.85), glassInk, 0.75, on ? 1 : 0);
+            p.moves = 1;
+            p.travel = (1 - b.from) * reach * t.u;
+            p.phase = b.delay / 1.5;
+            out.push_back(p);
         }
     }
     out.push_back(stroked({{t.at(-t.g.inner, t.top), t.at(t.g.inner, t.top)}}, faded(glassInk, 0.55), 1));
@@ -365,8 +373,10 @@ std::vector<Part> dropper(const Object &o, const Scope &s, const Tube &t)
     const double corner = 0.04 * g.size * t.u;
     bulb.addRoundedRect(QRectF(t.at(-0.05 * g.size, g.dropperTop), t.at(0.05 * g.size, g.dropperTop - 0.19 * g.size)), corner, corner);
     const double start = g.dropperTip - 0.03 * g.size;
-    const Part drop = edged(disc(t.at(0, start), 0.022 * g.size * t.u), shadeInk("colourless"), glassInk, 0.9,
-                            o.falls.valid() && o.falls.truthy(s) ? 1 : 0);
+    Part drop = edged(disc(t.at(0, start), 0.022 * g.size * t.u), shadeInk("colourless"), glassInk, 0.9,
+                      o.falls.valid() && o.falls.truthy(s) ? 1 : 0);
+    drop.moves = 2;
+    drop.travel = std::max(0.0, start - t.top) * t.u;
     return {edged(barrel, cardInk, glassInk, 1.1), edged(bulb.toFillPolygon(), stopperInk, glassInk, 1.1), drop};
 }
 
@@ -376,6 +386,7 @@ QVariantMap toMap(const Part &p)
         {"fill", QVariant::fromValue(p.fill)}, {"fillColor", QVariant::fromValue(p.fillColor)},
         {"strokes", QVariant::fromValue(p.strokes)}, {"strokeColor", QVariant::fromValue(p.strokeColor)},
         {"width", p.width}, {"opacity", p.opacity},
+        {"moves", p.moves}, {"travel", p.travel}, {"phase", p.phase},
     };
 }
 
