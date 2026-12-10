@@ -17,6 +17,7 @@ QtObject {
     readonly property color grid: Qt.rgba(1, 1, 1, 0.07)
     readonly property color axis: Qt.rgba(1, 1, 1, 0.22)
     readonly property color guide: Qt.rgba(1, 1, 1, 0.28)
+    readonly property color rail: Qt.rgba(1, 1, 1, 0.45)
     readonly property color blue: "#346bf1"
     readonly property color blueLight: "#5a91ff"
     readonly property color halo: Qt.rgba(0.204, 0.42, 0.945, 0.25)

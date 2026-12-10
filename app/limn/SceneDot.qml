@@ -11,6 +11,7 @@ Item {
     readonly property bool held: scene.grabbed === index
     readonly property real cx: model.at.x
     readonly property real cy: model.at.y
+    readonly property bool rails: scene.space === "space3"
 
     anchors.fill: parent
     z: model.layer
@@ -22,11 +23,11 @@ Item {
         preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
-            strokeColor: SceneTheme.guide
+            strokeColor: dot.rails ? SceneTheme.rail : SceneTheme.guide
             strokeWidth: 1
             fillColor: "transparent"
             strokeStyle: ShapePath.DashLine
-            dashPattern: [3, 6]
+            dashPattern: dot.rails ? [4, 4] : [3, 6]
             capStyle: ShapePath.FlatCap
 
             PathMultiline {
