@@ -318,7 +318,7 @@ void point(const Object &o, const Context &c, Item &it)
     it.radius = it.draggable ? 7 : 4.5 * std::clamp(o.radius / 7, 0.6, 1.4);
     it.anchor = f.numberline ? 1 : 0;
     it.labelAt = it.anchor == 1 ? QPointF(it.at.x(), it.at.y() - 18) : QPointF(it.at.x() + it.radius + 6, it.at.y() - it.radius - 4);
-    if (it.draggable && !f.numberline)
+    if (it.draggable && !f.numberline && c.axes)
         it.guides = {QPolygonF{it.at, {it.at.x(), f.axisY()}}, QPolygonF{it.at, {f.axisX(), it.at.y()}}};
     if (!o.label.isEmpty() && !(it.draggable && c.readout))
         it.text = o.label.eval(c.scope);

@@ -369,7 +369,7 @@ void LimnScene::refresh(bool all)
         rebuildFrame();
     const QHash<QString, QPointF> points = pointPositions();
     const QPointF centre = frame.space3 ? frame.project(figureCentre(objects, scope, frame)) : QPointF();
-    const Context context{frame, scope, points, xSlot, tSlot, readoutObject >= 0 ? &objects[readoutObject] : nullptr, centre};
+    const Context context{frame, scope, points, xSlot, tSlot, readoutObject >= 0 ? &objects[readoutObject] : nullptr, centre, showAxes};
     std::vector<Item> next;
     next.reserve(objects.size());
     for (const Object &o : objects)

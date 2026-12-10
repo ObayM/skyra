@@ -122,6 +122,7 @@ struct Context {
     int tSlot;
     const Object *readout;
     QPointF centre;
+    bool axes;
 };
 
 Vec3 figureCentre(const std::vector<Object> &objects, const Scope &s, const Frame &f);
