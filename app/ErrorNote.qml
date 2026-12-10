@@ -6,6 +6,7 @@ Rectangle {
     property string kind
     property string resetsAt
     property string folder
+    property bool freeStudy
 
     signal retry
 
@@ -24,7 +25,8 @@ Rectangle {
         case "folder_gone":
             return `Skyra cannot find your books folder at ${folder}. Put the folder back, or choose its new location.`
         default:
-            return "Something went wrong on Skyra's side. Try again, or reopen the chapter."
+            return freeStudy ? "Something went wrong on Skyra's side. Try again, or start a new chat."
+                             : "Something went wrong on Skyra's side. Try again, or reopen the chapter."
         }
     }
 

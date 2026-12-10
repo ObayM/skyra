@@ -11,6 +11,7 @@ Item {
     required property string kind
     required property string resetsAt
     property bool rises
+    property bool freeStudy
 
     signal retry
 
@@ -48,6 +49,7 @@ Item {
         ErrorNote {
             kind: message.kind
             resetsAt: message.resetsAt
+            freeStudy: message.freeStudy
             onRetry: message.retry()
         }
     }

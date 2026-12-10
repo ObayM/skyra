@@ -49,6 +49,7 @@ Flickable {
 
                 width: column.width
                 rises: message.index >= view.chat.settled
+                freeStudy: !view.chat.book
                 onRetry: view.chat.retry()
             }
         }
