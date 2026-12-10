@@ -37,6 +37,8 @@ type Chat = {
   padLines: number
   inbox: Inbox
   query: ReturnType<typeof query> | null
+  steers: Map<string, string>
+  held: object | null
   busy: boolean
   stopping: boolean
   closed: boolean
@@ -92,8 +94,8 @@ function createInbox() {
   let held = true
   let ended = false
   return {
-    push(content: string | object[]) {
-      queue.push({ type: "user", message: { role: "user", content }, parent_tool_use_id: null })
+    push(content: string | object[], extra?: object) {
+      queue.push({ type: "user", message: { role: "user", content }, parent_tool_use_id: null, ...extra })
       wake?.()
     },
     release() {
@@ -131,6 +133,8 @@ function report(chat: unknown, kind: Kind, message: string, resetsAt?: string | 
 
 function resetTurn(chat: Chat) {
   chat.busy = chat.stopping = chat.wrote = chat.posed = false
+  chat.steers.clear()
+  chat.held = null
   chat.padLines = 0
   chat.apiError = chat.resetsAt = null
   chat.errorText = ""
@@ -152,7 +156,7 @@ function onAssistantError(chat: Chat, m: any) {
 }
 
 function finish(chat: Chat, m: any) {
-  const failed = !chat.stopping && (m.is_error || m.subtype !== "success")
+  const failed = chat.held !== m && !chat.stopping && (m.is_error || m.subtype !== "success")
   if (failed) {
     const text = [...new Set([chat.errorText, m.result, ...(m.errors ?? [])].filter(Boolean))].join(" | ")
     let kind = classify(text, chat.apiError)
@@ -161,6 +165,11 @@ function finish(chat: Chat, m: any) {
     report(chat.id, kind, text || m.subtype, kind === "limit" ? chat.resetsAt : null)
   }
   chat.session = m.session_id || chat.session
+  if (chat.steers.size && !chat.stopping) {
+    log("turn held for a steer", chat.id, `$${m.total_cost_usd?.toFixed(4)}`)
+    chat.held = m
+    return
+  }
   const u = m.usage ?? {}
   log("turn", chat.id, `$${m.total_cost_usd?.toFixed(4)}`, `${m.duration_ms}ms`, `in ${u.input_tokens} cache read ${u.cache_read_input_tokens} write ${u.cache_creation_input_tokens} out ${u.output_tokens}`)
   resetTurn(chat)
@@ -199,8 +208,24 @@ function handle(chat: Chat, m: any) {
   } else if (m.type === "auth_status" && m.error) {
     chat.apiError = "authentication_failed"
     chat.errorText = m.error
+  } else if (m.type === "command_lifecycle") {
+    onLifecycle(chat, m)
   } else if (m.type === "result") {
     finish(chat, m)
+  }
+}
+
+function onLifecycle(chat: Chat, m: any) {
+  const id = chat.steers.get(m.command_uuid)
+  if (id === undefined) return
+  if (m.state === "started") {
+    chat.steers.delete(m.command_uuid)
+    chat.wrote = chat.posed = false
+    chat.held = null
+    out({ type: "steered", chat: chat.id, id })
+  } else if (m.state === "cancelled" || m.state === "completed") {
+    chat.steers.delete(m.command_uuid)
+    if (!chat.steers.size && chat.held) finish(chat, chat.held)
   }
 }
 
@@ -411,6 +436,8 @@ function open(msg: any) {
     padLines: 0,
     inbox: createInbox(),
     query: null,
+    steers: new Map(),
+    held: null,
     busy: false,
     stopping: false,
     closed: false,
@@ -485,6 +512,15 @@ function send(chat: Chat, content: string | object[], claude: string) {
   else chat.inbox.push(content)
 }
 
+function steer(chat: Chat, id: string, text: string) {
+  if (!chat.busy || chat.stopping) return log("steer after its turn", chat.id)
+  if (chat.provider === "codex") return (chat.agent as CodexSession).steer(id, asBlocks(text))
+  if (chat.agent) return log("no steer for", chat.provider)
+  const uuid = crypto.randomUUID()
+  chat.steers.set(uuid, id)
+  chat.inbox.push(text, { priority: "next", uuid })
+}
+
 function checkWork(chat: Chat, msg: any, claude: string) {
   const lines = Number.isInteger(msg.lines) && msg.lines > 0 ? msg.lines : 0
   const said = (note: string) => (typeof msg.text === "string" && msg.text ? `${msg.text}\n\n${note}` : note)
@@ -513,7 +549,8 @@ function stop(chat: Chat) {
     return out({ type: "done", chat: chat.id, session: chat.session })
   }
   chat.stopping = true
-  chat.query?.interrupt().catch(error => log("interrupt failed", chat.id, error))
+  const q = chat.query as (ReturnType<typeof query> & { interrupt(options: { cancelQueued: boolean }): Promise<unknown> }) | null
+  q?.interrupt({ cancelQueued: true }).catch(error => log("interrupt failed", chat.id, error))
 }
 
 function close(chat: Chat) {
@@ -560,6 +597,7 @@ function pass(chat: Chat, msg: any) {
 
 function route(chat: Chat, msg: any) {
   if (msg.type === "send" && typeof msg.text === "string") send(chat, msg.text, claude!)
+  else if (msg.type === "steer" && typeof msg.id === "string" && typeof msg.text === "string") steer(chat, msg.id, msg.text)
   else if (msg.type === "check_pad") checkWork(chat, msg, claude!)
   else if (msg.type === "stop") stop(chat)
   else if (msg.type === "close") close(chat)

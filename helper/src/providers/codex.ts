@@ -78,6 +78,8 @@ export function codexLogin(command: string[], home: string) {
   return { cmd: [...command, "login"], env: prepare(command, home).env }
 }
 
+const inputOf = (blocks: Block[]) => blocks.map(block => (block.type === "text" ? { type: "text", text: block.text } : { type: "image", url: `data:${block.mimeType};base64,${block.data}` }))
+
 function describe(item: any) {
   const what = item.command ?? item.tool ?? item.query ?? item.path ?? ""
   return `${item.type}${what ? ` ${String(what).slice(0, 200)}` : ""}`
@@ -92,6 +94,7 @@ export class CodexSession {
   private booting: Promise<boolean> | null = null
   private turnId: string | null = null
   private item: string | null = null
+  private steers = new Set<string>()
   private busy = false
   private ready = false
   private closed = false
@@ -119,6 +122,7 @@ export class CodexSession {
     const turn = this.opts.turn
     turn.wrote = turn.posed = turn.stopping = false
     this.item = this.failure = this.broken = this.turnId = null
+    this.steers.clear()
     this.lostConnection = false
     this.busy = true
     const sent = ++this.sends
@@ -128,7 +132,7 @@ export class CodexSession {
     try {
       const { turn: started } = await this.rpc!.request("turn/start", {
         threadId: this.thread,
-        input: blocks.map(block => (block.type === "text" ? { type: "text", text: block.text } : { type: "image", url: `data:${block.mimeType};base64,${block.data}` })),
+        input: inputOf(blocks),
         environments: [],
         ...lock,
         ...(this.opts.model ? { model: this.opts.model } : {}),
@@ -140,6 +144,15 @@ export class CodexSession {
       this.report(codexKind(null, (error as Error).message), (error as Error).message)
       this.finish()
     }
+  }
+
+  steer(id: string, blocks: Block[]) {
+    if (!this.busy || !this.turnId || this.opts.turn.stopping) return this.log("codex steer dropped", this.opts.chat)
+    this.steers.add(id)
+    this.rpc!.request("turn/steer", { threadId: this.thread, expectedTurnId: this.turnId, clientUserMessageId: id, input: inputOf(blocks) }).catch(error => {
+      this.steers.delete(id)
+      this.log("codex steer failed", this.opts.chat, error.message)
+    })
   }
 
   stop() {
@@ -275,6 +288,7 @@ export class CodexSession {
   }
 
   private onItem(item: any, completed: boolean) {
+    if (item?.type === "userMessage" && this.steers.delete(item.clientId)) return this.onSteered(item.clientId)
     if (!item || harmless.has(item.type)) return
     const { tools } = this.opts.mcp
     if (item.type === "mcpToolCall" && item.server === "skyra" && tools.includes(item.tool)) {
@@ -284,6 +298,13 @@ export class CodexSession {
     }
     if (!completed) return this.log("codex attempt", this.opts.chat, describe(item))
     if (item.status !== "declined") this.breach(describe(item))
+  }
+
+  private onSteered(id: string) {
+    const turn = this.opts.turn
+    turn.wrote = turn.posed = false
+    this.item = null
+    this.opts.emit({ type: "steered", chat: this.opts.chat, id })
   }
 
   private onError(p: any) {

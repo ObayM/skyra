@@ -15,6 +15,7 @@ let nextId = 1000
 let threadId = "thread-1"
 let turnCount = 0
 let active: { id: string; interrupted: () => void } | null = null
+let steered: ((params: any) => void) | null = null
 let skyra: Server | null = null
 const replies = new Map<number, (result: any) => void>()
 
@@ -59,6 +60,15 @@ async function play(script: string, turnId: string) {
     item("started", turnId, { type: "mcpToolCall", id: "m1", server: "skyra", tool: "show_scene", status: "inProgress" })
     item("completed", turnId, { type: "mcpToolCall", id: "m1", server: "skyra", tool: "show_scene", status: "completed" })
     delta(turnId, "a2", "World")
+    return complete(turnId, "completed")
+  }
+  if (script === "steerable") {
+    delta(turnId, "a1", "Hel")
+    const steer = await new Promise<any>(resolve => (steered = resolve))
+    const asked = { type: "userMessage", id: "u2", clientId: steer.clientUserMessageId, content: steer.input }
+    item("started", turnId, asked)
+    item("completed", turnId, asked)
+    delta(turnId, "a2", steer.input[0].text)
     return complete(turnId, "completed")
   }
   if (script === "slow") {
@@ -137,6 +147,13 @@ function handle(message: any) {
     const script = params.input.find((i: any) => i.type === "text")?.text ?? ""
     setTimeout(() => play(script, turnId), 5)
     return
+  }
+  if (method === "turn/steer") {
+    if (!steered || params.expectedTurnId !== `turn-${turnCount}`) return fail(-32600, "no active turn to steer")
+    reply({ turnId: params.expectedTurnId })
+    const take = steered
+    steered = null
+    return void setTimeout(() => take(params), 5)
   }
   if (method === "turn/interrupt") {
     reply({})

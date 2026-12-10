@@ -414,6 +414,30 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
   })
 })
 
+test("a codex steer joins the running turn, the app hears when codex takes it, and done comes once", async () => {
+  const h = startHelper("codex")
+  await open(h)
+  const from = h.events.length
+  h.write({ chat: "c1", ...say("steerable") })
+  await h.since(from, m => m.delta === "Hel")
+  h.write({ type: "steer", chat: "c1", id: "s1", text: "Use apples instead" })
+  await h.since(from, m => m.type === "done")
+  expect(shape(h.events.slice(from))).toEqual(["Hel", "steered", "Use apples instead", "done"])
+  expect(h.events.find(m => m.type === "steered")).toEqual({ type: "steered", chat: "c1", id: "s1" })
+  expect(sent(h.home, "turn/steer")).toEqual([{ threadId: "thread-1", expectedTurnId: "turn-1", clientUserMessageId: "s1", input: [{ type: "text", text: "Use apples instead" }] }])
+})
+
+test("a steer that comes after its turn is dropped, so the app sends it as the next turn", async () => {
+  const h = startHelper("codex")
+  await open(h)
+  await turn(h, say("stream"))
+  const from = h.events.length
+  h.write({ type: "steer", chat: "c1", id: "s1", text: "too late" })
+  expect(shape(await turn(h, say("stream")))).toEqual(["Hel", "lo", "drawing", "\n\n", "World", "done"])
+  expect(h.events.slice(from).some(m => m.type === "steered")).toBe(false)
+  expect(sent(h.home, "turn/steer")).toEqual([])
+})
+
 test("hello lists every agent, Claude first and on its own", async () => {
   const h = startHelper(null)
   const first = await h.waitFor(m => m.type === "hello")
