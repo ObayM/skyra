@@ -122,6 +122,7 @@ function handle(message: any) {
     return reply({ thread: { id: threadId, environments: [] }, model: "gpt-fake", activePermissionProfile: { id: setup.profile ?? params.permissions } })
   }
   if (method === "turn/start") {
+    if (params.input.some((i: any) => i.text === "die")) process.exit(4)
     const turnId = `turn-${++turnCount}`
     reply({ turn: { id: turnId, status: "inProgress", items: [] } })
     const script = params.input.find((i: any) => i.type === "text")?.text ?? ""

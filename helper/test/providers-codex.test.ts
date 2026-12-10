@@ -172,6 +172,14 @@ test("a crash ends the turn, and the next message resumes the thread", async () 
   expect(sent(home, "thread/resume")[0].threadId).toBe("thread-1")
 })
 
+test("codex exiting during turn/start reports one error, then done", async () => {
+  const { session, events, waitFor } = open()
+  await session.send(say("die"))
+  await waitFor(e => e.type === "done")
+  await Bun.sleep(200)
+  expect(events.map(e => e.type)).toEqual(["ready", "error", "done"])
+})
+
 test("a config warning means the lock didn't load, so the session refuses to start", async () => {
   const { session, of } = open({ warning: "Invalid configuration; using defaults." })
   expect(await session.start()).toBe(false)
