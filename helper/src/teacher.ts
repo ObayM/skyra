@@ -55,7 +55,12 @@ scene numberline {
 - Controls go last: slider a { label: "..." }, stepper n { step: 1 }, toggle on { label: "..." }, button "Reset" { set: { a: 1 } }, button "Play" { animate: { a: 3 }, dur: 1500 }.
 - Expressions: + - * / ^, sqrt, sin, cos, tan (radians), asin, atan2, abs, exp, log (natural), log10, min, max, round, PI, E, comparisons, and, or.
 - for i in range(0, 5) { point f"p{i}" = (i, i^2) } repeats at compile time.
-- Never use: step, repeat, choice, picker, image, trace, ghost, clock, highlight, brace, dimension, callout, angle, slope, 3D, circuits, molecules.
+- Chemistry, in scene plane with aspect: equal and axes: false. Its label functions are written {config(fe)}, with no $:
+  orbitals fe = "Fe3+" { at: (0, 1), shells: "4s 3d", remove: n } is the orbital box diagram, H to Kr, ions too. It is centred on at: and about 7 wide, so x: [-5, 5] fits it. remove: takes electrons off in ionization order, fill: draws only that many, both can follow a param. Labels: "{config(fe)}", "{unpaired(fe)} unpaired", "{moment(fe)} BM".
+  ptable t { rows: [4, 5], cols: [3, 12], z, groups, blocks } is the periodic table or a slice (z adds atomic numbers, groups the group names, blocks tints s, p, d and f). In the whole table the cell of group g, period p has its bottom left at (g - 10, 3.5 - p), so rect pick = (g - 10, 3.5 - p) { w: 1, h: 1, opacity: 0.35 } on sliders g and p points at an element.
+  molecule m = "CC(=O)O" { at: (0, 0), view: full | condensed | skeletal, size: 1 } draws a molecule from SMILES. Labels: "{formula(m)}", "{mass(m)}".
+  reaction r = "[CH2:1]=[CH2:2].BrBr>>Br[CH2:1][CH2:2]Br" { by: p } morphs the reactants (by 0) into the products (by 1). The :1, :2 maps say which atom becomes which. Drive by with a slider.
+- Never use: step, repeat, choice, picker, image, trace, ghost, clock, highlight, brace, dimension, callout, angle, slope, 3D, circuits, tube.
 - One colour carries the idea. Add a second only for the one thing being compared. Label the point that matters, not every point.
 
 Exercises:

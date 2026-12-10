@@ -100,6 +100,10 @@ const writingPrompts = [
   "Why is the path of a thrown ball a parabola? I think gravity pulls it down at a steady rate.",
   "كيف تتغير سرعة التفاعل الكيميائي مع درجة الحرارة؟ أعتقد أنها تزيد.",
   "Explain the difference between a quadratic equation and a linear one, and draw the graph.",
+  "How do iron's electrons sit in its orbitals, and what changes when it becomes Fe³⁺?",
+  "أين تقع العناصر الانتقالية في الجدول الدوري؟",
+  "What happens to the atoms when ethene reacts with bromine?",
+  "Why is ethanol an alcohol? I think it's because it has oxygen in it.",
 ]
 
 const followUp = "I'm not sure, my guess is that it grows. Can you show me?"
