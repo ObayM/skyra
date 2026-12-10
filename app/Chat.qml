@@ -70,6 +70,7 @@ QtObject {
     function send(text) {
         if (!title)
             title = titleFrom(text)
+        dropNote()
         messages.append(entry("learner", text))
         ask(text)
         save()
@@ -84,6 +85,7 @@ QtObject {
     function check(text, lines, typed) {
         if (!title)
             title = text ? titleFrom(text) : "Check my work"
+        dropNote()
         messages.append(entry("check", text, "", "", "", "", lines, typed))
         askToCheck(text, lines, typed)
         save()
@@ -123,7 +125,7 @@ QtObject {
 
     function resumeAfterSignIn() {
         const last = messages.count ? messages.get(messages.count - 1) : null
-        if (last?.role !== "error" || !["signed_out", "no_claude", "no_codex", "no_agy"].includes(last.kind))
+        if (busy || last?.role !== "error" || !["signed_out", "no_claude", "no_codex", "no_agy"].includes(last.kind))
             return
         messages.remove(messages.count - 1)
         retry()
@@ -225,7 +227,17 @@ QtObject {
         if (newSession)
             session = newSession
         save()
-        payOwed()
+        if (!failed())
+            payOwed()
+    }
+
+    function failed() {
+        return messages.count > 0 && messages.get(messages.count - 1).role === "error"
+    }
+
+    function dropNote() {
+        if (failed())
+            messages.remove(messages.count - 1)
     }
 
     function payOwed() {
