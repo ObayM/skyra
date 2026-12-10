@@ -248,6 +248,13 @@ QtObject {
         refresh()
     }
 
+    function addFiles(urls) {
+        const chat = current ?? next
+        const names = ChatStore.copyInto(urls, chat.folder)
+        if (names.length)
+            chat.addFiles(names)
+    }
+
     function newLesson(subject) {
         goHome()
         next.useSubject(subject)

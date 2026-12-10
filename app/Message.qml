@@ -59,6 +59,8 @@ Item {
                 return exercise
             case "result":
                 return null
+            case "added":
+                return addedLine
             default:
                 return note
             }
@@ -181,6 +183,17 @@ Item {
             subject: message.subject
             onRecorded: progress => message.recorded(progress)
             onFinished: result => message.finished(result)
+        }
+    }
+
+    Component {
+        id: addedLine
+
+        Text {
+            wrapMode: Text.Wrap
+            text: message.text
+            color: Theme.secondText
+            font.pixelSize: Theme.sizeSecond
         }
     }
 

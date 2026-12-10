@@ -42,6 +42,7 @@ public:
     Q_INVOKABLE QString subjectFolder(const QString &name) const;
     Q_INVOKABLE bool makeFolder(const QString &path) const;
     Q_INVOKABLE bool holdsHome(const QString &folder) const;
+    Q_INVOKABLE QStringList copyInto(const QList<QUrl> &urls, const QString &folder) const;
 
 private:
     void adoptBookChats();

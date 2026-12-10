@@ -36,6 +36,7 @@ QtObject {
     property string owed
     property var steering: []
     property var queued: []
+    property var added: []
     property int steers
     property bool halted
     property string draft
@@ -97,6 +98,7 @@ QtObject {
             return
         subject = id
         cwd = folder || ChatStore.freeDir
+        added = []
         Agent.close(chatId)
         open()
     }
@@ -163,7 +165,16 @@ QtObject {
     function ask(text) {
         waiting = true
         turnStart = messages.count
-        Agent.send(chatId, text)
+        Agent.send(chatId, added.length ? `<files_added>${added.join("\n")}</files_added>\n\n${text}` : text)
+        added = []
+    }
+
+    function addFiles(names) {
+        added = [...added, ...names]
+        if (!started)
+            return
+        messages.append(entry("added", `Added ${names.map(name => Prose.isolated(name)).join(", ")} to this subject's folder.`))
+        save()
     }
 
     function check(text, lines, typed) {

@@ -334,6 +334,16 @@ Window {
         }
     }
 
+    DropArea {
+        anchors.fill: parent
+        enabled: window.introduced && !library.settingsOpen && !!window.composing?.folder
+        onEntered: drag => drag.accepted = drag.hasUrls
+        onDropped: drop => {
+            library.addFiles(drop.urls)
+            drop.accept(Qt.CopyAction)
+        }
+    }
+
     StarFlight {
         anchors.fill: parent
         strip: sidebar.strip

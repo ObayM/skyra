@@ -225,6 +225,30 @@ bool ChatStore::holdsHome(const QString &folder) const
     return (QDir::home().canonicalPath() + u'/').startsWith(real.endsWith(u'/') ? real : real + u'/');
 }
 
+static QString freeName(const QDir &dir, const QFileInfo &file)
+{
+    const QString suffix = file.suffix().isEmpty() ? QString() : u'.' + file.suffix();
+    QString name = file.fileName();
+    for (int n = 2; dir.exists(name); ++n)
+        name = QStringLiteral("%1 (%2)%3").arg(file.completeBaseName()).arg(n).arg(suffix);
+    return name;
+}
+
+QStringList ChatStore::copyInto(const QList<QUrl> &urls, const QString &folder) const
+{
+    const QDir target(folder);
+    QStringList copied;
+    for (const QUrl &url : urls) {
+        const QFileInfo source(url.toLocalFile());
+        if (!source.isFile() || source.canonicalPath() == target.canonicalPath())
+            continue;
+        const QString name = freeName(target, source);
+        if (QFile::copy(source.absoluteFilePath(), target.filePath(name)))
+            copied.append(name);
+    }
+    return copied;
+}
+
 void ChatStore::saveStars(const QVariantList &stars) const
 {
     QSaveFile file(m_root.filePath(QStringLiteral("stars.json")));

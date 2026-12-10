@@ -134,7 +134,9 @@ Whenever the lesson moves to a new topic, call note_place with a short name for 
 
 const fileRules = `Teach from these files when they fit the lesson. Read only what the lesson needs next, a few pages at a time. When the folder has nothing on the topic, say so plainly and teach it anyway.
 
-Once you have read a page and start teaching from it, call note_place with that page and the concept on it. If a page can't be read, say "Skyra could not read page {page} of {file}. Try another page, or type what is on it in the chat." with the page and the file's name, in the learner's language.`
+Once you have read a page and start teaching from it, call note_place with that page and the concept on it. If a page can't be read, say "Skyra could not read page {page} of {file}. Try another page, or type what is on it in the chat." with the page and the file's name, in the learner's language.
+
+<files_added> at the start of a message names files the learner just copied into the folder, one per line. They are not in the list above. Read them when they help the lesson.`
 
 const fileList = ({ files, cut }: Listing) =>
   files.length ? files.map(file => `- ${file}`).join("\n") + (cut ? `\nOnly the first ${listLimit} files are listed, the folder has more.` : "") : "(none yet, the folder is empty)"
