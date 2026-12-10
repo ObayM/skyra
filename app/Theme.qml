@@ -27,14 +27,14 @@ QtObject {
     readonly property color softRedFill: Qt.rgba(1, 0.561, 0.561, 0.08)
     readonly property color softRedLine: Qt.rgba(1, 0.561, 0.561, 0.28)
 
-    readonly property int radiusRow: 10
-    readonly property int radiusButton: 12
-    readonly property int radiusNote: 12
-    readonly property int radiusCard: 16
-    readonly property int radiusBubble: 18
-    readonly property int radiusPad: 18
-    readonly property int radiusComposer: 22
-    readonly property int radiusPill: 999
+    readonly property int radiusRow: 6
+    readonly property int radiusButton: 6
+    readonly property int radiusNote: 6
+    readonly property int radiusCard: 8
+    readonly property int radiusBubble: 10
+    readonly property int radiusPad: 8
+    readonly property int radiusComposer: 10
+    readonly property int radiusChip: 6
 
     readonly property int sizeWordmarkFirstRun: 44
     readonly property int sizeTitle: 28

@@ -13,7 +13,7 @@ Pressable {
 
     Rectangle {
         anchors.fill: parent
-        radius: Theme.radiusPill
+        radius: Theme.radiusChip
         color: pill.containsMouse ? Theme.softRedFill : "transparent"
         border.color: Theme.softRedLine
 

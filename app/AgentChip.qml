@@ -24,7 +24,7 @@ Pressable {
 
     Rectangle {
         anchors.fill: parent
-        radius: height / 2
+        radius: Theme.radiusChip
         color: chip.containsMouse || picker.opened ? Theme.hover : "transparent"
         border.width: chip.outlined ? 1 : 0
         border.color: chip.containsMouse || picker.opened ? Theme.inputLineHover : Theme.inputLine

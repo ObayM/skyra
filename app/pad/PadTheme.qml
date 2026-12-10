@@ -22,11 +22,11 @@ QtObject {
     readonly property color softRed: "#ff8f8f"
     readonly property color softRedFill: Qt.rgba(1, 0.561, 0.561, 0.08)
 
-    readonly property int radiusRow: 10
-    readonly property int radiusButton: 12
-    readonly property int radiusCard: 16
-    readonly property int radiusPad: 18
-    readonly property int radiusMark: 8
+    readonly property int radiusRow: 6
+    readonly property int radiusButton: 6
+    readonly property int radiusCard: 8
+    readonly property int radiusPad: 8
+    readonly property int radiusMark: 4
 
     readonly property int sizeBody: 16
     readonly property int sizeNote: 15

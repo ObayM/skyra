@@ -231,7 +231,7 @@ Rectangle {
 
             Rectangle {
                 anchors.fill: parent
-                radius: 9
+                radius: Theme.radiusRow
                 color: folderButton.containsMouse ? Theme.hover : "transparent"
 
                 Behavior on color {
@@ -262,7 +262,7 @@ Rectangle {
 
             Rectangle {
                 anchors.fill: parent
-                radius: 9
+                radius: Theme.radiusRow
                 color: sidebar.library.settingsOpen ? Theme.selected : settings.containsMouse ? Theme.hover : "transparent"
 
                 Behavior on color {

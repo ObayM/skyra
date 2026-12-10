@@ -57,7 +57,7 @@ Flickable {
 
                     Rectangle {
                         anchors.fill: parent
-                        radius: height / 2
+                        radius: Theme.radiusChip
                         color: tab.chosen ? Theme.selected : tab.containsMouse ? Theme.hover : "transparent"
 
                         Behavior on color {

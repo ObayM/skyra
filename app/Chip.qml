@@ -17,7 +17,7 @@ Pressable {
 
     Rectangle {
         anchors.fill: parent
-        radius: height / 2
+        radius: Theme.radiusChip
         color: chip.tone === "chosen" ? Theme.text : chip.tone === "wrong" ? Theme.softRedFill : chip.containsMouse ? Theme.hover : "transparent"
         border.color: chip.tone === "chosen" || chip.tone === "answer" ? Theme.text
                     : chip.tone === "wrong" ? Theme.softRedLine

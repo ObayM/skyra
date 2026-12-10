@@ -25,9 +25,9 @@ QtObject {
     readonly property string font: "Inter"
     readonly property var numbers: ({ "tnum": 1 })
 
-    readonly property int radiusCard: 16
-    readonly property int radiusButton: 12
-    readonly property int radiusRow: 10
+    readonly property int radiusCard: 8
+    readonly property int radiusButton: 6
+    readonly property int radiusRow: 6
     readonly property int pressDuration: 140
     readonly property int hoverDuration: 150
     readonly property real pressScale: 0.97
