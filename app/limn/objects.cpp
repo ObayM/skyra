@@ -259,7 +259,7 @@ void rect(const Object &o, const Context &c, Item &it)
 void arrow(Item &it, QPointF a, QPointF b)
 {
     const double angle = std::atan2(b.y() - a.y(), b.x() - a.x());
-    const double head = std::max(10.0, it.width * 4.5), spread = std::numbers::pi / 8;
+    const double head = std::min(std::max(10.0, it.width * 4.5), QLineF(a, b).length()), spread = std::numbers::pi / 8;
     auto back = [&](double length, double turn) {
         return b - QPointF(length * std::cos(angle + turn), length * std::sin(angle + turn));
     };
@@ -649,6 +649,10 @@ void angle(const Object &o, const Context &c, Item &it)
     }
     const QPointF ua = (a - v) / la, ub = (b - v) / lb;
     const double r = o.r.valid() ? o.r.number(c.scope) : 24, k = 0.6 * r;
+    if (!(r > 0) || !std::isfinite(r)) {
+        it.visible = false;
+        return;
+    }
     const double turn = std::atan2(ua.x() * ub.y() - ua.y() * ub.x(), ua.x() * ub.x() + ua.y() * ub.y());
     const double start = std::atan2(ua.y(), ua.x());
     QPolygonF run;
@@ -950,6 +954,11 @@ Item buildItem(const Object &o, const Context &c)
         {"slope", slope}, {"rise", rise}, {"highlight", highlight},
     };
     builders.value(o.type)(o, c, it);
+    if (!it.visible) {
+        Item hidden;
+        hidden.kind = it.kind;
+        return hidden;
+    }
     it.fillColor = o.fill.isEmpty() ? it.color : paletteColor(o.fill);
     it.labelShift = o.labelOffset;
     if (!it.tex)

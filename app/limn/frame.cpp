@@ -90,6 +90,8 @@ Axes axes3(const Frame &f, bool numbered)
         return false;
     };
     for (int k = 0; k < 3; k++) {
+        if (QLineF(from[k], to[k]).length() < head)
+            continue;
         const QPointF u = along[k], tip = to[k];
         const double angle = std::atan2(u.y(), u.x());
         auto back = [&](double turn) { return tip - head * QPointF(std::cos(angle + turn), std::sin(angle + turn)); };
