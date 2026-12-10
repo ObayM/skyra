@@ -65,7 +65,7 @@ const chats = new Map<unknown, Chat>()
 const absent = new Map<unknown, Kind>()
 
 function findClaude() {
-  const local = join(process.env.HOME || homedir(), ".local/bin/claude")
+  const local = join(process.env.HOME || homedir(), ".local/bin", process.platform === "win32" ? "claude.exe" : "claude")
   return Bun.which("claude") ?? (existsSync(local) ? local : null)
 }
 
