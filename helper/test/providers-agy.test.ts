@@ -114,12 +114,13 @@ test("agy may open its own saved copy of a Skyra result, not another session's",
   const own = open()
   await own.session.send(say("own output"))
   await own.waitFor(e => e.type === "done")
-  expect(own.session.breaches).toEqual([])
+  expect(permissions(own.home).map(([, answer]) => answer)).toEqual(["allow"])
   expect(own.text()).toBe("Seen")
   const other = open()
   await other.session.send(say("other output"))
   await other.waitFor(e => e.type === "done")
-  expect(other.session.breaches[0]).toContain("s-other")
+  expect(permissions(other.home).map(([, answer]) => answer)).toEqual(["reject"])
+  expect(other.session.breaches).toEqual([])
 })
 
 test("sends images as image blocks", async () => {

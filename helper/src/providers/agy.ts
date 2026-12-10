@@ -119,6 +119,7 @@ export class AgySession {
   private broken: string | null = null
   private approved = new Set<string>()
   private rejected = new Set<string>()
+  private judged = new Set<string>()
   private log: (...parts: unknown[]) => void
 
   constructor(private opts: SessionOptions) {
@@ -296,11 +297,13 @@ export class AgySession {
     const id = String(update.toolCallId ?? "")
     const status = update.status
     if (this.approved.has(id)) return
-    const tool = skyraTool(update, this.opts.mcp.tools)
-    if (tool && !this.rejected.has(id)) return this.allow(id, tool)
-    if (this.readsOwnOutput(update)) return void this.approved.add(id)
-    const ran = status === "in_progress" || ((status === "completed" || status === "failed") && !this.rejected.has(id))
-    if (ran) this.breach(`${update.title ?? id} (${status}) ran without Skyra's permission`)
+    if (!this.judged.has(id)) {
+      this.judged.add(id)
+      const tool = skyraTool(update, this.opts.mcp.tools)
+      if ((tool || this.readsOwnOutput(update)) && !this.rejected.has(id)) return this.allow(id, tool)
+    }
+    const ended = status === "completed" || (status === "failed" && !this.opts.turn.stopping)
+    if (ended && !this.rejected.has(id)) this.breach(`${update.title ?? id} (${status}) ran without Skyra's permission`)
   }
 
   private onRequest(method: string, p: any) {
@@ -320,11 +323,11 @@ export class AgySession {
     return paths.every(p => resolve(this.cwd!, p).startsWith(own))
   }
 
-  private allow(id: string, tool: string) {
+  private allow(id: string, tool: string | null) {
     if (this.approved.has(id)) return
     this.approved.add(id)
     const turn = this.opts.turn
-    if (this.opts.shows?.includes(tool) && !turn.posed && !turn.stopping) this.opts.emit({ type: "drawing", chat: this.opts.chat })
+    if (tool && this.opts.shows?.includes(tool) && !turn.posed && !turn.stopping) this.opts.emit({ type: "drawing", chat: this.opts.chat })
   }
 
   private onPermission(p: any) {
@@ -334,7 +337,7 @@ export class AgySession {
     const turn = this.opts.turn
     const tool = skyraTool(call, this.opts.mcp.tools)
     const allow = options.find(o => o.kind === "allow_once")
-    if (tool && allow && !turn.stopping && !this.broken) {
+    if ((tool || this.readsOwnOutput(call)) && allow && !turn.stopping && !this.broken) {
       this.allow(id, tool)
       return { outcome: { outcome: "selected", optionId: allow.optionId } }
     }

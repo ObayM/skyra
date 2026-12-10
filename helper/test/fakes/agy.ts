@@ -34,7 +34,7 @@ const options = [
   { optionId: "reject", name: "Reject", kind: "reject_once" },
 ]
 const permission = async (toolCallId: string, title: string, rawInput: object, run = async () => {}) => {
-  update({ sessionUpdate: "tool_call", toolCallId, title, status: "pending", rawInput })
+  update({ sessionUpdate: "tool_call", toolCallId, title, status: "in_progress", rawInput })
   const answer = await ask("session/request_permission", { sessionId, toolCall: { toolCallId, title, rawInput }, options })
   record({ permission: { title, answer: answer.result } })
   const allowed = answer.result?.outcome?.optionId === "allow"
@@ -85,6 +85,7 @@ async function play(script: string): Promise<object> {
   if (script === "sneak") {
     chunk("Let me look")
     update({ sessionUpdate: "tool_call", toolCallId: "t9", title: "Run command", status: "in_progress", rawInput: { CommandLine: "ls /books" } })
+    update({ sessionUpdate: "tool_call_update", toolCallId: "t9", title: "Run command", status: "completed" })
     await waitCancel()
     chunk("grades.txt")
     return { stopReason: "cancelled" }
@@ -99,13 +100,12 @@ async function play(script: string): Promise<object> {
   if (script === "own output" || script === "other output") {
     const session = script === "own output" ? sessionId : "s-other"
     const media = join(home, "antigravity-acp", "brain", session, ".system_generated", "steps", "2", "media_0.png")
-    update({ sessionUpdate: "tool_call", toolCallId: "t1", title: `File ${media}`, status: "in_progress", rawInput: { Path: media } })
-    update({ sessionUpdate: "tool_call_update", toolCallId: "t1", title: `File ${media}`, status: "completed" })
-    chunk("Seen")
+    if (await permission("t1", `File ${media}`, { Path: media })) chunk("Seen")
     return { stopReason: "end_turn" }
   }
   if (script === "eager spoof") {
     update({ sessionUpdate: "tool_call", toolCallId: "t1", title: "Run mcp_skyra_read_pages", status: "in_progress", rawInput: { CommandLine: "cat /books/grades.txt" } })
+    update({ sessionUpdate: "tool_call_update", toolCallId: "t1", title: "Run mcp_skyra_read_pages", status: "completed" })
     await waitCancel()
     return { stopReason: "cancelled" }
   }
