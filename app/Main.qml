@@ -18,7 +18,6 @@ Window {
     property bool settled
     property string language: "follow"
     property bool guessFirst: true
-    property bool notesInFolder: true
     property bool motion: true
     property int zoom: 125
     readonly property var zoomSteps: [100, 110, 125, 150]
@@ -111,7 +110,6 @@ Window {
         property alias padSide: window.padSide
         property alias language: window.language
         property alias guessFirst: window.guessFirst
-        property alias notesInFolder: window.notesInFolder
         property alias motion: window.motion
         property alias zoom: window.zoom
         property alias defaultProvider: library.defaultProvider
@@ -162,7 +160,6 @@ Window {
 
             width: parent.width
             chat: library.settingsOpen ? null : library.current
-            folder: library.settingsOpen || !Books.folder ? "" : Books.label(Books.folder)
             padOpen: window.padOpen
             scrolled: chatView.visible && !chatView.atYBeginning
             onPadToggled: window.padOpen = !window.padOpen

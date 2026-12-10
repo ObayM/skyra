@@ -9,8 +9,6 @@ Flickable {
     required property Library library
     required property var prefs
     readonly property bool menuOpen: language.open || zoom.open || defaultChip.picking
-    readonly property int count: Books.books.length
-    readonly property string folderLabel: Books.label(Books.folder)
     readonly property string section: library.settingsTab
 
     component Group: Column {
@@ -87,45 +85,7 @@ Flickable {
 
         Group {
             visible: view.section === "general"
-            label: "Your books"
-
-            SettingsRow {
-                width: parent.width
-                first: true
-                label: "Your folder"
-                loading: Books.folder !== "" && !Books.scanned
-                detail: {
-                    if (!Books.folder)
-                        return "Choose a folder of books"
-                    if (Books.missing || Books.unreadable)
-                        return ""
-                    if (!view.count)
-                        return `No PDF books in ${view.folderLabel}`
-                    return `${view.folderLabel}, ${view.count} ${view.count === 1 ? "book" : "books"} found`
-                }
-                problem: Books.missing ? `Skyra cannot find your books folder at ${view.folderLabel}. Put the folder back, or choose its new location.`
-                       : Books.unreadable ? `Skyra cannot open your books folder at ${view.folderLabel}. Check the folder on your computer, or choose another folder.`
-                       : ""
-
-                Button {
-                    kind: "second"
-                    small: true
-                    label: view.count ? "Change" : "Choose folder"
-                    onClicked: view.library.newSubject()
-                }
-            }
-
-            SettingsRow {
-                width: parent.width
-                label: "Notes in my folder"
-                detail: "Keep what Skyra remembers as plain files next to my books."
-
-                Switch {
-                    name: "Notes in my folder"
-                    on: view.prefs.notesInFolder
-                    onToggled: view.prefs.notesInFolder = !view.prefs.notesInFolder
-                }
-            }
+            label: "Memory"
 
             SettingsRow {
                 id: notes
@@ -133,8 +93,9 @@ Flickable {
                 property bool failed
 
                 width: parent.width
+                first: true
                 label: "What Skyra remembers"
-                detail: Books.label(view.prefs.notesFile)
+                detail: `Free study notes, in ${ChatStore.label(view.prefs.notesFile)}. Each subject keeps its own notes in its folder.`
                 problem: failed ? "Skyra could not open this file." : ""
 
                 Button {
@@ -144,14 +105,6 @@ Flickable {
                     onClicked: {
                         const url = ChatStore.ensureFile(view.prefs.notesFile)
                         notes.failed = !url.toString() || !Qt.openUrlExternally(url)
-                    }
-                }
-
-                Connections {
-                    target: view.prefs
-
-                    function onNotesFileChanged() {
-                        notes.failed = false
                     }
                 }
             }
