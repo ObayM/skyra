@@ -8,6 +8,7 @@ Flickable {
 
     required property Library library
     property bool arabic
+    property real covered
     readonly property var latest: library.latest
     readonly property bool hasFolder: Books.folder !== ""
     readonly property bool folderBroken: Books.missing || Books.unreadable
@@ -23,7 +24,7 @@ Flickable {
         return `${book.pages} pages, ${count} ${count === 1 ? "chapter" : "chapters"} started`
     }
 
-    contentHeight: column.height + 36
+    contentHeight: column.height + 40 + covered
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     acceptedButtons: Qt.NoButton
@@ -175,7 +176,7 @@ Flickable {
     Column {
         visible: !column.visible
         x: (home.width - width) / 2
-        y: home.height - height - 24
+        y: home.height - home.covered - height - 24
         width: Math.min(Theme.columnWidth, home.width - 2 * Theme.sideGutter)
         spacing: 14
 

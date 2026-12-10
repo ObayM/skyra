@@ -156,8 +156,10 @@ Window {
         Home {
             visible: library.current === null && !library.settingsOpen
             anchors.top: topBar.bottom
-            anchors.bottom: composer.top
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: composer.height - composer.boxHeight
             width: parent.width
+            covered: composer.boxHeight
             library: library
             arabic: window.language === "ar"
         }
