@@ -36,6 +36,7 @@ ListView {
     }
 
     onChatChanged: follow()
+    onCountChanged: if (count && ["learner", "check"].includes(chat.messages.get(count - 1).role)) follow()
     onContentYChanged: if (!pinning) stick = contentY + height >= originY + contentHeight - 2
     onContentHeightChanged: if (stick) pin()
     onHeightChanged: if (stick) pin()
