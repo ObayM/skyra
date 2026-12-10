@@ -20,7 +20,7 @@ Item {
 
     property bool ctrlHeld
     readonly property real lineHeight: input.implicitHeight / Math.max(1, input.lineCount)
-    readonly property bool picking: chip.picking
+    readonly property bool picking: chip.picking || subjectChip.picking
     readonly property real boxHeight: box.height
     readonly property bool typed: input.text.trim() !== ""
     readonly property bool queueing: !(chat?.canSteer ?? true) || ctrlHeld
@@ -263,6 +263,16 @@ Item {
                 locked: composer.chat?.started ?? false
                 lift: tools.y + y
                 onChosen: choice => composer.chat.choose(choice, true)
+            }
+
+            SubjectChip {
+                id: subjectChip
+
+                visible: composer.chat !== null && !composer.chat.started
+                anchors.verticalCenter: parent.verticalCenter
+                library: composer.library
+                chat: composer.chat
+                lift: tools.y + y
             }
 
             Text {

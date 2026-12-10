@@ -1,0 +1,178 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Effects
+import QtQuick.Controls.Basic as Controls
+
+Pressable {
+    id: chip
+
+    required property Library library
+    property Chat chat
+    property real lift
+    readonly property bool picking: menu.opened
+    readonly property var options: library.subjectOrder.map(subject => ({ value: subject.id, label: subject.name }))
+                                   .concat([{ value: "", label: "Free study" }, { value: "new", label: "New subject" }])
+
+    function pick(value) {
+        if (value === "new") {
+            library.newSubject()
+            return
+        }
+        chat.useSubject(value)
+        library.lastSubject = value
+    }
+
+    implicitWidth: row.width + 20
+    implicitHeight: Theme.minPressable
+    Accessible.role: Accessible.ComboBox
+    Accessible.name: "Subject"
+    Accessible.description: label.text
+    onClicked: menu.open()
+
+    Rectangle {
+        anchors.fill: parent
+        radius: Theme.radiusChip
+        color: chip.containsMouse || menu.opened ? Theme.hover : "transparent"
+
+        Behavior on color {
+            ColorAnimation {
+                duration: Theme.hoverDuration
+            }
+        }
+    }
+
+    Row {
+        id: row
+
+        x: 10
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 7
+
+        Icon {
+            anchors.verticalCenter: parent.verticalCenter
+            size: 16
+            path: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
+        }
+
+        Text {
+            id: label
+
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(implicitWidth, 200)
+            elide: Text.ElideRight
+            text: chip.chat?.subjectName || "Free study"
+            color: chip.containsMouse || menu.opened ? Theme.text : Theme.secondText
+            font.pixelSize: Theme.sizeSecond
+        }
+
+        Icon {
+            anchors.verticalCenter: parent.verticalCenter
+            path: "m7 10 5 5 5-5"
+        }
+    }
+
+    Controls.Popup {
+        id: menu
+
+        y: -height - 8 - chip.lift
+        padding: 6
+        focus: true
+        closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
+        transformOrigin: Controls.Popup.BottomLeft
+
+        background: Item {
+            RectangularShadow {
+                anchors.fill: parent
+                offset.y: 16
+                blur: 40
+                spread: -12
+                radius: Theme.radiusButton
+                color: Qt.rgba(0, 0, 0, 0.95)
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                radius: Theme.radiusButton
+                color: Theme.raised
+                border.color: Theme.surfaceInputLine
+
+                EdgeLight {
+                    inset: Theme.radiusButton
+                }
+            }
+        }
+
+        enter: Transition {
+            NumberAnimation {
+                property: "opacity"
+                from: 0
+                to: 1
+                duration: Theme.menuInDuration
+            }
+            NumberAnimation {
+                property: "scale"
+                from: Theme.motion ? 0.98 : 1
+                to: 1
+                duration: Theme.menuInDuration
+                easing.type: Easing.Bezier
+                easing.bezierCurve: Theme.ease
+            }
+        }
+
+        exit: Transition {
+            NumberAnimation {
+                property: "opacity"
+                to: 0
+                duration: Theme.menuOutDuration
+            }
+        }
+
+        contentItem: Column {
+            Repeater {
+                model: chip.options
+
+                delegate: Pressable {
+                    id: choice
+
+                    required property var modelData
+
+                    width: 220
+                    height: 36
+                    pressScale: Theme.rowPressScale
+                    Accessible.role: Accessible.MenuItem
+                    Accessible.name: modelData.label
+                    onClicked: {
+                        menu.close()
+                        chip.pick(choice.modelData.value)
+                    }
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: Theme.radiusRow - 2
+                        color: choice.containsMouse ? Theme.hover : "transparent"
+                    }
+
+                    Text {
+                        x: 12
+                        width: parent.width - 48
+                        anchors.verticalCenter: parent.verticalCenter
+                        elide: Text.ElideRight
+                        text: choice.modelData.label
+                        color: choice.modelData.value === "new" ? Theme.secondText : Theme.text
+                        font.pixelSize: Theme.sizeSecond
+                    }
+
+                    Icon {
+                        visible: choice.modelData.value === (chip.chat?.subject ?? "") || choice.modelData.value === "new"
+                        anchors.right: parent.right
+                        anchors.rightMargin: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: choice.modelData.value === "new" ? Theme.secondText : Theme.text
+                        path: choice.modelData.value === "new" ? "M12 5v14M5 12h14" : "m5 12 5 5 9-10"
+                    }
+                }
+            }
+        }
+    }
+}
