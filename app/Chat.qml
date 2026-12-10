@@ -37,8 +37,9 @@ QtObject {
 
     property ListModel messages: ListModel {}
     property Timer flusher: Timer {
-        interval: 50
-        onTriggered: chat.flush()
+        interval: 32
+        repeat: true
+        onTriggered: chat.drip()
     }
 
     function load(data) {
@@ -236,12 +237,27 @@ QtObject {
         save()
     }
 
+    function drip() {
+        if (!pending)
+            return flusher.stop()
+        let take = Math.max(2, Math.ceil(pending.length / 5))
+        const space = pending.indexOf(" ", take)
+        take = take >= pending.length || space < 0 ? pending.length : space + 1
+        reveal(pending.slice(0, take))
+        pending = pending.slice(take)
+    }
+
     function flush() {
+        flusher.stop()
         if (!pending)
             return
-        const last = messages.count - 1
-        messages.setProperty(last, "text", messages.get(last).text + pending)
+        reveal(pending)
         pending = ""
+    }
+
+    function reveal(text) {
+        const last = messages.count - 1
+        messages.setProperty(last, "text", messages.get(last).text + text)
     }
 
     function finish(newSession) {
