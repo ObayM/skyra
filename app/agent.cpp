@@ -16,8 +16,18 @@ static QString helperScript()
     return QStringLiteral(SKYRA_HELPER_DIR "/src/") + (fake ? "fake.ts" : "main.ts");
 }
 
+static QString displayName(const QString &provider)
+{
+    if (provider == QLatin1String("codex"))
+        return QStringLiteral("Codex");
+    if (provider == QLatin1String("agy"))
+        return QStringLiteral("Gemini");
+    return QStringLiteral("Claude");
+}
+
 Agent::Agent(QObject *parent)
     : QObject(parent)
+    , m_name(displayName(qEnvironmentVariable("SKYRA_PROVIDER")))
 {
     m_process.setProcessChannelMode(QProcess::ForwardedErrorChannel);
     m_process.setWorkingDirectory(QStringLiteral(SKYRA_HELPER_DIR));
@@ -43,6 +53,11 @@ Agent::~Agent()
 QString Agent::status() const
 {
     return m_status;
+}
+
+QString Agent::name() const
+{
+    return m_name;
 }
 
 QVariantMap Agent::profile() const
@@ -182,7 +197,10 @@ void Agent::handle(const QJsonObject &message)
     const QString session = message["session"].toString();
 
     if (type == QLatin1String("hello")) {
-        const QString status = message["claude"].isNull() ? QStringLiteral("missing") : message["signedIn"].toBool() ? QStringLiteral("ready") : QStringLiteral("signed_out");
+        const QString provider = message["provider"].toString();
+        const QJsonValue path = provider.isEmpty() ? message["claude"] : message["path"];
+        const QString status = path.isNull() ? QStringLiteral("missing") : message["signedIn"].toBool() ? QStringLiteral("ready") : QStringLiteral("signed_out");
+        setName(displayName(provider));
         if (!m_greeted.isEmpty() && m_greeted != status && status == QLatin1String("ready"))
             reopenAll();
         m_greeted = status;
@@ -248,6 +266,14 @@ void Agent::setStatus(const QString &status)
         return;
     m_status = status;
     emit statusChanged();
+}
+
+void Agent::setName(const QString &name)
+{
+    if (name == m_name)
+        return;
+    m_name = name;
+    emit nameChanged();
 }
 
 void Agent::write(const QJsonObject &message)

@@ -18,6 +18,8 @@ Rectangle {
         case "limit":
             return "Open settings"
         case "no_claude":
+        case "no_codex":
+        case "no_agy":
             return "Check again"
         case "folder_gone":
         case "folder_unreadable":
@@ -29,14 +31,17 @@ Rectangle {
     readonly property string wording: {
         switch (kind) {
         case "signed_out":
-            return "Claude is not signed in right now. Sign in and try again."
+            return `${Agent.name} is not signed in right now. Sign in and try again.`
         case "limit":
-            return resetsAt ? `Your Claude subscription reached its limit until ${until(resetsAt)}. Come back then, or switch agents in settings.`
-                            : "Your Claude subscription reached its limit for now. Try again later, or switch agents in settings."
+            return resetsAt ? `Your ${Agent.name} subscription reached its limit until ${until(resetsAt)}. Come back then, or switch agents in settings.`
+                            : `Your ${Agent.name} subscription reached its limit for now. Try again later, or switch agents in settings.`
         case "offline":
-            return "Skyra cannot reach Claude without an internet connection. Check your connection and try again."
+            return `Skyra cannot reach ${Agent.name} without an internet connection. Check your connection and try again.`
         case "no_claude":
             return "No supported agent installed. Install Claude, Codex or Gemini, then check again."
+        case "no_codex":
+        case "no_agy":
+            return `Skyra cannot find ${Agent.name} on this computer. Install ${Agent.name}, then check again.`
         case "folder_gone":
             return `Skyra cannot find your books folder at ${folder}. Put the folder back, or choose its new location.`
         case "folder_unreadable":

@@ -12,6 +12,7 @@ class Agent : public QObject
     QML_ELEMENT
     QML_SINGLETON
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
+    Q_PROPERTY(QString name READ name NOTIFY nameChanged)
     Q_PROPERTY(QVariantMap profile READ profile WRITE setProfile NOTIFY profileChanged)
 
 public:
@@ -19,6 +20,7 @@ public:
     ~Agent() override;
 
     QString status() const;
+    QString name() const;
     QVariantMap profile() const;
     void setProfile(const QVariantMap &profile);
 
@@ -33,6 +35,7 @@ public:
 
 signals:
     void statusChanged();
+    void nameChanged();
     void profileChanged();
     void ready(const QString &chat, const QString &session);
     void reading(const QString &chat, int page);
@@ -65,9 +68,11 @@ private:
     void settle(const QString &chat);
     void write(const QJsonObject &message);
     void setStatus(const QString &status);
+    void setName(const QString &name);
 
     QProcess m_process;
     QString m_status = QStringLiteral("checking");
+    QString m_name;
     QHash<QString, Session> m_sessions;
     QSet<QString> m_replying;
     QSet<QString> m_stale;

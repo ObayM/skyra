@@ -88,11 +88,12 @@ Rectangle {
             detail: {
                 switch (Agent.status) {
                 case "ready":
-                    return "Claude is signed in on this computer."
+                    return `${Agent.name} is signed in on this computer.`
                 case "signed_out":
-                    return "Claude is not signed in"
+                    return `${Agent.name} is not signed in`
                 default:
-                    return "No supported agent installed. Install Claude, Codex or Gemini, then check again."
+                    return Agent.name === "Claude" ? "No supported agent installed. Install Claude, Codex or Gemini, then check again."
+                                                   : `Skyra cannot find ${Agent.name} on this computer. Install ${Agent.name}, then check again.`
                 }
             }
             trailing: {

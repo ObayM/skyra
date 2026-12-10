@@ -169,7 +169,7 @@ Item {
             onRetry: {
                 if (message.kind === "signed_out")
                     Agent.signIn()
-                else if (message.kind === "no_claude")
+                else if (["no_claude", "no_codex", "no_agy"].includes(message.kind))
                     Agent.check()
                 else if (message.kind === "limit")
                     message.settingsWanted()

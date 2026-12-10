@@ -53,9 +53,10 @@ Flickable {
                     first: true
                     label: "Agent"
                     detail: "Skyra uses the subscription you already have."
-                    problem: Agent.status === "signed_out" ? "Claude is not signed in"
-                           : Agent.status === "missing" ? "No supported agent installed. Install Claude, Codex or Gemini, then check again."
-                           : ""
+                    problem: Agent.status === "signed_out" ? `${Agent.name} is not signed in`
+                           : Agent.status !== "missing" ? ""
+                           : Agent.name === "Claude" ? "No supported agent installed. Install Claude, Codex or Gemini, then check again."
+                           : `Skyra cannot find ${Agent.name} on this computer. Install ${Agent.name}, then check again.`
 
                     Row {
                         spacing: 10
@@ -68,7 +69,7 @@ Flickable {
 
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: "Claude"
+                            text: Agent.name
                             color: Theme.text
                             font.pixelSize: Theme.sizeSecond
                         }

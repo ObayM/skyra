@@ -115,7 +115,7 @@ Item {
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: composer.blocked || "Claude"
+                text: composer.blocked || Agent.name
                 color: Theme.secondText
                 font.pixelSize: Theme.sizeSecond
             }
