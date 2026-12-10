@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join, resolve, sep } from "node:path"
 import { agyKind, agyResetsAt, type Kind } from "./errors.ts"
 import { probe, RpcError, spawnRpc, type Rpc } from "./rpc.ts"
-import type { Block, SessionOptions } from "./types.ts"
+import type { Block, Model, SessionOptions, Status } from "./types.ts"
 
 const appData = "antigravity-acp"
 const lockSettings = { toolPermission: "strict", enableTerminalSandbox: true, allowNonWorkspaceAccess: false }
@@ -53,12 +53,29 @@ function prepare(command: string[], home: string) {
   }
 }
 
-export function agySignedIn(command: string[], home: string, log: (...parts: unknown[]) => void = () => {}) {
+export function agyModels(session: any): Model[] {
+  const options: any[] = Array.isArray(session?.configOptions) ? session.configOptions : []
+  const model = options.find(o => o?.id === "model")
+  const thought = options.find(o => o?.id === "thought_level")
+  const variants = new Set((session?.models?.availableModels ?? []).map((m: any) => m?.modelId))
+  return (model?.options ?? [])
+    .filter((o: any) => typeof o?.value === "string")
+    .map((o: any) => {
+      const efforts = (thought?.options ?? []).map((t: any) => t?.value).filter((level: unknown) => variants.has(`${o.value}-${level}`))
+      return { id: o.value, name: o.name || o.value, efforts, defaultEffort: efforts.includes(thought?.currentValue) ? thought.currentValue : null }
+    })
+}
+
+export function agyStatus(command: string[], home: string, log: (...parts: unknown[]) => void = () => {}) {
   const { cmd, env } = prepare(command, home)
-  return probe(cmd, env, async (rpc, cwd) => {
+  return probe<Status>(cmd, env, async (rpc, cwd) => {
     await rpc.request("initialize", greeting)
-    await rpc.request("session/new", { cwd, mcpServers: [] })
-    return true
+    try {
+      return { signedIn: true, models: agyModels(await rpc.request("session/new", { cwd, mcpServers: [] })) }
+    } catch (error) {
+      if (error instanceof RpcError && error.code === -32000) return { signedIn: false, models: [] }
+      throw error
+    }
   }, log)
 }
 

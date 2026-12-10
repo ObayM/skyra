@@ -107,7 +107,7 @@ export function spawnRpc(command: string[], cwd: string, env: Record<string, str
   }
 }
 
-export async function probe(command: string[], env: Record<string, string | undefined>, ask: (rpc: Rpc, cwd: string) => Promise<boolean>, log: (...parts: unknown[]) => void, timeout = 20_000) {
+export async function probe<T>(command: string[], env: Record<string, string | undefined>, ask: (rpc: Rpc, cwd: string) => Promise<T>, log: (...parts: unknown[]) => void, timeout = 20_000) {
   const cwd = mkdtempSync(join(tmpdir(), "skyra-probe-"))
   let rpc: Rpc | null = null
   try {
@@ -115,7 +115,7 @@ export async function probe(command: string[], env: Record<string, string | unde
     return await Promise.race([ask(rpc, cwd), Bun.sleep(timeout).then(() => Promise.reject(new Error(`no answer in ${timeout / 1000} s`)))])
   } catch (error) {
     log("probe failed", command.join(" "), (error as Error).message)
-    return false
+    return null
   } finally {
     rpc?.kill()
     rmSync(cwd, { recursive: true, force: true })

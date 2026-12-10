@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { codexKind, codexResetsAt, type Kind } from "./errors.ts"
 import { probe, RpcError, spawnRpc, type Rpc } from "./rpc.ts"
-import { lockRefusal, type Block, type SessionOptions } from "./types.ts"
+import { lockRefusal, type Block, type Model, type SessionOptions, type Status } from "./types.ts"
 
 export const codexConfig = `default_permissions = "skyra"
 web_search = "disabled"
@@ -53,12 +53,24 @@ function prepare(command: string[], home: string) {
   return { cmd: [...command, "app-server"], env: { ...process.env, CODEX_HOME: home } }
 }
 
-export function codexSignedIn(command: string[], home: string, log: (...parts: unknown[]) => void = () => {}) {
+export function codexModels(list: any): Model[] {
+  return (list?.data ?? [])
+    .filter((m: any) => !m.hidden && typeof m.model === "string")
+    .map((m: any) => ({
+      id: m.model,
+      name: m.displayName || m.model,
+      efforts: (m.supportedReasoningEfforts ?? []).map((e: any) => e.reasoningEffort),
+      defaultEffort: m.defaultReasoningEffort ?? null,
+    }))
+}
+
+export function codexStatus(command: string[], home: string, log: (...parts: unknown[]) => void = () => {}) {
   const { cmd, env } = prepare(command, home)
-  return probe(cmd, env, async rpc => {
+  return probe<Status>(cmd, env, async rpc => {
     await rpc.request("initialize", greeting)
     rpc.notify("initialized")
-    return !needsSignIn(await rpc.request("account/read", {}))
+    if (needsSignIn(await rpc.request("account/read", {}))) return { signedIn: false, models: [] }
+    return { signedIn: true, models: codexModels(await rpc.request("model/list", { limit: 100 }).catch(() => null)) }
   }, log)
 }
 

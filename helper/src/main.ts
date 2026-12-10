@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs"
-import { homedir } from "node:os"
+import { homedir, tmpdir } from "node:os"
 import { basename, join, resolve } from "node:path"
 import { query, getSessionInfo, createSdkMcpServer, tool, z, USAGE_LIMIT_ERROR_PREFIXES } from "../vendor/agent.js"
 import { teacher, bookContext, pagesBookContext, memoryContext } from "./teacher.ts"
@@ -10,16 +10,22 @@ import type { AgySession } from "./providers/agy.ts"
 import type { CodexSession } from "./providers/codex.ts"
 import type { Found } from "./providers/find.ts"
 import type { McpHttp } from "./providers/mcp-http.ts"
-import type { Block } from "./providers/types.ts"
+import type { Block, Model } from "./providers/types.ts"
 
 type Kind = "no_claude" | "no_codex" | "no_agy" | "signed_out" | "limit" | "offline" | "unknown"
+
+type Id = "claude" | "codex" | "agy"
+type AgentId = Exclude<Id, "claude">
+type State = { id: Id; path: string | null; version: string | null; signedIn: boolean }
 
 type Inbox = ReturnType<typeof createInbox>
 
 type Chat = {
   id: unknown
+  provider: Id
   cwd: string
   model: string
+  effort: string | null
   session: string
   book: string | null
   pages: number
@@ -42,11 +48,13 @@ type Chat = {
   agent: CodexSession | AgySession | null
   closeTools: (() => void) | null
   waiting: object[]
+  setup: Promise<void> | null
 }
 
 const out = (msg: object) => process.stdout.write(JSON.stringify(msg) + "\n")
 const log = (...parts: unknown[]) => console.error("[helper]", ...parts)
 const chats = new Map<unknown, Chat>()
+const absent = new Map<unknown, Kind>()
 
 function findClaude() {
   const local = join(process.env.HOME || homedir(), ".local/bin/claude")
@@ -176,7 +184,7 @@ function handle(chat: Chat, m: any) {
     }
   } else if (m.type === "system" && m.subtype === "init") {
     chat.session = m.session_id
-    log("init", chat.id, JSON.stringify({ tools: m.tools, mcp: m.mcp_servers }))
+    log("init", chat.id, JSON.stringify({ model: m.model, effort: m.effort, tools: m.tools, mcp: m.mcp_servers }))
   } else if (m.type === "system" && m.subtype === "api_retry") {
     log("retry", chat.id, m.attempt, m.error_status, m.error)
     if (m.error_status === null && !chat.lostConnection && chat.busy) {
@@ -327,7 +335,7 @@ function skyraTools(chat: Chat) {
 
 function systemPrompt(chat: Chat) {
   const parts = [teacher({ language: chat.language, guess: chat.guess })]
-  if (chat.book) parts.push(provider ? pagesBookContext(basename(chat.book), chat.pages) : bookContext(chat.book, chat.pages))
+  if (chat.book) parts.push(chat.provider === "claude" ? bookContext(chat.book, chat.pages) : pagesBookContext(basename(chat.book), chat.pages))
   if (chat.memory) {
     const notes = readNotes(chat.memory)
     log("memory", chat.id, notes.length, "chars")
@@ -339,11 +347,13 @@ function systemPrompt(chat: Chat) {
 async function start(chat: Chat, claude: string, resume?: string) {
   const known = resume ? await getSessionInfo(resume, { dir: chat.cwd }).catch(() => undefined) : undefined
   if (chat.closed) return
+  log("start", chat.id, chat.model, `effort ${chat.effort ?? "default"}`)
   const q = query({
     prompt: chat.inbox as AsyncIterable<any>,
     options: {
       pathToClaudeCodeExecutable: claude,
       model: chat.model,
+      ...(chat.effort ? { effort: chat.effort } : {}),
       cwd: chat.cwd,
       includePartialMessages: true,
       tools: chat.book ? ["Read"] : [],
@@ -369,20 +379,27 @@ async function start(chat: Chat, claude: string, resume?: string) {
   out({ type: "ready", chat: chat.id, session: chat.session, model: chat.model })
 }
 
-function missing(): Kind | null {
-  if (!provider) return claude ? null : "no_claude"
-  return found ? null : `no_${provider.name}`
+function providerOf(value: unknown): Id {
+  return value === "codex" || value === "agy" ? value : "claude"
+}
+
+function unavailable(chat: unknown, id: Id) {
+  absent.set(chat, `no_${id}`)
+  report(chat, `no_${id}`, `${id} not found`)
 }
 
 function open(msg: any) {
-  const absent = missing()
-  if (absent) return report(msg.chat, absent, `${provider?.name ?? "claude"} not found`)
+  const provider = providerOf(msg.provider)
   const old = chats.get(msg.chat)
   if (old) close(old)
+  absent.delete(msg.chat)
+  if (provider === "claude" && !claude) return unavailable(msg.chat, "claude")
   const chat: Chat = {
     id: msg.chat,
+    provider,
     cwd: msg.cwd || homedir(),
-    model: msg.model || "sonnet",
+    model: typeof msg.model === "string" && msg.model ? msg.model : provider === "claude" ? "sonnet" : "",
+    effort: typeof msg.effort === "string" && msg.effort ? msg.effort : null,
     session: msg.resume || crypto.randomUUID(),
     book: msg.book || null,
     pages: msg.pages || 0,
@@ -405,13 +422,20 @@ function open(msg: any) {
     agent: null,
     closeTools: null,
     waiting: [],
+    setup: null,
   }
   chats.set(msg.chat, chat)
-  if (provider) openAgent(chat, provider, found!, msg.resume)
-  else start(chat, claude!, msg.resume)
+  if (provider === "claude") start(chat, claude!, msg.resume)
+  else chat.setup = openAgent(chat, provider, msg.resume)
 }
 
-function openAgent(chat: Chat, provider: Provider, found: Found, resume?: string) {
+async function openAgent(chat: Chat, id: AgentId, resume?: string) {
+  const [provider, found] = await Promise.all([load(id), find(id)])
+  if (chat.closed) return
+  if (!found) {
+    chats.delete(chat.id)
+    return unavailable(chat.id, id)
+  }
   mcp ??= provider.startMcpServer(log)
   const book = chat.book
   const tools = [...skyraTools(chat), ...(book ? [provider.readPagesTool(() => ({ path: book, pages: chat.pages }), page => out({ type: "reading", chat: chat.id, page }))] : [])]
@@ -424,12 +448,16 @@ function openAgent(chat: Chat, provider: Provider, found: Found, resume?: string
     instructions: systemPrompt(chat),
     mcp: { url: served.url, token: served.token, tools: tools.map(t => t.name) },
     shows: ["show_scene", "ask_exercise"],
+    ...(chat.model ? { model: chat.model } : {}),
+    ...(chat.effort ? { effort: chat.effort } : {}),
     resume,
     turn: chat,
     emit: message => fromAgent(chat, message),
     log,
   })
-  if (signedIn) chat.agent.start()
+  log("start", chat.id, id, chat.model || "default", `effort ${chat.effort ?? "default"}`)
+  const agent = chat.agent
+  checking[id]?.then(() => !chat.closed && states.get(id)?.signedIn && agent.start())
 }
 
 function fromAgent(chat: Chat, message: any) {
@@ -505,14 +533,23 @@ function dispatch(line: string) {
     return log("bad line", line.slice(0, 200))
   }
   if (msg?.type === "open") return open(msg)
-  if (msg?.type === "check") return check()
-  if (msg?.type === "signin") return signIn()
+  if (msg?.type === "check") return check(msg.provider)
+  if (msg?.type === "signin") return signIn(providerOf(msg.provider))
+  deliver(msg, line)
+}
+
+function deliver(msg: any, line: string) {
   const chat = chats.get(msg?.chat)
   if (!chat && (msg?.type === "send" || msg?.type === "check_pad")) {
-    report(msg.chat, missing() ?? "unknown", `no open chat for ${line.slice(0, 200)}`)
+    report(msg.chat, absent.get(msg.chat) ?? "unknown", `no open chat for ${line.slice(0, 200)}`)
     return out({ type: "done", chat: msg.chat, session: null })
   }
   if (!chat) return log("no open chat for", line.slice(0, 200))
+  if (chat.setup) return void chat.setup.then(() => (chats.get(chat.id) === chat ? pass(chat, msg) : deliver(msg, line)))
+  pass(chat, msg)
+}
+
+function pass(chat: Chat, msg: any) {
   if (chat.agent && chat.busy && (msg.type === "send" || msg.type === "check_pad")) return void chat.waiting.push(msg)
   route(chat, msg)
 }
@@ -525,46 +562,76 @@ function route(chat: Chat, msg: any) {
   else log("unknown message", JSON.stringify(msg).slice(0, 200))
 }
 
-async function hello() {
-  const asked = ++hellos
-  if (provider) return helloAgent(provider, asked)
-  const [version, signedIn] = claude ? await Promise.all([claudeVersion(claude), isSignedIn(claude)]) : [null, false]
-  if (asked !== hellos) return null
-  out({ type: "hello", claude, version, signedIn })
-  return signedIn
+function sayHello() {
+  out({ type: "hello", providers: ids.filter(id => states.has(id)).map(id => states.get(id)) })
 }
 
-async function helloAgent(provider: Provider, asked: number) {
-  const where = await provider.find()
-  const ok = !!where && (await provider.isSignedIn([where.path], provider.home, log))
-  if (asked !== hellos) return null
-  found = where
-  signedIn = ok
-  out({ type: "hello", provider: provider.name, path: found?.path ?? null, version: found?.version ?? null, signedIn })
-  return signedIn
-}
-
-async function check() {
+async function checkClaude() {
+  const asked = ++asks.claude
   claude = findClaude()
-  await hello()
+  const path = claude
+  const [version, signedIn] = path ? await Promise.all([claudeVersion(path), isSignedIn(path)]) : [null, false]
+  if (asked !== asks.claude) return null
+  states.set("claude", { id: "claude", path, version, signedIn })
+  sayHello()
+  if (signedIn && path) claudeModels(path).then(models => models && asked === asks.claude && out({ type: "models", provider: "claude", models }))
+  return signedIn
 }
 
-async function signIn() {
-  if (provider && found) {
+async function claudeModels(path: string): Promise<Model[] | null> {
+  const q = query({
+    prompt: createInbox() as AsyncIterable<any>,
+    options: { pathToClaudeCodeExecutable: path, cwd: tmpdir(), tools: [], settingSources: [], strictMcpConfig: true, persistSession: false, env: { ...process.env, ENABLE_CLAUDEAI_MCP_SERVERS: "false" } },
+  })
+  try {
+    const { models } = await Promise.race([q.initializationResult(), Bun.sleep(20_000).then(() => Promise.reject(new Error("no answer in 20 s")))])
+    return models.filter(m => m.value !== "default").map(m => ({ id: m.value, name: m.displayName, efforts: m.supportedEffortLevels ?? [], defaultEffort: null }))
+  } catch (error) {
+    log("claude models failed", (error as Error).message)
+    return null
+  } finally {
+    q.close()
+  }
+}
+
+async function checkAgent(id: AgentId) {
+  const asked = ++asks[id]
+  delete finding[id]
+  const [provider, found] = await Promise.all([load(id), find(id)])
+  const status = found ? await provider.status([found.path], provider.home, log) : null
+  if (asked !== asks[id]) return null
+  states.set(id, { id, path: found?.path ?? null, version: found?.version ?? null, signedIn: !!status?.signedIn })
+  sayHello()
+  if (status?.signedIn) out({ type: "models", provider: id, models: status.models })
+  return !!status?.signedIn
+}
+
+function check(id?: unknown) {
+  if (id === "codex" || id === "agy") return (checking[id] = checkAgent(id))
+  if (id === "claude") return checkClaude()
+  return checkClaude().then(() => Promise.all(agentIds.map(check)))
+}
+
+async function signIn(id: Id) {
+  if (id === "claude") {
+    if (claude) await run([claude, "auth", "login", "--claudeai"], 300_000)
+    return checkClaude()
+  }
+  const [provider, found] = await Promise.all([load(id), find(id)])
+  if (found) {
     const { cmd, env } = provider.login([found.path], provider.home)
     await run(cmd, 300_000, env)
-  } else if (claude && !provider) await run([claude, "auth", "login", "--claudeai"], 300_000)
-  await check()
+  }
+  return check(id)
 }
 
-type AgentName = "codex" | "agy"
 type Provider = Awaited<ReturnType<typeof loadProvider>>
 
-async function loadProvider(name: AgentName) {
+async function loadProvider(name: AgentId) {
   const [agent, { findCodex, findAgy, providerHome }, { startMcpServer }, { readPagesTool }] = await Promise.all([
     name === "codex"
-      ? import("./providers/codex.ts").then(m => ({ Session: m.CodexSession, isSignedIn: m.codexSignedIn, login: m.codexLogin }))
-      : import("./providers/agy.ts").then(m => ({ Session: m.AgySession, isSignedIn: m.agySignedIn, login: m.agyLogin })),
+      ? import("./providers/codex.ts").then(m => ({ Session: m.CodexSession, status: m.codexStatus, login: m.codexLogin }))
+      : import("./providers/agy.ts").then(m => ({ Session: m.AgySession, status: m.agyStatus, login: m.agyLogin })),
     import("./providers/find.ts"),
     import("./providers/mcp-http.ts"),
     import("./providers/pages.ts"),
@@ -573,25 +640,24 @@ async function loadProvider(name: AgentName) {
   return { name, home: providerHome(name), find, ...agent, startMcpServer, readPagesTool }
 }
 
-const wanted = process.env.SKYRA_PROVIDER
-const provider = wanted === "codex" || wanted === "agy" ? await loadProvider(wanted) : null
-let found: Found | null = null
-let signedIn = false
-let hellos = 0
+const ids: Id[] = ["claude", "codex", "agy"]
+const agentIds: AgentId[] = ["codex", "agy"]
+const states = new Map<Id, State>()
+const asks: Record<Id, number> = { claude: 0, codex: 0, agy: 0 }
+const loaded: Partial<Record<AgentId, Promise<Provider>>> = {}
+const finding: Partial<Record<AgentId, Promise<Found | null>>> = {}
+const checking: Partial<Record<AgentId, Promise<boolean | null>>> = {}
+const load = (id: AgentId) => (loaded[id] ??= loadProvider(id))
+const find = (id: AgentId) => (finding[id] ??= load(id).then(provider => provider.find()))
 let mcp: McpHttp | null = null
 let claude = findClaude()
-if (provider) {
-  if (!(await hello())) {
-    if (found) report(undefined, "signed_out", `${provider.name} is not signed in`)
-    else report(undefined, `no_${provider.name}`, `${provider.name} not found`)
-  }
-} else {
-  hello().then((signedIn) => {
-    if (signedIn !== false) return
+checkClaude().then(signedIn => {
+  if (signedIn === false) {
     if (claude) report(undefined, "signed_out", "claude auth status says not logged in")
     else report(undefined, "no_claude", "claude not found on PATH or in ~/.local/bin")
-  })
-}
+  }
+  for (const id of agentIds) check(id)
+})
 for await (const line of console) {
   if (line.trim()) dispatch(line)
 }

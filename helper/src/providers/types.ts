@@ -17,4 +17,8 @@ export type SessionOptions = {
   log?: (...parts: unknown[]) => void
 }
 
+export type Model = { id: string; name: string; efforts: string[]; defaultEffort: string | null }
+
+export type Status = { signedIn: boolean; models: Model[] }
+
 export const lockRefusal = "Skyra only lets you use Skyra's own tools."

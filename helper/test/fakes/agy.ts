@@ -140,7 +140,15 @@ async function handle(message: any) {
   const { id, method, params } = message
   const reply = (result: object) => send({ id, result })
   const fail = (code: number, text: string) => send({ id, error: { code, message: text } })
-  const session = () => ({ sessionId, modes: { currentModeId: setup.mode ?? "default" }, models: { currentModelId: "gemini-fake" } })
+  const session = () => ({
+    sessionId,
+    modes: { currentModeId: setup.mode ?? "default" },
+    models: { currentModelId: "gemini-fake", availableModels: ["gemini-fake-low", "gemini-fake-high", "gemini-other"].map(modelId => ({ modelId, name: modelId })) },
+    configOptions: [
+      { id: "model", type: "select", currentValue: "gemini-fake", options: [{ value: "gemini-fake", name: "Gemini Fake" }, { value: "gemini-other", name: "Gemini Other" }] },
+      { id: "thought_level", type: "select", currentValue: "high", options: [{ value: "low", name: "Low" }, { value: "medium", name: "Medium" }, { value: "high", name: "High" }] },
+    ],
+  })
   if (method === "initialize") {
     await Bun.sleep(setup.slowStart ?? 0)
     return reply({

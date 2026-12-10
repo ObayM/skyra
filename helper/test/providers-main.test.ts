@@ -35,7 +35,6 @@ function startHelper(name: Name | null, setup: object = {}, env: Record<string, 
       XDG_DATA_HOME: data,
       SKYRA_CODEX: codex,
       SKYRA_AGY: agy,
-      ...(name ? { SKYRA_PROVIDER: name } : {}),
       ...(process.env.LIMN ? { LIMN: process.env.LIMN } : {}),
       ...env,
     },
@@ -79,9 +78,12 @@ function startHelper(name: Name | null, setup: object = {}, env: Record<string, 
 type Helper = ReturnType<typeof startHelper>
 
 function open(h: Helper, extra: object = {}) {
-  h.write({ type: "open", chat: "c1", cwd: "/tmp", model: "sonnet", ...extra })
+  h.write({ type: "open", chat: "c1", cwd: "/tmp", provider: h.name, ...extra })
   return h.waitFor(m => m.chat === "c1" && (m.type === "ready" || m.type === "error"))
 }
+
+const stateOf = (h: Helper, id: string) => h.waitFor(m => m.type === "hello" && m.providers.some((p: any) => p.id === id)).then(m => m.providers.find((p: any) => p.id === id))
+const chatErrors = (h: Helper) => h.of("error").filter(m => m.chat !== undefined)
 
 async function turn(h: Helper, message: object) {
   const from = h.events.length
@@ -131,12 +133,12 @@ const quiz = `quiz {
 
 describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
   const session = name === "codex" ? "thread-1" : "s-1"
-  const hello = (h: Helper, signedIn: boolean) => ({ type: "hello", provider: name, path: h[name], version: name === "codex" ? "0.180.0" : "1.5.27", signedIn })
+  const hello = (h: Helper, signedIn: boolean) => ({ id: name, path: h[name], version: name === "codex" ? "0.180.0" : "1.5.27", signedIn })
 
   test("hello names the agent and its state, open warms a session with the book by name", async () => {
     const h = startHelper(name)
     const book = makeBook()
-    expect(await h.waitFor(m => m.type === "hello")).toEqual(hello(h, true))
+    expect(await stateOf(h, name)).toEqual(hello(h, true))
     expect(await open(h, { book, pages: 2 })).toEqual({ type: "ready", chat: "c1", session, model: name === "codex" ? "gpt-fake" : "gemini-fake" })
     const params = firstStart(h)
     const instructions = name === "codex" ? params.developerInstructions : params._meta.antigravity.systemPrompt.append
@@ -146,13 +148,47 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     expect(instructions).not.toContain("Read tool")
     if (name === "codex") expect(params.model).toBeUndefined()
     else expect(sent(h.home, "session/set_config_option")).toEqual([])
+    expect(h.logs.join("")).toContain(`start c1 ${name} default effort default`)
     const listed = await fetch(mcpServer(h).url, {
       method: "POST",
       headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: mcpServer(h).auth },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
     }).then(r => r.json())
     expect(listed.result.tools.map((t: any) => t.name)).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "remember", "read_pages"])
-    expect(h.of("error")).toEqual([])
+    expect(chatErrors(h)).toEqual([])
+  })
+
+  test("models come from the agent itself, without a turn", async () => {
+    const h = startHelper(name)
+    const listed = await h.waitFor(m => m.type === "models" && m.provider === name)
+    expect(listed.models).toEqual(
+      name === "codex"
+        ? [
+            { id: "gpt-fake", name: "GPT-Fake", efforts: ["low", "medium", "high"], defaultEffort: "medium" },
+            { id: "gpt-mini", name: "GPT-Mini", efforts: [], defaultEffort: "none" },
+          ]
+        : [
+            { id: "gemini-fake", name: "Gemini Fake", efforts: ["low", "high"], defaultEffort: "high" },
+            { id: "gemini-other", name: "Gemini Other", efforts: [], defaultEffort: null },
+          ],
+    )
+    expect(prompts(h)).toEqual([])
+  })
+
+  test("the chat's model and reasoning level reach the agent", async () => {
+    const h = startHelper(name)
+    await stateOf(h, name)
+    await open(h, { model: name === "codex" ? "gpt-mini" : "gemini-other", effort: "low" })
+    await turn(h, say("stream"))
+    if (name === "codex") {
+      expect(firstStart(h).model).toBe("gpt-mini")
+      expect(sent(h.home, "turn/start").at(-1)).toMatchObject({ model: "gpt-mini", effort: "low" })
+    } else {
+      expect(sent(h.home, "session/set_config_option")).toEqual([
+        { sessionId: "s-1", configId: "model", value: "gemini-other" },
+        { sessionId: "s-1", configId: "thought_level", value: "low" },
+      ])
+    }
   })
 
   test("without a book there is no read_pages", async () => {
@@ -294,21 +330,21 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
 
   test("hello asks whether it's signed in without a turn and leaves nothing running", async () => {
     const h = startHelper(name)
-    await h.waitFor(m => m.type === "hello")
+    await stateOf(h, name)
     const asked = name === "codex" ? sent(h.home, "account/read") : sent(h.home, "session/new")
     expect(asked).toHaveLength(1)
     if (name === "agy") expect(asked[0].mcpServers).toEqual([])
     else expect(sent(h.home, "thread/start")).toEqual([])
     expect(prompts(h)).toEqual([])
     expect(existsSync(spawns(h)[0].cwd)).toBe(false)
-    expect(h.of("error")).toEqual([])
+    expect(chatErrors(h)).toEqual([])
   })
 
   test("signed out: hello says so, open stays cold, a send goes out as Claude's does", async () => {
     const h = startHelper(name, { signedOut: true })
-    expect(await h.waitFor(m => m.type === "hello")).toEqual(hello(h, false))
-    expect(await h.waitFor(m => m.type === "error")).toEqual({ type: "error", kind: "signed_out", message: `${name} is not signed in` })
-    h.write({ type: "open", chat: "c1", cwd: "/tmp", model: "sonnet" })
+    expect(await stateOf(h, name)).toEqual(hello(h, false))
+    expect(h.of("models").filter(m => m.provider === name)).toEqual([])
+    h.write({ type: "open", chat: "c1", cwd: "/tmp", provider: name })
     await Bun.sleep(300)
     expect(h.events.filter(m => m.chat === "c1")).toEqual([])
     expect(spawns(h)).toHaveLength(1)
@@ -321,10 +357,11 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
 
   test(`sign in runs ${name}'s own login in Skyra's home, then hello says signed in`, async () => {
     const h = startHelper(name, { signedOut: true })
-    await h.waitFor(m => m.type === "hello")
+    await h.waitFor(m => m.type === "hello" && m.providers.length === 3)
     const from = h.events.length
-    h.write({ type: "signin" })
-    expect(await h.since(from, m => m.type === "hello")).toEqual(hello(h, true))
+    h.write({ type: "signin", provider: name })
+    expect((await h.since(from, m => m.type === "hello")).providers.find((p: any) => p.id === name)).toEqual(hello(h, true))
+    expect(await h.since(from, m => m.type === "models")).toMatchObject({ provider: name })
     const login = spawns(h).find(e => e.argv.includes(name === "codex" ? "login" : "--login"))
     expect(login.argv).toEqual(name === "codex" ? ["login"] : ["acp", "--login", "--gemini-dir", h.home, "--app-data-dir", "antigravity-acp"])
     if (name === "agy") expect(login.geminiHome).toBe(h.home)
@@ -344,13 +381,12 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     expect(error).toMatchObject({ type: "error", chat: "c1", kind, message: expect.any(String) })
     if (kind === "limit") expect(error.resetsAt).toMatch(/^\d{4}-\d\d-\d\dT/)
     await Bun.sleep(300)
-    expect(h.events.filter(m => m.type === "error" || m.type === "done").map(m => m.type)).toEqual(["error", "done"])
+    expect(h.events.filter(m => m.chat && (m.type === "error" || m.type === "done")).map(m => m.type)).toEqual(["error", "done"])
   })
 
-  test(`no_${name} at start and on open when it isn't installed`, async () => {
+  test(`no_${name} on open when it isn't installed`, async () => {
     const h = startHelper(name, {}, { [name === "codex" ? "SKYRA_CODEX" : "SKYRA_AGY"]: "/nonexistent" })
-    expect(await h.waitFor(m => m.type === "hello")).toEqual({ type: "hello", provider: name, path: null, version: null, signedIn: false })
-    expect(await h.waitFor(m => m.type === "error")).toEqual({ type: "error", kind: `no_${name}`, message: `${name} not found` })
+    expect(await stateOf(h, name)).toEqual({ id: name, path: null, version: null, signedIn: false })
     expect(await open(h)).toEqual({ type: "error", chat: "c1", kind: `no_${name}`, message: `${name} not found` })
     expect(await turn(h, say("stream"))).toEqual([
       { type: "error", chat: "c1", kind: `no_${name}`, message: expect.any(String) },
@@ -359,62 +395,96 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
   })
 })
 
-test("with no SKYRA_PROVIDER nothing looks for codex or agy", async () => {
+test("hello lists every agent, Claude first and on its own", async () => {
   const h = startHelper(null)
-  const hello = await h.waitFor(m => m.type === "hello")
-  expect(hello).toEqual({ type: "hello", claude: null, version: null, signedIn: false })
+  const first = await h.waitFor(m => m.type === "hello")
+  expect(first.providers).toEqual([{ id: "claude", path: null, version: null, signedIn: false }])
   expect((await h.waitFor(m => m.type === "error")).kind).toBe("no_claude")
-  expect(existsSync(`${h.codex}.lookups`) || existsSync(`${h.agy}.lookups`)).toBe(false)
+  await h.waitFor(m => m.type === "hello" && m.providers.length === 3)
+  expect(h.of("hello").at(-1).providers).toEqual([
+    { id: "claude", path: null, version: null, signedIn: false },
+    { id: "codex", path: h.codex, version: "0.180.0", signedIn: true },
+    { id: "agy", path: h.agy, version: "1.5.27", signedIn: true },
+  ])
+})
+
+test("open routes by provider, and a chat that names none is Claude", async () => {
+  const h = startHelper(null)
+  h.write({ type: "open", chat: "old", cwd: "/tmp", model: "sonnet" })
+  h.write({ type: "open", chat: "new", cwd: "/tmp", provider: "codex", model: "gpt-fake" })
+  h.write({ type: "open", chat: "gem", cwd: "/tmp", provider: "agy" })
+  expect(await h.waitFor(m => m.chat === "old")).toEqual({ type: "error", chat: "old", kind: "no_claude", message: "claude not found" })
+  await h.waitFor(m => m.type === "hello" && m.providers.length === 3)
+  h.write({ type: "check", provider: "codex" })
+  expect(await h.waitFor(m => m.chat === "new" && m.type === "ready")).toMatchObject({ session: "thread-1" })
+  const from = h.events.length
+  h.write({ type: "send", chat: "new", text: "stream" })
+  h.write({ type: "send", chat: "old", text: "hi" })
+  await h.since(from, m => m.chat === "new" && m.type === "done")
+  expect(h.events.slice(from).filter(m => m.chat === "old").map(m => m.type === "error" ? m.kind : m.type)).toEqual(["no_claude", "done"])
+  expect(h.events.filter(m => m.chat === "new").map(m => m.type)).toContain("text")
+  expect(h.events.filter(m => m.chat === "gem")).toEqual([])
 })
 
 test("without claude, a send answers no_claude and done, and stop or close of that chat says nothing", async () => {
   const h = startHelper(null)
   await h.waitFor(m => m.type === "error")
-  expect(await open(h)).toEqual({ type: "error", chat: "c1", kind: "no_claude", message: "claude not found" })
+  expect(await open(h, { provider: undefined })).toEqual({ type: "error", chat: "c1", kind: "no_claude", message: "claude not found" })
   expect(shape(await turn(h, say("hi")))).toEqual(["error", "done"])
   expect(h.of("error").at(-1)).toMatchObject({ chat: "c1", kind: "no_claude" })
   const from = h.events.length
   h.write({ type: "stop", chat: "c1" })
   h.write({ type: "close", chat: "c1" })
-  h.write({ type: "check" })
+  h.write({ type: "check", provider: "claude" })
   await h.since(from, m => m.type === "hello")
-  expect(h.events.slice(from).map(m => m.type)).toEqual(["hello"])
+  await Bun.sleep(200)
+  expect(h.events.slice(from).filter(m => m.chat !== undefined)).toEqual([])
 })
 
-test("with Claude, hello and sign in are as before", async () => {
+function fakeClaude(script: string) {
   const bin = tempDir("skyra-main-claude-")
   const claude = join(bin, "claude")
-  writeFileSync(claude, `#!/bin/sh
-echo "$@" >> "$0.calls"
-if [ "$1" = "--version" ]; then echo "2.1.99 (Claude Code)"; fi
-if [ "$1" = "auth" ] && [ "$2" = "status" ]; then echo '{"loggedIn":true}'; fi
-exit 0
-`)
+  writeFileSync(claude, `#!/bin/sh\necho "$@" >> "$0.calls"\n${script}\nexit 0\n`)
   chmodSync(claude, 0o755)
-  const h = startHelper(null, {}, { PATH: `${bin}:/usr/bin:/bin` })
-  expect(await h.waitFor(m => m.type === "hello")).toEqual({ type: "hello", claude, version: "2.1.99", signedIn: true })
+  return { claude, env: { PATH: `${bin}:/usr/bin:/bin` } }
+}
+
+test("with Claude, hello comes first and sign in runs claude's own login", async () => {
+  const { claude, env } = fakeClaude(`if [ "$1" = "--version" ]; then echo "2.1.99 (Claude Code)"; fi
+if [ "$1" = "auth" ] && [ "$2" = "status" ]; then echo '{"loggedIn":true}'; fi`)
+  const h = startHelper(null, {}, env)
+  expect(await h.waitFor(m => m.type === "hello")).toEqual({ type: "hello", providers: [{ id: "claude", path: claude, version: "2.1.99", signedIn: true }] })
+  await h.waitFor(m => m.type === "hello" && m.providers.length === 3)
   const from = h.events.length
-  h.write({ type: "signin" })
-  expect(await h.since(from, m => m.type === "hello")).toEqual({ type: "hello", claude, version: "2.1.99", signedIn: true })
+  h.write({ type: "signin", provider: "claude" })
+  expect(await h.since(from, m => m.type === "hello")).toEqual({ type: "hello", providers: expect.arrayContaining([{ id: "claude", path: claude, version: "2.1.99", signedIn: true }]) })
   expect(readFileSync(`${claude}.calls`, "utf8")).toContain("auth login --claudeai\n")
-  expect(h.of("error")).toEqual([])
-  expect(existsSync(`${h.codex}.lookups`) || existsSync(`${h.agy}.lookups`)).toBe(false)
+  expect(chatErrors(h)).toEqual([])
+  expect(sent(join(h.home, "../codex"), "turn/start")).toEqual([])
+})
+
+test("a Claude chat gets its model and reasoning level", async () => {
+  const { claude, env } = fakeClaude(`if [ "$1" = "--version" ]; then echo "2.1.99 (Claude Code)"; fi
+if [ "$1" = "auth" ] && [ "$2" = "status" ]; then echo '{"loggedIn":true}'; fi`)
+  const h = startHelper(null, {}, env)
+  await h.waitFor(m => m.type === "hello")
+  h.write({ type: "open", chat: "c1", cwd: "/tmp", provider: "claude", model: "haiku", effort: "low" })
+  await h.waitFor(m => m.chat === "c1" && m.type === "error")
+  const calls = readFileSync(`${claude}.calls`, "utf8").split("\n").find(line => line.includes("--model=haiku"))
+  expect(calls).toContain("--effort=low")
+  expect(h.logs.join("")).toContain("start c1 haiku effort low")
 })
 
 test("only the newest hello goes out, so a slow older check can't undo a newer one", async () => {
-  const bin = tempDir("skyra-main-claude-")
-  const claude = join(bin, "claude")
-  writeFileSync(claude, `#!/bin/sh
-if [ "$1" = "--version" ]; then echo "2.1.99 (Claude Code)"; fi
+  const { claude, env } = fakeClaude(`if [ "$1" = "--version" ]; then echo "2.1.99 (Claude Code)"; fi
 if [ "$1" = "auth" ] && [ "$2" = "status" ]; then
   if [ -f "$0.asked" ]; then echo '{"loggedIn":true}'; else touch "$0.asked"; sleep 1; echo '{"loggedIn":false}'; fi
-fi
-exit 0
-`)
-  chmodSync(claude, 0o755)
-  const h = startHelper(null, {}, { PATH: `${bin}:/usr/bin:/bin` })
+fi`)
+  const h = startHelper(null, {}, env)
   while (!existsSync(`${claude}.asked`)) await Bun.sleep(20)
-  h.write({ type: "check" })
+  h.write({ type: "check", provider: "claude" })
   await Bun.sleep(1500)
-  expect(h.events).toEqual([{ type: "hello", claude, version: "2.1.99", signedIn: true }])
+  const claudes = h.of("hello").map(m => m.providers.find((p: any) => p.id === "claude"))
+  expect(claudes.length).toBeGreaterThan(0)
+  expect(claudes.every(p => p.signedIn)).toBe(true)
 })

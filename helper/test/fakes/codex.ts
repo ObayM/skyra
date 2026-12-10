@@ -113,6 +113,15 @@ function handle(message: any) {
   if (method === "initialize") return void setTimeout(() => reply({ userAgent: "fake", codexHome: home }), setup.slowStart ?? 0)
   if (method === "initialized") return
   if (method === "account/read") return reply(setup.signedOut ? { account: null, requiresOpenaiAuth: true } : { account: { type: "chatgpt" }, requiresOpenaiAuth: true })
+  if (method === "model/list")
+    return reply({
+      data: [
+        { id: "gpt-fake", model: "gpt-fake", displayName: "GPT-Fake", hidden: false, isDefault: true, supportedReasoningEfforts: [{ reasoningEffort: "low" }, { reasoningEffort: "medium" }, { reasoningEffort: "high" }], defaultReasoningEffort: "medium" },
+        { id: "gpt-hidden", model: "gpt-hidden", displayName: "Hidden", hidden: true, isDefault: false, supportedReasoningEfforts: [], defaultReasoningEffort: "medium" },
+        { id: "gpt-mini", model: "gpt-mini", displayName: "GPT-Mini", hidden: false, isDefault: false, supportedReasoningEfforts: [], defaultReasoningEffort: "none" },
+      ],
+      nextCursor: null,
+    })
   if (method === "thread/start" || method === "thread/resume") {
     if (setup.warning) notify("configWarning", { summary: setup.warning })
     if (method === "thread/resume" && params.threadId === "missing") return fail(-32600, "no rollout found for thread id missing")
