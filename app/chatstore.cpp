@@ -265,8 +265,9 @@ static QString subjectFor(QVariantList &subjects, const QString &folder)
 
 void ChatStore::adoptBookChats()
 {
-    QVariantList subjects = loadSubjects();
-    const qsizetype known = subjects.size();
+    if (m_root.exists(QStringLiteral("subjects.json")))
+        return;
+    QVariantList subjects;
     QHash<QString, QJsonObject> adopted;
     for (const QString &name : m_chats.entryList({QStringLiteral("*.json")}, QDir::Files)) {
         if (name.chopped(5).contains(u'.'))
@@ -281,8 +282,6 @@ void ChatStore::adoptBookChats()
         chat[u"subject"] = subjectFor(subjects, QFileInfo(book).absolutePath());
         adopted.insert(name, chat);
     }
-    if (subjects.size() > known)
-        saveSubjects(subjects);
     for (auto it = adopted.cbegin(); it != adopted.cend(); ++it) {
         QSaveFile file(m_chats.filePath(it.key()));
         if (file.open(QIODevice::WriteOnly)) {
@@ -290,4 +289,5 @@ void ChatStore::adoptBookChats()
             file.commit();
         }
     }
+    saveSubjects(subjects);
 }
