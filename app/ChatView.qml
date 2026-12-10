@@ -58,13 +58,21 @@ ListView {
         rise.restart()
     }
 
+    function answered() {
+        for (let i = count - 2; i >= 0; i--) {
+            if (chat.messages.get(i).role === "exercise")
+                return i
+        }
+        return count - 1
+    }
+
     onChatChanged: follow()
     onCountChanged: {
         const role = count ? chat.messages.get(count - 1).role : ""
         if (["learner", "check"].includes(role))
             Qt.callLater(raise, count - 1)
         else if (role === "result")
-            follow()
+            Qt.callLater(raise, answered())
     }
     onContentYChanged: if (!pinning && !anchor) stick = contentY + height >= originY + contentHeight - 2
     onContentHeightChanged: if (stick) pin()
