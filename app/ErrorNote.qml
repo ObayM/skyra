@@ -63,7 +63,7 @@ Rectangle {
 
     implicitHeight: Math.max(message.height, retryButton.height) + 20
     radius: Theme.radiusNote
-    color: Theme.softRedFill
+    color: Theme.raised
 
     Text {
         id: message
@@ -73,7 +73,7 @@ Rectangle {
         width: parent.width - 28 - retryButton.width - 14
         wrapMode: Text.Wrap
         text: note.wording
-        color: Theme.softRed
+        color: Theme.text
         font.pixelSize: Theme.sizeNote
         lineHeightMode: Text.FixedHeight
         lineHeight: Theme.sizeNote * 1.55

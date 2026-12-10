@@ -67,7 +67,7 @@ Item {
             topPadding: 2
             wrapMode: Text.Wrap
             text: row.problem
-            color: Theme.softRed
+            color: Theme.text
             font.pixelSize: Theme.sizeSecond
             lineHeightMode: Text.FixedHeight
             lineHeight: 21
