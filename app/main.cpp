@@ -78,6 +78,11 @@ static void play(QQuickWindow *window, const QStringList &step)
             press(window, Qt::Key(c.toUpper().unicode()), c);
     } else if (step[1] == QLatin1String("key")) {
         press(window, QKeySequence::fromString(step.value(2))[0]);
+    } else if (step[1] == QLatin1String("hover")) {
+        QWindowSystemInterface::handleMouseEvent<QWindowSystemInterface::SynchronousDelivery>(window, at, window->mapToGlobal(at), Qt::NoButton, Qt::NoButton, QEvent::MouseMove);
+    } else if (step[1] == QLatin1String("rclick")) {
+        QWindowSystemInterface::handleMouseEvent<QWindowSystemInterface::SynchronousDelivery>(window, at, window->mapToGlobal(at), Qt::RightButton, Qt::RightButton, QEvent::MouseButtonPress);
+        QWindowSystemInterface::handleMouseEvent<QWindowSystemInterface::SynchronousDelivery>(window, at, window->mapToGlobal(at), Qt::NoButton, Qt::RightButton, QEvent::MouseButtonRelease);
     } else if (step[1] == QLatin1String("wheel")) {
         const QPoint delta(0, step.value(4).toInt());
         QWindowSystemInterface::handleWheelEvent(window, at, window->mapToGlobal(at), delta, delta);
