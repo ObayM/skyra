@@ -2,7 +2,10 @@
 
 #include <QDir>
 #include <QJsonDocument>
+#include <QSaveFile>
 #include <QStandardPaths>
+
+static const QStringList agentIds = {QStringLiteral("claude"), QStringLiteral("codex"), QStringLiteral("agy")};
 
 static QString bunPath()
 {
@@ -25,10 +28,20 @@ static QString displayName(const QString &provider)
     return QStringLiteral("Claude");
 }
 
+static QString modelsFile()
+{
+    const QString custom = qEnvironmentVariable("SKYRA_DATA");
+    return QDir(custom.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) : custom).filePath(QStringLiteral("models.json"));
+}
+
 Agent::Agent(QObject *parent)
     : QObject(parent)
-    , m_name(displayName(qEnvironmentVariable("SKYRA_PROVIDER")))
 {
+    QFile cache(modelsFile());
+    const QJsonObject cached = cache.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(cache.readAll()).object() : QJsonObject();
+    for (const QString &id : agentIds)
+        m_agents.insert(id, QVariantMap{{"id", id}, {"name", displayName(id)}, {"status", "checking"}, {"version", ""}, {"models", cached[id].toArray().toVariantList()}});
+
     m_process.setProcessChannelMode(QProcess::ForwardedErrorChannel);
     m_process.setWorkingDirectory(QStringLiteral(SKYRA_HELPER_DIR));
     connect(&m_process, &QProcess::readyReadStandardOutput, this, &Agent::readLines);
@@ -50,14 +63,9 @@ Agent::~Agent()
     m_process.waitForFinished();
 }
 
-QString Agent::status() const
+QVariantMap Agent::agents() const
 {
-    return m_status;
-}
-
-QString Agent::name() const
-{
-    return m_name;
+    return m_agents;
 }
 
 QVariantMap Agent::profile() const
@@ -86,6 +94,18 @@ void Agent::reopenAll()
     }
 }
 
+void Agent::reopen(const QString &provider)
+{
+    for (auto it = m_sessions.cbegin(); it != m_sessions.cend(); ++it) {
+        if (it->choice["provider"].toString() != provider || m_closed.contains(it.key()))
+            continue;
+        if (m_replying.contains(it.key()))
+            m_stale.insert(it.key());
+        else
+            writeOpen(it.key());
+    }
+}
+
 void Agent::settle(const QString &chat)
 {
     if (m_closing.remove(chat))
@@ -94,14 +114,28 @@ void Agent::settle(const QString &chat)
         writeOpen(chat);
 }
 
-void Agent::open(const QString &chat, const QString &cwd, const QString &resume, const QVariantMap &book)
+void Agent::open(const QString &chat, const QString &cwd, const QString &resume, const QVariantMap &book, const QVariantMap &choice)
 {
     m_closing.remove(chat);
     if (m_sessions.contains(chat) && !m_closed.contains(chat))
         return;
     m_closed.remove(chat);
-    m_sessions.insert(chat, {cwd, resume, book});
+    m_sessions.insert(chat, {cwd, resume, book, choice});
     if (!start())
+        writeOpen(chat);
+}
+
+void Agent::choose(const QString &chat, const QVariantMap &choice)
+{
+    const auto it = m_sessions.find(chat);
+    if (it == m_sessions.end() || it->choice == choice)
+        return;
+    it->choice = choice;
+    if (m_closed.contains(chat))
+        return;
+    if (m_replying.contains(chat))
+        m_stale.insert(chat);
+    else
         writeOpen(chat);
 }
 
@@ -152,18 +186,27 @@ void Agent::stop(const QString &chat)
     write({{"type", "stop"}, {"chat", chat}});
 }
 
-void Agent::check()
+void Agent::check(const QString &provider)
 {
-    setStatus(QStringLiteral("checking"));
-    if (!start())
-        write({{"type", "check"}});
+    for (const QString &id : agentIds) {
+        if (provider.isEmpty() || provider == id)
+            setStatus(id, QStringLiteral("checking"));
+    }
+    emit agentsChanged();
+    if (start())
+        return;
+    QJsonObject message{{"type", "check"}};
+    if (!provider.isEmpty())
+        message["provider"] = provider;
+    write(message);
 }
 
-void Agent::signIn()
+void Agent::signIn(const QString &provider)
 {
-    setStatus(QStringLiteral("checking"));
+    setStatus(provider, QStringLiteral("checking"));
+    emit agentsChanged();
     start();
-    write({{"type", "signin"}});
+    write({{"type", "signin"}, {"provider", provider}});
 }
 
 bool Agent::start()
@@ -206,15 +249,10 @@ void Agent::handle(const QJsonObject &message)
     const QString session = message["session"].toString();
 
     if (type == QLatin1String("hello")) {
-        const QString provider = message["provider"].toString();
-        const QJsonValue path = provider.isEmpty() ? message["claude"] : message["path"];
-        const QString status = path.isNull() ? QStringLiteral("missing") : message["signedIn"].toBool() ? QStringLiteral("ready") : QStringLiteral("signed_out");
         m_restarted = false;
-        setName(displayName(provider));
-        if (!m_greeted.isEmpty() && m_greeted != status && status == QLatin1String("ready"))
-            reopenAll();
-        m_greeted = status;
-        setStatus(status);
+        greet(message["providers"].toArray());
+    } else if (type == QLatin1String("models")) {
+        list(message["provider"].toString(), message["models"].toArray());
     } else if (type == QLatin1String("ready")) {
         remember(chat, session);
         emit ready(chat, session);
@@ -258,7 +296,10 @@ void Agent::writeOpen(const QString &chat)
     message.insert(QStringLiteral("type"), QStringLiteral("open"));
     message.insert(QStringLiteral("chat"), chat);
     message.insert(QStringLiteral("cwd"), session.cwd);
-    message.insert(QStringLiteral("model"), QStringLiteral("sonnet"));
+    for (auto it = session.choice.cbegin(); it != session.choice.cend(); ++it) {
+        if (!it.value().toString().isEmpty())
+            message.insert(it.key(), it.value().toString());
+    }
     if (!session.resume.isEmpty())
         message["resume"] = session.resume;
     if (!session.book.isEmpty()) {
@@ -268,20 +309,55 @@ void Agent::writeOpen(const QString &chat)
     write(message);
 }
 
-void Agent::setStatus(const QString &status)
+void Agent::greet(const QJsonArray &entries)
 {
-    if (status == m_status)
-        return;
-    m_status = status;
-    emit statusChanged();
+    QStringList readied;
+    for (const QJsonValue &entry : entries) {
+        const QJsonObject agent = entry.toObject();
+        const QString id = agent["id"].toString();
+        if (!m_agents.contains(id))
+            continue;
+        const QString status = agent["path"].isNull() ? QStringLiteral("missing") : agent["signedIn"].toBool() ? QStringLiteral("ready") : QStringLiteral("signed_out");
+        QVariantMap state = m_agents[id].toMap();
+        if (state["status"] != status && status == QLatin1String("ready"))
+            readied.append(id);
+        state["status"] = status;
+        state["version"] = agent["version"].toString();
+        m_agents[id] = state;
+        if (m_greeted.contains(id) && m_greeted[id] != status && status == QLatin1String("ready"))
+            reopen(id);
+        m_greeted[id] = status;
+    }
+    emit agentsChanged();
+    for (const QString &id : readied)
+        emit agentReady(id);
 }
 
-void Agent::setName(const QString &name)
+void Agent::list(const QString &provider, const QJsonArray &models)
 {
-    if (name == m_name)
+    if (!m_agents.contains(provider))
         return;
-    m_name = name;
-    emit nameChanged();
+    QVariantMap state = m_agents[provider].toMap();
+    state["models"] = models.toVariantList();
+    m_agents[provider] = state;
+    emit agentsChanged();
+    QJsonObject cache;
+    for (const QString &id : agentIds)
+        cache[id] = QJsonArray::fromVariantList(m_agents[id].toMap()["models"].toList());
+    QSaveFile file(modelsFile());
+    if (file.open(QIODevice::WriteOnly)) {
+        file.write(QJsonDocument(cache).toJson(QJsonDocument::Compact));
+        file.commit();
+    }
+}
+
+void Agent::setStatus(const QString &provider, const QString &status)
+{
+    if (!m_agents.contains(provider))
+        return;
+    QVariantMap state = m_agents[provider].toMap();
+    state["status"] = status;
+    m_agents[provider] = state;
 }
 
 void Agent::write(const QJsonObject &message)

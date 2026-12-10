@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QHash>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QProcess>
 #include <QQmlEngine>
@@ -11,31 +12,30 @@ class Agent : public QObject
     Q_OBJECT
     QML_ELEMENT
     QML_SINGLETON
-    Q_PROPERTY(QString status READ status NOTIFY statusChanged)
-    Q_PROPERTY(QString name READ name NOTIFY nameChanged)
+    Q_PROPERTY(QVariantMap agents READ agents NOTIFY agentsChanged)
     Q_PROPERTY(QVariantMap profile READ profile WRITE setProfile NOTIFY profileChanged)
 
 public:
     explicit Agent(QObject *parent = nullptr);
     ~Agent() override;
 
-    QString status() const;
-    QString name() const;
+    QVariantMap agents() const;
     QVariantMap profile() const;
     void setProfile(const QVariantMap &profile);
 
-    Q_INVOKABLE void open(const QString &chat, const QString &cwd, const QString &resume, const QVariantMap &book);
+    Q_INVOKABLE void open(const QString &chat, const QString &cwd, const QString &resume, const QVariantMap &book, const QVariantMap &choice);
+    Q_INVOKABLE void choose(const QString &chat, const QVariantMap &choice);
     Q_INVOKABLE void close(const QString &chat);
     Q_INVOKABLE void send(const QString &chat, const QString &text);
     Q_INVOKABLE void checkWork(const QString &chat, const QString &text, const QString &image, int lines);
     Q_INVOKABLE void checkTyped(const QString &chat, const QString &text, const QString &typed, int lines);
     Q_INVOKABLE void stop(const QString &chat);
-    Q_INVOKABLE void check();
-    Q_INVOKABLE void signIn();
+    Q_INVOKABLE void check(const QString &provider = {});
+    Q_INVOKABLE void signIn(const QString &provider);
 
 signals:
-    void statusChanged();
-    void nameChanged();
+    void agentsChanged();
+    void agentReady(const QString &provider);
     void profileChanged();
     void ready(const QString &chat, const QString &session);
     void reading(const QString &chat, int page);
@@ -54,6 +54,7 @@ private:
         QString cwd;
         QString resume;
         QVariantMap book;
+        QVariantMap choice;
     };
 
     bool start();
@@ -65,20 +66,21 @@ private:
     void writeOpen(const QString &chat);
     void shut(const QString &chat);
     void reopenAll();
+    void reopen(const QString &provider);
+    void greet(const QJsonArray &entries);
+    void list(const QString &provider, const QJsonArray &models);
     void settle(const QString &chat);
     void write(const QJsonObject &message);
-    void setStatus(const QString &status);
-    void setName(const QString &name);
+    void setStatus(const QString &provider, const QString &status);
 
     QProcess m_process;
-    QString m_status = QStringLiteral("checking");
-    QString m_name;
+    QVariantMap m_agents;
     QHash<QString, Session> m_sessions;
     QSet<QString> m_replying;
     QSet<QString> m_stale;
     QSet<QString> m_closed;
     QSet<QString> m_closing;
     QVariantMap m_profile;
-    QString m_greeted;
+    QHash<QString, QString> m_greeted;
     bool m_restarted = false;
 };
