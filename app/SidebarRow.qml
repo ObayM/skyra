@@ -18,7 +18,7 @@ Pressable {
     signal renamed(string text)
     signal editEnded
 
-    height: 67
+    height: 62
     pressScale: Theme.rowPressScale
     acceptedButtons: Qt.LeftButton | Qt.RightButton
     onClicked: mouse => mouse.button === Qt.RightButton ? row.menuWanted(mouse.x, mouse.y) : row.opened()
@@ -158,7 +158,7 @@ Pressable {
 
     Text {
         x: 10
-        y: 38
+        y: 34
         width: parent.width - 20 - (count.visible ? count.width + 8 : 0) - (logo.visible ? logo.width + 8 : 0)
         text: row.detail
         elide: Text.ElideRight
@@ -172,7 +172,7 @@ Pressable {
         visible: row.stars > 0
         anchors.right: logo.visible ? logo.left : parent.right
         anchors.rightMargin: logo.visible ? 8 : 10
-        y: 38
+        y: 34
         text: `${row.stars} ★`
         color: Theme.gold
         font.pixelSize: Theme.sizeSmall
@@ -185,7 +185,7 @@ Pressable {
         visible: !!row.agent
         anchors.right: parent.right
         anchors.rightMargin: 10
-        y: 39
+        y: 35
         size: 14
         provider: row.agent
         opacity: 0.85
