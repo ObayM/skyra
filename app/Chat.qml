@@ -105,6 +105,8 @@ QtObject {
     }
 
     function retry() {
+        if (busy)
+            return
         for (let i = messages.count - 1; i >= 0; i--) {
             const message = messages.get(i)
             if (!["learner", "result", "check"].includes(message.role))
@@ -235,13 +237,8 @@ QtObject {
 
     function fail(kind, resetsAt) {
         flush()
-        reading = 0
-        checking = false
-        waiting = false
-        streaming = false
         messages.append(entry("error", "", kind, resetsAt))
         save()
-        payOwed()
     }
 
     function touch() {

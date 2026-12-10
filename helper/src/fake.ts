@@ -108,6 +108,12 @@ async function reply(chat: string, text: string) {
   else if (picked) await pose(chat, turn, inArabic, picked[1], picked[2])
   else await lesson(chat, turn, inArabic)
   if (books.has(chat)) out({ type: "place", chat, page: 2, topic: "Kepler's laws" })
+  const late = /\blate:(\w+)/.exec(text)?.[1]
+  if (late) {
+    await sleep(4000)
+    out({ type: "error", chat, kind: late, message: "fake" })
+    await sleep(600)
+  }
   running.delete(chat)
   out({ type: "done", chat, session: `fake-${chat}` })
 }

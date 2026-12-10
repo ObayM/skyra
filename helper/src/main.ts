@@ -359,9 +359,14 @@ async function start(chat: Chat, claude: string, resume?: string) {
   if (chat.query === q && !chat.closed) out({ type: "ready", chat: chat.id, session: chat.session, model: chat.model })
 }
 
-function open(msg: any, claude: string | null) {
-  if (!provider && !claude) return report(msg.chat, "no_claude", "claude not found")
-  if (provider && !found) return report(msg.chat, `no_${provider.name}`, `${provider.name} not found`)
+function missing(): Kind | null {
+  if (!provider) return claude ? null : "no_claude"
+  return found ? null : `no_${provider.name}`
+}
+
+function open(msg: any) {
+  const absent = missing()
+  if (absent) return report(msg.chat, absent, `${provider?.name ?? "claude"} not found`)
   const old = chats.get(msg.chat)
   if (old) close(old)
   const chat: Chat = {
@@ -454,7 +459,8 @@ function checkWork(chat: Chat, msg: any, claude: string) {
   try {
     image = readFileSync(msg.image).toString("base64")
   } catch (error) {
-    return report(chat.id, "unknown", `cannot read the pad image: ${error}`)
+    report(chat.id, "unknown", `cannot read the pad image: ${error}`)
+    return out({ type: "done", chat: chat.id, session: chat.session })
   }
   const text = said(`<pad_check>The learner pressed Check my work. Their pad is attached, ${lines} ${lines === 1 ? "line" : "lines"} numbered in grey on the left.</pad_check>`)
   send(chat, [{ type: "text", text }, { type: "image", source: { type: "base64", media_type: "image/png", data: image } }], claude)
@@ -484,10 +490,14 @@ function dispatch(line: string) {
   } catch {
     return log("bad line", line.slice(0, 200))
   }
-  if (msg?.type === "open") return open(msg, claude)
+  if (msg?.type === "open") return open(msg)
   if (msg?.type === "check") return check()
   if (msg?.type === "signin") return signIn()
   const chat = chats.get(msg?.chat)
+  if (!chat && (msg?.type === "send" || msg?.type === "check_pad")) {
+    report(msg.chat, missing() ?? "unknown", `no open chat for ${line.slice(0, 200)}`)
+    return out({ type: "done", chat: msg.chat, session: null })
+  }
   if (!chat) return report(msg?.chat, "unknown", `no open chat for ${line.slice(0, 200)}`)
   if (chat.agent && chat.busy && (msg.type === "send" || msg.type === "check_pad")) return void chat.waiting.push(msg)
   route(chat, msg)

@@ -281,8 +281,15 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     await Bun.sleep(200)
     expect(await callTool(server, "note_place", { topic: "x" })).toEqual({ status: 401 })
     expect(existsSync(cwd)).toBe(false)
-    h.write({ chat: "c1", ...say("stream") })
-    expect((await h.waitFor(m => m.type === "error")).kind).toBe("unknown")
+    expect(shape(await turn(h, say("stream")))).toEqual(["error", "done"])
+    expect(h.of("error").at(-1)).toMatchObject({ chat: "c1", kind: "unknown" })
+  })
+
+  test("a pad image that can't be read ends the turn with one error and done", async () => {
+    const h = startHelper(name)
+    await open(h)
+    expect(shape(await turn(h, { type: "check_pad", text: "", image: "/nonexistent/c1.pad.png", lines: 2 }))).toEqual(["error", "done"])
+    expect(prompts(h)).toEqual([])
   })
 
   test("hello asks whether it's signed in without a turn and leaves nothing running", async () => {
@@ -336,7 +343,8 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     const error = events.find(m => m.type === "error")
     expect(error).toMatchObject({ type: "error", chat: "c1", kind, message: expect.any(String) })
     if (kind === "limit") expect(error.resetsAt).toMatch(/^\d{4}-\d\d-\d\dT/)
-    expect(events.at(-1).type).toBe("done")
+    await Bun.sleep(300)
+    expect(h.events.filter(m => m.type === "error" || m.type === "done").map(m => m.type)).toEqual(["error", "done"])
   })
 
   test(`no_${name} at start and on open when it isn't installed`, async () => {
@@ -344,6 +352,10 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     expect(await h.waitFor(m => m.type === "hello")).toEqual({ type: "hello", provider: name, path: null, version: null, signedIn: false })
     expect(await h.waitFor(m => m.type === "error")).toEqual({ type: "error", kind: `no_${name}`, message: `${name} not found` })
     expect(await open(h)).toEqual({ type: "error", chat: "c1", kind: `no_${name}`, message: `${name} not found` })
+    expect(await turn(h, say("stream"))).toEqual([
+      { type: "error", chat: "c1", kind: `no_${name}`, message: expect.any(String) },
+      { type: "done", chat: "c1", session: null },
+    ])
   })
 })
 
@@ -353,6 +365,14 @@ test("with no SKYRA_PROVIDER nothing looks for codex or agy", async () => {
   expect(hello).toEqual({ type: "hello", claude: null, version: null, signedIn: false })
   expect((await h.waitFor(m => m.type === "error")).kind).toBe("no_claude")
   expect(existsSync(`${h.codex}.lookups`) || existsSync(`${h.agy}.lookups`)).toBe(false)
+})
+
+test("without claude, a send answers no_claude and done", async () => {
+  const h = startHelper(null)
+  await h.waitFor(m => m.type === "error")
+  expect(await open(h)).toEqual({ type: "error", chat: "c1", kind: "no_claude", message: "claude not found" })
+  expect(shape(await turn(h, say("hi")))).toEqual(["error", "done"])
+  expect(h.of("error").at(-1)).toMatchObject({ chat: "c1", kind: "no_claude" })
 })
 
 test("with Claude, hello and sign in are as before", async () => {

@@ -175,8 +175,10 @@ void Agent::start()
 
 void Agent::exited()
 {
-    for (const QString &chat : std::exchange(m_replying, {}))
+    for (const QString &chat : std::exchange(m_replying, {})) {
         emit failed(chat, QStringLiteral("unknown"), {});
+        emit done(chat, {});
+    }
     m_closed.unite(std::exchange(m_closing, {}));
     if (m_restarted)
         return;
@@ -231,8 +233,6 @@ void Agent::handle(const QJsonObject &message)
         settle(chat);
         emit done(chat, session);
     } else if (type == QLatin1String("error")) {
-        m_replying.remove(chat);
-        settle(chat);
         emit failed(chat, message["kind"].toString(), message["resetsAt"].toString());
     }
 }
