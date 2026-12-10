@@ -64,8 +64,10 @@ QtObject {
             library.live[chat]?.fail(kind, resetsAt)
         }
         function onStatusChanged() {
-            if (Agent.status === "ready")
-                library.current?.resumeAfterSignIn()
+            if (Agent.status !== "ready")
+                return
+            library.current?.resumeAfterSignIn()
+            library.next?.resumeAfterSignIn()
         }
     }
 

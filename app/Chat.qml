@@ -121,8 +121,11 @@ QtObject {
 
     function resumeAfterSignIn() {
         const last = messages.count ? messages.get(messages.count - 1) : null
-        if (last?.role === "error" && ["signed_out", "no_claude", "no_codex", "no_agy"].includes(last.kind))
-            retry()
+        if (last?.role !== "error" || !["signed_out", "no_claude", "no_codex", "no_agy"].includes(last.kind))
+            return
+        messages.remove(messages.count - 1)
+        retry()
+        save()
     }
 
     function read(at) {
