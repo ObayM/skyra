@@ -117,6 +117,7 @@ Window {
         property alias defaultProvider: library.defaultProvider
         property alias defaultModel: library.defaultModel
         property alias defaultEffort: library.defaultEffort
+        property alias lastSubject: library.lastSubject
     }
 
     FolderDialog {

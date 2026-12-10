@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic as Controls
 import QtQuick.Effects
+import QtQml.Models
 
 Rectangle {
     id: sidebar
@@ -249,27 +250,6 @@ Rectangle {
         acceptedButtons: Qt.NoButton
         model: sidebar.library.recent
 
-        section.property: "group"
-        section.delegate: Item {
-            id: label
-
-            required property string section
-
-            width: chats.width
-            height: 44
-
-            Text {
-                x: 10
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 8
-                width: parent.width - 20
-                text: label.section
-                elide: Text.ElideMiddle
-                color: Theme.faintText
-                font.pixelSize: Theme.sizeSmall
-            }
-        }
-
         header: Item {
             width: chats.width
             height: empty.visible ? empty.height + 24 : 0
@@ -284,7 +264,7 @@ Rectangle {
                 y: 12
                 width: parent.width - 20
                 wrapMode: Text.Wrap
-                text: query ? `Nothing matches "${query}". Try another word.` : "Your chats appear here once you ask a question or open a book."
+                text: query ? `Nothing matches "${query}". Try another word.` : "Your chats appear here once you ask a question."
                 color: Theme.secondText
                 font.pixelSize: Theme.sizeSmall
                 lineHeightMode: Text.FixedHeight
@@ -292,7 +272,19 @@ Rectangle {
             }
         }
 
-        delegate: chatRow
+        delegate: DelegateChooser {
+            role: "kind"
+
+            DelegateChoice {
+                roleValue: "group"
+                delegate: groupRow
+            }
+
+            DelegateChoice {
+                roleValue: "chat"
+                delegate: chatRow
+            }
+        }
 
         footer: Column {
             width: chats.width
@@ -355,6 +347,98 @@ Rectangle {
     }
 
     Component {
+        id: groupRow
+
+        MouseArea {
+            id: header
+
+            required property string group
+            required property string subject
+            readonly property bool editing: subject !== "" && sidebar.editing === subject
+
+            width: chats.width
+            height: 40
+            hoverEnabled: true
+            acceptedButtons: Qt.RightButton
+            onClicked: mouse => {
+                if (header.subject)
+                    sidebar.openMenu(header, mouse.x, mouse.y, sidebar.subjectActions(header.subject))
+            }
+            onEditingChanged: {
+                if (!editing)
+                    return
+                field.text = group
+                field.forceActiveFocus()
+                field.selectAll()
+            }
+
+            Text {
+                visible: !header.editing
+                x: 10
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 4
+                width: parent.width - 20 - (add.visible ? add.width : 0)
+                text: header.group
+                elide: Text.ElideRight
+                color: Theme.faintText
+                font.pixelSize: Theme.sizeSmall
+            }
+
+            SidebarRow.RowAction {
+                id: add
+
+                visible: header.subject !== "" && !header.editing && (header.containsMouse || add.containsMouse)
+                anchors.right: parent.right
+                anchors.rightMargin: 6
+                anchors.bottom: parent.bottom
+                path: "M12 5v14M5 12h14"
+                Accessible.name: "New lesson"
+                onClicked: sidebar.library.newLesson(header.subject)
+            }
+
+            Rectangle {
+                visible: header.editing
+                x: 4
+                anchors.bottom: parent.bottom
+                width: parent.width - 8
+                height: 30
+                radius: Theme.radiusRow
+                color: Theme.surface
+                border.color: Theme.surfaceInputLineHover
+
+                TextInput {
+                    id: field
+
+                    property bool cancelled
+
+                    x: 6
+                    width: parent.width - 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    clip: true
+                    color: Theme.text
+                    selectionColor: Theme.selection
+                    selectedTextColor: Theme.text
+                    font.pixelSize: Theme.sizeSmall
+                    Keys.onEscapePressed: {
+                        cancelled = true
+                        focus = false
+                    }
+                    onAccepted: focus = false
+                    onActiveFocusChanged: {
+                        if (activeFocus || !header.editing)
+                            return
+                        const named = !cancelled && text.trim() && text !== header.group ? text : ""
+                        cancelled = false
+                        sidebar.editing = ""
+                        if (named)
+                            sidebar.library.renameSubject(header.subject, named)
+                    }
+                }
+            }
+        }
+    }
+
+    Component {
         id: chatRow
 
         SidebarRow {
@@ -363,17 +447,16 @@ Rectangle {
             required property string chatId
             required property string title
             required property string updated
-            required property string book
-            required property string bookTitle
+            required property string subject
             required property int page
             required property string topic
             required property string provider
             required property bool unseen
 
             width: chats.width
-            heading: Prose.isolated(row.title || row.bookTitle)
-            name: row.title || row.bookTitle
-            detail: row.book ? sidebar.library.placeText(row.page, row.topic) : sidebar.library.ago(row.updated)
+            heading: Prose.isolated(row.title)
+            name: row.title
+            detail: row.subject ? sidebar.library.placeText(row.page, row.topic) : sidebar.library.ago(row.updated)
             stars: Sky.count(star => star.chat === row.chatId)
             selected: sidebar.library.current?.chatId === row.chatId
             agent: row.provider
@@ -381,7 +464,7 @@ Rectangle {
             unread: row.unseen
             editing: sidebar.editing === row.chatId
             onOpened: sidebar.library.openChat(row.chatId)
-            onMenuWanted: (x, y) => sidebar.openMenu(row, x, y)
+            onMenuWanted: (x, y) => sidebar.openMenu(row, x, y, sidebar.chatActions(row))
             onPinToggled: sidebar.library.pin(row.chatId, !row.pinned)
             onArchiveToggled: sidebar.library.archive(row.chatId, !row.archived)
             onRenamed: text => sidebar.library.rename(row.chatId, text)
@@ -389,11 +472,29 @@ Rectangle {
         }
     }
 
-    function openMenu(row, x, y) {
-        const at = row.mapToItem(sidebar, x, y)
-        rowMenu.chatId = row.chatId
-        rowMenu.pinned = row.pinned
-        rowMenu.archived = row.archived
+    function chatActions(row) {
+        const id = row.chatId
+        const pinned = row.pinned
+        const archived = row.archived
+        return [
+            { label: "Rename", act: () => rowMenu.renames = id },
+            ...(archived ? [] : [{ label: pinned ? "Unpin" : "Pin", act: () => sidebar.library.pin(id, !pinned) }]),
+            { label: archived ? "Unarchive" : "Archive", act: () => sidebar.library.archive(id, !archived) }
+        ]
+    }
+
+    function subjectActions(id) {
+        return [
+            { label: "New lesson", act: () => sidebar.library.newLesson(id) },
+            { label: "Rename", act: () => rowMenu.renames = id },
+            { label: "Open folder", act: () => sidebar.library.openFolder(id) },
+            { label: "Open notes", act: () => sidebar.library.openNotes(id) }
+        ]
+    }
+
+    function openMenu(item, x, y, actions) {
+        const at = item.mapToItem(sidebar, x, y)
+        rowMenu.actions = actions
         rowMenu.x = Math.min(at.x, sidebar.width - rowMenu.width - 8)
         rowMenu.y = at.y
         rowMenu.open()
@@ -402,23 +503,16 @@ Rectangle {
     Controls.Popup {
         id: rowMenu
 
-        property string chatId
-        property bool pinned
-        property bool archived
-        property bool renaming
-        readonly property var actions: [
-            { label: "Rename", act: () => rowMenu.renaming = true },
-            ...(archived ? [] : [{ label: pinned ? "Unpin" : "Pin", act: () => sidebar.library.pin(rowMenu.chatId, !rowMenu.pinned) }]),
-            { label: archived ? "Unarchive" : "Archive", act: () => sidebar.library.archive(rowMenu.chatId, !rowMenu.archived) }
-        ]
+        property var actions: []
+        property string renames
 
         padding: 6
         focus: true
         closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
         onClosed: {
-            if (renaming)
-                sidebar.editing = chatId
-            renaming = false
+            if (renames)
+                sidebar.editing = renames
+            renames = ""
         }
 
         background: Item {

@@ -36,6 +36,7 @@ public:
     Q_INVOKABLE void saveSubjects(const QVariantList &subjects) const;
     Q_INVOKABLE QString notesFile(const QString &folder) const;
     Q_INVOKABLE QUrl ensureFile(const QString &path) const;
+    Q_INVOKABLE QUrl urlOf(const QString &path) const;
 
 private:
     void adoptBookChats();

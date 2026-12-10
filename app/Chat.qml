@@ -95,6 +95,15 @@ QtObject {
         Agent.open(chatId, cwd, session, { folder, name: subjectName, memory: ChatStore.notesFile(folder) }, { provider, model, effort })
     }
 
+    function useSubject(id) {
+        if (started || id === subject)
+            return
+        subject = id
+        cwd = folder || ChatStore.freeDir
+        Agent.close(chatId)
+        open()
+    }
+
     function choose(choice, byLearner) {
         if (started && choice.provider !== provider)
             return

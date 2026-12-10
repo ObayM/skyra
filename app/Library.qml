@@ -16,6 +16,8 @@ QtObject {
     property string defaultEffort: "low"
     property var latest: null
     property var subjects: ChatStore.loadSubjects()
+    property var subjectOrder: []
+    property string lastSubject
     property var bookChats: ({})
     property var live: ({})
     property var naming: ({})
@@ -202,30 +204,68 @@ QtObject {
 
     function matches(chat) {
         const wanted = query.trim().toLowerCase()
-        return !wanted || [chat.title, chat.bookTitle, chat.topic].some(text => text && text.toLowerCase().includes(wanted))
+        return !wanted || [chat.title, subjectOf(chat.subject)?.name, chat.topic].some(text => text && text.toLowerCase().includes(wanted))
     }
 
-    function groupOf(book) {
-        return book ? Books.label(book.substring(0, book.lastIndexOf("/"))) : "Free study"
+    function subjectOf(id) {
+        return subjects.find(subject => subject.id === id) ?? null
+    }
+
+    function usedAt(subject, chats) {
+        return chats.find(chat => chat.subject === subject.id && !chat.archived)?.updated ?? subject.created
     }
 
     function refresh() {
         const chats = ChatStore.list()
-        const counts = {}
-        for (const chat of chats) {
-            chat.group = chat.pinned ? "Pinned" : groupOf(chat.book)
-            if (chat.book)
-                counts[chat.book] = (counts[chat.book] ?? 0) + 1
-        }
         const newest = chats.find(chat => !chat.archived) ?? null
-        const rank = chat => chat.pinned ? 0 : chat.book ? 1 : 2
-        chats.sort((a, b) => rank(a) - rank(b) || a.group.localeCompare(b.group) || (a.updated < b.updated) - (a.updated > b.updated))
+        subjectOrder = subjects.slice().sort((a, b) => usedAt(b, chats).localeCompare(usedAt(a, chats)))
+        const shown = chats.filter(matches)
+        const open = shown.filter(chat => !chat.archived)
         recent.clear()
         archived.clear()
-        for (const chat of chats.filter(matches))
-            (chat.archived ? archived : recent).append(chat)
-        bookChats = counts
+        addGroup("Pinned", "", open.filter(chat => chat.pinned))
+        for (const subject of subjectOrder)
+            addGroup(subject.name, subject.id, open.filter(chat => !chat.pinned && chat.subject === subject.id), !query.trim())
+        addGroup("Free study", "", open.filter(chat => !chat.pinned && !subjectOf(chat.subject)))
+        for (const chat of shown.filter(chat => chat.archived))
+            archived.append(chat)
         latest = newest ? updateRow(newest.chatId, {}) ?? newest : null
+    }
+
+    function addGroup(label, subject, chats, always) {
+        if (!chats.length && !always)
+            return
+        recent.append({ kind: "group", group: label, subject })
+        for (const chat of chats)
+            recent.append(Object.assign({ kind: "chat" }, chat))
+    }
+
+    function newLesson(subject) {
+        goHome()
+        next.useSubject(subject)
+        lastSubject = subject
+    }
+
+    function renameSubject(id, name) {
+        const named = name.trim()
+        if (!named)
+            return
+        subjects = subjects.map(subject => subject.id === id ? Object.assign({}, subject, { name: named }) : subject)
+        ChatStore.saveSubjects(subjects)
+        for (let i = 0; i < recent.count; i++) {
+            if (recent.get(i).kind === "group" && recent.get(i).subject === id)
+                recent.setProperty(i, "group", named)
+        }
+    }
+
+    function openFolder(id) {
+        Qt.openUrlExternally(ChatStore.urlOf(subjectOf(id).folder))
+    }
+
+    function openNotes(id) {
+        const url = ChatStore.ensureFile(ChatStore.notesFile(subjectOf(id).folder))
+        if (url.toString())
+            Qt.openUrlExternally(url)
     }
 
     function updateRow(chatId, fields) {
@@ -360,9 +400,11 @@ QtObject {
 
     function fresh(extra) {
         const now = new Date().toISOString()
+        const subject = subjectOf(lastSubject)
         const created = chatComponent.createObject(library, Object.assign({
             chatId: ChatStore.newId(),
-            cwd: ChatStore.freeDir,
+            subject: subject?.id ?? "",
+            cwd: subject?.folder ?? ChatStore.freeDir,
             created: now,
             updated: now
         }, starting(), extra)) as Chat

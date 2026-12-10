@@ -184,6 +184,11 @@ QUrl ChatStore::ensureFile(const QString &path) const
     return QUrl::fromLocalFile(info.absoluteFilePath());
 }
 
+QUrl ChatStore::urlOf(const QString &path) const
+{
+    return QUrl::fromLocalFile(path);
+}
+
 void ChatStore::saveStars(const QVariantList &stars) const
 {
     QSaveFile file(m_root.filePath(QStringLiteral("stars.json")));
