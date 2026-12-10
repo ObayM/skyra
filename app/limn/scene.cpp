@@ -102,20 +102,20 @@ void LimnScene::setJson(const QString &json)
 
 void LimnScene::setWidth(qreal width)
 {
-    if (qFuzzyCompare(width, w) || width <= 0)
+    if (width <= 0 || qFuzzyCompare(width, w))
         return;
+    const bool first = w <= 0;
     w = width;
+    h = heightFor(width);
     rebuildFrame();
-    refresh(false);
-}
-
-void LimnScene::setHeight(qreal height)
-{
-    if (qFuzzyCompare(height, h) || height <= 0)
+    if (!first || objects.empty()) {
+        refresh(false);
         return;
-    h = height;
-    rebuildFrame();
-    refresh(false);
+    }
+    beginInsertRows({}, 0, int(objects.size()) - 1);
+    items.resize(objects.size());
+    refresh(true);
+    endInsertRows();
 }
 
 QVariant LimnScene::grid() const
@@ -224,9 +224,12 @@ void LimnScene::load()
         if (!v.boolean && v.init.kind == Value::Number)
             assign(v.name, v.init);
     recomputeDefs();
-    items.resize(objects.size());
-    rebuildFrame();
-    refresh(true);
+    if (w > 0) {
+        h = heightFor(w);
+        items.resize(objects.size());
+        rebuildFrame();
+        refresh(true);
+    }
     endResetModel();
     emit loaded();
 }
@@ -276,6 +279,8 @@ QHash<QString, QPointF> LimnScene::pointPositions() const
 
 void LimnScene::refresh(bool all)
 {
+    if (items.size() != objects.size())
+        return;
     if (!problem.isEmpty())
         return;
     const QHash<QString, QPointF> points = pointPositions();
@@ -305,18 +310,22 @@ const LimnScene::StateVar *LimnScene::stateVar(const QString &name) const
     return nullptr;
 }
 
-void LimnScene::assign(const QString &name, const Value &value)
+bool LimnScene::assign(const QString &name, const Value &value)
 {
     const StateVar *v = stateVar(name);
     if (!v)
-        return;
+        return false;
     Value next = value;
     if (!v->boolean && next.kind == Value::Number) {
         next.number = std::clamp(next.number, v->min, v->max);
         if (std::isfinite(next.number))
             next.number = QString::number(next.number, 'g', 12).toDouble();
     }
-    scope[v->slot] = next;
+    Value &current = scope[v->slot];
+    const bool same = current.kind == next.kind && current.text == next.text
+        && (current.number == next.number || (std::isnan(current.number) && std::isnan(next.number)));
+    current = next;
+    return !same;
 }
 
 void LimnScene::recomputeDefs()
@@ -353,7 +362,8 @@ QString LimnScene::format(double number) const
 void LimnScene::set(const QString &name, const QVariant &value)
 {
     tweens.remove(name);
-    assign(name, fromVariant(value));
+    if (!assign(name, fromVariant(value)))
+        return;
     recomputeDefs();
     refresh(false);
 }
@@ -395,18 +405,19 @@ void LimnScene::drag(qreal x, qreal y)
     double dataX = frame.fromX(p.x()), dataY = frame.fromY(p.y());
     tweens.remove(d.bind);
     tweens.remove(d.bindY);
+    bool moved = false;
     if (!d.along.isEmpty()) {
         for (const Object &ref : objects) {
             if (ref.id != d.along)
                 continue;
             if (ref.type == "circle") {
-                assign(d.bind, Value::of(std::atan2(dataY - ref.y.number(scope), dataX - ref.x.number(scope))));
+                moved = assign(d.bind, Value::of(std::atan2(dataY - ref.y.number(scope), dataX - ref.x.number(scope))));
             } else if (ref.type == "line" && ref.x1.valid() && ref.x2.valid()) {
                 const double x1 = ref.x1.number(scope), y1 = ref.y1.number(scope);
                 const double dx = ref.x2.number(scope) - x1, dy = ref.y2.number(scope) - y1;
                 const double len2 = dx * dx + dy * dy;
                 const double t = len2 == 0 ? 0 : ((dataX - x1) * dx + (dataY - y1) * dy) / len2;
-                assign(d.bind, Value::of(std::clamp(t, 0.0, 1.0)));
+                moved = assign(d.bind, Value::of(std::clamp(t, 0.0, 1.0)));
             }
             break;
         }
@@ -416,12 +427,14 @@ void LimnScene::drag(qreal x, qreal y)
         if (d.snapY > 0)
             dataY = snapRound(dataY, d.snapY);
         if (d.axis == "x" || d.axis == "xy")
-            assign(d.bind, Value::of(dataX));
+            moved |= assign(d.bind, Value::of(dataX));
         if (d.axis == "y")
-            assign(d.bind, Value::of(dataY));
+            moved |= assign(d.bind, Value::of(dataY));
         if (d.axis == "xy" && !d.bindY.isEmpty())
-            assign(d.bindY, Value::of(dataY));
+            moved |= assign(d.bindY, Value::of(dataY));
     }
+    if (!moved)
+        return;
     recomputeDefs();
     refresh(false);
 }

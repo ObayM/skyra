@@ -14,11 +14,7 @@ Item {
     implicitHeight: scene.heightFor(width)
     clip: true
     onWidthChanged: scene.width = width
-    onHeightChanged: scene.height = height
-    Component.onCompleted: {
-        scene.width = width
-        scene.height = height
-    }
+    Component.onCompleted: scene.width = width
 
     Shape {
         anchors.fill: parent

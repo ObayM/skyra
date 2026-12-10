@@ -13,7 +13,7 @@ class LimnScene : public QAbstractListModel {
     QML_ELEMENT
     Q_PROPERTY(QString json READ json WRITE setJson NOTIFY loaded)
     Q_PROPERTY(qreal width READ width WRITE setWidth NOTIFY frameChanged)
-    Q_PROPERTY(qreal height READ height WRITE setHeight NOTIFY frameChanged)
+    Q_PROPERTY(qreal height READ height NOTIFY frameChanged)
     Q_PROPERTY(QString space READ space NOTIFY loaded)
     Q_PROPERTY(QString error READ error NOTIFY loaded)
     Q_PROPERTY(QString alt READ alt NOTIFY loaded)
@@ -38,7 +38,6 @@ public:
     qreal width() const { return w; }
     void setWidth(qreal width);
     qreal height() const { return h; }
-    void setHeight(qreal height);
     QString space() const { return spaceType; }
     QString error() const { return problem; }
     QString alt() const { return altText; }
@@ -89,15 +88,15 @@ private:
     void parseControls(const QJsonArray &controls);
     void rebuildFrame();
     void refresh(bool all);
-    void assign(const QString &name, const limn::Value &value);
+    bool assign(const QString &name, const limn::Value &value);
     void recomputeDefs();
     void tick();
     QHash<QString, QPointF> pointPositions() const;
     const StateVar *stateVar(const QString &name) const;
 
     QString source;
-    qreal w = 640;
-    qreal h = 384;
+    qreal w = 0;
+    qreal h = 0;
     QString spaceType;
     QString problem;
     QString altText;

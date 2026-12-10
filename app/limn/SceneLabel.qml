@@ -5,7 +5,7 @@ Item {
     id: label
 
     required property var model
-    readonly property bool math: model.tex && formula.valid
+    readonly property bool math: model.tex && formula.status === Loader.Ready && formula.item.valid
 
     anchors.fill: parent
     visible: model.shown
@@ -23,16 +23,20 @@ Item {
         font.features: SceneTheme.numbers
     }
 
-    LimnMath {
+    Loader {
         id: formula
 
+        active: label.model.tex
         visible: label.math
-        width: implicitWidth
-        height: implicitHeight
-        x: label.model.at.x - implicitWidth * label.model.anchor / 2
-        y: label.model.at.y - baselineOffset
-        tex: label.model.tex ? label.model.label : ""
-        color: label.model.ink
-        size: label.model.size
+        x: label.model.at.x - width * label.model.anchor / 2
+        y: label.model.at.y - (item?.baselineOffset ?? 0)
+
+        sourceComponent: LimnMath {
+            width: implicitWidth
+            height: implicitHeight
+            tex: label.model.label
+            color: label.model.ink
+            size: label.model.size
+        }
     }
 }
