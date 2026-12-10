@@ -287,7 +287,7 @@ Flickable {
                     { label: "Send", keys: ["Enter"] },
                     { label: "New line", keys: ["Shift", "Enter"] },
                     { label: "Stop the reply", keys: ["Esc"] },
-                    { label: "Open the pad", keys: ["P"] },
+                    { label: "Open or close the pad", keys: ["P"] },
                     { label: "Undo on the pad", keys: ["Ctrl", "Z"] },
                     { label: "Zoom in", keys: ["Ctrl", "="] },
                     { label: "Zoom out", keys: ["Ctrl", "-"] },

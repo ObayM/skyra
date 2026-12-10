@@ -135,7 +135,7 @@ Pressable {
         width: 24
         height: 24
         Accessible.role: Accessible.Button
-        Accessible.name: "More"
+        Accessible.name: "Chat actions"
         onClicked: row.menuWanted(x, y + height + 4)
 
         Rectangle {
