@@ -75,6 +75,7 @@ bool leftToRight(QChar c)
 QString isolateRuns(const QString &line)
 {
     static const QString loose = QStringLiteral(" .,:;!?\u060C\u061B\u061F");
+    static const QString relations = QStringLiteral("=\u2248\u2260<>\u2264\u2265");
     QString out;
     qsizetype start = 0;
     while (start < line.size()) {
@@ -86,7 +87,7 @@ QString isolateRuns(const QString &line)
         while (end < line.size() && !rightToLeft(line[end]))
             ++end;
         qsizetype from = start, to = end;
-        while (from < to && line[from].isSpace())
+        while (from < to && (line[from].isSpace() || relations.contains(line[from])))
             ++from;
         while (to > from && loose.contains(line[to - 1]))
             --to;
