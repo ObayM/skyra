@@ -9,6 +9,7 @@ Rectangle {
     property bool loading
     property string action: "Continue"
     property string sky
+    property int stars
 
     signal continued
 
@@ -22,19 +23,36 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width - 44 - (sky.visible ? sky.width + 18 : 0)
 
-        Text {
-            id: title
-
-            visible: text !== ""
+        Row {
+            visible: title.text !== ""
             width: parent.width
-            height: 26
-            verticalAlignment: Text.AlignVCenter
-            horizontalAlignment: Text.AlignLeft
-            elide: Text.ElideRight
-            color: Theme.text
-            font.pixelSize: Theme.sizeHeading
-            font.weight: Font.Medium
-            font.letterSpacing: Theme.tracking
+            spacing: 10
+
+            Text {
+                id: title
+
+                width: Math.min(implicitWidth, parent.width - (count.visible ? count.width + parent.spacing : 0))
+                height: 26
+                verticalAlignment: Text.AlignVCenter
+                horizontalAlignment: Text.AlignLeft
+                elide: Text.ElideRight
+                color: Theme.text
+                font.pixelSize: Theme.sizeHeading
+                font.weight: Font.Medium
+                font.letterSpacing: Theme.tracking
+            }
+
+            Text {
+                id: count
+
+                visible: card.stars > 0
+                height: 26
+                verticalAlignment: Text.AlignVCenter
+                text: `${card.stars} ★`
+                color: Theme.gold
+                font.pixelSize: Theme.sizeSecond
+                font.features: Theme.numbers
+            }
         }
 
         Item {

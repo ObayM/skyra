@@ -447,12 +447,7 @@ QtObject {
     }
 
     function whereText(chat) {
-        if (chat.book) {
-            if (!chat.page)
-                return chat.bookTitle
-            return `${chat.bookTitle}, page ${chat.page}.` + (chat.topic ? ` You were on ${chat.topic}.` : "")
-        }
-        return `${ago(chat.updated)} in Free study.` + (chat.topic ? ` You were on ${chat.topic}.` : "")
+        return `${ago(chat.updated)} in ${subjectOf(chat.subject)?.name ?? "Free study"}.` + (chat.topic ? ` You were on ${chat.topic}.` : "")
     }
 
     function ago(iso) {
