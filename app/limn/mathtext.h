@@ -41,6 +41,7 @@ signals:
     void lineHeightChanged();
 
 protected:
+    void componentComplete() override;
     void geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry) override;
 
 private:

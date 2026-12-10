@@ -88,16 +88,40 @@ Item {
         }
     }
 
+    component MathProse: ProseText {
+        width: parent.width
+        visible: markdown !== ""
+        color: Theme.text
+        font.pixelSize: Theme.sizeBody
+        lineHeight: Theme.bodyLineHeight
+        paragraphGap: Theme.paragraphGap
+    }
+
     Component {
         id: mathReply
 
-        ProseText {
-            markdown: message.text
-            live: message.live
-            color: Theme.text
-            font.pixelSize: Theme.sizeBody
-            lineHeight: Theme.bodyLineHeight
-            paragraphGap: Theme.paragraphGap
+        Column {
+            id: mathColumn
+
+            readonly property int settled: message.live ? Prose.settledLength(message.text) : message.text.length
+            readonly property string tail: message.text.slice(settled).replace(/^\n+/, "")
+
+            spacing: Theme.paragraphGap
+
+            MathProse {
+                markdown: message.text.slice(0, mathColumn.settled)
+            }
+
+            Loader {
+                width: parent.width
+                active: mathColumn.tail !== ""
+                visible: active
+
+                sourceComponent: MathProse {
+                    markdown: mathColumn.tail
+                    live: true
+                }
+            }
         }
     }
 

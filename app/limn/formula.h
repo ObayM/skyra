@@ -25,11 +25,12 @@ public:
     qreal height() const;
     qreal depth() const;
     qreal ascent() const { return height() - depth(); }
-    void setColor(QColor ink);
+    void setColor(QColor color) { ink = color; }
     void draw(QPainter *painter, QPointF topLeft) const;
 
 private:
-    std::unique_ptr<microtex::Render> render;
+    std::shared_ptr<microtex::Render> render;
+    QColor ink;
 };
 
 }

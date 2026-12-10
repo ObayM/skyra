@@ -12,7 +12,6 @@ LimnMathText::LimnMathText(QQuickItem *parent)
     : QQuickPaintedItem(parent)
 {
     setAntialiasing(true);
-    rebuild();
 }
 
 LimnMathText::~LimnMathText() = default;
@@ -53,8 +52,16 @@ void LimnMathText::setLineHeight(qreal factor)
     emit lineHeightChanged();
 }
 
+void LimnMathText::componentComplete()
+{
+    QQuickPaintedItem::componentComplete();
+    rebuild();
+}
+
 void LimnMathText::rebuild()
 {
+    if (!isComponentComplete())
+        return;
     document = std::make_unique<QTextDocument>();
     document->setDocumentMargin(0);
     document->setDefaultFont(textFont);
@@ -84,6 +91,8 @@ void LimnMathText::rebuild()
 
 void LimnMathText::relayout()
 {
+    if (!layout)
+        return;
     layout->setWrapWidth(widthValid() ? width() : 0);
     layout->layoutAll();
     setImplicitHeight(layout->documentSize().height());
@@ -99,6 +108,8 @@ void LimnMathText::geometryChange(const QRectF &newGeometry, const QRectF &oldGe
 
 void LimnMathText::paint(QPainter *painter)
 {
+    if (!layout)
+        return;
     QAbstractTextDocumentLayout::PaintContext context;
     context.palette.setColor(QPalette::Text, ink);
     layout->draw(painter, context);

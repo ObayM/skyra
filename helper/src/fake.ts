@@ -112,7 +112,16 @@ async function reply(chat: string, text: string) {
   out({ type: "done", chat, session: `fake-${chat}` })
 }
 
+async function streamFile(chat: string, turn: { stopped: boolean }, path: string) {
+  const body = await Bun.file(path).text()
+  for (let at = 0; at < body.length && !turn.stopped; at += 30) {
+    out({ type: "text", chat, delta: body.slice(at, at + 30) })
+    await sleep(30)
+  }
+}
+
 async function lesson(chat: string, turn: { stopped: boolean }, inArabic: boolean) {
+  if (process.env.SKYRA_FAKE_REPLY) return streamFile(chat, turn, process.env.SKYRA_FAKE_REPLY)
   await stream(chat, turn, inArabic ? arabic : english)
   if (turn.stopped || !("scene" in kepler)) return
   out({ type: "drawing", chat })

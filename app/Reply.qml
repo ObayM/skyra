@@ -19,5 +19,4 @@ TextEdit {
     }
 
     onMarkdownChanged: draw()
-    Component.onCompleted: draw()
 }

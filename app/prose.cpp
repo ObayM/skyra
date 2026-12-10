@@ -179,6 +179,18 @@ QString Prose::isolated(const QString &text) const
     return lines.join(u'\n');
 }
 
+qsizetype Prose::settledLength(const QString &markdown) const
+{
+    static const QRegularExpression listItem(QStringLiteral(R"(^([-*+]|\d+[.)])\s)"));
+    for (qsizetype at = markdown.lastIndexOf(u"\n\n"); at > 0; at = markdown.lastIndexOf(u"\n\n", at - 1)) {
+        const QStringView before = QStringView(markdown).first(at);
+        const QString next = markdown.mid(at + 2, 8);
+        if (before.count(u"$$") % 2 == 0 && before.count(u"```") % 2 == 0 && !next.isEmpty() && !next.front().isSpace() && !listItem.match(next).hasMatch())
+            return at;
+    }
+    return 0;
+}
+
 struct MathCut
 {
     QString text;

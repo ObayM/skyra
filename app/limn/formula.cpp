@@ -3,6 +3,7 @@
 #include "palette.h"
 
 #include <QFile>
+#include <QHash>
 #include <QPainter>
 #include <core/formula.h>
 #include <core/parser.h>
@@ -15,6 +16,7 @@ namespace limn {
 namespace {
 
 const qreal oversample = 4;
+const qsizetype cacheLimit = 512;
 
 void ensureMicroTeX()
 {
@@ -33,34 +35,58 @@ void ensureMicroTeX()
     Q_UNUSED(ready);
 }
 
-}
-
-Formula::Formula(const QString &tex, qreal pixelSize, QColor ink)
+std::shared_ptr<microtex::Render> parse(const QString &tex, qreal pixelSize)
 {
     if (tex.trimmed().isEmpty())
-        return;
+        return nullptr;
     ensureMicroTeX();
     const float px = float(pixelSize * oversample);
     try {
-        render.reset(microtex::MicroTeX::parse(texWithColors(tex).toStdString(), 0, px, px / 3, ink.rgba(), false));
+        return std::shared_ptr<microtex::Render>(microtex::MicroTeX::parse(texWithColors(tex).toStdString(), 0, px, px / 3, microtex::black, false));
     } catch (...) {
-        render.reset();
+        return nullptr;
     }
+}
+
+std::shared_ptr<microtex::Render> parsed(const QString &tex, qreal pixelSize)
+{
+    static QHash<std::pair<QString, qreal>, std::shared_ptr<microtex::Render>> known;
+    const std::pair key(tex, pixelSize);
+    if (const auto hit = known.constFind(key); hit != known.cend())
+        return *hit;
+    if (known.size() >= cacheLimit)
+        known.clear();
+    return *known.insert(key, parse(tex, pixelSize));
+}
+
+}
+
+Formula::Formula(const QString &tex, qreal pixelSize, QColor ink)
+    : render(parsed(tex, pixelSize))
+    , ink(ink)
+{
 }
 
 Formula::~Formula() = default;
 
 bool Formula::parsesStrictly(const QString &tex)
 {
+    static QHash<QString, bool> known;
+    if (const auto hit = known.constFind(tex); hit != known.cend())
+        return *hit;
     ensureMicroTeX();
+    bool parses = true;
     try {
         microtex::Formula base;
         const microtex::Parser strict(false, "", &base);
         const microtex::Formula probe(strict, texWithColors(tex).toStdString(), true, true);
-        return true;
     } catch (...) {
-        return false;
+        parses = false;
     }
+    if (known.size() >= cacheLimit)
+        known.clear();
+    known.insert(tex, parses);
+    return parses;
 }
 
 qreal Formula::width() const
@@ -78,12 +104,6 @@ qreal Formula::depth() const
     return render ? render->getDepth() / oversample : 0;
 }
 
-void Formula::setColor(QColor ink)
-{
-    if (render)
-        render->setForeground(ink.rgba());
-}
-
 void Formula::draw(QPainter *painter, QPointF topLeft) const
 {
     if (!render)
@@ -92,6 +112,7 @@ void Formula::draw(QPainter *painter, QPointF topLeft) const
     painter->setRenderHint(QPainter::Antialiasing);
     painter->translate(topLeft);
     painter->scale(1 / oversample, 1 / oversample);
+    render->setForeground(ink.rgba());
     microtex::Graphics2D_qt g(painter);
     render->draw(g, 0, 0);
     painter->restore();
