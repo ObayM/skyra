@@ -35,9 +35,13 @@ export function parseRange(text: string, count: number) {
 }
 
 async function output(cmd: string[]) {
-  const proc = Bun.spawn(cmd, { stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 30_000 })
-  const [bytes, error, code] = await Promise.all([new Response(proc.stdout).bytes(), new Response(proc.stderr).text(), proc.exited])
-  return { bytes, error, code }
+  try {
+    const proc = Bun.spawn(cmd, { stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 30_000 })
+    const [bytes, error, code] = await Promise.all([new Response(proc.stdout).bytes(), new Response(proc.stderr).text(), proc.exited])
+    return { bytes, error, code }
+  } catch (error) {
+    return { bytes: new Uint8Array(), error: String(error), code: -1 }
+  }
 }
 
 const counted = new Map<string, { stamp: string; pages: number }>()
