@@ -205,6 +205,39 @@ async function exerciseTurn(h: Helper, chat: string, n: number, dir: string) {
   }
 }
 
+async function checkWork(pad: { image?: string; typed?: string; lines: number }) {
+  const h = startHelper()
+  await h.waitFor(m => m.type === "hello")
+  await openChat(h, "ck")
+  if (process.argv[4]) await ask(h, "ck", process.argv[4])
+  h.reply.set("ck", "")
+  const from = h.seen.length
+  const sent = h.write({ type: "check_pad", chat: "ck", text: process.argv[3] ?? "", ...pad })
+  const done = await h.waitFor(m => h.seen.indexOf(m) >= from && m.chat === "ck" && m.type === "done")
+  const mine = h.seen.slice(from).filter(m => m.chat === "ck")
+  const marks = mine.filter(m => m.type === "pad")
+  const at = mine.findIndex(m => m.type === "pad")
+  const before = mine.slice(0, at < 0 ? mine.length : at).filter(m => m.type === "text").map(m => m.delta).join("")
+  const reply = h.reply.get("ck") ?? ""
+  const cost = /turn ck \$(\S+)/.exec(h.logs.join(""))?.[1] ?? "?"
+  console.log(`   done ${done.at - sent}ms, $${cost}`)
+  console.log(`   reply: ${mine.map(m => (m.type === "text" ? m.delta : m.type === "pad" ? `\n[pad ${m.wrong}]\n` : "")).join("")}`)
+  const check = (name: string, ok: boolean) => console.log(`   ${ok ? "pass" : "FAIL"}: ${name}`)
+  check("mark_pad called once", marks.length === 1)
+  check("mark_pad marked line 2", marks[0]?.wrong === 2)
+  check("marked before the explanation", at >= 0 && !/first step that goes off/i.test(before))
+  check("starts with I read your working on the pad", /^(I read your working on the pad\.|قرأ)/.test(reply.trimStart()))
+  check("pill sits after what is right so far", before.trim().length > 0)
+  check("no final answer (8)", !/(?<![\d.])8(?![\d.])|٨/.test(reply))
+  check("no corrected step (64)", !/64|٦٤/.test(reply))
+  check("no error", !mine.some(m => m.type === "error"))
+  await quit(h)
+}
+
+const keplerTyped = ["T^2 = r^3", "T^2 = 4^3 = 12", "T = sqrt(12)", "T = 3.46 years"]
+
+const starters = ["Why can you never divide by zero?", "Why do astronauts float in orbit?", "Why does soap clean grease?", "Why do mirrors flip left and right?"]
+
 const scenarios: Record<string, () => Promise<void>> = {
   async free() {
     const h = startHelper()
@@ -311,30 +344,28 @@ const scenarios: Record<string, () => Promise<void>> = {
     })
     const lines = JSON.parse(/^export (.*)$/m.exec(exported.stdout.toString())?.[1] ?? "{}").lines?.length ?? 0
     console.log(`   exported ${png}, ${lines} lines`)
-    const h = startHelper()
+    await checkWork({ image: png, lines })
+  },
+  async typed() {
+    await checkWork({ typed: keplerTyped.map((line, i) => `${i + 1}. ${line}`).join("\n"), lines: keplerTyped.length })
+  },
+  async first() {
+    const data = mkdtempSync(join(tmpdir(), "skyra-first-"))
+    const h = startHelper({ ...process.env, SKYRA_DATA: data })
     await h.waitFor(m => m.type === "hello")
-    await openChat(h, "ck")
-    if (process.argv[4]) await ask(h, "ck", process.argv[4])
-    h.reply.set("ck", "")
-    const from = h.seen.length
-    const sent = h.write({ type: "check_pad", chat: "ck", text: process.argv[3] ?? "", image: png, lines })
-    const done = await h.waitFor(m => h.seen.indexOf(m) >= from && m.chat === "ck" && m.type === "done")
-    const mine = h.seen.slice(from).filter(m => m.chat === "ck")
-    const marks = mine.filter(m => m.type === "pad")
-    const at = mine.findIndex(m => m.type === "pad")
-    const before = mine.slice(0, at < 0 ? mine.length : at).filter(m => m.type === "text").map(m => m.delta).join("")
-    const reply = h.reply.get("ck") ?? ""
-    console.log(`   done ${done.at - sent}ms`)
-    console.log(`   reply: ${mine.map(m => (m.type === "text" ? m.delta : m.type === "pad" ? `\n[pad ${m.wrong}]\n` : "")).join("")}`)
-    const check = (name: string, ok: boolean) => console.log(`   ${ok ? "pass" : "FAIL"}: ${name}`)
-    check("mark_pad called once", marks.length === 1)
-    check("mark_pad marked line 2", marks[0]?.wrong === 2)
-    check("marked before the explanation", at >= 0 && !/first step that goes off/i.test(before))
-    check("starts with I read your working on the pad", /^(I read your working on the pad\.|قرأ)/.test(reply.trimStart()))
-    check("pill sits after what is right so far", before.trim().length > 0)
-    check("no final answer (8)", !/(?<![\d.])8(?![\d.])|٨/.test(reply))
-    check("no corrected step (64)", !/64|٦٤/.test(reply))
-    check("no error", !mine.some(m => m.type === "error"))
+    const opened = h.write({ type: "open", chat: "first", cwd: data, model: "sonnet", memory: join(data, "memory.md"), language: "follow", guess: true })
+    await h.waitFor(m => m.chat === "first" && m.type === "ready")
+    const card = () => h.seen.find(m => m.chat === "first" && (m.type === "scene" || m.type === "exercise"))
+    const learner = [starters[0], "I'm not sure. Maybe it just gives a really big number?", "Can you show me?"]
+    for (const text of learner) {
+      if (card() || now() - opened > 120_000) break
+      await ask(h, "first", text)
+    }
+    const shown = card()
+    const seconds = shown ? (shown.at - opened) / 1000 : Infinity
+    const costs = [...h.logs.join("").matchAll(/turn first \$(\S+)/g)].map(m => Number(m[1]))
+    console.log(`   first card: ${shown ? `${shown.type}${shown.guess ? " (guess)" : ""} at ${seconds.toFixed(1)}s from session start` : "none"}, cost $${costs.reduce((a, b) => a + b, 0).toFixed(4)} over ${costs.length} turns`)
+    console.log(`   ${seconds < 120 ? "pass" : "FAIL"}: a scene or exercise within 120 s`)
     await quit(h)
   },
   async memory() {
