@@ -42,6 +42,21 @@ static QString isolateMath(const QString &markdown)
     return out + markdown.mid(from);
 }
 
+static int arabicLead(const QString &text)
+{
+    int lead = 0;
+    int depth = 0;
+    for (const QChar c : text) {
+        if (c.unicode() == leftToRightIsolate)
+            ++depth;
+        else if (c.unicode() == popIsolate)
+            depth = std::max(0, depth - 1);
+        else if (depth == 0 && c.isLetter())
+            lead += c.script() == QChar::Script_Arabic ? 1 : -1;
+    }
+    return lead;
+}
+
 static QString closeBold(QString markdown)
 {
     static const QRegularExpression code(QStringLiteral("`[^`]*`"));
@@ -117,11 +132,11 @@ static void shape(QTextDocument *document, qreal lineHeight, qreal paragraphGap)
     document->setIndentWidth(24);
     QTextCursor cursor(document);
     cursor.beginEditBlock();
-    bool rtl = document->toPlainText().isRightToLeft();
+    bool rtl = arabicLead(document->toPlainText()) > 0;
     for (QTextBlock block = document->begin(); block.isValid(); block = block.next()) {
         const bool display = alone(block) && block.text().front() == QChar::ObjectReplacementCharacter;
-        if (!display)
-            rtl = block.text().isRightToLeft();
+        if (const int lead = arabicLead(block.text()); !display && lead != 0)
+            rtl = lead > 0;
         QTextBlockFormat format = block.blockFormat();
         format.setLayoutDirection(rtl ? Qt::RightToLeft : Qt::LeftToRight);
         format.setAlignment(Qt::AlignAbsolute | (rtl ? Qt::AlignRight : Qt::AlignLeft));

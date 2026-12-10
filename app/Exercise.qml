@@ -27,7 +27,10 @@ Item {
     readonly property int misses: tries.filter(given => !isRight(given)).length
     readonly property int allowed: quiz ? Math.min(2, exercise.options.length - 1) : 3
     readonly property int hintsSeen: progress.hints ?? 0
-    readonly property bool rtl: /^[^A-Za-z؀-ۿ]*[؀-ۿ]/.test(exercise.prompt)
+    readonly property bool rtl: {
+        const words = exercise.prompt.replace(/\$[^$]*\$/g, "")
+        return (words.match(/[؀-ۿ]/g) ?? []).length > (words.match(/[A-Za-z]/g) ?? []).length
+    }
     readonly property var note: outcome === "right" ? null : progress.note ?? null
     readonly property string feedback: outcome === "right" ? "right" : noteWording(note)
     readonly property string heading: pose.number && pose.total ? qsTr("Exercise %1 of %2").arg(pose.number).arg(pose.total) : qsTr("Exercise")
