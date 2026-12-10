@@ -119,6 +119,8 @@ QVariant LimnScene::data(const QModelIndex &index, int role) const
     case AnchorRole: return it.anchor;
     case SizeRole: return it.size;
     case LayerRole: return it.layer;
+    case FillColorRole: return it.fillColor;
+    case LabelShiftRole: return it.labelShift;
     }
     return {};
 }
@@ -131,6 +133,7 @@ QHash<int, QByteArray> LimnScene::roleNames() const
         {FillOpacityRole, "fillAlpha"}, {AtRole, "at"}, {RadiusRole, "radius"}, {OpenRole, "open"},
         {DraggableRole, "draggable"}, {HaloRole, "halo"}, {GuidesRole, "guides"}, {TextRole, "label"},
         {TexRole, "tex"}, {AnchorRole, "anchor"}, {SizeRole, "size"}, {LayerRole, "layer"},
+        {FillColorRole, "fillInk"}, {LabelShiftRole, "labelShift"},
     };
 }
 

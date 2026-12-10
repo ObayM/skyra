@@ -69,8 +69,8 @@ Item {
 
     Text {
         visible: text !== ""
-        x: dot.model.anchor === 1 ? dot.cx - implicitWidth / 2 : dot.cx + dot.model.radius + 6
-        y: (dot.model.anchor === 1 ? dot.cy - 18 : dot.cy - dot.model.radius - 4) - baselineOffset
+        x: (dot.model.anchor === 1 ? dot.cx - implicitWidth / 2 : dot.cx + dot.model.radius + 6) + dot.model.labelShift.x
+        y: (dot.model.anchor === 1 ? dot.cy - 18 : dot.cy - dot.model.radius - 4) + dot.model.labelShift.y - baselineOffset
         text: dot.model.label
         color: SceneTheme.secondText
         font.family: SceneTheme.font

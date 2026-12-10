@@ -32,6 +32,8 @@ enum ItemRole {
     AnchorRole,
     SizeRole,
     LayerRole,
+    FillColorRole,
+    LabelShiftRole,
 };
 
 struct Item {
@@ -44,6 +46,7 @@ struct Item {
     QList<QPolygonF> strokes;
     QPolygonF fill;
     double fillOpacity = 0;
+    QColor fillColor;
     QPointF at;
     double radius = 0;
     bool open = false;
@@ -54,6 +57,7 @@ struct Item {
     bool tex = false;
     int anchor = 0;
     double size = 14;
+    QPointF labelShift;
     int layer = 0;
     double depth = 0;
 };
@@ -72,6 +76,7 @@ struct Object {
     QString type;
     QString id;
     QString color;
+    QString fill;
     double width = -1;
     double opacity = -1;
     int dash = 0;

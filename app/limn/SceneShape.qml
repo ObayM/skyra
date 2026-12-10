@@ -16,7 +16,7 @@ Shape {
 
     ShapePath {
         strokeColor: "transparent"
-        fillColor: Qt.rgba(shape.model.ink.r, shape.model.ink.g, shape.model.ink.b, shape.model.fillAlpha)
+        fillColor: Qt.rgba(shape.model.fillInk.r, shape.model.fillInk.g, shape.model.fillInk.b, shape.model.fillAlpha)
 
         PathPolyline {
             path: shape.model.fill

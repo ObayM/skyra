@@ -765,6 +765,7 @@ Object Object::parse(const QJsonObject &json, Names &names)
     o.type = json["type"].toString();
     o.id = json["id"].toString();
     o.color = json["color"].toString();
+    o.fill = json["fill"].toString();
     o.width = json["strokeWidth"].toDouble(-1);
     o.opacity = json["opacity"].toDouble(-1);
     const QString style = json["style"].toString();
@@ -837,6 +838,9 @@ Object Object::parse(const QJsonObject &json, Names &names)
     o.square = json["right"].toBool();
     o.flip = json["flip"].toBool();
     o.offset = json["offset"].toDouble(14);
+    const QJsonArray shift = json["labelOffset"].toArray();
+    if (shift.size() == 2)
+        o.labelOffset = {shift[0].toDouble(), shift[1].toDouble()};
     o.radius = json["r"].toDouble(o.type == "point3" ? 5 : 7);
     o.fontSize = json["fontSize"].toDouble(-1);
     const QString anchor = json["anchor"].toString();
@@ -890,6 +894,8 @@ Item buildItem(const Object &o, const Context &c)
         {"dimension", dimension}, {"brace", brace}, {"callout", callout},
     };
     builders.value(o.type)(o, c, it);
+    it.fillColor = o.fill.isEmpty() ? it.color : paletteColor(o.fill);
+    it.labelShift = o.labelOffset;
     if (!it.tex)
         it.text = withMinus(it.text);
     return it;
@@ -922,6 +928,8 @@ QList<int> changedRoles(const Item &a, const Item &b)
     check(a.anchor != b.anchor, AnchorRole);
     check(a.size != b.size, SizeRole);
     check(a.layer != b.layer, LayerRole);
+    check(a.fillColor != b.fillColor, FillColorRole);
+    check(a.labelShift != b.labelShift, LabelShiftRole);
     return roles;
 }
 
