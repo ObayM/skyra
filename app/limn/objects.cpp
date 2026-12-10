@@ -89,7 +89,8 @@ void outline(Item &it, const QPolygonF &shape, const Object &o, double fill = de
         }
     it.fill = shape;
     it.fillOpacity = o.opacity >= 0 ? o.opacity : fill;
-    it.strokes = {closed(shape)};
+    if (o.width != 0)
+        it.strokes = {closed(shape)};
     it.width = strokePx(o, 1.5);
 }
 
