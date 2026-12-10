@@ -96,7 +96,9 @@ struct Object {
     bool fixed = false;
     bool square = false;
     bool flip = false;
+    bool over = false;
     double offset = 14;
+    double pad = 0;
     double radius = 7;
     double fontSize = -1;
     int anchor = 0;

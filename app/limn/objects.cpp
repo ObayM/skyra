@@ -4,6 +4,7 @@
 
 #include <QJsonArray>
 #include <QLineF>
+#include <QPainterPath>
 #include <QRegularExpression>
 #include <algorithm>
 #include <cmath>
@@ -25,6 +26,7 @@ QString kindOf(const QString &type)
         {"point3", "dot"}, {"segment3", "mark"}, {"polygon3", "shape"}, {"plane3", "mark"},
         {"label3", "text"}, {"arc3", "mark"},
         {"angle", "mark"}, {"dimension", "mark"}, {"brace", "mark"}, {"callout", "mark"},
+        {"slope", "mark"}, {"rise", "mark"}, {"highlight", "shape"},
     };
     return kinds.value(type);
 }
@@ -722,6 +724,53 @@ void brace(const Object &o, const Context &c, Item &it)
         noteText(it, tip, n, 8, o.label.eval(c.scope));
 }
 
+bool slopeCorner(const Object &o, const Context &c, QPointF &a, QPointF &b, QPointF &corner)
+{
+    a = screen(c.frame, o.x1, o.y1, c.scope);
+    b = screen(c.frame, o.x2, o.y2, c.scope);
+    corner = o.over ? QPointF(a.x(), b.y()) : QPointF(b.x(), a.y());
+    return finite(a) && finite(b) && std::abs(b.x() - a.x()) >= 1 && std::abs(b.y() - a.y()) >= 1;
+}
+
+void slope(const Object &o, const Context &c, Item &it)
+{
+    QPointF a, b, k;
+    if (!slopeCorner(o, c, a, b, k)) {
+        it.visible = false;
+        return;
+    }
+    it.strokes = {QPolygonF{a, k, b}};
+    note(o, it);
+    if (!o.label.isEmpty())
+        noteText(it, {(a.x() + b.x()) / 2, k.y()}, {0, (a.y() + b.y()) / 2 > k.y() ? -1.0 : 1.0}, 8, o.label.eval(c.scope));
+}
+
+void rise(const Object &o, const Context &c, Item &it)
+{
+    QPointF a, b, k;
+    if (!slopeCorner(o, c, a, b, k)) {
+        it.visible = false;
+        return;
+    }
+    note(o, it);
+    noteText(it, {k.x(), (a.y() + b.y()) / 2}, {(a.x() + b.x()) / 2 > k.x() ? -1.0 : 1.0, 0}, 8, o.text.eval(c.scope));
+}
+
+void highlight(const Object &o, const Context &c, Item &it)
+{
+    const QPointF a = screen(c.frame, o.x1, o.y1, c.scope), b = screen(c.frame, o.x2, o.y2, c.scope);
+    if (!finite(a) || !finite(b)) {
+        it.visible = false;
+        return;
+    }
+    const QRectF box = QRectF(a, b).normalized().adjusted(-o.pad, -o.pad, o.pad, o.pad);
+    const double r = std::min({6.0, box.width() / 2, box.height() / 2});
+    QPainterPath path;
+    path.addRoundedRect(box, r, r);
+    it.fill = path.toFillPolygon();
+    it.fillOpacity = o.opacity >= 0 ? o.opacity : 0.16;
+}
+
 void callout(const Object &o, const Context &c, Item &it)
 {
     const QPointF p = screen(c.frame, o.x, o.y, c.scope), t = screen(c.frame, o.tx, o.ty, c.scope);
@@ -769,7 +818,7 @@ Object Object::parse(const QJsonObject &json, Names &names)
     o.width = json["strokeWidth"].toDouble(-1);
     o.opacity = json["opacity"].toDouble(-1);
     const QString style = json["style"].toString();
-    o.dash = style == "dashed" ? 1 : style == "dotted" ? 2 : 0;
+    o.dash = style == "dashed" || (style.isEmpty() && o.type == "slope") ? 1 : style == "dotted" ? 2 : 0;
     auto compile = [&](const char *key) { return Expr::compile(json[QLatin1String(key)], names); };
     o.visibleIf = compile("visibleIf");
     o.alpha = compile("alpha");
@@ -830,6 +879,10 @@ Object Object::parse(const QJsonObject &json, Names &names)
         o.label = LiveText::compile(json["label"], names);
     if (json.contains("text"))
         o.text = LiveText::compile(json["text"], names);
+    if (json.contains("run"))
+        o.label = LiveText::compile(json["run"], names);
+    if (json.contains("rise"))
+        o.text = LiveText::compile(json["rise"], names);
     o.tex = json["tex"].toBool();
     o.open = json["open"].toBool();
     o.arrow = json["arrow"].toBool();
@@ -837,6 +890,8 @@ Object Object::parse(const QJsonObject &json, Names &names)
     o.fixed = json["fixed"].toBool();
     o.square = json["right"].toBool();
     o.flip = json["flip"].toBool();
+    o.over = json["over"].toBool();
+    o.pad = json["pad"].toDouble();
     o.offset = json["offset"].toDouble(14);
     const QJsonArray shift = json["labelOffset"].toArray();
     if (shift.size() == 2)
@@ -892,6 +947,7 @@ Item buildItem(const Object &o, const Context &c)
         {"atom", atom}, {"point3", point3}, {"segment3", segment3}, {"polygon3", polygon3},
         {"plane3", plane3}, {"label3", label3}, {"arc3", arc3}, {"angle", angle},
         {"dimension", dimension}, {"brace", brace}, {"callout", callout},
+        {"slope", slope}, {"rise", rise}, {"highlight", highlight},
     };
     builders.value(o.type)(o, c, it);
     it.fillColor = o.fill.isEmpty() ? it.color : paletteColor(o.fill);

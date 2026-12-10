@@ -283,6 +283,11 @@ void LimnScene::load()
             skippedTypes.append(added.type);
         if (readoutObject < 0 && (added.type == "point" || added.type == "point3") && added.drag.on && !added.label.isEmpty())
             readoutObject = int(objects.size()) - 1;
+        if (added.type == "slope" && !added.text.isEmpty()) {
+            Object rise = added;
+            rise.type = QStringLiteral("rise");
+            objects.push_back(std::move(rise));
+        }
     }
     parseControls(root["controls"].toArray());
 
