@@ -58,6 +58,7 @@ ListView {
         onPadWanted: view.padWanted()
         onSettingsWanted: view.settingsWanted()
         onRecorded: progress => view.chat.record(message.index, progress)
+        onSceneMoved: values => view.chat.keepScene(message.index, values)
         onFinished: result => {
             view.chat.report(result)
             view.exerciseFinished()

@@ -370,6 +370,22 @@ void LimnScene::set(const QString &name, const QVariant &value)
     refresh(false);
 }
 
+QVariantMap LimnScene::values() const
+{
+    QVariantMap out;
+    for (const StateVar &v : state)
+        out.insert(v.name, value(v.name));
+    return out;
+}
+
+void LimnScene::restore(const QVariantMap &saved)
+{
+    for (auto it = saved.begin(); it != saved.end(); ++it)
+        assign(it.key(), fromVariant(it.value()));
+    recomputeDefs();
+    refresh(false);
+}
+
 int LimnScene::hit(qreal x, qreal y) const
 {
     int best = -1;

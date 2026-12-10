@@ -25,6 +25,7 @@ Item {
     signal rose
     signal retry
     signal recorded(var progress)
+    signal sceneMoved(var values)
     signal finished(string result)
     signal padWanted
     signal settingsWanted
@@ -133,8 +134,15 @@ Item {
         id: scene
 
         SceneView {
+            id: sceneView
+
             json: message.text
             title: message.title
+            Component.onCompleted: {
+                if (message.progress)
+                    sceneView.scene.restore(JSON.parse(message.progress))
+                sceneView.scene.valuesChanged.connect(() => message.sceneMoved(sceneView.scene.values()))
+            }
         }
     }
 

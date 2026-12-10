@@ -54,6 +54,8 @@ public:
     Q_INVOKABLE QVariant value(const QString &name) const;
     Q_INVOKABLE QString format(double number) const;
     Q_INVOKABLE void set(const QString &name, const QVariant &value);
+    Q_INVOKABLE QVariantMap values() const;
+    Q_INVOKABLE void restore(const QVariantMap &saved);
     Q_INVOKABLE int hit(qreal x, qreal y) const;
     Q_INVOKABLE bool grab(qreal x, qreal y);
     Q_INVOKABLE void drag(qreal x, qreal y);

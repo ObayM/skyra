@@ -189,6 +189,10 @@ QtObject {
         save()
     }
 
+    function keepScene(index, values) {
+        messages.setProperty(index, "progress", JSON.stringify(values))
+    }
+
     function report(result) {
         if (busy) {
             owed = result
