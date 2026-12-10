@@ -7,6 +7,7 @@ import Pad
 Window {
     id: window
 
+    property alias library: library
     property string autoSend
     property string autoBook
     property bool stylus
@@ -108,7 +109,7 @@ Window {
         visible: window.introduced
         height: parent.height
         library: library
-        onSearchLeft: library.settingsOpen ? settingsView.forceActiveFocus() : composer.focusInput()
+        onSearchLeft: library.settingsOpen ? settingsView.item.forceActiveFocus() : composer.focusInput()
     }
 
     Item {
@@ -147,16 +148,19 @@ Window {
             onSettingsWanted: library.openSettings()
         }
 
-        SettingsView {
+        Loader {
             id: settingsView
 
-            visible: library.settingsOpen
+            active: library.settingsOpen
             anchors.top: topBar.bottom
             anchors.bottom: parent.bottom
             width: parent.width
-            library: library
-            prefs: window
-            onVisibleChanged: if (visible) forceActiveFocus()
+            onLoaded: item.forceActiveFocus()
+
+            sourceComponent: SettingsView {
+                library: window.library
+                prefs: window
+            }
         }
 
         Composer {
@@ -209,13 +213,16 @@ Window {
         strip: sidebar.strip
     }
 
-    FirstRun {
-        visible: !window.introduced
+    Loader {
+        active: window.settled && !window.introduced
         anchors.fill: parent
-        library: library
-        onFinished: {
-            window.introduced = true
-            composer.focusInput()
+
+        sourceComponent: FirstRun {
+            library: window.library
+            onFinished: {
+                window.introduced = true
+                composer.focusInput()
+            }
         }
     }
 
@@ -241,7 +248,7 @@ Window {
 
     Shortcut {
         sequence: "Esc"
-        enabled: library.settingsOpen && !settingsView.menuOpen
+        enabled: library.settingsOpen && !settingsView.item?.menuOpen
         onActivated: {
             library.closeSettings()
             composer.focusInput()
