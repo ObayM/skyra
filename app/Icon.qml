@@ -8,10 +8,15 @@ Shape {
     property color color: Theme.secondText
     property real size: Theme.iconSize
     property real stroke: Theme.iconStroke
+    property bool directional
 
     width: size
     height: size
     preferredRendererType: Shape.CurveRenderer
+    transform: Scale {
+        origin.x: root.width / 2
+        xScale: root.directional && root.LayoutMirroring.enabled ? -1 : 1
+    }
 
     ShapePath {
         scale: Qt.size(root.size / 24, root.size / 24)

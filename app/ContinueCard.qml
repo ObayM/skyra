@@ -19,7 +19,8 @@ Rectangle {
     border.color: Theme.surfaceLine
 
     Column {
-        x: 22
+        anchors.left: parent.left
+        anchors.leftMargin: 22
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width - 44 - (sky.visible ? sky.width + 18 : 0)
 
@@ -76,6 +77,7 @@ Rectangle {
             width: parent.width
             height: 25
             verticalAlignment: Text.AlignVCenter
+            horizontalAlignment: Text.AlignLeft
             elide: Text.ElideRight
             color: Theme.secondText
             font.pixelSize: Theme.sizeBody
@@ -89,6 +91,7 @@ Rectangle {
 
         Button {
             visible: card.canContinue
+            anchors.left: parent.left
             label: card.action
             onClicked: card.continued()
         }

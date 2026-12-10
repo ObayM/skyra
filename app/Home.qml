@@ -30,6 +30,7 @@ Flickable {
         spacing: Theme.messageGap
 
         Text {
+            anchors.left: parent.left
             topPadding: 28
             text: qsTr("Pick up where you stopped")
             color: Theme.text
@@ -62,8 +63,10 @@ Flickable {
             Text {
                 id: intro
 
+                anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width - subjectButton.width - 16
+                horizontalAlignment: Text.AlignLeft
                 wrapMode: Text.Wrap
                 text: qsTr("Ask about anything, or make a subject for a course whenever you want.")
                 color: Theme.secondText

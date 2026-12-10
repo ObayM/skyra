@@ -60,9 +60,11 @@ Rectangle {
     Text {
         id: message
 
-        x: 14
+        anchors.left: parent.left
+        anchors.leftMargin: 14
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width - 28 - retryButton.width - 14
+        horizontalAlignment: Text.AlignLeft
         wrapMode: Text.Wrap
         text: note.wording
         color: Theme.text

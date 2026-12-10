@@ -45,7 +45,8 @@ Pressable {
     Row {
         id: row
 
-        x: 10
+        anchors.left: parent.left
+        anchors.leftMargin: 10
         anchors.verticalCenter: parent.verticalCenter
         spacing: 7
 
@@ -75,11 +76,12 @@ Pressable {
     Controls.Popup {
         id: menu
 
+        x: chip.LayoutMirroring.enabled ? chip.width - width : 0
         y: -height - 8 - chip.lift
         padding: 6
         focus: true
         closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
-        transformOrigin: Controls.Popup.BottomLeft
+        transformOrigin: chip.LayoutMirroring.enabled ? Controls.Popup.BottomRight : Controls.Popup.BottomLeft
 
         background: Item {
             RectangularShadow {
@@ -154,9 +156,11 @@ Pressable {
                     }
 
                     Text {
-                        x: 12
+                        anchors.left: parent.left
+                        anchors.leftMargin: 12
                         width: parent.width - 48
                         anchors.verticalCenter: parent.verticalCenter
+                        horizontalAlignment: Text.AlignLeft
                         elide: Text.ElideRight
                         text: choice.modelData.label
                         color: choice.modelData.value === "new" ? Theme.secondText : Theme.text

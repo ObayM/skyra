@@ -29,8 +29,11 @@ Rectangle {
         spacing: 14
 
         Row {
+            x: Language.rightToLeft ? parent.width - width : 0
             bottomPadding: 4
             spacing: 12
+            LayoutMirroring.enabled: false
+            LayoutMirroring.childrenInherit: true
 
             Star {
                 anchors.verticalCenter: parent.verticalCenter
@@ -50,6 +53,7 @@ Rectangle {
         Text {
             width: parent.width
             bottomPadding: 10
+            horizontalAlignment: Text.AlignLeft
             wrapMode: Text.Wrap
             text: qsTr("Learn anything, with or without your own books.\nTwo things and you're in.")
             color: Theme.secondText
@@ -149,6 +153,7 @@ Rectangle {
 
         Text {
             visible: !first.ready && first.status !== "checking"
+            anchors.left: parent.left
             text: qsTr("Sign in to an agent first")
             color: Theme.secondText
             font.pixelSize: Theme.sizeSecond
@@ -156,6 +161,7 @@ Rectangle {
 
         Text {
             width: parent.width
+            horizontalAlignment: Text.AlignLeft
             wrapMode: Text.Wrap
             text: qsTr("Skyra runs on the Claude, Codex or Gemini subscription you already have.")
             color: Theme.faintText

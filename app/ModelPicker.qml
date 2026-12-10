@@ -35,7 +35,7 @@ Controls.Popup {
     padding: 0
     focus: true
     closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
-    transformOrigin: y < 0 ? Controls.Popup.BottomLeft : Controls.Popup.TopRight
+    transformOrigin: y < 0 ? (Language.rightToLeft ? Controls.Popup.BottomRight : Controls.Popup.BottomLeft) : Language.rightToLeft ? Controls.Popup.TopLeft : Controls.Popup.TopRight
     onAboutToShow: {
         viewing = provider
         query = ""
@@ -126,7 +126,8 @@ Controls.Popup {
 
                     Rectangle {
                         visible: agent.modelData === picker.provider
-                        x: -4
+                        anchors.left: parent.left
+                        anchors.leftMargin: -4
                         anchors.verticalCenter: parent.verticalCenter
                         width: 2
                         height: 18
@@ -165,7 +166,8 @@ Controls.Popup {
                 border.color: search.activeFocus ? Theme.blueLight : Theme.inputLine
 
                 Icon {
-                    x: 10
+                    anchors.left: parent.left
+                    anchors.leftMargin: 10
                     anchors.verticalCenter: parent.verticalCenter
                     path: "m20 20-4.2-4.2M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z"
                 }
@@ -173,9 +175,11 @@ Controls.Popup {
                 TextInput {
                     id: search
 
-                    x: 36
+                    anchors.left: parent.left
+                    anchors.leftMargin: 36
                     width: parent.width - 46
                     anchors.verticalCenter: parent.verticalCenter
+                    horizontalAlignment: TextInput.AlignLeft
                     text: picker.query
                     color: Theme.text
                     font.pixelSize: Theme.sizeSecond
@@ -192,6 +196,8 @@ Controls.Popup {
 
                     Text {
                         visible: !search.text && !search.preeditText
+                        width: parent.width
+                        horizontalAlignment: Text.AlignLeft
                         text: qsTr("Search models")
                         color: Theme.faintText
                         font: search.font
@@ -234,16 +240,19 @@ Controls.Popup {
                     }
 
                     AgentLogo {
-                        x: 10
+                        anchors.left: parent.left
+                        anchors.leftMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
                         provider: picker.viewing
                         size: 16
                     }
 
                     Text {
-                        x: 36
+                        anchors.left: parent.left
+                        anchors.leftMargin: 36
                         width: parent.width - 72
                         anchors.verticalCenter: parent.verticalCenter
+                        horizontalAlignment: Text.AlignLeft
                         elide: Text.ElideRight
                         text: row.modelData.name
                         color: Theme.text
@@ -381,7 +390,8 @@ Controls.Popup {
                     }
 
                     Row {
-                        x: 10
+                        anchors.left: parent.left
+                        anchors.leftMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 8
 

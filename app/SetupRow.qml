@@ -16,12 +16,14 @@ Rectangle {
     Column {
         id: info
 
-        x: 18
+        anchors.left: parent.left
+        anchors.leftMargin: 18
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width - 36 - (trail.item ? trail.width + 14 : 0)
 
         Text {
             width: parent.width
+            horizontalAlignment: Text.AlignLeft
             text: step.heading
             color: Theme.text
             font.pixelSize: Theme.sizeBody
@@ -34,6 +36,7 @@ Rectangle {
         Text {
             visible: !step.loading
             width: parent.width
+            horizontalAlignment: Text.AlignLeft
             wrapMode: Text.Wrap
             text: step.detail
             color: Theme.secondText
@@ -48,6 +51,7 @@ Rectangle {
             height: 21
 
             Rectangle {
+                anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 width: 180
                 height: 10

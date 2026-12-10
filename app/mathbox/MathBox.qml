@@ -203,7 +203,8 @@ FocusScope {
         height: 56
 
         Text {
-            x: 18
+            anchors.left: parent.left
+            anchors.leftMargin: 18
             y: 12 + (36 - height) / 2
             text: box.title
             color: PadTheme.text
@@ -238,6 +239,8 @@ FocusScope {
         anchors.right: parent.right
         anchors.leftMargin: 1
         anchors.rightMargin: 1
+        LayoutMirroring.enabled: false
+        LayoutMirroring.childrenInherit: true
         clip: true
         contentWidth: width
         contentHeight: Math.max(height, column.height + 40)
@@ -385,14 +388,15 @@ FocusScope {
         property Item returnFocus
 
         z: 3
-        x: parent.width - width - 12
+        anchors.right: parent.right
+        anchors.rightMargin: 12
         y: header.height - 4
         width: Math.max(question.implicitWidth, choices.implicitWidth) + 32
         height: confirmColumn.implicitHeight + 32
         radius: PadTheme.radiusCard
         color: PadTheme.raised
         border.color: PadTheme.inputLine
-        transformOrigin: Item.TopRight
+        transformOrigin: LayoutMirroring.enabled ? Item.TopLeft : Item.TopRight
         opacity: shown ? 1 : 0
         scale: shown || !PadTheme.motion ? 1 : 0.96
         visible: opacity > 0
@@ -438,7 +442,7 @@ FocusScope {
             Row {
                 id: choices
 
-                x: confirmColumn.width - width
+                anchors.right: parent.right
                 spacing: 8
 
                 PadButton {

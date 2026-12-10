@@ -62,7 +62,8 @@ Rectangle {
         height: 56
 
         Text {
-            x: 18
+            anchors.left: parent.left
+            anchors.leftMargin: 18
             y: 12 + (36 - height) / 2
             text: pad.title
             color: PadTheme.text
@@ -276,14 +277,15 @@ Rectangle {
         property Item returnFocus
 
         z: 3
-        x: parent.width - width - 12
+        anchors.right: parent.right
+        anchors.rightMargin: 12
         y: header.height - 4
         width: Math.max(question.implicitWidth, choices.implicitWidth) + 32
         height: column.implicitHeight + 32
         radius: PadTheme.radiusCard
         color: PadTheme.raised
         border.color: PadTheme.inputLine
-        transformOrigin: Item.TopRight
+        transformOrigin: LayoutMirroring.enabled ? Item.TopLeft : Item.TopRight
         opacity: shown ? 1 : 0
         scale: shown || !PadTheme.motion ? 1 : 0.96
         visible: opacity > 0
@@ -329,7 +331,7 @@ Rectangle {
             Row {
                 id: choices
 
-                x: column.width - width
+                anchors.right: parent.right
                 spacing: 8
 
                 PadButton {

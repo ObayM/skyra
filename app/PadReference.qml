@@ -25,7 +25,8 @@ Pressable {
     }
 
     Icon {
-        x: 11
+        anchors.left: parent.left
+        anchors.leftMargin: 11
         anchors.verticalCenter: parent.verticalCenter
         size: 14
         color: Theme.softRed
@@ -35,7 +36,8 @@ Pressable {
     Text {
         id: words
 
-        x: 32
+        anchors.left: parent.left
+        anchors.leftMargin: 32
         anchors.verticalCenter: parent.verticalCenter
         text: qsTr("Line %1 on your pad").arg(pill.line)
         color: Theme.softRed

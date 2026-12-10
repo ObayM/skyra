@@ -90,6 +90,7 @@ Item {
         Text {
             id: title
 
+            anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
             width: Math.min(implicitWidth, parent.width - count.width - go.width - 36)
             elide: Text.ElideRight

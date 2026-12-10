@@ -41,7 +41,7 @@ Pressable {
     }
 
     Rectangle {
-        x: toggle.on ? toggle.width - width - 3 : 3
+        x: toggle.on !== toggle.LayoutMirroring.enabled ? toggle.width - width - 3 : 3
         y: 3
         width: 18
         height: 18

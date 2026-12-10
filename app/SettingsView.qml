@@ -22,6 +22,7 @@ Flickable {
 
         Text {
             visible: group.label !== ""
+            anchors.left: parent.left
             leftPadding: 2
             text: group.label
             color: Theme.secondText
@@ -47,6 +48,7 @@ Flickable {
         property var keys: []
 
         spacing: 4
+        LayoutMirroring.enabled: false
 
         Repeater {
             model: parent.keys
@@ -75,6 +77,7 @@ Flickable {
         spacing: 28
 
         Text {
+            anchors.left: parent.left
             topPadding: 28
             text: ({ general: qsTr("General"), appearance: qsTr("Appearance"), agents: qsTr("Agents"), keyboard: qsTr("Keyboard") })[view.section] ?? ""
             color: Theme.text
@@ -226,6 +229,7 @@ Flickable {
             spacing: 10
 
             Text {
+                anchors.left: parent.left
                 leftPadding: 2
                 text: qsTr("Your agents")
                 color: Theme.secondText

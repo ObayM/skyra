@@ -129,18 +129,23 @@ Item {
                     Icon {
                         id: heldIcon
 
-                        x: 8
+                        anchors.left: parent.left
+                        anchors.leftMargin: 8
                         anchors.verticalCenter: parent.verticalCenter
                         size: 14
                         color: Theme.faintText
                         path: heldRow.modelData.steer ? composer.steerIcon : composer.queueIcon
+                        directional: true
                     }
 
                     Text {
-                        x: heldIcon.x + heldIcon.width + 10
-                        width: heldState.x - x - 12
+                        anchors.left: heldIcon.right
+                        anchors.leftMargin: 10
+                        anchors.right: heldState.left
+                        anchors.rightMargin: 12
                         anchors.verticalCenter: parent.verticalCenter
                         text: heldRow.modelData.text.replace(/\s+/g, " ")
+                        horizontalAlignment: Text.AlignLeft
                         elide: Text.ElideRight
                         maximumLineCount: 1
                         color: Theme.secondText
@@ -190,9 +195,11 @@ Item {
         Flickable {
             id: field
 
-            x: 18
+            anchors.left: parent.left
+            anchors.leftMargin: 18
+            anchors.right: parent.right
+            anchors.rightMargin: 14
             y: 19 + strip.room
-            width: box.width - 32
             height: Math.min(input.implicitHeight, 6 * composer.lineHeight)
             contentHeight: input.implicitHeight
             clip: true
@@ -214,6 +221,9 @@ Item {
                 id: input
 
                 width: field.width - 4
+                horizontalAlignment: (text ? /^[^A-Za-z؀-ۿ]*[؀-ۿ]/.test(text) : Language.rightToLeft) ? TextEdit.AlignRight : TextEdit.AlignLeft
+                LayoutMirroring.enabled: false
+                LayoutMirroring.childrenInherit: true
                 wrapMode: TextEdit.Wrap
                 textFormat: TextEdit.PlainText
                 color: Theme.text
@@ -237,6 +247,8 @@ Item {
 
                 Text {
                     visible: !input.text && !input.preeditText
+                    width: parent.width
+                    horizontalAlignment: Language.rightToLeft ? Text.AlignRight : Text.AlignLeft
                     text: composer.placeholder
                     color: Theme.faintText
                     font: input.font
@@ -247,7 +259,8 @@ Item {
         Row {
             id: tools
 
-            x: 8
+            anchors.left: parent.left
+            anchors.leftMargin: 8
             anchors.verticalCenter: sendButton.verticalCenter
             spacing: 12
 

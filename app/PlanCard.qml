@@ -30,6 +30,7 @@ Item {
         spacing: 2
 
         Text {
+            anchors.left: parent.left
             height: 30
             text: qsTr("This lesson")
             color: Theme.secondText

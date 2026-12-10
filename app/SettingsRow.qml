@@ -22,12 +22,14 @@ Item {
     Column {
         id: words
 
-        x: 18
+        anchors.left: parent.left
+        anchors.leftMargin: 18
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width - 36 - (slot.width > 0 ? slot.width + 16 : 0)
 
         Text {
             width: parent.width
+            horizontalAlignment: Text.AlignLeft
             text: row.label
             color: Theme.text
             font.pixelSize: Theme.sizeBody
@@ -40,6 +42,7 @@ Item {
         Text {
             visible: row.detail !== "" && !row.loading
             width: parent.width
+            horizontalAlignment: Text.AlignLeft
             wrapMode: Text.Wrap
             text: row.detail
             color: Theme.secondText
@@ -54,6 +57,7 @@ Item {
             height: 21
 
             Rectangle {
+                anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 width: 180
                 height: 10
@@ -66,6 +70,7 @@ Item {
             visible: row.problem !== "" && !row.loading
             width: parent.width
             topPadding: 2
+            horizontalAlignment: Text.AlignLeft
             wrapMode: Text.Wrap
             text: row.problem
             color: Theme.text

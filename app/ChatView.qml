@@ -138,7 +138,8 @@ ListView {
         Thinking {
             id: thinking
 
-            x: (view.width - view.columnWidth) / 2
+            anchors.left: parent.left
+            anchors.leftMargin: (view.width - view.columnWidth) / 2
             visible: waiting.shown
             label: view.chat?.reading ? qsTr("Reading page %1").arg(view.chat.reading) : view.chat?.checking ? qsTr("Reading your pad")
                  : waiting.long ? qsTr("Still thinking. This one is taking a little longer.") : qsTr("Skyra is thinking")

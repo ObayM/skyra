@@ -41,7 +41,8 @@ Pressable {
     Row {
         id: row
 
-        x: 12
+        anchors.left: parent.left
+        anchors.leftMargin: 12
         anchors.verticalCenter: parent.verticalCenter
         spacing: 10
 
@@ -61,12 +62,12 @@ Pressable {
     Controls.Popup {
         id: menu
 
-        x: select.width - width
+        x: select.LayoutMirroring.enabled ? 0 : select.width - width
         y: select.height + 6
         padding: 6
         focus: true
         closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
-        transformOrigin: Controls.Popup.TopRight
+        transformOrigin: select.LayoutMirroring.enabled ? Controls.Popup.TopLeft : Controls.Popup.TopRight
 
         background: Item {
             RectangularShadow {
@@ -143,7 +144,8 @@ Pressable {
                     Text {
                         id: label
 
-                        x: 12
+                        anchors.left: parent.left
+                        anchors.leftMargin: 12
                         anchors.verticalCenter: parent.verticalCenter
                         text: choice.modelData.label
                         color: Theme.text

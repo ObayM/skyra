@@ -94,6 +94,7 @@ Controls.Popup {
         spacing: 14
 
         Text {
+            anchors.left: parent.left
             text: qsTr("New subject")
             color: Theme.text
             font.pixelSize: Theme.sizeHeading
@@ -111,9 +112,11 @@ Controls.Popup {
             TextInput {
                 id: field
 
-                x: 12
+                anchors.left: parent.left
+                anchors.leftMargin: 12
                 width: parent.width - 24
                 anchors.verticalCenter: parent.verticalCenter
+                horizontalAlignment: TextInput.AlignLeft
                 clip: true
                 color: Theme.text
                 selectionColor: Theme.selection
@@ -128,6 +131,8 @@ Controls.Popup {
 
                 Text {
                     visible: !field.text && !field.preeditText
+                    width: parent.width
+                    horizontalAlignment: Text.AlignLeft
                     text: qsTr("Name it, like Chemistry")
                     color: Theme.faintText
                     font: field.font
@@ -137,6 +142,7 @@ Controls.Popup {
 
         Text {
             width: parent.width
+            horizontalAlignment: Text.AlignLeft
             wrapMode: Text.Wrap
             text: dialog.failed ? qsTr("Skyra could not make a folder at %1. Try another name, or use a folder you have.").arg(ChatStore.label(dialog.folder))
                 : dialog.tooBig ? qsTr("That folder is too big for one subject. Choose a folder inside it, like one for a single course.")
@@ -151,6 +157,7 @@ Controls.Popup {
             height: create.implicitHeight
 
             Button {
+                anchors.left: parent.left
                 kind: "second"
                 small: true
                 label: qsTr("Use a folder I have")

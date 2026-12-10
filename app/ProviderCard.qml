@@ -15,7 +15,8 @@ Rectangle {
     border.color: Theme.surfaceLine
 
     AgentLogo {
-        x: 20
+        anchors.left: parent.left
+        anchors.leftMargin: 20
         anchors.verticalCenter: parent.verticalCenter
         provider: card.provider
         size: 24
@@ -24,11 +25,13 @@ Rectangle {
     Column {
         id: words
 
-        x: 60
+        anchors.left: parent.left
+        anchors.leftMargin: 60
         anchors.verticalCenter: parent.verticalCenter
-        width: parent.width - x - 18 - buttons.width - 16
+        width: parent.width - 60 - 18 - buttons.width - 16
 
         Text {
+            anchors.left: parent.left
             text: card.name
             color: Theme.text
             font.pixelSize: Theme.sizeBody
@@ -41,6 +44,7 @@ Rectangle {
         Text {
             visible: card.status !== "checking"
             width: parent.width
+            horizontalAlignment: Text.AlignLeft
             wrapMode: Text.Wrap
             text: card.status === "ready" ? qsTr("Signed in, version %1").arg(card.version)
                 : card.status === "signed_out" ? qsTr("Not signed in, version %1").arg(card.version)
@@ -57,6 +61,7 @@ Rectangle {
             height: 21
 
             Rectangle {
+                anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 width: 160
                 height: 10

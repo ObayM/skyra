@@ -39,7 +39,8 @@ Pressable {
     Row {
         id: row
 
-        x: 10
+        anchors.left: parent.left
+        anchors.leftMargin: 10
         anchors.verticalCenter: parent.verticalCenter
         spacing: 7
 
@@ -72,7 +73,7 @@ Pressable {
         model: chip.model
         effort: chip.effort
         locked: chip.locked
-        x: chip.below ? chip.width - width : 0
+        x: chip.below !== chip.LayoutMirroring.enabled ? chip.width - width : 0
         y: chip.below ? chip.height + 6 : -height - 8 - chip.lift
         onChosen: choice => chip.chosen(choice)
     }

@@ -29,7 +29,7 @@ Pressable {
         property string label
         property string path
 
-        width: (label ? word.x + word.implicitWidth + 8 : 24)
+        width: label ? word.implicitWidth + 33 : 24
         height: 24
         Accessible.role: Accessible.Button
 
@@ -42,7 +42,8 @@ Pressable {
         Icon {
             id: glyph
 
-            x: action.label ? 6 : 5
+            anchors.left: parent.left
+            anchors.leftMargin: action.label ? 6 : 5
             anchors.verticalCenter: parent.verticalCenter
             size: 14
             color: action.containsMouse ? Theme.text : Theme.secondText
@@ -53,7 +54,8 @@ Pressable {
             id: word
 
             visible: !!action.label
-            x: glyph.x + glyph.width + 5
+            anchors.left: glyph.right
+            anchors.leftMargin: 5
             anchors.verticalCenter: parent.verticalCenter
             text: action.label
             color: action.containsMouse ? Theme.text : Theme.secondText
@@ -88,7 +90,8 @@ Pressable {
 
     Text {
         visible: !row.editing
-        x: 10
+        anchors.left: parent.left
+        anchors.leftMargin: 10
         y: 10
         width: parent.width - 20 - (actions.visible ? actions.width : mark.visible ? 24 : 0)
         text: row.heading
@@ -200,11 +203,13 @@ Pressable {
     }
 
     Text {
-        x: 10
+        anchors.left: parent.left
+        anchors.leftMargin: 10
         y: 34
         width: parent.width - 20 - (count.visible ? count.width + 8 : 0) - (logo.visible ? logo.width + 8 : 0)
         text: row.detail
         elide: Text.ElideRight
+        horizontalAlignment: Text.AlignLeft
         color: Theme.secondText
         font.pixelSize: Theme.sizeSmall
     }

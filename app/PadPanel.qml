@@ -103,7 +103,8 @@ FocusScope {
 
     Rectangle {
         z: 2
-        x: 12
+        anchors.left: parent.left
+        anchors.leftMargin: 12
         y: 14
         width: sides.width + 6
         height: 32

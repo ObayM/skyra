@@ -21,6 +21,7 @@ Rectangle {
         property string label
         property string icon
         property bool selected
+        property bool directional
 
         width: parent.width
         height: 40
@@ -39,14 +40,17 @@ Rectangle {
         }
 
         Icon {
-            x: 10
+            anchors.left: parent.left
+            anchors.leftMargin: 10
             anchors.verticalCenter: parent.verticalCenter
             color: nav.selected || nav.containsMouse ? Theme.text : Theme.secondText
             path: nav.icon
+            directional: nav.directional
         }
 
         Text {
-            x: 38
+            anchors.left: parent.left
+            anchors.leftMargin: 38
             anchors.verticalCenter: parent.verticalCenter
             text: nav.label
             color: nav.selected || nav.containsMouse ? Theme.text : Theme.secondText
@@ -80,7 +84,8 @@ Rectangle {
     }
 
     Pressable {
-        x: 20
+        anchors.left: parent.left
+        anchors.leftMargin: 20
         y: 20
         width: wordmark.width
         height: 28
@@ -91,6 +96,7 @@ Rectangle {
 
             anchors.verticalCenter: parent.verticalCenter
             spacing: 9
+            LayoutMirroring.enabled: false
 
             Star {
                 anchors.verticalCenter: parent.verticalCenter
@@ -118,6 +124,7 @@ Rectangle {
         NavRow {
             label: qsTr("Back to chats")
             icon: "M19 12H5M12 19l-7-7 7-7"
+            directional: true
             onClicked: sidebar.library.closeSettings()
 
             KeyHint {
@@ -129,7 +136,8 @@ Rectangle {
         }
 
         Text {
-            x: 10
+            anchors.left: parent.left
+            anchors.leftMargin: 10
             topPadding: 20
             bottomPadding: 8
             text: qsTr("Settings")
@@ -184,7 +192,8 @@ Rectangle {
         }
 
         Icon {
-            x: 10
+            anchors.left: parent.left
+            anchors.leftMargin: 10
             anchors.verticalCenter: parent.verticalCenter
             color: search.active ? Theme.text : Theme.secondText
             path: "M11 4a7 7 0 1 0 0 14 7 7 0 1 0 0-14zM20 20l-3.5-3.5"
@@ -193,10 +202,12 @@ Rectangle {
         TextInput {
             id: searchInput
 
-            x: 38
+            anchors.left: parent.left
+            anchors.leftMargin: 38
             anchors.verticalCenter: parent.verticalCenter
-            width: parent.width - x - 10 - (slash.visible ? slash.width + 10 : 0)
+            width: parent.width - 48 - (slash.visible ? slash.width + 10 : 0)
             clip: true
+            horizontalAlignment: TextInput.AlignLeft
             color: Theme.text
             selectionColor: Theme.selection
             selectedTextColor: Theme.text
@@ -215,6 +226,8 @@ Rectangle {
 
             Text {
                 visible: !searchInput.text && !searchInput.preeditText
+                width: parent.width
+                horizontalAlignment: Text.AlignLeft
                 text: qsTr("Search")
                 color: Theme.secondText
                 font: searchInput.font
@@ -265,6 +278,7 @@ Rectangle {
                 y: 12
                 width: parent.width - 20
                 wrapMode: Text.Wrap
+                horizontalAlignment: Text.AlignLeft
                 text: query ? qsTr("Nothing matches \"%1\". Try another word.").arg(query) : qsTr("Your chats appear here once you ask a question.")
                 color: Theme.secondText
                 font.pixelSize: Theme.sizeSmall
@@ -301,7 +315,8 @@ Rectangle {
                 onClicked: sidebar.showArchived = !sidebar.showArchived
 
                 Text {
-                    x: 10
+                    anchors.left: parent.left
+                    anchors.leftMargin: 10
                     anchors.bottom: parent.bottom
                     anchors.bottomMargin: 8
                     text: qsTr("Archived")
@@ -330,7 +345,8 @@ Rectangle {
                     size: 14
                     color: Theme.faintText
                     path: "m9 6 6 6-6 6"
-                    rotation: sidebar.showArchived ? 90 : 0
+                    directional: true
+                    rotation: sidebar.showArchived ? (LayoutMirroring.enabled ? -90 : 90) : 0
 
                     Behavior on rotation {
                         NumberAnimation {
@@ -375,12 +391,14 @@ Rectangle {
 
             Text {
                 visible: !header.editing
-                x: 10
+                anchors.left: parent.left
+                anchors.leftMargin: 10
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 4
                 width: parent.width - 20 - (add.visible ? add.width : 0)
                 text: header.group
                 elide: Text.ElideRight
+                horizontalAlignment: Text.AlignLeft
                 color: Theme.faintText
                 font.pixelSize: Theme.sizeSmall
             }
@@ -498,7 +516,7 @@ Rectangle {
     function openMenu(item, x, y, actions) {
         const at = item.mapToItem(sidebar, x, y)
         rowMenu.actions = actions
-        rowMenu.x = Math.min(at.x, sidebar.width - rowMenu.width - 8)
+        rowMenu.x = LayoutMirroring.enabled ? Math.max(8, at.x - rowMenu.width) : Math.min(at.x, sidebar.width - rowMenu.width - 8)
         rowMenu.y = at.y
         rowMenu.open()
     }
@@ -583,7 +601,8 @@ Rectangle {
                     }
 
                     Text {
-                        x: 12
+                        anchors.left: parent.left
+                        anchors.leftMargin: 12
                         anchors.verticalCenter: parent.verticalCenter
                         text: action.modelData.label
                         color: Theme.text

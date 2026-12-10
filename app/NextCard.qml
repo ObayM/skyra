@@ -20,7 +20,8 @@ Item {
     Text {
         id: label
 
-        x: 16
+        anchors.left: parent.left
+        anchors.leftMargin: 16
         anchors.verticalCenter: parent.verticalCenter
         text: qsTr("Next:")
         color: Theme.secondText

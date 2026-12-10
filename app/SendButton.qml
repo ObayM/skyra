@@ -54,6 +54,7 @@ Pressable {
         color: "white"
         stroke: 2.2
         path: send.path
+        directional: true
     }
 
     Rectangle {

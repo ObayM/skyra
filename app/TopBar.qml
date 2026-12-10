@@ -16,7 +16,8 @@ Item {
 
     Row {
         visible: bar.group !== ""
-        x: Theme.sideGutter
+        anchors.left: parent.left
+        anchors.leftMargin: Theme.sideGutter
         anchors.verticalCenter: parent.verticalCenter
         spacing: 10
 
@@ -71,7 +72,8 @@ Item {
         id: padToggle
 
         visible: !!bar.chat
-        x: bar.width - Theme.sideGutter - width
+        anchors.right: parent.right
+        anchors.rightMargin: Theme.sideGutter
         anchors.verticalCenter: parent.verticalCenter
         on: bar.padOpen
         onClicked: bar.padToggled()

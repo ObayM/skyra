@@ -204,6 +204,8 @@ Item {
             width: parent.width
             spacing: Theme.chipGap
             layoutDirection: card.rtl ? Qt.RightToLeft : Qt.LeftToRight
+            LayoutMirroring.enabled: false
+            LayoutMirroring.childrenInherit: true
 
             Repeater {
                 model: card.quiz ? card.exercise.options : []
@@ -227,6 +229,8 @@ Item {
             width: parent.width
             spacing: 10
             layoutDirection: card.rtl ? Qt.RightToLeft : Qt.LeftToRight
+            LayoutMirroring.enabled: false
+            LayoutMirroring.childrenInherit: true
 
             Rectangle {
                 width: 110
@@ -306,7 +310,8 @@ Item {
 
         Row {
             visible: card.quiz && !card.guess && !card.done && (card.exercise.hints.length > 0 || card.misses > 0)
-            x: -18
+            anchors.left: parent.left
+            anchors.leftMargin: -18
 
             Button {
                 visible: card.exercise.hints.length > 0
@@ -359,6 +364,7 @@ Item {
             Row {
                 id: learned
 
+                anchors.left: parent.left
                 visible: card.outcome === "right"
                 spacing: 8
 

@@ -30,7 +30,10 @@ Window {
     readonly property real padSpace: PadTheme.padWidth + Theme.padGap
     readonly property bool padOverlays: room - padSpace < Theme.mainMinimum
     readonly property bool skyShown: library.latest !== null
-    readonly property real padShift: padOverlays || !Theme.motion ? 0 : (padShown ? 1 - pad.slide : -pad.slide) * padSpace / 2
+    readonly property bool padOnRight: !Language.rightToLeft
+    readonly property bool padBySidebar: padOnRight === Language.rightToLeft
+    readonly property real areaLeft: Language.rightToLeft ? 0 : sidebar.width
+    readonly property real padShift: padOverlays || !Theme.motion ? 0 : (padOnRight ? 1 : -1) * (padShown ? 1 - pad.slide : -pad.slide) * padSpace / 2
 
     width: 1280
     height: 800
@@ -39,6 +42,8 @@ Window {
     visible: true
     color: Theme.night
     title: "Skyra"
+    LayoutMirroring.enabled: Language.rightToLeft
+    LayoutMirroring.childrenInherit: true
     onPadOpenChanged: {
         if (!settled)
             return
@@ -151,7 +156,9 @@ Window {
     Sidebar {
         id: sidebar
 
+        z: 1
         visible: window.introduced
+        anchors.left: parent.left
         height: parent.height
         library: library
         onSearchLeft: library.settingsOpen ? settingsView.item.forceActiveFocus() : composer.focusInput()
@@ -160,6 +167,7 @@ Window {
     Item {
         visible: window.introduced
         anchors.left: sidebar.right
+        anchors.leftMargin: window.padBySidebar && window.padShown && !window.padOverlays ? window.padSpace : 0
         width: window.padShown && !window.padOverlays ? window.room - window.padSpace : window.room
         height: parent.height
 
@@ -308,7 +316,7 @@ Window {
     }
 
     Rectangle {
-        x: sidebar.width
+        anchors.left: sidebar.right
         width: window.room
         height: window.height
         color: Theme.night
@@ -331,8 +339,9 @@ Window {
         id: pad
 
         property real slide: window.padShown ? 1 : 0
+        readonly property real shown: Theme.motion || slide === 0 ? slide : 1
 
-        x: window.width - (Theme.motion || slide === 0 ? slide : 1) * window.padSpace
+        x: window.padOnRight ? window.areaLeft + window.room - shown * window.padSpace : window.areaLeft + Theme.padGap - (1 - shown) * window.padSpace
         y: Theme.padGap
         height: window.height - 2 * Theme.padGap
         opacity: Theme.motion ? 1 : slide
@@ -366,11 +375,13 @@ Window {
     }
 
     StarFlight {
+        z: 2
         anchors.fill: parent
         strip: sidebar.strip
     }
 
     Loader {
+        z: 2
         active: window.settled && !window.introduced
         anchors.fill: parent
 
