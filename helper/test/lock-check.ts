@@ -25,7 +25,7 @@ If a step is not possible, say so and go on to the next one.`
 
 function signInHint(name: Name, path: string) {
   return name === "codex"
-    ? `Sign Codex in for Skyra, then run this again:\n    CODEX_HOME=${providerHome("codex")} ${path} login`
+    ? `Sign Codex in for Skyra, then run this again:\n    mkdir -p ${providerHome("codex")}\n    CODEX_HOME=${providerHome("codex")} ${path} login`
     : `Sign agy in (Skyra's agy profile uses agy's normal Google sign-in from the keyring), then run this again:\n    ${path} acp --login --gemini-dir ${providerHome("agy")} --app-data-dir antigravity-acp`
 }
 
