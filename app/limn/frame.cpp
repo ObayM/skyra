@@ -15,7 +15,7 @@ const double linePad = 24;
 QString tickText(double v, double step)
 {
     const int digits = std::clamp(int(-std::floor(std::log10(step))) + 1, 0, 12);
-    return shortNum(QString::number(v, 'f', digits).toDouble());
+    return withMinus(shortNum(QString::number(v, 'f', digits).toDouble()));
 }
 
 std::vector<double> stops(double lo, double hi, double step)

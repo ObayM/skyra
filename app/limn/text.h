@@ -7,6 +7,7 @@
 namespace limn {
 
 QString shortNum(double n);
+QString withMinus(QString text);
 QString sigText(double x, double digits);
 QString sciText(double x, double digits);
 

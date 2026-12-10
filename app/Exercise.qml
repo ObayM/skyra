@@ -32,7 +32,8 @@ Item {
     readonly property string heading: pose.number && pose.total ? `Exercise ${pose.number} of ${pose.total}` : "Exercise"
     readonly property string rightLine: {
         const given = tries[tries.length - 1] ?? ""
-        const shown = quiz || !exercise.unit || given.endsWith(exercise.unit) ? given : `${given} ${exercise.unit}`
+        const printed = quiz ? given : given.replace(/(^|[\s(,=])-(?=[\d.])/g, "$1\u2212")
+        const shown = quiz || !exercise.unit || given.endsWith(exercise.unit) ? printed : `${printed} ${exercise.unit}`
         return progress.star ? `Right, ${shown}. That one is yours now` : `Right, ${shown}.`
     }
 

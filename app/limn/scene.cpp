@@ -297,7 +297,7 @@ void LimnScene::refresh(bool all)
         items[i] = std::move(next);
         emit dataChanged(index(int(i)), index(int(i)), roles);
     }
-    readoutText = readoutObject >= 0 ? objects[readoutObject].label.eval(scope) : QString();
+    readoutText = readoutObject >= 0 ? withMinus(objects[readoutObject].label.eval(scope)) : QString();
     rev++;
     emit valuesChanged();
 }
@@ -358,7 +358,7 @@ QVariant LimnScene::value(const QString &name) const
 
 QString LimnScene::format(double number) const
 {
-    return shortNum(number);
+    return withMinus(shortNum(number));
 }
 
 void LimnScene::set(const QString &name, const QVariant &value)

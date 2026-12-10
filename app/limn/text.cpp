@@ -2,6 +2,7 @@
 
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QRegularExpression>
 #include <charconv>
 #include <cmath>
 
@@ -65,6 +66,12 @@ QString shortNum(double n)
     if (std::abs(n) >= 1)
         return jsNumber(jsRound(n * 100) / 100);
     return jsNumber(precise(n, 2));
+}
+
+QString withMinus(QString text)
+{
+    static const QRegularExpression hyphen(QStringLiteral(R"((^|[\s(\[,=])-(?=[\d.]))"));
+    return text.replace(hyphen, QStringLiteral("\\1\u2212"));
 }
 
 QString sciText(double x, double digits)

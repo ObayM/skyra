@@ -487,6 +487,8 @@ Item buildItem(const Object &o, const Context &c)
         {"atom", atom},
     };
     builders.value(o.type)(o, c, it);
+    if (!it.tex)
+        it.text = withMinus(it.text);
     return it;
 }
 
