@@ -463,6 +463,11 @@ void noteText(Item &it, QPointF p, QPointF away, double gap, const QString &text
     it.text = text;
 }
 
+QPointF insidePlot(const Frame &f, QPointF baseline, double size)
+{
+    return {baseline.x(), std::clamp(baseline.y(), size + 2, f.H - 4)};
+}
+
 QPointF awayFrom(QPointF p, QPointF centre)
 {
     const QPointF d = p - centre;
@@ -525,7 +530,7 @@ void point3(const Object &o, const Context &c, Item &it)
     if (!o.label.isEmpty() && !(it.draggable && c.readout)) {
         it.text = o.label.eval(c.scope);
         it.size = 13;
-        it.labelAt = notePlace(it, it.at, clearOfAxes(f, p, awayFrom(it.at, c.centre)), it.radius + 10);
+        it.labelAt = insidePlot(f, notePlace(it, it.at, clearOfAxes(f, p, awayFrom(it.at, c.centre)), it.radius + 10), it.size);
     }
 }
 
@@ -555,6 +560,7 @@ void segment3(const Object &o, const Context &c, Item &it)
         n = -n;
     it.size = 13;
     noteText(it, mid, n, 10, o.label.eval(c.scope));
+    it.at = insidePlot(f, it.at, it.size);
 }
 
 void polygon3(const Object &o, const Context &c, Item &it)
