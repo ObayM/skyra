@@ -163,7 +163,7 @@ Rectangle {
         Text {
             width: parent.width
             wrapMode: Text.Wrap
-            text: "Skyra runs on the Claude, Codex or Gemini subscription you already have. Your files stay on your computer."
+            text: "Skyra runs on the Claude, Codex or Gemini subscription you already have."
             color: Theme.faintText
             font.pixelSize: Theme.sizeSecond
             lineHeightMode: Text.FixedHeight
