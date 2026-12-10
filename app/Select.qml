@@ -95,13 +95,13 @@ Pressable {
                 property: "opacity"
                 from: 0
                 to: 1
-                duration: Theme.fadeDuration
+                duration: Theme.menuInDuration
             }
             NumberAnimation {
                 property: "scale"
-                from: Theme.motion ? 0.97 : 1
+                from: Theme.motion ? 0.98 : 1
                 to: 1
-                duration: Theme.fadeDuration
+                duration: Theme.menuInDuration
                 easing.type: Easing.Bezier
                 easing.bezierCurve: Theme.ease
             }
@@ -111,7 +111,7 @@ Pressable {
             NumberAnimation {
                 property: "opacity"
                 to: 0
-                duration: Theme.fadeDuration * Theme.leaveFactor
+                duration: Theme.menuOutDuration
             }
         }
 
@@ -126,6 +126,7 @@ Pressable {
 
                     width: 180
                     height: 36
+                    pressScale: Theme.rowPressScale
                     Accessible.role: Accessible.MenuItem
                     Accessible.name: modelData.label
                     onClicked: {

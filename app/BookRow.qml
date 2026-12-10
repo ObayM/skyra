@@ -8,6 +8,7 @@ Pressable {
     property int stars
 
     height: 72
+    pressScale: Theme.rowPressScale
 
     Rectangle {
         anchors.fill: parent

@@ -71,6 +71,9 @@ QtObject {
     readonly property int panelDuration: 320
     readonly property int arriveDuration: 400
     readonly property int fadeDuration: 180
+    readonly property int menuInDuration: 120
+    readonly property int menuOutDuration: 80
+    readonly property real rowPressScale: 0.99
     readonly property real leaveFactor: 0.7
     readonly property real pressScale: 0.97
     readonly property real arriveRise: 10

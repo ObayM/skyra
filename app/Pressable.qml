@@ -6,6 +6,8 @@ MouseArea {
     hoverEnabled: true
     cursorShape: Qt.PointingHandCursor
     scale: pressed && Theme.motion ? pressScale : 1
+    layer.enabled: scale !== 1
+    layer.smooth: true
 
     Behavior on scale {
         NumberAnimation {

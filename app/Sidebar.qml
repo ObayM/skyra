@@ -23,6 +23,7 @@ Rectangle {
 
         width: parent.width
         height: 40
+        pressScale: Theme.rowPressScale
 
         Rectangle {
             anchors.fill: parent
@@ -439,7 +440,7 @@ Rectangle {
                 property: "opacity"
                 from: 0
                 to: 1
-                duration: Theme.fadeDuration
+                duration: Theme.menuInDuration
             }
         }
 
@@ -447,7 +448,7 @@ Rectangle {
             NumberAnimation {
                 property: "opacity"
                 to: 0
-                duration: Theme.fadeDuration * Theme.leaveFactor
+                duration: Theme.menuOutDuration
             }
         }
 
@@ -462,6 +463,7 @@ Rectangle {
 
                     width: 160
                     height: 36
+                    pressScale: Theme.rowPressScale
                     Accessible.role: Accessible.MenuItem
                     Accessible.name: modelData.label
                     onClicked: {

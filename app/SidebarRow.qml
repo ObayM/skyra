@@ -19,6 +19,7 @@ Pressable {
     signal editEnded
 
     height: 67
+    pressScale: Theme.rowPressScale
     acceptedButtons: Qt.LeftButton | Qt.RightButton
     onClicked: mouse => mouse.button === Qt.RightButton ? row.menuWanted(mouse.x, mouse.y) : row.opened()
 

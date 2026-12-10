@@ -69,13 +69,13 @@ Controls.Popup {
             property: "opacity"
             from: 0
             to: 1
-            duration: Theme.fadeDuration
+            duration: Theme.menuInDuration
         }
         NumberAnimation {
             property: "scale"
-            from: Theme.motion ? 0.97 : 1
+            from: Theme.motion ? 0.98 : 1
             to: 1
-            duration: Theme.fadeDuration
+            duration: Theme.menuInDuration
             easing.type: Easing.Bezier
             easing.bezierCurve: Theme.ease
         }
@@ -85,7 +85,7 @@ Controls.Popup {
         NumberAnimation {
             property: "opacity"
             to: 0
-            duration: Theme.fadeDuration * Theme.leaveFactor
+            duration: Theme.menuOutDuration
         }
     }
 
@@ -220,6 +220,7 @@ Controls.Popup {
                     readonly property bool chosen: picker.viewing === picker.provider && modelData.id === picker.model
 
                     width: ListView.view.width
+                    pressScale: Theme.rowPressScale
                     height: 36
                     Accessible.role: Accessible.MenuItem
                     Accessible.name: modelData.name
@@ -364,6 +365,7 @@ Controls.Popup {
 
                     width: levels.width - 16
                     height: 36
+                    pressScale: Theme.rowPressScale
                     Accessible.role: Accessible.MenuItem
                     Accessible.name: picker.levelName(modelData)
                     Accessible.checked: modelData === picker.effort

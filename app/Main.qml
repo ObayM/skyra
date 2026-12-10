@@ -201,6 +201,7 @@ Window {
             anchors.horizontalCenter: composer.horizontalCenter
             width: 32
             height: 32
+            layer.enabled: false
             Accessible.role: Accessible.Button
             Accessible.name: "Scroll to bottom"
             onClicked: chatView.toEnd()
