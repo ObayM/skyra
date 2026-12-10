@@ -403,9 +403,9 @@ function skyraTools(chat: Chat) {
       const refused = planProblem(chat.plan, title, concepts)
       if (refused) return refuse(refused)
       if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
+      if (!chat.plan) chat.wrote = false
       chat.plan = replan(chat.plan, title, concepts)
       out({ type: "planned", chat: chat.id, plan: shownPlan(chat.plan) })
-      chat.wrote = false
       const done = chat.plan.concepts.every(c => c.dropped || c.earned)
       return { content: [{ type: "text", text: done ? "Saved. Every concept in the plan is earned, so the lesson is done. Wrap it up in a few lines, name the next lesson and call next_lesson." : "Saved. Teach the concepts in this order, and give each exercise on one of them its name word for word as skill." }] }
     },

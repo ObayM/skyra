@@ -248,7 +248,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     expect(dropped.filter(m => m.type === "planned")).toEqual([])
     expect(lastResult(h)).toEqual({ content: [{ type: "text", text: `The learner already earned "${kepler[0]}". Earned concepts stay in the plan, so keep it in the list.` }], isError: true })
     const events = await turn(h, say(tools({ say: "Here is the plan." }, plan("Orbits and speed", ["kepler's  FIRST law", kepler[2], "Orbital speed"]), { say: "First, ellipses." })))
-    expect(shape(events)).toEqual(["Here is the plan.", "planned", "First, ellipses.", "done"])
+    expect(shape(events)).toEqual(["Here is the plan.", "planned", "\n\n", "First, ellipses.", "done"])
     expect(events.find(m => m.type === "planned")).toEqual({
       type: "planned",
       chat: "c1",
@@ -284,7 +284,8 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     const early = await turn(h, say(tools({ call: "next_lesson", args: { title: "Tides" } })))
     expect(early.filter(m => m.type === "next")).toEqual([])
     expect(lastResult(h).isError).toBe(true)
-    await turn(h, say(tools(plan("Orbits", kepler))))
+    const first = await turn(h, say(tools({ say: "I read it." }, plan("Orbits", kepler), { say: "First, ellipses." })))
+    expect(shape(first)).toEqual(["I read it.", "planned", "First, ellipses.", "done"])
     const events = await turn(h, say(tools({ say: "That was the whole lesson." }, { call: "next_lesson", args: { title: " Tides " } }, { say: "This never shows." })))
     expect(shape(events)).toEqual(["That was the whole lesson.", "next", "done"])
     expect(events.find(m => m.type === "next")).toEqual({ type: "next", chat: "c1", title: "Tides" })
