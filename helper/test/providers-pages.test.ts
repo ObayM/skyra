@@ -1,8 +1,8 @@
 import { afterAll, expect, test } from "bun:test"
-import { mkdirSync, symlinkSync, writeFileSync } from "node:fs"
+import { mkdirSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { startMcpServer } from "../src/providers/mcp-http.ts"
-import { canRead, folderFiles, listLimit, maxPages, parseRange, readPagesTool } from "../src/providers/pages.ts"
+import { canRead, folderFiles, listLimit, maxPages, pageCount, parseRange, readPagesTool } from "../src/providers/pages.ts"
 import { pagesSubjectContext, subjectContext } from "../src/teacher.ts"
 import { removeTempDirs, tempDir } from "./fakes/kit.ts"
 import { makePdf } from "./pdf.ts"
@@ -81,6 +81,21 @@ test("the file list has relative paths and page counts, skips dot entries and is
   expect(capped.cut).toBe(true)
   expect(subjectContext("Big", big, capped)).toContain(`Only the first ${listLimit} files are listed, the folder has more.`)
   expect(subjectContext("Empty", outside, { files: [], cut: false })).toContain("(none yet, the folder is empty)")
+})
+
+test("page counts are kept until the file's time or size changes", async () => {
+  const pdf = join(tempDir("skyra-pages-count-"), "unit.pdf")
+  const then = new Date(2026, 0, 1)
+  writeFileSync(pdf, makePdf(["ONE", "TWO"]))
+  utimesSync(pdf, then, then)
+  expect(await pageCount(pdf)).toBe(2)
+  writeFileSync(pdf, Buffer.alloc(statSync(pdf).size, 0x20))
+  utimesSync(pdf, then, then)
+  expect(await pageCount(pdf)).toBe(2)
+  utimesSync(pdf, then, new Date(2026, 0, 2))
+  expect(await pageCount(pdf)).toBe(0)
+  writeFileSync(pdf, makePdf(["ONE", "TWO", "THREE"]))
+  expect(await pageCount(pdf)).toBe(3)
 })
 
 test("read_pages renders a PDF's pages from the file it names", async () => {

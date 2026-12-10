@@ -40,10 +40,19 @@ async function output(cmd: string[]) {
   return { bytes, error, code }
 }
 
+const counted = new Map<string, { stamp: string; pages: number }>()
+
 export async function pageCount(path: string) {
-  const { bytes, code } = await output(["pdfinfo", resolve(path)])
+  const full = resolve(path)
+  const stat = statSync(full, { throwIfNoEntry: false })
+  const stamp = stat ? `${stat.mtimeMs}:${stat.size}` : ""
+  const known = counted.get(full)
+  if (known && known.stamp === stamp) return known.pages
+  const { bytes, code } = await output(["pdfinfo", full])
   const match = /^Pages:\s+(\d+)/m.exec(new TextDecoder().decode(bytes))
-  return code === 0 && match ? Number(match[1]) : 0
+  const pages = code === 0 && match ? Number(match[1]) : 0
+  counted.set(full, { stamp, pages })
+  return pages
 }
 
 async function renderPage(path: string, page: number) {
