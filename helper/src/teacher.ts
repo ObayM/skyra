@@ -76,6 +76,7 @@ scene numberline {
   ptable t { rows: [4, 5], cols: [3, 12], z, groups, blocks } is the periodic table or a slice (z adds atomic numbers, groups the group names, blocks tints s, p, d and f). In the whole table the cell of group g, period p has its bottom left at (g - 10, 3.5 - p), so rect pick = (g - 10, 3.5 - p) { w: 1, h: 1, opacity: 0.35 } on sliders g and p points at an element.
   molecule m = "CC(=O)O" { at: (0, 0), view: full | condensed | skeletal, size: 1 } draws a molecule from SMILES. Labels: "{formula(m)}", "{mass(m)}".
   reaction r = "[CH2:1]=[CH2:2].BrBr>>Br[CH2:1][CH2:2]Br" { by: p } morphs the reactants (by 0) into the products (by 1). The :1, :2 maps say which atom becomes which. Drive by with a slider.
+  tube t = (0, 0) { liquid: colourless, solid: white, amount: added, settled: true, dropper: added, label: "$\\mathrm{AgNO_3}$", under: "$\\mathrm{Cl^-}$" } is a test tube for a test the learner watches, driven by bool added and a toggle. (x, y) is the middle of its bottom and it is 4 tall, so tubes at x = -2.4, 0, 2.4 fit x: [-5, 5], y: [-2, 7]. liquid fills it to level (0 to 1), turn with mix (0 to 1) changes its colour, solid is a precipitate (amount, settled: true sinks it), bubbles, heat (a flame), vapour with fumes, ring with ringed, strip with stripTurn and stripMix, dropper (a drop falls when it turns true), to: b runs a delivery tube into tube b. Colours: colourless, white, milky, paleyellow, yellow, orange, green, palegreen, yellowbrown, reddishbrown, brown, black, violet, purple, blue, pink. label and under are plain text or one $...$ formula.
 - Marks in plane scenes. Their positions are scene points, their sizes pixels:
   angle a = [(4, 0), (0, 0), (4, 3)] { label: "θ" } marks the angle at the middle point. right instead of a label draws a right angle, r: sets the radius.
   dimension d = (0, 0) -> (4, 0) { label: "4 cm", offset: -16 } is a measuring line beside a side, offset in pixels, negative for the other side. With grid on, a side that lies on an axis needs offset 34 or -34 to clear the axis numbers.
@@ -90,7 +91,7 @@ scene numberline {
   plane3 p { normal: (0, 0, 1), through: (1, 1, 0), size: 2 } is a square patch of a plane, size is half its width.
   label3 at (2, 2, 2.3) = "G" is text at a point in space. label3 at (0.04, 0.08) = "d = \${fixed(a * sqrt(3), 2)}" { fixed } is the live readout in the card's header and stays put while the figure turns. Use it for a number no slider already shows. Only the first one goes there, and a draggable point's label takes the header before it, so leave that label off.
   arc3 th = [(2, 2, 0), (0, 0, 0), (2, 2, 2)] { label: "\\theta", r: 0.6 } marks the angle at the middle point, right for a right angle. Its label is TeX.
-- Never use: step, repeat, choice, picker, image, trace, ghost, clock, circuits, tube.
+- Never use: step, repeat, choice, picker, image, trace, ghost, clock, circuits.
 - One colour carries the idea. Add a second only for the one thing being compared. Label the point that matters, not every point.
 
 Exercises:
