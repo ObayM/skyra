@@ -73,6 +73,50 @@ const arabicNumeric = await compileExercise(`numeric {
 
 type Pose = { guess?: boolean; number?: number; total?: number }
 
+const keplerPlan = ["Kepler's first law", "Kepler's second law", "Kepler's third law", "Orbital period", "Orbital speed", "Escape velocity"]
+const practicePlan = ["The Moon's orbit", "Geostationary orbit", "Transfer orbits", "Comets"]
+const plans = new Map<string, string[]>()
+
+const conceptQuiz = (concept: string) =>
+  compileExercise(`quiz {
+  ask "A quick check on **${concept}**. Which line fits it?"
+  * "The one from the lesson"
+  - "Something else" { why: "Look back at the last scene." }
+  skill: "${concept}"
+}`, false)
+
+async function plan(chat: string, turn: { stopped: boolean }, text: string) {
+  const next = text.includes("<next_lesson>")
+  const base = next ? practicePlan : keplerPlan
+  const concepts = /\breplan\b/.test(text) ? [...base.slice(0, 4), "Tidal locking"] : base
+  await stream(chat, turn, next ? "Picking up where the last lesson stopped: all three laws are yours. This lesson puts them to work on real orbits." : "I read the chapter. Here is the plan for this lesson.")
+  if (turn.stopped) return
+  await sleep(400)
+  plans.set(chat, concepts)
+  out({ type: "planned", chat, plan: { title: next ? "Kepler's laws in practice" : "Kepler's laws", concepts: [...base, ...concepts.filter(c => !base.includes(c))].map(name => (concepts.includes(name) ? { name } : { name, dropped: true })) } })
+  await sleep(900)
+  if (/\breplan\b/.test(text)) out({ type: "text", chat, delta: "\n\n" })
+  await stream(chat, turn, next ? "We start with the Moon. It takes about $27.3$ days to go round the Earth once." : "We start with the first law. A planet's orbit is an ellipse, and the sun sits at one focus.")
+}
+
+async function quizOn(chat: string, turn: { stopped: boolean }, which: string) {
+  const concepts = plans.get(chat) ?? keplerPlan
+  const concept = which === "off" ? "Ellipse foci" : concepts[Number(which) - 1] ?? concepts[0]
+  await stream(chat, turn, `Your turn, on ${concept}.`)
+  const compiled = await conceptQuiz(concept)
+  if (turn.stopped || "error" in compiled) return
+  out({ type: "drawing", chat })
+  await sleep(500)
+  out({ type: "exercise", chat, exercise: compiled.exercise })
+}
+
+async function wrapUp(chat: string, turn: { stopped: boolean }) {
+  await stream(chat, turn, "Right. That was the last concept of this lesson: the three laws, the period, the speed and the escape velocity. Next comes using them on real orbits, the Moon and the planets.")
+  if (turn.stopped) return
+  await sleep(400)
+  out({ type: "next", chat, title: "Kepler's laws in practice" })
+}
+
 const exercises: [RegExp, typeof guess, Pose][] = [
   [/guess|خمن/i, guess, { guess: true }],
   [/quiz/i, quiz, { number: 1, total: 2 }],
@@ -104,7 +148,11 @@ async function reply(chat: string, text: string) {
   }
   const inArabic = /[؀-ۿ]/.test(text)
   const picked = exercises.find(([pattern]) => pattern.test(text))
-  if (text.includes("<exercise_result>")) await react(chat, turn, text)
+  const asked = /\bask (\d+|off)\b/.exec(text)?.[1]
+  if (text.includes('"plan_complete":true')) await wrapUp(chat, turn)
+  else if (text.includes("<exercise_result>")) await react(chat, turn, text)
+  else if (folders.has(chat) && (text.includes("<next_lesson>") || /\b(re)?plan\b/.test(text))) await plan(chat, turn, text)
+  else if (asked) await quizOn(chat, turn, asked)
   else if (picked) await pose(chat, turn, inArabic, picked[1], picked[2])
   else await lesson(chat, turn, inArabic)
   if (folders.has(chat)) out({ type: "place", chat, page: 2, topic: "Kepler's laws" })
@@ -214,6 +262,7 @@ for await (const line of console) {
     console.error("[fake] open", JSON.stringify(msg))
     if (msg.folder) folders.set(msg.chat, msg.folder)
     else folders.delete(msg.chat)
+    if (msg.plan) plans.set(msg.chat, msg.plan.concepts.filter((c: any) => !c.dropped).map((c: any) => c.name))
     out({ type: "ready", chat: msg.chat, session: msg.resume ?? `fake-${msg.chat}`, model: "fake" })
   }
   if (msg.type === "send") reply(msg.chat, msg.text)
