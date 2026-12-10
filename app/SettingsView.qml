@@ -8,7 +8,7 @@ Flickable {
 
     required property Library library
     required property var prefs
-    readonly property bool menuOpen: language.open
+    readonly property bool menuOpen: language.open || defaultChip.picking
     readonly property int count: Books.books.length
     readonly property string folderLabel: Books.label(Books.folder)
 
@@ -36,7 +36,99 @@ Flickable {
             font.letterSpacing: Theme.trackingTitle
         }
 
+        Row {
+            spacing: 6
+
+            Repeater {
+                model: [{ id: "general", label: "General" }, { id: "providers", label: "Providers" }]
+
+                delegate: Pressable {
+                    id: tab
+
+                    required property var modelData
+                    readonly property bool chosen: view.library.settingsTab === modelData.id
+
+                    width: tabLabel.width + 28
+                    height: Theme.minPressable
+                    Accessible.role: Accessible.PageTab
+                    Accessible.name: modelData.label
+                    Accessible.checked: chosen
+                    onClicked: view.library.settingsTab = modelData.id
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: height / 2
+                        color: tab.chosen ? Theme.selected : tab.containsMouse ? Theme.hover : "transparent"
+
+                        Behavior on color {
+                            ColorAnimation {
+                                duration: Theme.hoverDuration
+                            }
+                        }
+                    }
+
+                    Text {
+                        id: tabLabel
+
+                        anchors.centerIn: parent
+                        text: tab.modelData.label
+                        color: tab.chosen || tab.containsMouse ? Theme.text : Theme.secondText
+                        font.pixelSize: Theme.sizeSecond
+                        font.weight: Font.Medium
+                    }
+                }
+            }
+        }
+
+        Column {
+            visible: view.library.settingsTab === "providers"
+            width: parent.width
+            spacing: 12
+
+            Rectangle {
+                width: parent.width
+                height: defaultRow.height
+                radius: Theme.radiusCard
+                color: Theme.surface
+                border.color: Theme.surfaceLine
+
+                SettingsRow {
+                    id: defaultRow
+
+                    width: parent.width
+                    first: true
+                    label: "Default for new chats"
+                    detail: "A chat keeps its agent after the first message."
+
+                    AgentChip {
+                        id: defaultChip
+
+                        library: view.library
+                        provider: view.library.defaultProvider
+                        model: view.library.defaultModel
+                        effort: view.library.defaultEffort
+                        outlined: true
+                        below: true
+                        onChosen: choice => view.library.setDefault(choice)
+                    }
+                }
+            }
+
+            Repeater {
+                model: view.library.agentIds
+
+                delegate: ProviderCard {
+                    required property string modelData
+
+                    width: parent.width
+                    library: view.library
+                    provider: modelData
+                }
+            }
+        }
+
         Rectangle {
+            visible: view.library.settingsTab === "general"
             width: parent.width
             height: rows.height
             radius: Theme.radiusCard
@@ -51,51 +143,6 @@ Flickable {
                 SettingsRow {
                     width: parent.width
                     first: true
-                    label: "Agent"
-                    detail: "Skyra uses the subscription you already have."
-                    problem: Agent.status === "signed_out" ? `${Agent.name} is not signed in`
-                           : Agent.status !== "missing" ? ""
-                           : Agent.name === "Claude" ? "No supported agent installed. Install Claude, Codex or Gemini, then check again."
-                           : `Skyra cannot find ${Agent.name} on this computer. Install ${Agent.name}, then check again.`
-
-                    Row {
-                        spacing: 10
-
-                        Icon {
-                            visible: Agent.status === "ready"
-                            anchors.verticalCenter: parent.verticalCenter
-                            path: "m5 12 5 5 9-10"
-                        }
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: Agent.name
-                            color: Theme.text
-                            font.pixelSize: Theme.sizeSecond
-                        }
-
-                        Rectangle {
-                            visible: Agent.status === "checking"
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 72
-                            height: 10
-                            radius: 5
-                            color: Theme.line
-                        }
-
-                        Button {
-                            visible: Agent.status === "signed_out" || Agent.status === "missing"
-                            anchors.verticalCenter: parent.verticalCenter
-                            kind: "second"
-                            small: true
-                            label: Agent.status === "missing" ? "Check again" : "Sign in"
-                            onClicked: Agent.status === "missing" ? Agent.check() : Agent.signIn()
-                        }
-                    }
-                }
-
-                SettingsRow {
-                    width: parent.width
                     label: "Your folder"
                     loading: Books.folder !== "" && !Books.scanned
                     detail: {

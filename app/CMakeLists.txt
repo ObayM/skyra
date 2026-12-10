@@ -52,6 +52,7 @@ qt_add_qml_module(skyra
         AgentLogo.qml
         AgentChip.qml
         ModelPicker.qml
+        ProviderCard.qml
         answers.mjs
     SOURCES
         agent.h agent.cpp
