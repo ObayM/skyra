@@ -21,6 +21,7 @@ public:
 
     Q_INVOKABLE void render(QQuickTextDocument *target, const QString &markdown, qreal lineHeight, qreal paragraphGap) const;
     Q_INVOKABLE void renderPlain(QQuickTextDocument *target, const QString &text, qreal lineHeight) const;
+    Q_INVOKABLE QString isolated(const QString &text) const;
 };
 
 class ProseText : public QQuickPaintedItem

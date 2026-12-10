@@ -39,7 +39,7 @@ Item {
             visible: !!bar.chat?.title
             anchors.baseline: group.baseline
             width: Math.min(implicitWidth, bar.width - 2 * Theme.sideGutter - group.width - 40)
-            text: bar.chat?.title ?? ""
+            text: Prose.isolated(bar.chat?.title ?? "")
             elide: Text.ElideRight
             horizontalAlignment: Text.AlignLeft
             color: Theme.text

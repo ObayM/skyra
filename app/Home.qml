@@ -45,7 +45,7 @@ Flickable {
         ContinueCard {
             visible: home.latest !== null || !Books.missing
             width: parent.width
-            heading: home.latest ? home.latest.title || home.latest.bookTitle : ""
+            heading: home.latest ? Prose.isolated(home.latest.title || home.latest.bookTitle) : ""
             detail: home.latest ? home.library.whereText(home.latest) : "Open any book below to start your first chapter."
             canContinue: home.latest !== null
             onContinued: home.library.openChat(home.latest.chatId)

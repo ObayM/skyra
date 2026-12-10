@@ -175,7 +175,7 @@ Rectangle {
             required property string topic
 
             width: chats.width
-            heading: row.title || row.bookTitle
+            heading: Prose.isolated(row.title || row.bookTitle)
             detail: row.book ? sidebar.library.placeText(row.page, row.topic) : sidebar.library.ago(row.updated)
             selected: sidebar.library.current?.chatId === row.chatId
             onClicked: sidebar.library.openChat(row.chatId)
