@@ -28,10 +28,10 @@ MouseArea {
     Rectangle {
         anchors.fill: parent
         radius: PadTheme.radiusButton
-        color: root.kind === "primary" ? (!root.enabled ? Qt.tint(PadTheme.night, Qt.rgba(PadTheme.blue.r, PadTheme.blue.g, PadTheme.blue.b, 0.45)) : root.containsMouse ? Qt.lighter(PadTheme.blue, 1.15) : PadTheme.blue)
+        color: root.kind === "primary" ? (!root.enabled ? PadTheme.raised : root.containsMouse ? Qt.lighter(PadTheme.blue, 1.15) : PadTheme.blue)
                                        : (root.containsMouse ? PadTheme.hover : "transparent")
-        border.width: root.kind === "second" ? 1 : 0
-        border.color: root.containsMouse ? PadTheme.inputLineHover : PadTheme.inputLine
+        border.width: root.kind === "second" || root.kind === "primary" && !root.enabled ? 1 : 0
+        border.color: root.kind === "primary" ? PadTheme.inputLine : root.containsMouse ? PadTheme.inputLineHover : PadTheme.inputLine
 
         Behavior on color {
             ColorAnimation {
@@ -45,7 +45,7 @@ MouseArea {
 
         anchors.centerIn: parent
         text: root.label
-        color: root.kind === "primary" ? (root.enabled ? "white" : Qt.rgba(1, 1, 1, 0.55)) : PadTheme.text
+        color: root.kind === "primary" ? (root.enabled ? "white" : PadTheme.secondText) : PadTheme.text
         font.pixelSize: root.fontSize
         font.weight: Font.DemiBold
     }
