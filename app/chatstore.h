@@ -1,0 +1,30 @@
+#pragma once
+
+#include <QDir>
+#include <QQmlEngine>
+#include <QUrl>
+#include <QVariant>
+
+class ChatStore : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+    Q_PROPERTY(QString freeDir READ freeDir CONSTANT)
+    Q_PROPERTY(QUrl settingsFile READ settingsFile CONSTANT)
+
+public:
+    explicit ChatStore(QObject *parent = nullptr);
+
+    QString freeDir() const;
+    QUrl settingsFile() const;
+
+    Q_INVOKABLE QString newId() const;
+    Q_INVOKABLE QVariantList list() const;
+    Q_INVOKABLE QVariantMap load(const QString &id) const;
+    Q_INVOKABLE void save(const QVariantMap &chat) const;
+
+private:
+    QDir m_root;
+    QDir m_chats;
+};

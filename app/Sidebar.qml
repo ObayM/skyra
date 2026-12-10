@@ -1,0 +1,181 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+
+Rectangle {
+    id: sidebar
+
+    required property Library library
+
+    width: Theme.sidebarWidth
+    color: Theme.surface
+
+    SkyStrip {
+        width: parent.width
+        height: 215
+    }
+
+    Rectangle {
+        anchors.right: parent.right
+        width: 1
+        height: parent.height
+        color: Theme.line
+    }
+
+    Pressable {
+        x: 20
+        y: 20
+        width: wordmark.width
+        height: 28
+        onClicked: sidebar.library.goHome()
+
+        Row {
+            id: wordmark
+
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 9
+
+            Star {
+                anchors.verticalCenter: parent.verticalCenter
+                size: 22
+            }
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "skyra"
+                color: Theme.text
+                font.pixelSize: 18
+                font.weight: Font.DemiBold
+                font.letterSpacing: -0.36
+            }
+        }
+    }
+
+    Pressable {
+        id: search
+
+        x: 10
+        y: 138
+        width: parent.width - 20
+        height: 43
+        cursorShape: Qt.ArrowCursor
+
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.radiusRow
+            color: search.containsMouse ? Theme.hover : "transparent"
+
+            Behavior on color {
+                ColorAnimation {
+                    duration: Theme.hoverDuration
+                }
+            }
+        }
+
+        Icon {
+            x: 10
+            anchors.verticalCenter: parent.verticalCenter
+            path: "M11 4a7 7 0 1 0 0 14 7 7 0 1 0 0-14zM20 20l-3.5-3.5"
+        }
+
+        Text {
+            x: 38
+            anchors.verticalCenter: parent.verticalCenter
+            text: "Search"
+            color: Theme.secondText
+            font.pixelSize: Theme.sizeBody
+        }
+
+        KeyHint {
+            anchors.right: parent.right
+            anchors.rightMargin: 10
+            anchors.verticalCenter: parent.verticalCenter
+            key: "/"
+        }
+    }
+
+    ListView {
+        id: chats
+
+        anchors {
+            top: search.bottom
+            bottom: foot.top
+            left: parent.left
+            right: parent.right
+            leftMargin: 10
+            rightMargin: 10
+            bottomMargin: 8
+        }
+        clip: true
+        spacing: 4
+        boundsBehavior: Flickable.StopAtBounds
+        acceptedButtons: Qt.NoButton
+        model: sidebar.library.recent
+
+        header: Item {
+            width: chats.width
+            height: chats.count > 0 ? 44 : 0
+
+            Text {
+                visible: chats.count > 0
+                x: 10
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 8
+                text: "Free study"
+                color: Theme.faintText
+                font.pixelSize: Theme.sizeSmall
+            }
+        }
+
+        delegate: SidebarRow {
+            id: row
+
+            required property string chatId
+            required property string title
+            required property string updated
+
+            width: chats.width
+            heading: row.title
+            detail: sidebar.library.ago(row.updated)
+            selected: sidebar.library.current?.chatId === row.chatId
+            onClicked: sidebar.library.openChat(row.chatId)
+        }
+    }
+
+    Item {
+        id: foot
+
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 14
+        width: parent.width
+        height: 36
+
+        Pressable {
+            id: settings
+
+            anchors.right: parent.right
+            anchors.rightMargin: 14
+            width: 36
+            height: 36
+            cursorShape: Qt.ArrowCursor
+
+            Rectangle {
+                anchors.fill: parent
+                radius: 9
+                color: settings.containsMouse ? Theme.hover : "transparent"
+
+                Behavior on color {
+                    ColorAnimation {
+                        duration: Theme.hoverDuration
+                    }
+                }
+            }
+
+            Icon {
+                anchors.centerIn: parent
+                color: settings.containsMouse ? Theme.text : Theme.secondText
+                path: "M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"
+            }
+        }
+    }
+}

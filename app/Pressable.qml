@@ -1,0 +1,17 @@
+import QtQuick
+
+MouseArea {
+    property real pressScale: Theme.pressScale
+
+    hoverEnabled: true
+    cursorShape: Qt.PointingHandCursor
+    scale: pressed ? pressScale : 1
+
+    Behavior on scale {
+        NumberAnimation {
+            duration: Theme.pressDuration
+            easing.type: Easing.Bezier
+            easing.bezierCurve: Theme.spring
+        }
+    }
+}

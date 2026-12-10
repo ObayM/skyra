@@ -1,0 +1,68 @@
+#include "chatstore.h"
+
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSaveFile>
+#include <QStandardPaths>
+#include <QUuid>
+
+static QString dataRoot()
+{
+    const QString custom = qEnvironmentVariable("SKYRA_DATA");
+    return custom.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) : custom;
+}
+
+ChatStore::ChatStore(QObject *parent)
+    : QObject(parent)
+    , m_root(dataRoot())
+    , m_chats(m_root.filePath(QStringLiteral("chats")))
+{
+    m_root.mkpath(QStringLiteral("chats"));
+    m_root.mkpath(QStringLiteral("free"));
+}
+
+QString ChatStore::freeDir() const
+{
+    return m_root.filePath(QStringLiteral("free"));
+}
+
+QUrl ChatStore::settingsFile() const
+{
+    return QUrl::fromLocalFile(m_root.filePath(QStringLiteral("settings.ini")));
+}
+
+QString ChatStore::newId() const
+{
+    return QUuid::createUuid().toString(QUuid::Id128);
+}
+
+QVariantList ChatStore::list() const
+{
+    QVariantList chats;
+    for (const QString &name : m_chats.entryList({QStringLiteral("*.json")}, QDir::Files)) {
+        const QVariantMap chat = load(name.chopped(5));
+        if (!chat.isEmpty())
+            chats.append(QVariantMap{{"chatId", chat["id"]}, {"title", chat["title"]}, {"updated", chat["updated"]}});
+    }
+    std::sort(chats.begin(), chats.end(), [](const QVariant &a, const QVariant &b) {
+        return a.toMap()["updated"].toString() > b.toMap()["updated"].toString();
+    });
+    return chats;
+}
+
+QVariantMap ChatStore::load(const QString &id) const
+{
+    QFile file(m_chats.filePath(id + ".json"));
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    return QJsonDocument::fromJson(file.readAll()).object().toVariantMap();
+}
+
+void ChatStore::save(const QVariantMap &chat) const
+{
+    QSaveFile file(m_chats.filePath(chat["id"].toString() + ".json"));
+    if (!file.open(QIODevice::WriteOnly))
+        return;
+    file.write(QJsonDocument(QJsonObject::fromVariantMap(chat)).toJson());
+    file.commit();
+}

@@ -1,0 +1,46 @@
+qt_add_executable(skyra main.cpp)
+
+set_source_files_properties(Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+
+qt_add_qml_module(skyra
+    URI Skyra
+    QML_FILES
+        Main.qml
+        Theme.qml
+        Library.qml
+        Chat.qml
+        Sidebar.qml
+        SidebarRow.qml
+        SkyStrip.qml
+        Constellation.qml
+        TopBar.qml
+        Home.qml
+        ContinueCard.qml
+        ChatView.qml
+        Message.qml
+        Bubble.qml
+        Reply.qml
+        ErrorNote.qml
+        Thinking.qml
+        Composer.qml
+        ScrollThumb.qml
+        SendButton.qml
+        Button.qml
+        Pressable.qml
+        KeyHint.qml
+        Icon.qml
+        Star.qml
+    SOURCES
+        agent.h agent.cpp
+        chatstore.h chatstore.cpp
+        prose.h prose.cpp
+    RESOURCES
+        fonts/Inter-Regular.ttf
+        fonts/Inter-Medium.ttf
+        fonts/Inter-SemiBold.ttf
+        fonts/Inter-Bold.ttf
+)
+
+target_compile_definitions(skyra PRIVATE SKYRA_HELPER_DIR="${PROJECT_SOURCE_DIR}/helper")
+target_compile_options(skyra PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(skyra PRIVATE Qt6::Quick)
