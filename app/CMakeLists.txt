@@ -21,6 +21,7 @@ qt_add_qml_module(skyra
         EdgeLight.qml
         Home.qml
         ContinueCard.qml
+        SkyLesson.qml
         ChatView.qml
         Message.qml
         Bubble.qml
