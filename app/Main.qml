@@ -63,7 +63,7 @@ Window {
     Library {
         id: library
 
-        onSubjectWanted: subjectDialog.open()
+        onSubjectWanted: subjectDialog.ask("", false)
     }
 
     Binding {
@@ -129,7 +129,13 @@ Window {
 
         title: "Choose folder"
         currentFolder: StandardPaths.writableLocation(StandardPaths.HomeLocation)
-        onAccepted: library.addSubject(name, ChatStore.localPath(selectedFolder))
+        onAccepted: {
+            const folder = ChatStore.localPath(selectedFolder)
+            if (ChatStore.holdsHome(folder))
+                subjectDialog.ask(name, true)
+            else
+                library.addSubject(name, folder)
+        }
     }
 
     Sidebar {

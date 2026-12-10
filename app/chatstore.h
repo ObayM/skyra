@@ -41,6 +41,7 @@ public:
     Q_INVOKABLE QString label(const QString &path) const;
     Q_INVOKABLE QString subjectFolder(const QString &name) const;
     Q_INVOKABLE bool makeFolder(const QString &path) const;
+    Q_INVOKABLE bool holdsHome(const QString &folder) const;
 
 private:
     void adoptBookChats();

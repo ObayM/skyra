@@ -217,6 +217,14 @@ bool ChatStore::makeFolder(const QString &path) const
     return !path.isEmpty() && QDir().mkpath(path);
 }
 
+bool ChatStore::holdsHome(const QString &folder) const
+{
+    const QString real = QFileInfo(folder).canonicalFilePath();
+    if (real.isEmpty())
+        return false;
+    return (QDir::home().canonicalPath() + u'/').startsWith(real.endsWith(u'/') ? real : real + u'/');
+}
+
 void ChatStore::saveStars(const QVariantList &stars) const
 {
     QSaveFile file(m_root.filePath(QStringLiteral("stars.json")));

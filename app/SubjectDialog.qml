@@ -7,11 +7,19 @@ Controls.Popup {
 
     required property Library library
     property bool failed
+    property bool tooBig
 
     readonly property string name: field.text.trim()
     readonly property string folder: ChatStore.subjectFolder(name)
 
     signal folderWanted(string name)
+
+    function ask(name, big) {
+        field.text = name
+        failed = false
+        tooBig = big
+        open()
+    }
 
     function create() {
         if (!folder)
@@ -29,10 +37,6 @@ Controls.Popup {
     modal: true
     focus: true
     closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
-    onAboutToShow: {
-        field.text = ""
-        failed = false
-    }
     onOpened: field.forceActiveFocus()
 
     Controls.Overlay.modal: Rectangle {
@@ -116,7 +120,10 @@ Controls.Popup {
                 selectedTextColor: Theme.text
                 font.pixelSize: Theme.sizeBody
                 Accessible.name: "Subject name"
-                onTextEdited: dialog.failed = false
+                onTextEdited: {
+                    dialog.failed = false
+                    dialog.tooBig = false
+                }
                 onAccepted: dialog.create()
 
                 Text {
@@ -132,9 +139,10 @@ Controls.Popup {
             width: parent.width
             wrapMode: Text.Wrap
             text: dialog.failed ? `Skyra could not make a folder at ${ChatStore.label(dialog.folder)}. Try another name, or use a folder you have.`
+                : dialog.tooBig ? "That folder is too big for one subject. Choose a folder inside it, like one for a single course."
                 : dialog.folder ? `Skyra keeps its files in ${ChatStore.label(dialog.folder)}.`
                 : "Skyra makes a folder for its files."
-            color: dialog.failed ? Theme.softRed : Theme.secondText
+            color: dialog.failed || dialog.tooBig ? Theme.softRed : Theme.secondText
             font.pixelSize: Theme.sizeSecond
         }
 
