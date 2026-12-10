@@ -39,6 +39,9 @@ QtObject {
             if (target && session)
                 target.session = session
         }
+        function onSteered(chat, id) {
+            library.live[chat]?.steered(id)
+        }
         function onDelta(chat, text) {
             library.live[chat]?.receive(text)
         }

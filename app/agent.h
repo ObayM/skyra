@@ -27,6 +27,7 @@ public:
     Q_INVOKABLE void choose(const QString &chat, const QVariantMap &choice);
     Q_INVOKABLE void close(const QString &chat);
     Q_INVOKABLE void send(const QString &chat, const QString &text);
+    Q_INVOKABLE void steer(const QString &chat, const QString &id, const QString &text);
     Q_INVOKABLE void checkWork(const QString &chat, const QString &text, const QString &image, int lines);
     Q_INVOKABLE void checkTyped(const QString &chat, const QString &text, const QString &typed, int lines);
     Q_INVOKABLE void stop(const QString &chat);
@@ -42,6 +43,7 @@ signals:
     void reading(const QString &chat, int page);
     void placed(const QString &chat, int page, const QString &topic);
     void delta(const QString &chat, const QString &text);
+    void steered(const QString &chat, const QString &id);
     void drawing(const QString &chat);
     void sceneShown(const QString &chat, const QString &scene, const QString &title);
     void exercisePosed(const QString &chat, const QString &pose);

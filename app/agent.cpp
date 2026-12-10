@@ -161,6 +161,11 @@ void Agent::send(const QString &chat, const QString &text)
     ask(chat, {{"type", "send"}, {"chat", chat}, {"text", text}});
 }
 
+void Agent::steer(const QString &chat, const QString &id, const QString &text)
+{
+    write({{"type", "steer"}, {"chat", chat}, {"id", id}, {"text", text}});
+}
+
 void Agent::checkWork(const QString &chat, const QString &text, const QString &image, int lines)
 {
     ask(chat, {{"type", "check_pad"}, {"chat", chat}, {"text", text}, {"image", image}, {"lines", lines}});
@@ -269,6 +274,8 @@ void Agent::handle(const QJsonObject &message)
         emit placed(chat, message["page"].toInt(), message["topic"].toString());
     } else if (type == QLatin1String("text")) {
         emit delta(chat, message["delta"].toString());
+    } else if (type == QLatin1String("steered")) {
+        emit steered(chat, message["id"].toString());
     } else if (type == QLatin1String("drawing")) {
         emit drawing(chat);
     } else if (type == QLatin1String("scene")) {

@@ -31,6 +31,12 @@ QtObject {
     property int turnStart
     property string pending
     property string owed
+    property var steering: []
+    property var queued: []
+    property int steers
+    property bool halted
+    property string draft
+    readonly property bool canSteer: provider !== "agy"
     readonly property bool busy: waiting || streaming
     readonly property string constellation: Sky.constellationOf(book, chatId)
     readonly property bool started: messages.count > 0
@@ -103,6 +109,45 @@ QtObject {
         save()
     }
 
+    function steer(text) {
+        if (!busy)
+            return send(text)
+        const id = `${chatId}-${++steers}`
+        steering = [...steering, { id, text }]
+        Agent.steer(chatId, id, text)
+    }
+
+    function steered(id) {
+        const taken = steering.find(s => s.id === id)
+        if (!taken)
+            return
+        steering = steering.filter(s => s !== taken)
+        flush()
+        streaming = false
+        waiting = true
+        messages.append(entry("learner", taken.text))
+        turnStart = messages.count
+        save()
+    }
+
+    function queue(text) {
+        if (!busy)
+            return send(text)
+        queued = [...queued, text]
+    }
+
+    function unqueue(index) {
+        queued = queued.filter((_, i) => i !== index)
+    }
+
+    function sendNext() {
+        if (busy || !queued.length)
+            return
+        const [text, ...rest] = queued
+        queued = rest
+        send(text)
+    }
+
     function ask(text) {
         waiting = true
         turnStart = messages.count
@@ -130,6 +175,7 @@ QtObject {
     }
 
     function stop() {
+        halted = busy
         Agent.stop(chatId)
     }
 
@@ -269,8 +315,19 @@ QtObject {
         if (newSession)
             session = newSession
         save()
-        if (!failed())
-            payOwed()
+        const unread = steering.map(s => s.text)
+        steering = []
+        if (halted || failed()) {
+            draft = [...unread, ...queued, draft].filter(Boolean).join("\n\n")
+            queued = []
+        } else {
+            queued = [...unread, ...queued]
+        }
+        halted = false
+        if (failed())
+            return
+        payOwed()
+        sendNext()
     }
 
     function failed() {

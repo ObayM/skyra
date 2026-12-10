@@ -5,6 +5,7 @@ Pressable {
     id: send
 
     property bool stopping
+    property string path: "M12 19V5M6 11l6-6 6 6"
 
     width: 38
     height: 38
@@ -52,7 +53,7 @@ Pressable {
         anchors.centerIn: parent
         color: "white"
         stroke: 2.2
-        path: "M12 19V5M6 11l6-6 6 6"
+        path: send.path
     }
 
     Rectangle {

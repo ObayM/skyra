@@ -257,13 +257,16 @@ Window {
             anchors.bottom: parent.bottom
             anchors.horizontalCenter: parent.horizontalCenter
             width: Math.min(parent.width, Theme.columnWidth + 2 * Theme.sideGutter)
-            placeholder: library.current ? "Ask anything, or work it out on the pad" : "What do you want to learn today?"
+            placeholder: library.current?.busy ? (library.current.canSteer ? "Steer the reply, or Ctrl+Enter to queue" : "Queue a message for when the reply ends")
+                       : library.current ? "Ask anything, or work it out on the pad" : "What do you want to learn today?"
             library: window.library
             chat: window.composing
             busy: library.current?.busy ?? false
             blocked: window.agentBlock
             fixLabel: window.agentStatus === "missing" ? "Check again" : "Sign in"
             onSubmitted: text => library.send(text)
+            onSteered: text => library.current.steer(text)
+            onQueued: text => library.current.queue(text)
             onStopped: library.current.stop()
             onFixed: window.agentStatus === "missing" ? Agent.check(window.composing.provider) : Agent.signIn(window.composing.provider)
 

@@ -283,7 +283,8 @@ Flickable {
                 model: [
                     { label: "New chat", keys: ["Ctrl", "N"] },
                     { label: "Search chats", keys: ["/"] },
-                    { label: "Send", keys: ["Enter"] },
+                    { label: "Send, or steer a reply that's running", keys: ["Enter"] },
+                    { label: "Queue a message until the reply ends", keys: ["Ctrl", "Enter"] },
                     { label: "New line", keys: ["Shift", "Enter"] },
                     { label: "Stop the reply", keys: ["Esc"] },
                     { label: "Open or close the pad", keys: ["P"] },

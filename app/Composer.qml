@@ -13,14 +13,41 @@ Item {
     property string fixLabel
 
     signal submitted(string text)
+    signal steered(string text)
+    signal queued(string text)
     signal stopped
     signal fixed
 
+    property bool ctrlHeld
     readonly property real lineHeight: input.implicitHeight / Math.max(1, input.lineCount)
     readonly property bool picking: chip.picking
     readonly property real boxHeight: box.height
+    readonly property bool typed: input.text.trim() !== ""
+    readonly property bool queueing: !(chat?.canSteer ?? true) || ctrlHeld
+    readonly property var held: [...(chat?.steering ?? []).map(s => ({ text: s.text, steer: true, index: -1 })), ...(chat?.queued ?? []).map((text, index) => ({ text, steer: false, index }))]
+    readonly property string steerIcon: "M15 14l5-5-5-5M4 20v-7a4 4 0 0 1 4-4h12"
+    readonly property string queueIcon: "M11 12H3M16 6H3M16 18H3M18 9v6M21 12h-6"
 
     implicitHeight: box.height + 20
+
+    onChatChanged: restore()
+
+    Connections {
+        target: composer.chat
+
+        function onDraftChanged() {
+            composer.restore()
+        }
+    }
+
+    function restore() {
+        const draft = chat?.draft ?? ""
+        if (!draft)
+            return
+        chat.draft = ""
+        input.text = typed ? `${draft}\n\n${input.text}` : draft
+        input.cursorPosition = input.length
+    }
 
     function focusInput() {
         input.forceActiveFocus()
@@ -32,10 +59,15 @@ Item {
         return text
     }
 
-    function submit() {
-        if (!input.text.trim() || busy || blocked)
+    function submit(toQueue) {
+        if (!typed || (blocked && !busy))
             return
-        submitted(take())
+        if (!busy)
+            submitted(take())
+        else if (toQueue || queueing)
+            queued(take())
+        else
+            steered(take())
     }
 
     RectangularShadow {
@@ -52,7 +84,7 @@ Item {
 
         x: Theme.sideGutter
         width: parent.width - 2 * Theme.sideGutter
-        height: field.height + 82
+        height: field.height + 82 + strip.room
         radius: Theme.radiusComposer
         color: Theme.surface
         border.color: input.activeFocus ? Theme.surfaceInputLineHover : Theme.surfaceInputLine
@@ -73,11 +105,93 @@ Item {
             onClicked: input.forceActiveFocus()
         }
 
+        Column {
+            id: strip
+
+            readonly property real room: visible ? height + 4 : 0
+
+            visible: composer.held.length > 0
+            x: 10
+            y: 10
+            width: box.width - 20
+
+            Repeater {
+                model: composer.held
+
+                delegate: Item {
+                    id: heldRow
+
+                    required property var modelData
+
+                    width: strip.width
+                    height: 28
+
+                    Icon {
+                        id: heldIcon
+
+                        x: 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        size: 14
+                        color: Theme.faintText
+                        path: heldRow.modelData.steer ? composer.steerIcon : composer.queueIcon
+                    }
+
+                    Text {
+                        x: heldIcon.x + heldIcon.width + 10
+                        width: heldState.x - x - 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: heldRow.modelData.text.replace(/\s+/g, " ")
+                        elide: Text.ElideRight
+                        maximumLineCount: 1
+                        color: Theme.secondText
+                        font.pixelSize: Theme.sizeSecond
+                    }
+
+                    Text {
+                        id: heldState
+
+                        anchors.right: unqueue.visible ? unqueue.left : parent.right
+                        anchors.rightMargin: unqueue.visible ? 4 : 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: heldRow.modelData.steer ? "Steering" : "Queued"
+                        color: Theme.faintText
+                        font.pixelSize: Theme.sizeSmall
+                    }
+
+                    Pressable {
+                        id: unqueue
+
+                        visible: !heldRow.modelData.steer
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 24
+                        height: 24
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Remove from queue"
+                        onClicked: composer.chat.unqueue(heldRow.modelData.index)
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: Theme.radiusRow - 2
+                            color: unqueue.containsMouse ? Theme.selected : "transparent"
+                        }
+
+                        Icon {
+                            anchors.centerIn: parent
+                            size: 14
+                            color: unqueue.containsMouse ? Theme.text : Theme.faintText
+                            path: "M18 6L6 18M6 6l12 12"
+                        }
+                    }
+                }
+            }
+        }
+
         Flickable {
             id: field
 
             x: 18
-            y: 19
+            y: 19 + strip.room
             width: box.width - 32
             height: Math.min(input.implicitHeight, 6 * composer.lineHeight)
             contentHeight: input.implicitHeight
@@ -110,13 +224,16 @@ Item {
                 onCursorRectangleChanged: field.reveal(cursorRectangle)
 
                 Keys.onPressed: event => {
+                    composer.ctrlHeld = (event.modifiers & Qt.ControlModifier) !== 0
                     if (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter)
                         return
                     if (event.modifiers & Qt.ShiftModifier)
                         return
                     event.accepted = true
-                    composer.submit()
+                    composer.submit((event.modifiers & Qt.ControlModifier) !== 0)
                 }
+                Keys.onReleased: event => composer.ctrlHeld = (event.modifiers & Qt.ControlModifier) !== 0 && event.key !== Qt.Key_Control
+                onActiveFocusChanged: composer.ctrlHeld = false
 
                 Text {
                     visible: !input.text && !input.preeditText
@@ -173,11 +290,42 @@ Item {
             anchors.rightMargin: 14
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 10
-            stopping: composer.busy
+            stopping: composer.busy && !composer.typed
+            path: !composer.busy ? "M12 19V5M6 11l6-6 6 6" : composer.queueing ? composer.queueIcon : composer.steerIcon
             enabled: composer.busy || !composer.blocked
             opacity: enabled ? 1 : 0.4
-            Accessible.name: composer.busy ? "Stop" : composer.blocked || "Send"
-            onClicked: composer.busy ? composer.stopped() : composer.submit()
+            Accessible.name: stopping ? "Stop" : !composer.busy ? composer.blocked || "Send" : composer.queueing ? "Queue" : "Steer"
+            onClicked: mouse => stopping ? composer.stopped() : composer.submit((mouse.modifiers & Qt.ControlModifier) !== 0)
+        }
+
+        Pressable {
+            id: stopButton
+
+            visible: composer.busy && composer.typed
+            anchors.right: sendButton.left
+            anchors.rightMargin: 8
+            anchors.verticalCenter: sendButton.verticalCenter
+            width: 32
+            height: 32
+            pressScale: 0.94
+            Accessible.role: Accessible.Button
+            Accessible.name: "Stop"
+            onClicked: composer.stopped()
+
+            Rectangle {
+                anchors.fill: parent
+                radius: width / 2
+                color: stopButton.containsMouse ? Theme.selected : Theme.raised
+                border.color: Theme.surfaceInputLine
+            }
+
+            Rectangle {
+                anchors.centerIn: parent
+                width: 10
+                height: 10
+                radius: 2
+                color: Theme.text
+            }
         }
     }
 }
