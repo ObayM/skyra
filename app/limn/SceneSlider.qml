@@ -98,6 +98,8 @@ Item {
             }
 
             Behavior on scale {
+                enabled: SceneTheme.motion
+
                 NumberAnimation {
                     duration: 260
                     easing.type: Easing.BezierSpline

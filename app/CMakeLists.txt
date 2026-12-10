@@ -45,6 +45,10 @@ qt_add_qml_module(skyra
         PadPanel.qml
         PadToggle.qml
         PadReference.qml
+        SettingsView.qml
+        SettingsRow.qml
+        Switch.qml
+        Select.qml
         answers.mjs
     SOURCES
         agent.h agent.cpp

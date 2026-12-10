@@ -37,7 +37,7 @@ Item {
         target: Sky
 
         function onLanded(skill) {
-            if (root.shown.some(star => star.skill === skill))
+            if (Theme.motion && root.shown.some(star => star.skill === skill))
                 draw.restart()
         }
     }
@@ -128,7 +128,7 @@ Item {
                 NumberAnimation {
                     target: star
                     property: "scale"
-                    from: 5
+                    from: Theme.motion ? 5 : 1
                     to: 1
                     duration: 800
                     easing.type: Easing.Bezier
@@ -139,7 +139,7 @@ Item {
                     property: "opacity"
                     from: 0
                     to: 1
-                    duration: 800
+                    duration: Theme.motion ? 800 : Theme.fadeDuration
                     easing.type: Easing.Bezier
                     easing.bezierCurve: Theme.ease
                 }

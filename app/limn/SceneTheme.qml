@@ -3,6 +3,8 @@ pragma Singleton
 import QtQuick
 
 QtObject {
+    property bool motion: true
+
     readonly property color card: "#111111"
     readonly property color text: "#f5f5f5"
     readonly property color secondText: "#a1a1a1"

@@ -3,6 +3,8 @@ pragma Singleton
 import QtQuick
 
 QtObject {
+    property bool motion: true
+
     readonly property color night: "#000000"
     readonly property color surface: "#111111"
     readonly property color raised: "#171717"
@@ -62,6 +64,7 @@ QtObject {
     readonly property int hoverDuration: 150
     readonly property int panelDuration: 320
     readonly property int arriveDuration: 400
+    readonly property int fadeDuration: 180
     readonly property real leaveFactor: 0.7
     readonly property real pressScale: 0.97
     readonly property real arriveRise: 10

@@ -12,12 +12,15 @@ class Agent : public QObject
     QML_ELEMENT
     QML_SINGLETON
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
+    Q_PROPERTY(QVariantMap profile READ profile WRITE setProfile NOTIFY profileChanged)
 
 public:
     explicit Agent(QObject *parent = nullptr);
     ~Agent() override;
 
     QString status() const;
+    QVariantMap profile() const;
+    void setProfile(const QVariantMap &profile);
 
     Q_INVOKABLE void open(const QString &chat, const QString &cwd, const QString &resume, const QVariantMap &book);
     Q_INVOKABLE void send(const QString &chat, const QString &text);
@@ -28,6 +31,7 @@ public:
 
 signals:
     void statusChanged();
+    void profileChanged();
     void ready(const QString &chat, const QString &session);
     void reading(const QString &chat, int page);
     void placed(const QString &chat, int page, const QString &topic);
@@ -54,6 +58,8 @@ private:
     void handle(const QJsonObject &message);
     void remember(const QString &chat, const QString &session);
     void writeOpen(const QString &chat);
+    void reopenAll();
+    void reopenLater(const QString &chat);
     void write(const QJsonObject &message);
     void setStatus(const QString &status);
 
@@ -61,5 +67,8 @@ private:
     QString m_status = QStringLiteral("checking");
     QHash<QString, Session> m_sessions;
     QSet<QString> m_replying;
+    QSet<QString> m_stale;
+    QVariantMap m_profile;
+    QString m_greeted;
     bool m_restarted = false;
 };

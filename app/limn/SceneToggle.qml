@@ -53,6 +53,8 @@ Item {
             color: "white"
 
             Behavior on x {
+                enabled: SceneTheme.motion
+
                 NumberAnimation {
                     duration: 260
                     easing.type: Easing.BezierSpline

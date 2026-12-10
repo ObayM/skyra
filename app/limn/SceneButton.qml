@@ -12,7 +12,7 @@ Rectangle {
     radius: SceneTheme.radiusButton
     color: input.containsMouse ? SceneTheme.hover : "transparent"
     border.color: input.containsMouse ? SceneTheme.inputLineHover : SceneTheme.inputLine
-    scale: input.pressed ? SceneTheme.pressScale : 1
+    scale: input.pressed && SceneTheme.motion ? SceneTheme.pressScale : 1
     activeFocusOnTab: true
     Keys.onSpacePressed: clicked()
     Keys.onReturnPressed: clicked()

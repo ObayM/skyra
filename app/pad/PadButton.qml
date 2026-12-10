@@ -13,7 +13,7 @@ MouseArea {
     implicitHeight: Math.round(fontSize * 1.55 + (small ? 12 : 20))
     hoverEnabled: true
     cursorShape: Qt.PointingHandCursor
-    scale: pressed ? PadTheme.pressScale : 1
+    scale: pressed && PadTheme.motion ? PadTheme.pressScale : 1
     Accessible.role: Accessible.Button
     Accessible.name: label
 

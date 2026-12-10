@@ -1,6 +1,7 @@
 import QtCore
 import QtQuick
 import QtQuick.Dialogs
+import Limn
 import Pad
 
 Window {
@@ -11,7 +12,13 @@ Window {
     property bool introduced
     property bool padOpen: true
     property bool settled
-    readonly property bool padShown: padOpen && introduced && library.current !== null
+    property string language: "follow"
+    property bool guessFirst: true
+    property bool notesInFolder: true
+    property bool motion: true
+    readonly property bool padShown: padOpen && introduced && library.current !== null && !library.settingsOpen
+    readonly property string notesFile: ChatStore.notesFile(notesInFolder && library.folder && !Books.missing && !Books.unreadable ? library.folder : "")
+    readonly property string agentBlock: Agent.status === "signed_out" || Agent.status === "missing" ? "Sign in to an agent first" : ""
     readonly property real room: width - sidebar.width
     readonly property real padSpace: PadTheme.padWidth + Theme.padGap
 
@@ -35,6 +42,30 @@ Window {
         value: library.folder
     }
 
+    Binding {
+        target: Agent
+        property: "profile"
+        value: ({ language: window.language, guess: window.guessFirst, memory: window.notesFile })
+    }
+
+    Binding {
+        target: Theme
+        property: "motion"
+        value: window.motion
+    }
+
+    Binding {
+        target: PadTheme
+        property: "motion"
+        value: window.motion
+    }
+
+    Binding {
+        target: SceneTheme
+        property: "motion"
+        value: window.motion
+    }
+
     Settings {
         location: ChatStore.settingsFile
         property alias x: window.x
@@ -45,6 +76,10 @@ Window {
         property alias folder: library.folder
         property alias introduced: window.introduced
         property alias padOpen: window.padOpen
+        property alias language: window.language
+        property alias guessFirst: window.guessFirst
+        property alias notesInFolder: window.notesInFolder
+        property alias motion: window.motion
     }
 
     FolderDialog {
@@ -61,6 +96,7 @@ Window {
         visible: window.introduced
         height: parent.height
         library: library
+        onSearchLeft: library.settingsOpen ? settingsView.forceActiveFocus() : composer.focusInput()
     }
 
     Item {
@@ -73,14 +109,15 @@ Window {
             id: topBar
 
             width: window.padShown ? Math.min(parent.width, window.room - window.padSpace) : parent.width
-            chat: library.current
-            folder: Books.folder ? Books.label(Books.folder) : ""
+            chat: library.settingsOpen ? null : library.current
+            folder: library.settingsOpen || !Books.folder ? "" : Books.label(Books.folder)
+            page: library.settingsOpen ? "Settings" : ""
             padOpen: window.padOpen
             onPadToggled: window.padOpen = !window.padOpen
         }
 
         Home {
-            visible: library.current === null
+            visible: library.current === null && !library.settingsOpen
             anchors.top: topBar.bottom
             anchors.bottom: composer.top
             width: parent.width
@@ -88,25 +125,42 @@ Window {
         }
 
         ChatView {
-            visible: library.current !== null
+            visible: library.current !== null && !library.settingsOpen
             anchors.top: topBar.bottom
             anchors.bottom: composer.top
             width: parent.width
             chat: library.current
             onExerciseFinished: composer.focusInput()
             onPadWanted: window.padOpen = true
+            onSettingsWanted: library.openSettings()
+        }
+
+        SettingsView {
+            id: settingsView
+
+            visible: library.settingsOpen
+            anchors.top: topBar.bottom
+            anchors.bottom: parent.bottom
+            width: parent.width
+            library: library
+            prefs: window
+            onVisibleChanged: if (visible) forceActiveFocus()
         }
 
         Composer {
             id: composer
 
+            visible: !library.settingsOpen
             anchors.bottom: parent.bottom
             anchors.horizontalCenter: parent.horizontalCenter
             width: Math.min(parent.width, Theme.columnWidth + 2 * Theme.sideGutter)
             placeholder: library.current ? "Ask anything, or work it out on the pad" : "What do you want to learn today?"
             busy: library.current?.busy ?? false
+            blocked: window.agentBlock
+            fixLabel: Agent.status === "missing" ? "Check again" : "Sign in"
             onSubmitted: text => library.send(text)
             onStopped: library.current.stop()
+            onFixed: Agent.status === "missing" ? Agent.check() : Agent.signIn()
         }
     }
 
@@ -115,12 +169,13 @@ Window {
 
         property real slide: window.padShown ? 1 : 0
 
-        x: window.width - slide * window.padSpace
+        x: window.width - (Theme.motion || slide === 0 ? slide : 1) * window.padSpace
         y: Theme.padGap
         height: window.height - 2 * Theme.padGap
+        opacity: Theme.motion ? 1 : slide
         visible: slide > 0
         chat: library.current
-        checkBlocked: library.current?.busy ? "Wait for Skyra to finish" : ""
+        checkBlocked: library.current?.busy ? "Wait for Skyra to finish" : window.agentBlock
         onCheckRequested: {
             const shot = snapshot()
             if (shot.path)
@@ -131,7 +186,7 @@ Window {
             enabled: window.settled
 
             NumberAnimation {
-                duration: window.padShown ? Theme.panelDuration : Theme.panelDuration * Theme.leaveFactor
+                duration: (Theme.motion ? Theme.panelDuration : Theme.fadeDuration) * (window.padShown ? 1 : Theme.leaveFactor)
                 easing.type: Easing.Bezier
                 easing.bezierCurve: Theme.ease
             }
@@ -163,8 +218,23 @@ Window {
 
     Shortcut {
         sequence: "P"
-        enabled: window.introduced && library.current !== null
+        enabled: window.introduced && library.current !== null && !library.settingsOpen
         onActivated: window.padOpen = !window.padOpen
+    }
+
+    Shortcut {
+        sequence: "/"
+        enabled: window.introduced
+        onActivated: sidebar.focusSearch()
+    }
+
+    Shortcut {
+        sequence: "Esc"
+        enabled: library.settingsOpen && !settingsView.menuOpen
+        onActivated: {
+            library.closeSettings()
+            composer.focusInput()
+        }
     }
 
     Shortcut {
@@ -175,7 +245,7 @@ Window {
 
     Shortcut {
         sequence: "Esc"
-        enabled: composer.busy
+        enabled: composer.busy && !library.settingsOpen
         onActivated: library.current.stop()
     }
 

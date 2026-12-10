@@ -18,7 +18,7 @@ Item {
 
     function launch(newSkill, from) {
         const target = strip.visible && from ? strip.pointOf(newSkill) : null
-        if (!target) {
+        if (!target || !Theme.motion) {
             Sky.land(newSkill)
             return
         }

@@ -100,6 +100,22 @@ QVariantList ChatStore::loadStars() const
     return QJsonDocument::fromJson(file.readAll()).object()["stars"].toArray().toVariantList();
 }
 
+QString ChatStore::notesFile(const QString &folder) const
+{
+    return folder.isEmpty() ? m_root.filePath(QStringLiteral("memory.md")) : QDir(folder).filePath(QStringLiteral(".skyra/memory.md"));
+}
+
+QUrl ChatStore::ensureFile(const QString &path) const
+{
+    const QFileInfo info(path);
+    if (!info.exists() && !(QDir(info.absolutePath()).exists() || QDir().mkdir(info.absolutePath())))
+        return {};
+    QFile file(path);
+    if (!file.open(QIODevice::Append))
+        return {};
+    return QUrl::fromLocalFile(info.absoluteFilePath());
+}
+
 void ChatStore::saveStars(const QVariantList &stars) const
 {
     QSaveFile file(m_root.filePath(QStringLiteral("stars.json")));

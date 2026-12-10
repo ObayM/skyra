@@ -8,6 +8,13 @@ Rectangle {
     required property Library library
     readonly property alias strip: strip
 
+    signal searchLeft
+
+    function focusSearch() {
+        searchInput.forceActiveFocus()
+        searchInput.selectAll()
+    }
+
     width: Theme.sidebarWidth
     color: Theme.surface
 
@@ -85,19 +92,23 @@ Rectangle {
         }
     }
 
-    Pressable {
+    MouseArea {
         id: search
+
+        readonly property bool active: searchInput.activeFocus || searchInput.text !== ""
 
         x: 10
         y: 138
         width: parent.width - 20
         height: 43
-        cursorShape: Qt.ArrowCursor
+        hoverEnabled: true
+        cursorShape: Qt.IBeamCursor
+        onPressed: searchInput.forceActiveFocus()
 
         Rectangle {
             anchors.fill: parent
             radius: Theme.radiusRow
-            color: search.containsMouse ? Theme.hover : "transparent"
+            color: search.active || search.containsMouse ? Theme.hover : "transparent"
 
             Behavior on color {
                 ColorAnimation {
@@ -109,18 +120,45 @@ Rectangle {
         Icon {
             x: 10
             anchors.verticalCenter: parent.verticalCenter
+            color: search.active ? Theme.text : Theme.secondText
             path: "M11 4a7 7 0 1 0 0 14 7 7 0 1 0 0-14zM20 20l-3.5-3.5"
         }
 
-        Text {
+        TextInput {
+            id: searchInput
+
             x: 38
             anchors.verticalCenter: parent.verticalCenter
-            text: "Search"
-            color: Theme.secondText
+            width: parent.width - x - 10 - (slash.visible ? slash.width + 10 : 0)
+            clip: true
+            color: Theme.text
+            selectionColor: Theme.selection
+            selectedTextColor: Theme.text
             font.pixelSize: Theme.sizeBody
+            Accessible.name: "Search"
+            onTextChanged: sidebar.library.query = text
+            Keys.onShortcutOverride: event => event.accepted = event.key === Qt.Key_Escape
+            Keys.onEscapePressed: {
+                if (text) {
+                    clear()
+                    return
+                }
+                focus = false
+                sidebar.searchLeft()
+            }
+
+            Text {
+                visible: !searchInput.text && !searchInput.preeditText
+                text: "Search"
+                color: Theme.secondText
+                font: searchInput.font
+            }
         }
 
         KeyHint {
+            id: slash
+
+            visible: !search.active
             anchors.right: parent.right
             anchors.rightMargin: 10
             anchors.verticalCenter: parent.verticalCenter
@@ -167,6 +205,21 @@ Rectangle {
             }
         }
 
+        Text {
+            visible: chats.count === 0
+            x: 10
+            y: 12
+            width: chats.width - 20
+            wrapMode: Text.Wrap
+            text: sidebar.library.query.trim() ? `Nothing matches "${sidebar.library.query.trim()}". Try another word.`
+                : Books.folder && (!Books.scanned || Books.books.length) ? "Nothing started yet. Open a book to begin its first chapter."
+                : "Your chats show up here."
+            color: Theme.secondText
+            font.pixelSize: Theme.sizeSmall
+            lineHeightMode: Text.FixedHeight
+            lineHeight: 20
+        }
+
         delegate: SidebarRow {
             id: row
 
@@ -203,11 +256,14 @@ Rectangle {
             width: 36
             height: 36
             cursorShape: Qt.ArrowCursor
+            Accessible.role: Accessible.Button
+            Accessible.name: "Settings"
+            onClicked: sidebar.library.settingsOpen ? sidebar.library.closeSettings() : sidebar.library.openSettings()
 
             Rectangle {
                 anchors.fill: parent
                 radius: 9
-                color: settings.containsMouse ? Theme.hover : "transparent"
+                color: sidebar.library.settingsOpen ? Theme.selected : settings.containsMouse ? Theme.hover : "transparent"
 
                 Behavior on color {
                     ColorAnimation {
@@ -218,7 +274,7 @@ Rectangle {
 
             Icon {
                 anchors.centerIn: parent
-                color: settings.containsMouse ? Theme.text : Theme.secondText
+                color: settings.containsMouse || sidebar.library.settingsOpen ? Theme.text : Theme.secondText
                 path: "M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"
             }
         }

@@ -45,6 +45,36 @@ QString Agent::status() const
     return m_status;
 }
 
+QVariantMap Agent::profile() const
+{
+    return m_profile;
+}
+
+void Agent::setProfile(const QVariantMap &profile)
+{
+    if (profile == m_profile)
+        return;
+    m_profile = profile;
+    emit profileChanged();
+    reopenAll();
+}
+
+void Agent::reopenAll()
+{
+    for (auto it = m_sessions.cbegin(); it != m_sessions.cend(); ++it) {
+        if (m_replying.contains(it.key()))
+            m_stale.insert(it.key());
+        else
+            writeOpen(it.key());
+    }
+}
+
+void Agent::reopenLater(const QString &chat)
+{
+    if (m_stale.remove(chat))
+        writeOpen(chat);
+}
+
 void Agent::open(const QString &chat, const QString &cwd, const QString &resume, const QVariantMap &book)
 {
     m_sessions.insert(chat, {cwd, resume, book});
@@ -116,7 +146,11 @@ void Agent::handle(const QJsonObject &message)
     const QString session = message["session"].toString();
 
     if (type == QLatin1String("hello")) {
-        setStatus(message["claude"].isNull() ? QStringLiteral("missing") : message["signedIn"].toBool() ? QStringLiteral("ready") : QStringLiteral("signed_out"));
+        const QString status = message["claude"].isNull() ? QStringLiteral("missing") : message["signedIn"].toBool() ? QStringLiteral("ready") : QStringLiteral("signed_out");
+        if (!m_greeted.isEmpty() && m_greeted != status && status == QLatin1String("ready"))
+            reopenAll();
+        m_greeted = status;
+        setStatus(status);
     } else if (type == QLatin1String("ready")) {
         remember(chat, session);
         emit ready(chat, session);
@@ -140,9 +174,11 @@ void Agent::handle(const QJsonObject &message)
     } else if (type == QLatin1String("done")) {
         remember(chat, session);
         m_replying.remove(chat);
+        reopenLater(chat);
         emit done(chat, session);
     } else if (type == QLatin1String("error")) {
         m_replying.remove(chat);
+        reopenLater(chat);
         emit failed(chat, message["kind"].toString(), message["resetsAt"].toString());
     }
 }
@@ -156,7 +192,11 @@ void Agent::remember(const QString &chat, const QString &session)
 void Agent::writeOpen(const QString &chat)
 {
     const Session &session = m_sessions[chat];
-    QJsonObject message{{"type", "open"}, {"chat", chat}, {"cwd", session.cwd}, {"model", "sonnet"}};
+    QJsonObject message = QJsonObject::fromVariantMap(m_profile);
+    message.insert(QStringLiteral("type"), QStringLiteral("open"));
+    message.insert(QStringLiteral("chat"), chat);
+    message.insert(QStringLiteral("cwd"), session.cwd);
+    message.insert(QStringLiteral("model"), QStringLiteral("sonnet"));
     if (!session.resume.isEmpty())
         message["resume"] = session.resume;
     if (!session.book.isEmpty()) {

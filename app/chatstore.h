@@ -28,6 +28,8 @@ public:
     Q_INVOKABLE QString padImage(const QString &id) const;
     Q_INVOKABLE QVariantList loadStars() const;
     Q_INVOKABLE void saveStars(const QVariantList &stars) const;
+    Q_INVOKABLE QString notesFile(const QString &folder) const;
+    Q_INVOKABLE QUrl ensureFile(const QString &path) const;
 
 private:
     QDir m_root;

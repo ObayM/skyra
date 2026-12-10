@@ -284,7 +284,7 @@ Rectangle {
         border.color: PadTheme.inputLine
         transformOrigin: Item.TopRight
         opacity: shown ? 1 : 0
-        scale: shown ? 1 : 0.96
+        scale: shown || !PadTheme.motion ? 1 : 0.96
         visible: opacity > 0
         Keys.onEscapePressed: shown = false
         onShownChanged: {

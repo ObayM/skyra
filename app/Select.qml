@@ -1,0 +1,147 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Controls.Basic as Controls
+
+Pressable {
+    id: select
+
+    property var options: []
+    property string value
+    property string name
+    readonly property bool open: menu.opened
+    readonly property string current: options.find(option => option.value === value)?.label ?? ""
+
+    signal picked(string value)
+
+    width: row.width + 24
+    height: Math.round(Theme.sizeBody * 1.55 + 14)
+    activeFocusOnTab: true
+    Accessible.role: Accessible.ComboBox
+    Accessible.name: name
+    Accessible.description: current
+    onClicked: menu.open()
+    Keys.onSpacePressed: menu.open()
+
+    Rectangle {
+        anchors.fill: parent
+        radius: Theme.radiusRow
+        color: select.containsMouse || menu.opened ? Theme.hover : "transparent"
+        border.color: select.containsMouse || menu.opened ? Theme.inputLineHover : Theme.inputLine
+        border.width: select.activeFocus ? 2 : 1
+
+        Behavior on color {
+            ColorAnimation {
+                duration: Theme.hoverDuration
+            }
+        }
+    }
+
+    Row {
+        id: row
+
+        x: 12
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 10
+
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text: select.current
+            color: Theme.text
+            font.pixelSize: Theme.sizeBody
+        }
+
+        Icon {
+            anchors.verticalCenter: parent.verticalCenter
+            path: "m7 10 5 5 5-5"
+        }
+    }
+
+    Controls.Popup {
+        id: menu
+
+        x: select.width - width
+        y: select.height + 6
+        padding: 6
+        focus: true
+        closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
+        transformOrigin: Controls.Popup.TopRight
+
+        background: Rectangle {
+            radius: Theme.radiusButton
+            color: Theme.raised
+            border.color: Theme.inputLine
+        }
+
+        enter: Transition {
+            NumberAnimation {
+                property: "opacity"
+                from: 0
+                to: 1
+                duration: Theme.fadeDuration
+            }
+            NumberAnimation {
+                property: "scale"
+                from: Theme.motion ? 0.97 : 1
+                to: 1
+                duration: Theme.fadeDuration
+                easing.type: Easing.Bezier
+                easing.bezierCurve: Theme.ease
+            }
+        }
+
+        exit: Transition {
+            NumberAnimation {
+                property: "opacity"
+                to: 0
+                duration: Theme.fadeDuration * Theme.leaveFactor
+            }
+        }
+
+        contentItem: Column {
+            Repeater {
+                model: select.options
+
+                delegate: Pressable {
+                    id: choice
+
+                    required property var modelData
+
+                    width: 180
+                    height: 36
+                    Accessible.role: Accessible.MenuItem
+                    Accessible.name: modelData.label
+                    onClicked: {
+                        menu.close()
+                        select.picked(choice.modelData.value)
+                    }
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: Theme.radiusRow - 2
+                        color: choice.containsMouse ? Theme.hover : "transparent"
+                    }
+
+                    Text {
+                        id: label
+
+                        x: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: choice.modelData.label
+                        color: Theme.text
+                        font.pixelSize: Theme.sizeBody
+                    }
+
+                    Icon {
+                        visible: choice.modelData.value === select.value
+                        anchors.right: parent.right
+                        anchors.rightMargin: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: Theme.text
+                        path: "m5 12 5 5 9-10"
+                    }
+                }
+            }
+        }
+    }
+}

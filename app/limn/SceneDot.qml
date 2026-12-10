@@ -46,6 +46,8 @@ Item {
         scale: dot.held ? 1.2 : 1
 
         Behavior on scale {
+            enabled: SceneTheme.motion
+
             NumberAnimation {
                 duration: 260
                 easing.type: Easing.BezierSpline

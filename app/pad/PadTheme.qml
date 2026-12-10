@@ -3,6 +3,8 @@ pragma Singleton
 import QtQuick
 
 QtObject {
+    property bool motion: true
+
     readonly property color surface: "#111111"
     readonly property color raised: "#171717"
     readonly property color text: "#f5f5f5"
