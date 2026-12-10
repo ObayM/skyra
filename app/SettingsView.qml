@@ -41,7 +41,7 @@ Flickable {
             height: rows.height
             radius: Theme.radiusCard
             color: Theme.surface
-            border.color: Theme.line
+            border.color: Theme.surfaceLine
 
             Column {
                 id: rows

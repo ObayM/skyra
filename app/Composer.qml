@@ -41,7 +41,7 @@ Item {
         height: field.height + 82
         radius: Theme.radiusComposer
         color: Theme.surface
-        border.color: input.activeFocus ? Theme.inputLineHover : Theme.inputLine
+        border.color: input.activeFocus ? Theme.surfaceInputLineHover : Theme.surfaceInputLine
 
         Behavior on border.color {
             ColorAnimation {

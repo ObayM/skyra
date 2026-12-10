@@ -192,7 +192,7 @@ FocusScope {
         anchors.fill: parent
         color: PadTheme.surface
         radius: PadTheme.radiusPad
-        border.color: PadTheme.line
+        border.color: PadTheme.surfaceLine
     }
 
     Item {

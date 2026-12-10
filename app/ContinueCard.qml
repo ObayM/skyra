@@ -15,7 +15,7 @@ Rectangle {
     implicitHeight: 151
     radius: Theme.radiusCard
     color: Theme.surface
-    border.color: Theme.line
+    border.color: Theme.surfaceLine
 
     Column {
         x: 22

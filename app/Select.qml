@@ -70,7 +70,7 @@ Pressable {
         background: Rectangle {
             radius: Theme.radiusButton
             color: Theme.raised
-            border.color: Theme.inputLine
+            border.color: Theme.surfaceInputLine
         }
 
         enter: Transition {

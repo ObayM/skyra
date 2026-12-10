@@ -11,6 +11,7 @@ QtObject {
     readonly property color secondText: "#a1a1a1"
     readonly property color faintText: "#6b6b6b"
     readonly property color line: Qt.rgba(1, 1, 1, 0.08)
+    readonly property color surfaceLine: "#232323"
     readonly property color inputLine: Qt.rgba(1, 1, 1, 0.11)
     readonly property color inputLineHover: Qt.rgba(1, 1, 1, 0.22)
     readonly property color hover: Qt.rgba(1, 1, 1, 0.04)

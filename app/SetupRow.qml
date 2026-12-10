@@ -11,7 +11,7 @@ Rectangle {
     implicitHeight: Math.max(info.height, trail.height) + 34
     radius: Theme.radiusCard
     color: Theme.surface
-    border.color: Theme.line
+    border.color: Theme.surfaceLine
 
     Column {
         id: info

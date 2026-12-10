@@ -13,7 +13,7 @@ Rectangle {
     implicitHeight: column.implicitHeight
     color: SceneTheme.card
     radius: SceneTheme.radiusCard
-    border.color: SceneTheme.line
+    border.color: SceneTheme.cardLine
 
     LimnScene {
         id: scene
