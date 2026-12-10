@@ -585,7 +585,7 @@ async function claudeModels(path: string): Promise<Model[] | null> {
   })
   try {
     const { models } = await Promise.race([q.initializationResult(), Bun.sleep(20_000).then(() => Promise.reject(new Error("no answer in 20 s")))])
-    return models.filter(m => m.value !== "default").map(m => ({ id: m.value, name: m.displayName, efforts: m.supportedEffortLevels ?? [], defaultEffort: null }))
+    return models.filter(m => m.value !== "default" && !m.overflow).map(m => ({ id: m.value, name: m.displayName, efforts: m.supportedEffortLevels ?? [], defaultEffort: null }))
   } catch (error) {
     log("claude models failed", (error as Error).message)
     return null
