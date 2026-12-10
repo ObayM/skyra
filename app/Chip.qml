@@ -8,7 +8,7 @@ Pressable {
     property string tone
     property real maxWidth: 780
 
-    readonly property color ink: tone === "chosen" ? Theme.night : tone === "wrong" ? Theme.softRed : Theme.text
+    readonly property color ink: tone === "chosen" ? Theme.night : tone === "wrong" ? Theme.softRed : tone === "quiet" && !containsMouse ? Theme.secondText : Theme.text
 
     implicitWidth: label.width + 32
     implicitHeight: label.implicitHeight + 16
