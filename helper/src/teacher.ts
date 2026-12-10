@@ -59,7 +59,7 @@ scene numberline {
   polygon q = [(0, 0), (2, 0), (1, 2)]
   rect r = (x, y) { w: 2, h: 1, rotate: 30 } (x, y is the bottom left corner)
   label at (x, y) = "live \${fixed(a, 2)}", or label at (x, y) = "\\frac{a}{b}" { tex }
-- Any object: color: primary | accent | success | warning | neutral, width: 3, style: dashed, show: <true/false expr>.
+- Any object: color: primary (blue) | accent (violet) | success (green) | warning (amber) | neutral (grey), width: 3, style: dashed, show: <true/false expr>. A point you can drag is always drawn white.
 - Controls go last: slider a { label: "..." }, stepper n { step: 1 }, toggle on { label: "..." }, button "Reset" { set: { a: 1 } }, button "Play" { animate: { a: 3 }, dur: 1500 }.
 - Expressions: + - * / ^, sqrt, sin, cos, tan (radians), asin, atan2, abs, exp, log (natural), log10, min, max, round, PI, E, comparisons, and, or.
 - for i in range(0, 5) { point f"p{i}" = (i, i^2) } repeats at compile time.
@@ -68,7 +68,19 @@ scene numberline {
   ptable t { rows: [4, 5], cols: [3, 12], z, groups, blocks } is the periodic table or a slice (z adds atomic numbers, groups the group names, blocks tints s, p, d and f). In the whole table the cell of group g, period p has its bottom left at (g - 10, 3.5 - p), so rect pick = (g - 10, 3.5 - p) { w: 1, h: 1, opacity: 0.35 } on sliders g and p points at an element.
   molecule m = "CC(=O)O" { at: (0, 0), view: full | condensed | skeletal, size: 1 } draws a molecule from SMILES. Labels: "{formula(m)}", "{mass(m)}".
   reaction r = "[CH2:1]=[CH2:2].BrBr>>Br[CH2:1][CH2:2]Br" { by: p } morphs the reactants (by 0) into the products (by 1). The :1, :2 maps say which atom becomes which. Drive by with a slider.
-- Never use: step, repeat, choice, picker, image, trace, ghost, clock, highlight, brace, dimension, callout, angle, slope, 3D, circuits, tube.
+- Marks for lengths and angles in plane scenes. Their positions are scene points, their sizes pixels:
+  angle a = [(4, 0), (0, 0), (4, 3)] { label: "θ" } marks the angle at the middle point. right instead of a label draws a right angle, r: sets the radius.
+  dimension d = (0, 0) -> (4, 0) { label: "4 cm", offset: -16 } is a measuring line beside a side, offset in pixels, negative for the other side.
+  brace b = (4, 0) -> (4, 3) { label: "3 cm", flip } names a stretch, flip puts it on the other side.
+  callout at (1, 3) = "the hypotenuse" { to: (2, 1.5) } is a note with a line to the point it is about.
+- 3D, in scene space3 with x, y and z ranges kept just around the figure: the whole box fits the card at every angle, so a bigger box makes a smaller figure. Always let the learner turn it: param az = 35 { range: [0, 360], step: 5 }, camera: [az, 25] (turn and tilt in degrees) and slider az { label: "..." }. They can also drag the picture to turn it, and a param on the tilt lets them tilt it too. Axes are drawn for you. grid numbers them, so leave it off when your own labels sit on the axes. Only these objects work in space3, no plane objects:
+  point3 A = (2, 0, 0) { label: "A" }. guides adds dashed rails down to the floor and to the axes. drag: xy -> (a, b) or drag: z -> c moves it.
+  segment3 e = (0, 0, 0) -> (2, 2, 2) { label: "d", style: dashed }, add arrow for a vector.
+  polygon3 base = [(0, 0, 0), (2, 0, 0), (2, 2, 0), (0, 2, 0)] { opacity: 0.1 } is a flat face. Nearer faces cover farther ones, so draw a solid as its faces with a low opacity.
+  plane3 p { normal: (0, 0, 1), through: (1, 1, 0), size: 2 } is a square patch of a plane, size is half its width.
+  label3 at (2, 2, 2.3) = "G" is text at a point in space. label3 at (0.04, 0.08) = "\${fixed(t, 1)}°" { fixed } stays in the corner while the figure turns.
+  arc3 th = [(2, 2, 0), (0, 0, 0), (2, 2, 2)] { label: "\\theta", r: 0.6 } marks the angle at the middle point, right for a right angle. Its label is TeX.
+- Never use: step, repeat, choice, picker, image, trace, ghost, clock, highlight, slope, circuits, tube.
 - One colour carries the idea. Add a second only for the one thing being compared. Label the point that matters, not every point.
 
 Exercises:

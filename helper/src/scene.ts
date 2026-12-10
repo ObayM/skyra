@@ -2,8 +2,12 @@ const limn = () => import(process.env.LIMN ?? new URL("../../../limn/dist/index.
 
 // Mirrors what app/limn draws: kindOf in objects.cpp, the spaces in LimnScene::load, the controls in parseControls.
 const draws = {
-  spaces: ["plane", "numberline"],
-  objects: ["curve", "area", "line", "circle", "polygon", "rect", "vector", "arc", "point", "label", "atom"],
+  spaces: ["plane", "numberline", "space3"],
+  objects: [
+    "curve", "area", "line", "circle", "polygon", "rect", "vector", "arc", "point", "label", "atom",
+    "angle", "dimension", "brace", "callout",
+    "point3", "segment3", "polygon3", "plane3", "label3", "arc3",
+  ],
   controls: ["slider", "stepper", "toggle", "button"],
 }
 
