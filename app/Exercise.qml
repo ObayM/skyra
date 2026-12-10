@@ -211,6 +211,7 @@ Item {
             visible: !card.quiz
             width: parent.width
             spacing: 10
+            layoutDirection: card.rtl ? Qt.RightToLeft : Qt.LeftToRight
 
             Rectangle {
                 width: 110
