@@ -375,7 +375,7 @@ Item {
                 NumberAnimation {
                     target: rise
                     property: "y"
-                    from: Theme.arriveRise
+                    from: Theme.motion ? Theme.arriveRise : 0
                     to: 0
                     duration: Theme.arriveDuration
                     easing.type: Easing.Bezier
@@ -386,7 +386,7 @@ Item {
                     property: "opacity"
                     from: 0
                     to: 1
-                    duration: Theme.arriveDuration
+                    duration: Theme.motion ? Theme.arriveDuration : Theme.fadeDuration
                     easing.type: Easing.Bezier
                     easing.bezierCurve: Theme.ease
                 }

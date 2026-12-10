@@ -16,6 +16,17 @@ static QString titleFrom(const QFileInfo &file)
     return title;
 }
 
+static QString nearestFolder(QString path)
+{
+    while (!QFileInfo(path).isDir()) {
+        const QString up = QFileInfo(path).absolutePath();
+        if (up == path)
+            return {};
+        path = up;
+    }
+    return path;
+}
+
 static QVariantMap bookAt(const QString &path)
 {
     const std::unique_ptr<Poppler::Document> document = Poppler::Document::load(path);
@@ -62,6 +73,11 @@ bool Books::missing() const
     return scanned() && m_result.missing;
 }
 
+bool Books::unreadable() const
+{
+    return scanned() && m_result.unreadable;
+}
+
 bool Books::scanned() const
 {
     return m_result.folder == m_folder;
@@ -89,9 +105,15 @@ QString Books::localPath(const QUrl &url) const
 
 Books::Scan Books::scan(const QString &folder)
 {
-    Scan result{folder, {}, {}, !QFileInfo(folder).isDir()};
-    if (folder.isEmpty() || result.missing)
+    const QFileInfo info(folder);
+    Scan result{folder, {}, {}, !info.isDir(), info.isDir() && !(info.isReadable() && info.isExecutable())};
+    if (folder.isEmpty())
         return result;
+    if (result.missing || result.unreadable) {
+        if (const QString above = nearestFolder(info.absolutePath()); !above.isEmpty())
+            result.dirs.append(above);
+        return result;
+    }
     result.dirs.append(folder);
     QStringList paths;
     QDirIterator it(folder, QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);

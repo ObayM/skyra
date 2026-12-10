@@ -6,11 +6,26 @@ Rectangle {
     property string kind
     property string resetsAt
     property string folder
+    property string book
     property bool freeStudy
 
     signal retry
 
-    readonly property bool canRetry: !["signed_out", "limit", "no_claude"].includes(kind)
+    readonly property string action: {
+        switch (kind) {
+        case "signed_out":
+            return "Sign in"
+        case "limit":
+            return "Open settings"
+        case "no_claude":
+            return "Check again"
+        case "folder_gone":
+        case "folder_unreadable":
+            return "Choose folder"
+        default:
+            return "Try again"
+        }
+    }
     readonly property string wording: {
         switch (kind) {
         case "signed_out":
@@ -24,6 +39,10 @@ Rectangle {
             return "No supported agent installed. Install Claude, Codex or Gemini, then check again."
         case "folder_gone":
             return `Skyra cannot find your books folder at ${folder}. Put the folder back, or choose its new location.`
+        case "folder_unreadable":
+            return `Skyra cannot open your books folder at ${folder}. Check that you can open it, or choose another folder.`
+        case "book_failed":
+            return `Skyra could not open ${book}. Try again, or open another book.`
         default:
             return freeStudy ? "Something went wrong on Skyra's side. Try again, or start a new chat."
                              : "Something went wrong on Skyra's side. Try again, or reopen the chapter."
@@ -42,7 +61,7 @@ Rectangle {
         return at.toLocaleDateString(Qt.locale(), "dddd") + " at " + time
     }
 
-    implicitHeight: Math.max(message.height, retryButton.visible ? retryButton.height : 0) + 20
+    implicitHeight: Math.max(message.height, retryButton.height) + 20
     radius: Theme.radiusNote
     color: Theme.softRedFill
 
@@ -51,7 +70,7 @@ Rectangle {
 
         x: 14
         anchors.verticalCenter: parent.verticalCenter
-        width: parent.width - 28 - (retryButton.visible ? retryButton.width + 14 : 0)
+        width: parent.width - 28 - retryButton.width - 14
         wrapMode: Text.Wrap
         text: note.wording
         color: Theme.softRed
@@ -63,13 +82,12 @@ Rectangle {
     Button {
         id: retryButton
 
-        visible: note.canRetry
         anchors.right: parent.right
         anchors.rightMargin: 10
         anchors.verticalCenter: parent.verticalCenter
         kind: "second"
         small: true
-        label: note.kind === "folder_gone" ? "Choose folder" : "Try again"
+        label: note.action
         onClicked: note.retry()
     }
 }

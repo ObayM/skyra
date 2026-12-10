@@ -1,14 +1,17 @@
 import QtQuick
-import QtQuick.Controls.Basic
+import QtQuick.Controls.Basic as Controls
 
 Item {
     id: composer
 
     property string placeholder
     property bool busy
+    property string blocked
+    property string fixLabel
 
     signal submitted(string text)
     signal stopped
+    signal fixed
 
     readonly property real lineHeight: input.implicitHeight / Math.max(1, input.lineCount)
 
@@ -25,7 +28,7 @@ Item {
     }
 
     function submit() {
-        if (!input.text.trim() || busy)
+        if (!input.text.trim() || busy || blocked)
             return
         submitted(take())
     }
@@ -71,7 +74,7 @@ Item {
                     contentY = rect.y + rect.height - height
             }
 
-            ScrollBar.vertical: ScrollThumb {
+            Controls.ScrollBar.vertical: ScrollThumb {
                 thickness: 4
             }
 
@@ -105,12 +108,26 @@ Item {
             }
         }
 
-        Text {
+        Row {
             x: 29
             anchors.verticalCenter: sendButton.verticalCenter
-            text: "Claude"
-            color: Theme.secondText
-            font.pixelSize: Theme.sizeSecond
+            spacing: 12
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: composer.blocked || "Claude"
+                color: Theme.secondText
+                font.pixelSize: Theme.sizeSecond
+            }
+
+            Button {
+                visible: composer.blocked !== "" && !composer.busy
+                anchors.verticalCenter: parent.verticalCenter
+                kind: "second"
+                small: true
+                label: composer.fixLabel
+                onClicked: composer.fixed()
+            }
         }
 
         SendButton {
@@ -121,6 +138,9 @@ Item {
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 10
             stopping: composer.busy
+            enabled: composer.busy || !composer.blocked
+            opacity: enabled ? 1 : 0.4
+            Accessible.name: composer.busy ? "Stop" : composer.blocked || "Send"
             onClicked: composer.busy ? composer.stopped() : composer.submit()
         }
     }

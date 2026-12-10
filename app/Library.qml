@@ -7,6 +7,9 @@ QtObject {
     property Chat next: null
     property string lastChat
     property string folder
+    property string query
+    property string failedBook
+    property bool settingsOpen
     property var latest: null
     property var bookChats: ({})
     property var live: ({})
@@ -58,8 +61,11 @@ QtObject {
             library.live[chat]?.finish(session)
         }
         function onFailed(chat, kind, resetsAt) {
-            const target = chat ? library.live[chat] : library.current
-            target?.fail(kind, resetsAt)
+            library.live[chat]?.fail(kind, resetsAt)
+        }
+        function onStatusChanged() {
+            if (Agent.status === "ready")
+                library.current?.resumeAfterSignIn()
         }
     }
 
@@ -71,8 +77,23 @@ QtObject {
         refresh()
     }
 
+    onQueryChanged: refresh()
+
     function chooseFolder() {
         folderWanted()
+    }
+
+    function openSettings() {
+        settingsOpen = true
+    }
+
+    function closeSettings() {
+        settingsOpen = false
+    }
+
+    function matches(chat) {
+        const wanted = query.trim().toLowerCase()
+        return !wanted || [chat.title, chat.bookTitle, chat.topic].some(text => text && text.toLowerCase().includes(wanted))
     }
 
     function groupOf(book) {
@@ -87,13 +108,13 @@ QtObject {
             if (chat.book)
                 counts[chat.book] = (counts[chat.book] ?? 0) + 1
         }
-        const newest = chats[0]?.chatId
+        const newest = chats[0] ?? null
         chats.sort((a, b) => (a.book ? 0 : 1) - (b.book ? 0 : 1) || a.group.localeCompare(b.group) || (a.updated < b.updated) - (a.updated > b.updated))
         recent.clear()
-        for (const chat of chats)
+        for (const chat of chats.filter(matches))
             recent.append(chat)
         bookChats = counts
-        latest = newest ? updateRow(newest, {}) : null
+        latest = newest ? updateRow(newest.chatId, {}) ?? newest : null
     }
 
     function updateRow(chatId, fields) {
@@ -118,6 +139,7 @@ QtObject {
     }
 
     function openChat(id) {
+        settingsOpen = false
         const target = chat(id)
         target.settled = target.messages.count
         target.save()
@@ -127,6 +149,12 @@ QtObject {
     }
 
     function openBook(book) {
+        settingsOpen = false
+        if (!Books.book(book.path).pages) {
+            failedBook = book.path
+            return
+        }
+        failedBook = ""
         let target = Object.values(live).find(chat => chat.book === book.path && !chat.started)
         if (!target)
             target = fresh({ book: book.path, bookTitle: book.title, pages: book.pages })
@@ -135,6 +163,7 @@ QtObject {
     }
 
     function goHome() {
+        settingsOpen = false
         current = null
         lastChat = ""
         if (!next)

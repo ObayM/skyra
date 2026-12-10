@@ -9,6 +9,8 @@ Flickable {
     required property Library library
     readonly property var latest: library.latest
     readonly property bool hasFolder: Books.folder !== ""
+    readonly property bool folderBroken: Books.missing || Books.unreadable
+    readonly property var failedBook: Books.books.find(book => book.path === library.failedBook) ?? null
 
     function bookDetail(book) {
         const count = library.bookChats[book.path] ?? 0
@@ -43,7 +45,7 @@ Flickable {
         }
 
         ContinueCard {
-            visible: home.latest !== null || !Books.missing
+            visible: home.latest !== null || !home.folderBroken && (!Books.scanned || Books.books.length > 0)
             width: parent.width
             heading: home.latest ? Prose.isolated(home.latest.title || home.latest.bookTitle) : ""
             detail: home.latest ? home.library.whereText(home.latest) : "Open any book below to start your first chapter."
@@ -68,6 +70,42 @@ Flickable {
             }
 
             Repeater {
+                model: home.hasFolder && !Books.scanned ? 3 : 0
+
+                delegate: Item {
+                    width: shelf.width
+                    height: 72
+
+                    Rectangle {
+                        x: 14
+                        y: 27
+                        width: 18
+                        height: 18
+                        radius: 4
+                        color: Theme.line
+                    }
+
+                    Rectangle {
+                        x: 46
+                        y: 17
+                        width: 220
+                        height: 12
+                        radius: 6
+                        color: Theme.line
+                    }
+
+                    Rectangle {
+                        x: 46
+                        y: 43
+                        width: 150
+                        height: 10
+                        radius: 5
+                        color: Theme.line
+                    }
+                }
+            }
+
+            Repeater {
                 model: Books.books
 
                 delegate: BookRow {
@@ -81,22 +119,49 @@ Flickable {
                 }
             }
 
-            Text {
-                visible: Books.scanned && !Books.missing && Books.books.length === 0
+            Column {
+                visible: Books.scanned && !home.folderBroken && Books.books.length === 0
                 width: parent.width
                 padding: 14
-                wrapMode: Text.Wrap
-                text: `No PDF books in ${Books.label(Books.folder)} yet. Add some, or choose another folder.`
-                color: Theme.secondText
-                font.pixelSize: Theme.sizeBody
+                spacing: 14
+
+                Text {
+                    width: parent.width - 28
+                    wrapMode: Text.Wrap
+                    text: `No PDF books in ${Books.label(Books.folder)} yet. Add some, or choose another folder.`
+                    color: Theme.secondText
+                    font.pixelSize: Theme.sizeBody
+                }
+
+                Button {
+                    kind: "second"
+                    label: "Choose folder"
+                    onClicked: home.library.chooseFolder()
+                }
             }
 
             ErrorNote {
-                visible: Books.missing
+                visible: home.folderBroken
                 width: parent.width
-                kind: "folder_gone"
+                kind: Books.missing ? "folder_gone" : "folder_unreadable"
                 folder: Books.label(Books.folder)
                 onRetry: home.library.chooseFolder()
+            }
+
+            Item {
+                visible: home.failedBook !== null
+                width: parent.width
+                height: bookNote.height + 8
+
+                ErrorNote {
+                    id: bookNote
+
+                    y: 8
+                    width: parent.width
+                    kind: "book_failed"
+                    book: home.failedBook?.title ?? ""
+                    onRetry: home.library.openBook(home.failedBook)
+                }
             }
         }
     }

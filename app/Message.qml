@@ -24,6 +24,7 @@ Item {
     signal recorded(var progress)
     signal finished(string result)
     signal padWanted
+    signal settingsWanted
 
     visible: role !== "result"
     implicitHeight: body.implicitHeight
@@ -129,7 +130,16 @@ Item {
             kind: message.kind
             resetsAt: message.resetsAt
             freeStudy: message.freeStudy
-            onRetry: message.retry()
+            onRetry: {
+                if (message.kind === "signed_out")
+                    Agent.signIn()
+                else if (message.kind === "no_claude")
+                    Agent.check()
+                else if (message.kind === "limit")
+                    message.settingsWanted()
+                else
+                    message.retry()
+            }
         }
     }
 
@@ -139,7 +149,7 @@ Item {
         NumberAnimation {
             target: shift
             property: "y"
-            from: Theme.arriveRise
+            from: Theme.motion ? Theme.arriveRise : 0
             to: 0
             duration: Theme.arriveDuration
             easing.type: Easing.Bezier
@@ -150,7 +160,7 @@ Item {
             property: "opacity"
             from: 0
             to: 1
-            duration: Theme.arriveDuration
+            duration: Theme.motion ? Theme.arriveDuration : Theme.fadeDuration
             easing.type: Easing.Bezier
             easing.bezierCurve: Theme.ease
         }

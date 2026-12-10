@@ -16,6 +16,10 @@ Rectangle {
     readonly property string folderText: {
         if (!hasFolder)
             return "Choose a folder of books"
+        if (Books.missing)
+            return `Skyra cannot find your books folder at ${folderLabel}. Put the folder back, or choose its new location.`
+        if (Books.unreadable)
+            return `Skyra cannot open your books folder at ${folderLabel}. Check that you can open it, or choose another folder.`
         if (!count)
             return `No PDF books in ${folderLabel}`
         return `${folderLabel}, ${count} ${count === 1 ? "book" : "books"} found`

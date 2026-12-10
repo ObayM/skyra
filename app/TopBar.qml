@@ -6,6 +6,7 @@ Item {
     property Chat chat
     property string folder
     property bool padOpen
+    property string page
 
     signal padToggled
 
@@ -50,6 +51,16 @@ Item {
             font.pixelSize: Theme.sizeHeading
             font.weight: Font.DemiBold
         }
+    }
+
+    Text {
+        visible: bar.page !== ""
+        x: Theme.sideGutter
+        anchors.verticalCenter: parent.verticalCenter
+        text: bar.page
+        color: Theme.text
+        font.pixelSize: Theme.sizeHeading
+        font.weight: Font.DemiBold
     }
 
     PadToggle {

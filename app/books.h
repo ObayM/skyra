@@ -13,6 +13,7 @@ class Books : public QObject
     Q_PROPERTY(QString folder READ folder WRITE setFolder NOTIFY folderChanged)
     Q_PROPERTY(QVariantList books READ books NOTIFY booksChanged)
     Q_PROPERTY(bool missing READ missing NOTIFY booksChanged)
+    Q_PROPERTY(bool unreadable READ unreadable NOTIFY booksChanged)
     Q_PROPERTY(bool scanned READ scanned NOTIFY booksChanged)
 
 public:
@@ -22,6 +23,7 @@ public:
     void setFolder(const QString &folder);
     QVariantList books() const;
     bool missing() const;
+    bool unreadable() const;
     bool scanned() const;
 
     Q_INVOKABLE QString label(const QString &path) const;
@@ -39,6 +41,7 @@ private:
         QVariantList books;
         QStringList dirs;
         bool missing = false;
+        bool unreadable = false;
     };
 
     static Scan scan(const QString &folder);

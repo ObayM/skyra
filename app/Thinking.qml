@@ -21,7 +21,7 @@ Row {
             size: 12
             color: Theme.secondText
             opacity: 0.2
-            scale: 0.7
+            scale: Theme.motion ? 0.7 : 1
 
             SequentialAnimation {
                 running: thinking.visible
@@ -30,11 +30,11 @@ Row {
                     loops: Animation.Infinite
                     ParallelAnimation {
                         NumberAnimation { target: star; property: "opacity"; to: 1; duration: 560; easing.type: Easing.InOutQuad }
-                        NumberAnimation { target: star; property: "scale"; to: 1.15; duration: 560; easing.type: Easing.InOutQuad }
+                        NumberAnimation { target: star; property: "scale"; to: Theme.motion ? 1.15 : 1; duration: 560; easing.type: Easing.InOutQuad }
                     }
                     ParallelAnimation {
                         NumberAnimation { target: star; property: "opacity"; to: 0.2; duration: 840; easing.type: Easing.InOutQuad }
-                        NumberAnimation { target: star; property: "scale"; to: 0.7; duration: 840; easing.type: Easing.InOutQuad }
+                        NumberAnimation { target: star; property: "scale"; to: Theme.motion ? 0.7 : 1; duration: 840; easing.type: Easing.InOutQuad }
                     }
                 }
             }

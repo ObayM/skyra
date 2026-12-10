@@ -13,6 +13,7 @@ Flickable {
 
     signal exerciseFinished
     signal padWanted
+    signal settingsWanted
 
     contentHeight: column.height + 36
     clip: true
@@ -63,6 +64,7 @@ Flickable {
                 chatId: view.chat.chatId
                 onRetry: view.chat.retry()
                 onPadWanted: view.padWanted()
+                onSettingsWanted: view.settingsWanted()
                 onRecorded: progress => view.chat.record(message.index, progress)
                 onFinished: result => {
                     view.chat.report(result)
@@ -72,28 +74,43 @@ Flickable {
         }
 
         Item {
+            id: waiting
+
+            property bool long
+
             visible: !!view.chat && (view.chat.waiting || view.chat.reading > 0)
             width: column.width
             height: thinking.height
 
+            Timer {
+                interval: 15000
+                running: waiting.visible && !waiting.long
+                onTriggered: waiting.long = true
+            }
+
             Thinking {
                 id: thinking
 
-                label: view.chat?.reading ? `Reading page ${view.chat.reading}` : view.chat?.checking ? "Reading your pad" : "Skyra is thinking"
+                label: view.chat?.reading ? `Reading page ${view.chat.reading}` : view.chat?.checking ? "Reading your pad"
+                     : waiting.long ? "Still thinking. This one is taking a little longer." : "Skyra is thinking"
 
                 transform: Translate {
                     id: thinkingShift
                 }
             }
 
-            onVisibleChanged: if (visible) thinkingArrive.start()
+            onVisibleChanged: {
+                long = false
+                if (visible)
+                    thinkingArrive.start()
+            }
 
             NumberAnimation {
                 id: thinkingArrive
 
                 target: thinkingShift
                 property: "y"
-                from: Theme.arriveRise
+                from: Theme.motion ? Theme.arriveRise : 0
                 to: 0
                 duration: Theme.arriveDuration
                 easing.type: Easing.Bezier

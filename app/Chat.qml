@@ -114,6 +114,12 @@ QtObject {
         }
     }
 
+    function resumeAfterSignIn() {
+        const last = messages.count ? messages.get(messages.count - 1) : null
+        if (last?.role === "error" && ["signed_out", "no_claude"].includes(last.kind))
+            retry()
+    }
+
     function read(at) {
         if (busy)
             reading = at
