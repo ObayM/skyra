@@ -111,8 +111,8 @@ Item {
         width: parent.width
         height: parent.height * 0.42
         gradient: Gradient {
-            GradientStop { position: 0; color: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0) }
-            GradientStop { position: 1; color: Theme.surface }
+            GradientStop { position: 0; color: Qt.rgba(Theme.sidebar.r, Theme.sidebar.g, Theme.sidebar.b, 0) }
+            GradientStop { position: 1; color: Theme.sidebar }
         }
     }
 }

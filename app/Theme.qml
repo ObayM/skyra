@@ -6,17 +6,18 @@ QtObject {
     property bool motion: true
 
     readonly property color night: "#000000"
-    readonly property color surface: "#111111"
-    readonly property color raised: "#171717"
+    readonly property color sidebar: "#050505"
+    readonly property color surface: "#0f0f0f"
+    readonly property color raised: "#141414"
     readonly property color text: "#f5f5f5"
     readonly property color secondText: "#a1a1a1"
     readonly property color faintText: "#6b6b6b"
     readonly property color line: Qt.rgba(1, 1, 1, 0.08)
     readonly property color inputLine: Qt.rgba(1, 1, 1, 0.11)
     readonly property color inputLineHover: Qt.rgba(1, 1, 1, 0.22)
-    readonly property color surfaceLine: "#232323"
-    readonly property color surfaceInputLine: "#2b2b2b"
-    readonly property color surfaceInputLineHover: "#454545"
+    readonly property color surfaceLine: "#1f1f1f"
+    readonly property color surfaceInputLine: "#262626"
+    readonly property color surfaceInputLineHover: "#3d3d3d"
     readonly property color hover: Qt.rgba(1, 1, 1, 0.04)
     readonly property color selected: Qt.rgba(1, 1, 1, 0.06)
     readonly property color blue: "#346bf1"

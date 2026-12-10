@@ -16,7 +16,7 @@ Rectangle {
     }
 
     width: Theme.sidebarWidth
-    color: Theme.surface
+    color: Theme.sidebar
 
     SkyStrip {
         id: strip
