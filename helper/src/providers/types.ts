@@ -10,6 +10,7 @@ export type SessionOptions = {
   mcp: { url: string; token: string; tools: string[] }
   shows?: string[]
   model?: string
+  effort?: string
   resume?: string
   turn: Turn
   emit: (msg: object) => void

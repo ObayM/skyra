@@ -200,7 +200,8 @@ export class AgySession {
       const append = caps._meta?.antigravity?.systemPrompt?.append === true
       const setup = await this.openSession(rpc, append, caps.sessionCapabilities?.resume != null)
       if (setup.modes?.currentModeId !== "default") await rpc.request("session/set_mode", { sessionId: this.session, modeId: "default" })
-      if (this.opts.model) await rpc.request("session/set_config_option", { sessionId: this.session, configId: "model", value: this.opts.model }).catch(error => this.log("agy model not set", this.opts.chat, error.message))
+      await this.configure(rpc, "model", this.opts.model)
+      await this.configure(rpc, "thought_level", this.opts.effort)
       this.primed = append
       this.ready = true
       if (!this.closed) this.opts.emit({ type: "ready", chat: this.opts.chat, session: this.session, model: this.opts.model ?? setup.models?.currentModelId ?? null })
@@ -210,6 +211,10 @@ export class AgySession {
       if (!this.closed) this.report(agyKind(`${e.message} ${rpc.stderr()}`, e.code), e.message)
       return this.abandon(rpc)
     }
+  }
+
+  private async configure(rpc: Rpc, configId: string, value?: string) {
+    if (value) await rpc.request("session/set_config_option", { sessionId: this.session, configId, value }).catch(error => this.log(`agy ${configId} not set`, this.opts.chat, error.message))
   }
 
   private async openSession(rpc: Rpc, append: boolean, canResume: boolean) {

@@ -120,6 +120,7 @@ export class CodexSession {
         environments: [],
         ...lock,
         ...(this.opts.model ? { model: this.opts.model } : {}),
+        ...(this.opts.effort ? { effort: this.opts.effort } : {}),
       })
       this.turnId = started.id
       if (turn.stopping) this.interrupt()
