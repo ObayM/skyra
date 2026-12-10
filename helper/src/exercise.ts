@@ -1,4 +1,4 @@
-const limn = import(process.env.LIMN ?? new URL("../../../limn/dist/index.js", import.meta.url).href)
+const limn = () => import(process.env.LIMN ?? new URL("../../../limn/dist/index.js", import.meta.url).href)
 
 type Compiled = { exercise: any } | { error: string }
 
@@ -25,7 +25,7 @@ function markFirst(block: string) {
 }
 
 export async function compileExercise(block: string, guess: boolean): Promise<Compiled> {
-  const { compileLesson, CompileError, formatCompileError } = await limn
+  const { compileLesson, CompileError, formatCompileError } = await limn()
   const unmarked = guess && block.match(options)?.filter(option => option.trim() === "*").length !== 1
   const source = unmarked ? markFirst(block) : block
   let lesson

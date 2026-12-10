@@ -462,10 +462,11 @@ async function signIn() {
 }
 
 let claude = findClaude()
-if (!(await hello())) {
+hello().then((signedIn) => {
+  if (signedIn) return
   if (claude) report(undefined, "signed_out", "claude auth status says not logged in")
   else report(undefined, "no_claude", "claude not found on PATH or in ~/.local/bin")
-}
+})
 for await (const line of console) {
   if (line.trim()) dispatch(line)
 }

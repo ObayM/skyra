@@ -1,4 +1,4 @@
-const limn = import(process.env.LIMN ?? new URL("../../../limn/dist/index.js", import.meta.url).href)
+const limn = () => import(process.env.LIMN ?? new URL("../../../limn/dist/index.js", import.meta.url).href)
 
 // Mirrors what app/limn draws: kindOf in objects.cpp, the spaces in LimnScene::load, the controls in parseControls.
 const draws = {
@@ -27,7 +27,7 @@ function undrawable(scene: any) {
 }
 
 export async function compileScene(source: string): Promise<Compiled> {
-  const { compile, CompileError, formatCompileError } = await limn
+  const { compile, CompileError, formatCompileError } = await limn()
   let scene
   try {
     scene = compile(source)
