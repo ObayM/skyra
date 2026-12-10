@@ -433,7 +433,7 @@ qreal LimnScene::heightFor(qreal width) const
     if (spaceType == "numberline")
         return 112;
     if (spaceType == "space3")
-        return std::clamp(std::round(width * 0.55), 240.0, 400.0);
+        return std::clamp(std::round(width * 0.55), 240.0, 360.0);
     if (equalAspect)
         return std::clamp(std::round(width * (yMax - yMin) / (xMax - xMin)), 220.0, 460.0);
     return std::clamp(std::round(width * 0.42), 200.0, 330.0);
