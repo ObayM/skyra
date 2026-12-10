@@ -1,5 +1,6 @@
 import QtCore
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Dialogs
 import Limn
 import Pad
@@ -187,6 +188,51 @@ Window {
             sourceComponent: SettingsView {
                 library: window.library
                 prefs: window
+            }
+        }
+
+        Pressable {
+            id: jump
+
+            visible: opacity > 0
+            opacity: chatView.visible && !chatView.atEnd ? 1 : 0
+            anchors.bottom: composer.top
+            anchors.bottomMargin: 12
+            anchors.horizontalCenter: composer.horizontalCenter
+            width: 32
+            height: 32
+            onClicked: chatView.toEnd()
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: Theme.fadeDuration
+                }
+            }
+
+            RectangularShadow {
+                anchors.fill: parent
+                offset.y: 4
+                blur: 16
+                radius: width / 2
+                color: Qt.rgba(0, 0, 0, 0.8)
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                radius: width / 2
+                color: Theme.raised
+                border.color: jump.containsMouse ? Theme.surfaceInputLineHover : Theme.surfaceInputLine
+
+                EdgeLight {
+                    inset: parent.radius
+                }
+            }
+
+            Icon {
+                anchors.centerIn: parent
+                size: 16
+                color: jump.containsMouse ? Theme.text : Theme.secondText
+                path: "M12 5v14M6 13l6 6 6-6"
             }
         }
 
