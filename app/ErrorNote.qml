@@ -6,9 +6,6 @@ Rectangle {
     property string kind
     property string agent
     property string resetsAt
-    property string folder
-    property string book
-    property bool freeStudy
 
     signal retry
 
@@ -22,9 +19,6 @@ Rectangle {
         case "no_codex":
         case "no_agy":
             return "Check again"
-        case "folder_gone":
-        case "folder_unreadable":
-            return "Choose folder"
         default:
             return "Try again"
         }
@@ -42,15 +36,8 @@ Rectangle {
         case "no_codex":
         case "no_agy":
             return `Skyra cannot find ${agent} on this computer. Install ${agent}, then check again.`
-        case "folder_gone":
-            return `Skyra cannot find your books folder at ${folder}. Put the folder back, or choose its new location.`
-        case "folder_unreadable":
-            return `Skyra cannot open your books folder at ${folder}. Check the folder on your computer, or choose another folder.`
-        case "book_failed":
-            return `Skyra could not open ${book}. Try again, or open another book.`
         default:
-            return freeStudy ? "Something went wrong on Skyra's side. Try again, or start a new chat."
-                             : "Something went wrong on Skyra's side. Try again, or reopen the chapter."
+            return "Something went wrong on Skyra's side. Try again, or start a new chat."
         }
     }
 

@@ -100,7 +100,6 @@ ListView {
             return [message.role, next].some(role => role === "learner" || role === "check") ? Theme.turnGap : Theme.messageGap
         }
         rises: message.index >= (view.chat?.settled ?? 0)
-        freeStudy: !view.chat?.book
         agent: view.chat?.provider ?? "claude"
         live: !!view.chat?.streaming && message.index === view.count - 1
         chatId: view.chat?.chatId ?? ""

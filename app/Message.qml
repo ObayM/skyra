@@ -15,7 +15,6 @@ Item {
     required property string progress
     required property int number
     property bool rises
-    property bool freeStudy
     property string agent
     property bool live
     property string chatId
@@ -192,7 +191,6 @@ Item {
             kind: message.kind
             agent: Agent.agents[message.agent]?.name ?? ""
             resetsAt: message.resetsAt
-            freeStudy: message.freeStudy
             onRetry: {
                 if (message.kind === "signed_out")
                     Agent.signIn(message.agent)
