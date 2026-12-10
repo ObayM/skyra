@@ -11,10 +11,7 @@ Item {
     property real progress
 
     readonly property point lifted: Qt.point(start.x, start.y - 14)
-    readonly property point bend: {
-        const middle = Qt.point((start.x + end.x) / 2, Math.max(30, Math.min(start.y, end.y) - 90))
-        return Qt.point(2 * middle.x - (lifted.x + end.x) / 2, 2 * middle.y - (lifted.y + end.y) / 2)
-    }
+    readonly property point bend: Qt.point((start.x + end.x) / 2, Math.max(16, Math.min(start.y, end.y) - 90))
 
     function launch(newSkill, from) {
         const target = strip.visible && from ? strip.pointOf(newSkill) : null
