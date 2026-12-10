@@ -56,7 +56,7 @@ private:
         QVariantMap book;
     };
 
-    void start();
+    bool start();
     void ask(const QString &chat, const QJsonObject &message);
     void exited();
     void readLines();

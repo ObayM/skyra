@@ -101,7 +101,8 @@ void Agent::open(const QString &chat, const QString &cwd, const QString &resume,
         return;
     m_closed.remove(chat);
     m_sessions.insert(chat, {cwd, resume, book});
-    writeOpen(chat);
+    if (!start())
+        writeOpen(chat);
 }
 
 void Agent::close(const QString &chat)
@@ -140,8 +141,7 @@ void Agent::ask(const QString &chat, const QJsonObject &message)
 {
     m_replying.insert(chat);
     m_closing.remove(chat);
-    if (m_process.state() == QProcess::NotRunning)
-        start();
+    start();
     if (m_closed.remove(chat))
         writeOpen(chat);
     write(message);
@@ -155,35 +155,42 @@ void Agent::stop(const QString &chat)
 void Agent::check()
 {
     setStatus(QStringLiteral("checking"));
-    write({{"type", "check"}});
+    if (!start())
+        write({{"type", "check"}});
 }
 
 void Agent::signIn()
 {
     setStatus(QStringLiteral("checking"));
+    start();
     write({{"type", "signin"}});
 }
 
-void Agent::start()
+bool Agent::start()
 {
+    if (m_process.state() != QProcess::NotRunning)
+        return false;
+    m_stale.clear();
     m_process.start(bunPath(), {helperScript()});
     for (auto it = m_sessions.cbegin(); it != m_sessions.cend(); ++it) {
         if (!m_closed.contains(it.key()))
             writeOpen(it.key());
     }
+    return true;
 }
 
 void Agent::exited()
 {
-    for (const QString &chat : std::exchange(m_replying, {})) {
+    m_closed.unite(std::exchange(m_closing, {}));
+    const QSet<QString> replying = std::exchange(m_replying, {});
+    if (!m_restarted) {
+        m_restarted = true;
+        start();
+    }
+    for (const QString &chat : replying) {
         emit failed(chat, QStringLiteral("unknown"), {});
         emit done(chat, {});
     }
-    m_closed.unite(std::exchange(m_closing, {}));
-    if (m_restarted)
-        return;
-    m_restarted = true;
-    start();
 }
 
 void Agent::readLines()
@@ -202,6 +209,7 @@ void Agent::handle(const QJsonObject &message)
         const QString provider = message["provider"].toString();
         const QJsonValue path = provider.isEmpty() ? message["claude"] : message["path"];
         const QString status = path.isNull() ? QStringLiteral("missing") : message["signedIn"].toBool() ? QStringLiteral("ready") : QStringLiteral("signed_out");
+        m_restarted = false;
         setName(displayName(provider));
         if (!m_greeted.isEmpty() && m_greeted != status && status == QLatin1String("ready"))
             reopenAll();

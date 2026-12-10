@@ -111,6 +111,7 @@ async function reply(chat: string, text: string) {
   const late = /\blate:(\w+)/.exec(text)?.[1]
   if (late) {
     await sleep(4000)
+    if (late === "crash") process.exit(3)
     out({ type: "error", chat, kind: late, message: "fake" })
     await sleep(600)
   }
