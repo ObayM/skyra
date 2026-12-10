@@ -23,6 +23,7 @@ qt_add_qml_module(skyra
         ContinueCard.qml
         SkyLesson.qml
         OpenSky.qml
+        BandSky.qml
         ChatView.qml
         Message.qml
         Bubble.qml
