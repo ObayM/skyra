@@ -53,10 +53,20 @@ void Agent::open(const QString &chat, const QString &cwd, const QString &resume,
 
 void Agent::send(const QString &chat, const QString &text)
 {
+    ask(chat, {{"type", "send"}, {"chat", chat}, {"text", text}});
+}
+
+void Agent::checkWork(const QString &chat, const QString &text, const QString &image, int lines)
+{
+    ask(chat, {{"type", "check_pad"}, {"chat", chat}, {"text", text}, {"image", image}, {"lines", lines}});
+}
+
+void Agent::ask(const QString &chat, const QJsonObject &message)
+{
     m_replying.insert(chat);
     if (m_process.state() == QProcess::NotRunning)
         start();
-    write({{"type", "send"}, {"chat", chat}, {"text", text}});
+    write(message);
 }
 
 void Agent::stop(const QString &chat)
@@ -125,6 +135,8 @@ void Agent::handle(const QJsonObject &message)
         pose.remove(QStringLiteral("type"));
         pose.remove(QStringLiteral("chat"));
         emit exercisePosed(chat, QString::fromUtf8(QJsonDocument(pose).toJson(QJsonDocument::Compact)));
+    } else if (type == QLatin1String("pad")) {
+        emit padMarked(chat, message["wrong"].toInt());
     } else if (type == QLatin1String("done")) {
         remember(chat, session);
         m_replying.remove(chat);

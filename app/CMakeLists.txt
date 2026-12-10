@@ -1,4 +1,4 @@
-find_package(Qt6 REQUIRED COMPONENTS Concurrent)
+find_package(Qt6 REQUIRED COMPONENTS Concurrent GuiPrivate)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(Poppler REQUIRED IMPORTED_TARGET poppler-qt6)
 
@@ -42,6 +42,9 @@ qt_add_qml_module(skyra
         Exercise.qml
         Chip.qml
         StarFlight.qml
+        PadPanel.qml
+        PadToggle.qml
+        PadReference.qml
         answers.mjs
     SOURCES
         agent.h agent.cpp
@@ -62,4 +65,4 @@ qt_add_qml_module(skyra
 target_compile_definitions(skyra PRIVATE SKYRA_HELPER_DIR="${PROJECT_SOURCE_DIR}/helper")
 target_compile_options(skyra PRIVATE -Wall -Wextra -Wpedantic)
 target_include_directories(skyra PRIVATE limn)
-target_link_libraries(skyra PRIVATE Qt6::Quick Qt6::Concurrent PkgConfig::Poppler limn limnplugin)
+target_link_libraries(skyra PRIVATE Qt6::Quick Qt6::GuiPrivate Qt6::Concurrent PkgConfig::Poppler limn limnplugin padplugin padprobe)

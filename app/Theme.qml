@@ -44,6 +44,8 @@ QtObject {
     readonly property real trackingWordmark: -0.04 * sizeWordmarkFirstRun
 
     readonly property int sidebarWidth: 296
+    readonly property int padGap: 12
+    readonly property int mainMinimum: 440
     readonly property int topBarHeight: 56
     readonly property int columnWidth: 780
     readonly property int sideGutter: 24

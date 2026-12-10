@@ -13,6 +13,7 @@ Item {
     required property string resetsAt
     required property string title
     required property string progress
+    required property int number
     property bool rises
     property bool freeStudy
     property bool live
@@ -22,6 +23,7 @@ Item {
     signal retry
     signal recorded(var progress)
     signal finished(string result)
+    signal padWanted
 
     visible: role !== "result"
     implicitHeight: body.implicitHeight
@@ -36,7 +38,10 @@ Item {
         sourceComponent: {
             switch (message.role) {
             case "learner":
+            case "check":
                 return bubble
+            case "pad":
+                return padReference
             case "agent":
                 return message.text.includes("$") ? mathReply : reply
             case "scene":
@@ -55,7 +60,22 @@ Item {
         id: bubble
 
         Bubble {
-            text: message.text
+            text: message.role === "check" && !message.text ? "Check my work" : message.text
+        }
+    }
+
+    Component {
+        id: padReference
+
+        Item {
+            implicitHeight: pill.height
+
+            PadReference {
+                id: pill
+
+                line: message.number
+                onClicked: message.padWanted()
+            }
         }
     }
 

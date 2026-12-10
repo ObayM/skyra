@@ -1,6 +1,7 @@
 import QtCore
 import QtQuick
 import QtQuick.Dialogs
+import Pad
 
 Window {
     id: window
@@ -8,6 +9,11 @@ Window {
     property string autoSend
     property string autoBook
     property bool introduced
+    property bool padOpen: true
+    property bool settled
+    readonly property bool padShown: padOpen && introduced && library.current !== null
+    readonly property real room: width - sidebar.width
+    readonly property real padSpace: PadTheme.padWidth + Theme.padGap
 
     width: 1280
     height: 800
@@ -38,6 +44,7 @@ Window {
         property alias lastChat: library.lastChat
         property alias folder: library.folder
         property alias introduced: window.introduced
+        property alias padOpen: window.padOpen
     }
 
     FolderDialog {
@@ -59,15 +66,17 @@ Window {
     Item {
         visible: window.introduced
         anchors.left: sidebar.right
-        anchors.right: parent.right
+        width: window.padShown ? Math.max(window.room - window.padSpace, Math.min(window.room, Theme.mainMinimum)) : window.room
         height: parent.height
 
         TopBar {
             id: topBar
 
-            width: parent.width
+            width: window.padShown ? Math.min(parent.width, window.room - window.padSpace) : parent.width
             chat: library.current
             folder: Books.folder ? Books.label(Books.folder) : ""
+            padOpen: window.padOpen
+            onPadToggled: window.padOpen = !window.padOpen
         }
 
         Home {
@@ -85,6 +94,7 @@ Window {
             width: parent.width
             chat: library.current
             onExerciseFinished: composer.focusInput()
+            onPadWanted: window.padOpen = true
         }
 
         Composer {
@@ -93,10 +103,38 @@ Window {
             anchors.bottom: parent.bottom
             anchors.horizontalCenter: parent.horizontalCenter
             width: Math.min(parent.width, Theme.columnWidth + 2 * Theme.sideGutter)
-            placeholder: library.current ? "Ask anything" : "What do you want to learn today?"
+            placeholder: library.current ? "Ask anything, or work it out on the pad" : "What do you want to learn today?"
             busy: library.current?.busy ?? false
             onSubmitted: text => library.send(text)
             onStopped: library.current.stop()
+        }
+    }
+
+    PadPanel {
+        id: pad
+
+        property real slide: window.padShown ? 1 : 0
+
+        x: window.width - slide * window.padSpace
+        y: Theme.padGap
+        height: window.height - 2 * Theme.padGap
+        visible: slide > 0
+        chat: library.current
+        checkBlocked: library.current?.busy ? "Wait for Skyra to finish" : ""
+        onCheckRequested: {
+            const shot = snapshot()
+            if (shot.path)
+                library.check(composer.take(), shot.lines.length)
+        }
+
+        Behavior on slide {
+            enabled: window.settled
+
+            NumberAnimation {
+                duration: window.padShown ? Theme.panelDuration : Theme.panelDuration * Theme.leaveFactor
+                easing.type: Easing.Bezier
+                easing.bezierCurve: Theme.ease
+            }
         }
     }
 
@@ -124,6 +162,18 @@ Window {
     }
 
     Shortcut {
+        sequence: "P"
+        enabled: window.introduced && library.current !== null
+        onActivated: window.padOpen = !window.padOpen
+    }
+
+    Shortcut {
+        sequences: [StandardKey.Undo]
+        enabled: window.padShown
+        onActivated: pad.undo()
+    }
+
+    Shortcut {
         sequence: "Esc"
         enabled: composer.busy
         onActivated: library.current.stop()
@@ -136,5 +186,6 @@ Window {
             library.openBook(Books.book(autoBook))
         if (autoSend)
             library.send(autoSend)
+        settled = true
     }
 }

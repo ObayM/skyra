@@ -5,8 +5,12 @@ Item {
 
     property Chat chat
     property string folder
+    property bool padOpen
+
+    signal padToggled
 
     readonly property string group: chat ? (chat.book ? chat.bookTitle : "Free study") : folder
+    readonly property real room: width - 2 * Theme.sideGutter - (padToggle.visible ? padToggle.width + 10 : 0)
 
     height: Theme.topBarHeight
 
@@ -19,7 +23,7 @@ Item {
         Text {
             id: group
 
-            width: Math.min(implicitWidth, (bar.width - 2 * Theme.sideGutter) / 2)
+            width: Math.min(implicitWidth, bar.room / 2)
             text: bar.group
             elide: Text.ElideRight
             horizontalAlignment: Text.AlignLeft
@@ -38,7 +42,7 @@ Item {
         Text {
             visible: !!bar.chat?.title
             anchors.baseline: group.baseline
-            width: Math.min(implicitWidth, bar.width - 2 * Theme.sideGutter - group.width - 40)
+            width: Math.min(implicitWidth, bar.room - group.width - 40)
             text: Prose.isolated(bar.chat?.title ?? "")
             elide: Text.ElideRight
             horizontalAlignment: Text.AlignLeft
@@ -46,5 +50,15 @@ Item {
             font.pixelSize: Theme.sizeHeading
             font.weight: Font.DemiBold
         }
+    }
+
+    PadToggle {
+        id: padToggle
+
+        visible: !!bar.chat
+        x: bar.width - Theme.sideGutter - width
+        anchors.verticalCenter: parent.verticalCenter
+        on: bar.padOpen
+        onClicked: bar.padToggled()
     }
 }

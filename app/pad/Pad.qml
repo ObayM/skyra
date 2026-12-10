@@ -6,9 +6,12 @@ Rectangle {
     id: pad
 
     property string tool: "pen"
+    property string checkBlocked
     readonly property alias ink: ink
     readonly property bool empty: ink.empty
     readonly property var lines: ink.lines
+    readonly property bool drawing: input.active
+    readonly property string checkReason: ink.empty ? "Write on the pad first" : checkBlocked
 
     signal checkRequested
     signal edited
@@ -194,10 +197,15 @@ Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 4
-            text: "Write on the pad first"
             color: PadTheme.secondText
             font.pixelSize: PadTheme.sizeSecond
-            opacity: ink.empty ? 1 : 0
+            opacity: pad.checkReason ? 1 : 0
+
+            Binding on text {
+                value: pad.checkReason
+                when: pad.checkReason !== ""
+                restoreMode: Binding.RestoreNone
+            }
 
             Behavior on opacity {
                 NumberAnimation {
@@ -248,7 +256,7 @@ Rectangle {
             y: 12
             width: parent.width - 24
             label: "Check my work"
-            enabled: !ink.empty
+            enabled: !pad.checkReason
             onClicked: pad.checkRequested()
         }
     }
@@ -264,6 +272,7 @@ Rectangle {
         id: confirm
 
         property bool shown
+        property Item returnFocus
 
         z: 3
         x: parent.width - width - 12
@@ -278,7 +287,14 @@ Rectangle {
         scale: shown ? 1 : 0.96
         visible: opacity > 0
         Keys.onEscapePressed: shown = false
-        onShownChanged: if (shown) forceActiveFocus()
+        onShownChanged: {
+            if (shown) {
+                returnFocus = Window.activeFocusItem
+                forceActiveFocus()
+            } else if (returnFocus) {
+                returnFocus.forceActiveFocus()
+            }
+        }
 
         Behavior on opacity {
             NumberAnimation {

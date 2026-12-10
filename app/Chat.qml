@@ -17,6 +17,7 @@ QtObject {
     property string updated
     property bool waiting
     property bool streaming
+    property bool checking
     property int settled
     property int turnStart
     property string pending
@@ -48,13 +49,17 @@ QtObject {
                 messages.append(entry("scene", JSON.stringify(message.scene), "", "", message.title))
             else if (message.role === "exercise")
                 messages.append(entry("exercise", JSON.stringify(message.pose), "", "", "", JSON.stringify(message.progress ?? {})))
+            else if (message.role === "check")
+                messages.append(entry("check", message.text, "", "", "", "", message.lines))
+            else if (message.role === "pad")
+                messages.append(entry("pad", "", "", "", "", "", message.wrong))
             else
                 messages.append(entry(message.role, message.text))
         }
     }
 
-    function entry(role, text, kind, resetsAt, title, progress) {
-        return { role, text: text ?? "", kind: kind ?? "", resetsAt: resetsAt ?? "", title: title ?? "", progress: progress ?? "" }
+    function entry(role, text, kind, resetsAt, title, progress, number) {
+        return { role, text: text ?? "", kind: kind ?? "", resetsAt: resetsAt ?? "", title: title ?? "", progress: progress ?? "", number: number ?? 0 }
     }
 
     function open() {
@@ -75,18 +80,37 @@ QtObject {
         Agent.send(chatId, text)
     }
 
+    function check(text, lines) {
+        if (!title)
+            title = text ? titleFrom(text) : "Check my work"
+        messages.append(entry("check", text, "", "", "", "", lines))
+        askToCheck(text, lines)
+        save()
+    }
+
+    function askToCheck(text, lines) {
+        waiting = true
+        checking = true
+        turnStart = messages.count
+        Agent.checkWork(chatId, text, ChatStore.padImage(chatId), lines)
+    }
+
     function stop() {
         Agent.stop(chatId)
     }
 
     function retry() {
         for (let i = messages.count - 1; i >= 0; i--) {
-            if (messages.get(i).role === "learner" || messages.get(i).role === "result") {
-                if (messages.get(messages.count - 1).role === "error")
-                    messages.remove(messages.count - 1)
-                ask(messages.get(i).text)
-                return
-            }
+            const message = messages.get(i)
+            if (!["learner", "result", "check"].includes(message.role))
+                continue
+            if (messages.get(messages.count - 1).role === "error")
+                messages.remove(messages.count - 1)
+            if (message.role === "check")
+                askToCheck(message.text, message.number)
+            else
+                ask(message.text)
+            return
         }
     }
 
@@ -104,6 +128,7 @@ QtObject {
 
     function receive(delta) {
         reading = 0
+        checking = false
         waiting = false
         streaming = true
         const last = messages.count - 1
@@ -123,6 +148,7 @@ QtObject {
     function show(scene, sceneTitle) {
         flush()
         reading = 0
+        checking = false
         waiting = false
         streaming = true
         messages.append(entry("scene", scene, "", "", sceneTitle))
@@ -131,9 +157,20 @@ QtObject {
     function pose(posed) {
         flush()
         reading = 0
+        checking = false
         waiting = false
         streaming = true
         messages.append(entry("exercise", posed, "", "", "", "{}"))
+    }
+
+    function mark(wrong) {
+        flush()
+        reading = 0
+        checking = false
+        if (!wrong)
+            return
+        waiting = true
+        messages.append(entry("pad", "", "", "", "", "", wrong))
     }
 
     function record(index, progress) {
@@ -162,6 +199,7 @@ QtObject {
     function finish(newSession) {
         flush()
         reading = 0
+        checking = false
         waiting = false
         streaming = false
         if (newSession)
@@ -180,6 +218,7 @@ QtObject {
     function fail(kind, resetsAt) {
         flush()
         reading = 0
+        checking = false
         waiting = false
         streaming = false
         messages.append(entry("error", "", kind, resetsAt))
@@ -202,6 +241,10 @@ QtObject {
                 saved.push({ role: "scene", scene: JSON.parse(message.text), title: message.title })
             else if (message.role === "exercise")
                 saved.push({ role: "exercise", pose: JSON.parse(message.text), progress: JSON.parse(message.progress) })
+            else if (message.role === "check")
+                saved.push({ role: "check", text: message.text, lines: message.number })
+            else if (message.role === "pad")
+                saved.push({ role: "pad", wrong: message.number })
             else if (message.role !== "error")
                 saved.push({ role: message.role, text: message.text })
         }

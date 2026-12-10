@@ -39,6 +39,9 @@ QtObject {
         function onExercisePosed(chat, pose) {
             library.live[chat]?.pose(pose)
         }
+        function onPadMarked(chat, wrong) {
+            library.live[chat]?.mark(wrong)
+        }
         function onReading(chat, page) {
             library.live[chat]?.read(page)
         }
@@ -158,6 +161,11 @@ QtObject {
             lastChat = current.chatId
         }
         current.send(text)
+        refresh()
+    }
+
+    function check(text, lines) {
+        current.check(text, lines)
         refresh()
     }
 

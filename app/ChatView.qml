@@ -12,6 +12,7 @@ Flickable {
     property real knownHeight
 
     signal exerciseFinished
+    signal padWanted
 
     contentHeight: column.height + 36
     clip: true
@@ -61,6 +62,7 @@ Flickable {
                 constellation: view.chat.constellation
                 chatId: view.chat.chatId
                 onRetry: view.chat.retry()
+                onPadWanted: view.padWanted()
                 onRecorded: progress => view.chat.record(message.index, progress)
                 onFinished: result => {
                     view.chat.report(result)
@@ -77,7 +79,7 @@ Flickable {
             Thinking {
                 id: thinking
 
-                label: view.chat?.reading ? `Reading page ${view.chat.reading}` : "Skyra is thinking"
+                label: view.chat?.reading ? `Reading page ${view.chat.reading}` : view.chat?.checking ? "Reading your pad" : "Skyra is thinking"
 
                 transform: Translate {
                     id: thinkingShift

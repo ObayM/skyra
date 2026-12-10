@@ -21,6 +21,7 @@ public:
 
     Q_INVOKABLE void open(const QString &chat, const QString &cwd, const QString &resume, const QVariantMap &book);
     Q_INVOKABLE void send(const QString &chat, const QString &text);
+    Q_INVOKABLE void checkWork(const QString &chat, const QString &text, const QString &image, int lines);
     Q_INVOKABLE void stop(const QString &chat);
     Q_INVOKABLE void check();
     Q_INVOKABLE void signIn();
@@ -34,6 +35,7 @@ signals:
     void drawing(const QString &chat);
     void sceneShown(const QString &chat, const QString &scene, const QString &title);
     void exercisePosed(const QString &chat, const QString &pose);
+    void padMarked(const QString &chat, int wrong);
     void done(const QString &chat, const QString &session);
     void failed(const QString &chat, const QString &kind, const QString &resetsAt);
 
@@ -46,6 +48,7 @@ private:
     };
 
     void start();
+    void ask(const QString &chat, const QJsonObject &message);
     void exited();
     void readLines();
     void handle(const QJsonObject &message);

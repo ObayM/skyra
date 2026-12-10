@@ -18,12 +18,16 @@ Item {
         input.forceActiveFocus()
     }
 
-    function submit() {
+    function take() {
         const text = input.text.trim()
-        if (!text || busy)
-            return
         input.clear()
-        submitted(text)
+        return text
+    }
+
+    function submit() {
+        if (!input.text.trim() || busy)
+            return
+        submitted(take())
     }
 
     Rectangle {

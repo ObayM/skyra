@@ -41,6 +41,8 @@ QVariantList ChatStore::list() const
 {
     QVariantList chats;
     for (const QString &name : m_chats.entryList({QStringLiteral("*.json")}, QDir::Files)) {
+        if (name.endsWith(QLatin1String(".pad.json")))
+            continue;
         const QVariantMap chat = load(name.chopped(5));
         if (!chat.isEmpty())
             chats.append(QVariantMap{{"chatId", chat["id"]}, {"title", chat["title"]}, {"updated", chat["updated"]},
@@ -68,6 +70,26 @@ void ChatStore::save(const QVariantMap &chat) const
         return;
     file.write(QJsonDocument(QJsonObject::fromVariantMap(chat)).toJson());
     file.commit();
+}
+
+QString ChatStore::loadPad(const QString &id) const
+{
+    QFile file(m_chats.filePath(id + ".pad.json"));
+    return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QStringLiteral("{}");
+}
+
+void ChatStore::savePad(const QString &id, const QString &json) const
+{
+    QSaveFile file(m_chats.filePath(id + ".pad.json"));
+    if (!file.open(QIODevice::WriteOnly))
+        return;
+    file.write(json.toUtf8());
+    file.commit();
+}
+
+QString ChatStore::padImage(const QString &id) const
+{
+    return m_chats.filePath(id + ".pad.png");
 }
 
 QVariantList ChatStore::loadStars() const
