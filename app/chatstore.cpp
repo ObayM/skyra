@@ -287,6 +287,27 @@ static QString subjectFor(QVariantList &subjects, const QString &folder)
     return id;
 }
 
+static QString nearestNotes(const QString &folder, const QString &fallback)
+{
+    for (QDir dir(folder); dir.cdUp();) {
+        const QString notes = dir.filePath(QStringLiteral(".skyra/memory.md"));
+        if (QFile::exists(notes))
+            return notes;
+    }
+    return QFile::exists(fallback) ? fallback : QString();
+}
+
+void ChatStore::carryNotes(const QVariantList &subjects) const
+{
+    for (const QVariant &subject : subjects) {
+        const QString folder = subject.toMap()["folder"].toString();
+        const QString notes = notesFile(folder);
+        const QString source = QFile::exists(notes) ? QString() : nearestNotes(folder, notesFile({}));
+        if (!source.isEmpty() && QDir().mkpath(QFileInfo(notes).absolutePath()))
+            QFile::copy(source, notes);
+    }
+}
+
 void ChatStore::adoptBookChats()
 {
     if (m_root.exists(QStringLiteral("subjects.json")))
@@ -313,5 +334,6 @@ void ChatStore::adoptBookChats()
             file.commit();
         }
     }
+    carryNotes(subjects);
     saveSubjects(subjects);
 }

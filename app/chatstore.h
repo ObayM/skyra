@@ -46,6 +46,7 @@ public:
 
 private:
     void adoptBookChats();
+    void carryNotes(const QVariantList &subjects) const;
     QString readSidecar(const QString &name) const;
     void writeSidecar(const QString &name, const QString &json) const;
 
