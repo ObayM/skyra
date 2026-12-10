@@ -91,7 +91,7 @@ Item {
 
     Timer {
         interval: 100
-        running: root.visible
+        running: root.visible && Theme.motion && root.Window.active
         repeat: true
         onTriggered: root.clock += interval
     }
