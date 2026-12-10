@@ -58,7 +58,7 @@ QtObject {
     readonly property int columnWidth: 780
     readonly property int sideGutter: 24
     readonly property int messageGap: 18
-    readonly property int paragraphGap: 10
+    readonly property int paragraphGap: 14
     readonly property int chipGap: 8
     readonly property int rowPadding: 10
     readonly property int cardPadding: 20

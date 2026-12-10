@@ -114,6 +114,7 @@ static void enlarge(QTextCursor &cursor, const QTextBlock &block, qreal pixelSiz
 
 static void shape(QTextDocument *document, qreal lineHeight, qreal paragraphGap)
 {
+    document->setIndentWidth(24);
     QTextCursor cursor(document);
     cursor.beginEditBlock();
     bool rtl = document->toPlainText().isRightToLeft();
