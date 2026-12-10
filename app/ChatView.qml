@@ -77,9 +77,9 @@ ListView {
 
         target: view
         property: "contentY"
-        duration: Theme.motion ? 450 : 0
+        duration: Theme.motion ? 400 : 0
         easing.type: Easing.Bezier
-        easing.bezierCurve: Theme.ease
+        easing.bezierCurve: Theme.glide
     }
 
     delegate: Message {
@@ -129,10 +129,6 @@ ListView {
             visible: waiting.shown
             label: view.chat?.reading ? `Reading page ${view.chat.reading}` : view.chat?.checking ? "Reading your pad"
                  : waiting.long ? "Still thinking. This one is taking a little longer." : "Skyra is thinking"
-
-            transform: Translate {
-                id: thinkingShift
-            }
         }
 
         onShownChanged: {
@@ -150,27 +146,16 @@ ListView {
                 value: 0
             }
             PauseAnimation {
-                duration: 300
+                duration: 400
             }
-            ParallelAnimation {
-                NumberAnimation {
-                    target: thinkingShift
-                    property: "y"
-                    from: Theme.motion ? Theme.arriveRise : 0
-                    to: 0
-                    duration: Theme.arriveDuration
-                    easing.type: Easing.Bezier
-                    easing.bezierCurve: Theme.spring
-                }
-                NumberAnimation {
-                    target: thinking
-                    property: "opacity"
-                    from: 0
-                    to: 1
-                    duration: Theme.fadeDuration
-                    easing.type: Easing.Bezier
-                    easing.bezierCurve: Theme.ease
-                }
+            NumberAnimation {
+                target: thinking
+                property: "opacity"
+                from: 0
+                to: 1
+                duration: Theme.fadeDuration
+                easing.type: Easing.Bezier
+                easing.bezierCurve: Theme.ease
             }
         }
     }

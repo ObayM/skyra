@@ -31,8 +31,11 @@ Item {
     signal padWanted
     signal settingsWanted
 
+    readonly property bool card: !["learner", "check", "agent"].includes(role)
+
     visible: role !== "result"
     implicitHeight: visible ? body.implicitHeight + gap : 0
+    layer.enabled: card && arrive.running
     transform: Translate {
         id: shift
     }
@@ -188,7 +191,7 @@ Item {
         NumberAnimation {
             target: shift
             property: "y"
-            from: Theme.motion ? Theme.arriveRise : 0
+            from: Theme.motion && message.card ? Theme.arriveRise : 0
             to: 0
             duration: Theme.arriveDuration
             easing.type: Easing.Bezier
@@ -199,8 +202,8 @@ Item {
             property: "opacity"
             from: 0
             to: 1
-            duration: Theme.motion ? Theme.arriveDuration : Theme.fadeDuration
-            easing.type: Easing.Bezier
+            duration: message.role === "agent" ? 140 : Theme.motion && message.card ? Theme.arriveDuration : Theme.fadeDuration
+            easing.type: message.role === "agent" ? Easing.Linear : Easing.Bezier
             easing.bezierCurve: Theme.ease
         }
     }

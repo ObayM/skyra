@@ -69,16 +69,17 @@ QtObject {
     readonly property int pressDuration: 140
     readonly property int hoverDuration: 150
     readonly property int panelDuration: 320
-    readonly property int arriveDuration: 400
+    readonly property int arriveDuration: 260
     readonly property int fadeDuration: 180
     readonly property int menuInDuration: 120
     readonly property int menuOutDuration: 80
     readonly property real rowPressScale: 0.99
     readonly property real leaveFactor: 0.7
     readonly property real pressScale: 0.97
-    readonly property real arriveRise: 10
+    readonly property real arriveRise: 8
     readonly property var spring: [0.2, 1.3, 0.4, 1, 1, 1]
     readonly property var ease: [0.3, 0.9, 0.3, 1, 1, 1]
+    readonly property var glide: [0.4, 0, 0.2, 1, 1, 1]
 
     readonly property var numbers: ({ "tnum": 1 })
 
