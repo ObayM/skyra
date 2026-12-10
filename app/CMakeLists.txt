@@ -50,6 +50,8 @@ qt_add_qml_module(skyra
         Switch.qml
         Select.qml
         AgentLogo.qml
+        AgentChip.qml
+        ModelPicker.qml
         answers.mjs
     SOURCES
         agent.h agent.cpp

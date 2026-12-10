@@ -4,6 +4,8 @@ import QtQuick.Controls.Basic as Controls
 Item {
     id: composer
 
+    required property Library library
+    property Chat chat
     property string placeholder
     property bool busy
     property string blocked
@@ -14,6 +16,7 @@ Item {
     signal fixed
 
     readonly property real lineHeight: input.implicitHeight / Math.max(1, input.lineCount)
+    readonly property bool picking: chip.picking
 
     implicitHeight: box.height + 20
 
@@ -109,13 +112,30 @@ Item {
         }
 
         Row {
-            x: 29
+            id: tools
+
+            x: 8
             anchors.verticalCenter: sendButton.verticalCenter
             spacing: 12
 
-            Text {
+            AgentChip {
+                id: chip
+
+                visible: composer.chat !== null
                 anchors.verticalCenter: parent.verticalCenter
-                text: composer.blocked || Agent.name
+                library: composer.library
+                provider: composer.chat?.provider ?? ""
+                model: composer.chat?.model ?? ""
+                effort: composer.chat?.effort ?? ""
+                locked: composer.chat?.started ?? false
+                lift: tools.y + y
+                onChosen: choice => composer.chat.choose(choice, true)
+            }
+
+            Text {
+                visible: composer.blocked !== ""
+                anchors.verticalCenter: parent.verticalCenter
+                text: composer.blocked
                 color: Theme.secondText
                 font.pixelSize: Theme.sizeSecond
             }

@@ -1,0 +1,395 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Controls.Basic as Controls
+
+Controls.Popup {
+    id: picker
+
+    required property Library library
+    property string provider
+    property string model
+    property string effort
+    property bool locked
+    property string viewing
+    property string query
+
+    readonly property string viewedStatus: library.statusOf(viewing)
+    readonly property bool usable: viewedStatus !== "signed_out" && viewedStatus !== "missing"
+    readonly property var viewedModels: library.modelsOf(viewing)
+    readonly property var shown: viewedModels.filter(m => !query.trim() || m.name.toLowerCase().includes(query.trim().toLowerCase()))
+    readonly property var current: library.modelsOf(provider).find(m => m.id === model) ?? null
+    readonly property bool reasoning: viewing === provider && usable && (current?.efforts.length ?? 0) > 0
+
+    signal chosen(var choice)
+
+    function levelName(level) {
+        return { none: "None", minimal: "Minimal", low: "Low", medium: "Medium", high: "High", xhigh: "Extra high", max: "Max" }[level] ?? level.charAt(0).toUpperCase() + level.slice(1)
+    }
+
+    function pick(id) {
+        chosen(library.choiceFor(viewing, id, effort))
+    }
+
+    padding: 0
+    focus: true
+    closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
+    transformOrigin: y < 0 ? Controls.Popup.BottomLeft : Controls.Popup.TopRight
+    onAboutToShow: {
+        viewing = provider
+        query = ""
+    }
+    onOpened: search.forceActiveFocus()
+
+    background: Rectangle {
+        radius: Theme.radiusButton
+        color: Theme.raised
+        border.color: Theme.surfaceInputLine
+    }
+
+    enter: Transition {
+        NumberAnimation {
+            property: "opacity"
+            from: 0
+            to: 1
+            duration: Theme.fadeDuration
+        }
+        NumberAnimation {
+            property: "scale"
+            from: Theme.motion ? 0.97 : 1
+            to: 1
+            duration: Theme.fadeDuration
+            easing.type: Easing.Bezier
+            easing.bezierCurve: Theme.ease
+        }
+    }
+
+    exit: Transition {
+        NumberAnimation {
+            property: "opacity"
+            to: 0
+            duration: Theme.fadeDuration * Theme.leaveFactor
+        }
+    }
+
+    contentItem: Row {
+        Column {
+            id: rail
+
+            padding: 6
+            spacing: 4
+
+            Repeater {
+                model: picker.library.agentIds
+
+                delegate: Pressable {
+                    id: agent
+
+                    required property string modelData
+                    readonly property bool allowed: !picker.locked || modelData === picker.provider
+                    readonly property string status: picker.library.statusOf(modelData)
+
+                    width: 44
+                    height: 44
+                    enabled: allowed
+                    cursorShape: allowed ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    Accessible.role: Accessible.PageTab
+                    Accessible.name: picker.library.nameOf(modelData)
+                    Accessible.description: allowed ? "" : `This chat stays with ${picker.library.nameOf(picker.provider)}`
+                    onClicked: {
+                        picker.viewing = modelData
+                        picker.query = ""
+                    }
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: Theme.radiusRow
+                        color: picker.viewing === agent.modelData ? Theme.selected : agent.containsMouse ? Theme.hover : "transparent"
+                    }
+
+                    Rectangle {
+                        visible: agent.modelData === picker.provider
+                        x: -4
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 2
+                        height: 18
+                        radius: 1
+                        color: Theme.blue
+                    }
+
+                    AgentLogo {
+                        anchors.centerIn: parent
+                        provider: agent.modelData
+                        size: 22
+                        opacity: agent.allowed && agent.status !== "signed_out" && agent.status !== "missing" ? 1 : 0.35
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            width: 1
+            height: Math.max(rail.height, middle.height, levels.visible ? levels.height : 0)
+            color: Theme.line
+        }
+
+        Column {
+            id: middle
+
+            width: 272
+            padding: 8
+            spacing: 6
+
+            Rectangle {
+                width: parent.width - 16
+                height: 36
+                radius: Theme.radiusRow
+                color: Theme.surface
+                border.color: search.activeFocus ? Theme.blueLight : Theme.inputLine
+
+                Icon {
+                    x: 10
+                    anchors.verticalCenter: parent.verticalCenter
+                    path: "m20 20-4.2-4.2M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z"
+                }
+
+                TextInput {
+                    id: search
+
+                    x: 36
+                    width: parent.width - 46
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: picker.query
+                    color: Theme.text
+                    font.pixelSize: Theme.sizeSecond
+                    selectionColor: Theme.selection
+                    clip: true
+                    Accessible.name: "Search models"
+                    onTextEdited: picker.query = text
+                    Keys.onReturnPressed: {
+                        if (!picker.usable || !picker.shown.length)
+                            return
+                        picker.pick(picker.shown[0].id)
+                        picker.close()
+                    }
+
+                    Text {
+                        visible: !search.text && !search.preeditText
+                        text: "Search models"
+                        color: Theme.faintText
+                        font: search.font
+                    }
+                }
+            }
+
+            ListView {
+                id: list
+
+                visible: picker.usable && picker.viewedModels.length > 0
+                width: parent.width - 16
+                height: Math.min(contentHeight, 8 * 36)
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                model: picker.shown
+
+                Controls.ScrollBar.vertical: ScrollThumb {
+                    thickness: 4
+                }
+
+                delegate: Pressable {
+                    id: row
+
+                    required property var modelData
+                    readonly property bool chosen: picker.viewing === picker.provider && modelData.id === picker.model
+
+                    width: ListView.view.width
+                    height: 36
+                    Accessible.role: Accessible.MenuItem
+                    Accessible.name: modelData.name
+                    Accessible.checked: chosen
+                    onClicked: picker.pick(modelData.id)
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: Theme.radiusRow - 2
+                        color: row.containsMouse ? Theme.hover : "transparent"
+                    }
+
+                    AgentLogo {
+                        x: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        provider: picker.viewing
+                        size: 16
+                    }
+
+                    Text {
+                        x: 36
+                        width: parent.width - 72
+                        anchors.verticalCenter: parent.verticalCenter
+                        elide: Text.ElideRight
+                        text: row.modelData.name
+                        color: Theme.text
+                        font.pixelSize: Theme.sizeSecond
+                    }
+
+                    Icon {
+                        visible: row.chosen
+                        anchors.right: parent.right
+                        anchors.rightMargin: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: Theme.text
+                        path: "m5 12 5 5 9-10"
+                    }
+                }
+            }
+
+            Text {
+                visible: list.visible && !picker.shown.length
+                width: parent.width - 16
+                padding: 10
+                wrapMode: Text.Wrap
+                text: `Nothing matches "${picker.query.trim()}". Try another word.`
+                color: Theme.secondText
+                font.pixelSize: Theme.sizeSecond
+            }
+
+            Column {
+                visible: picker.usable && !picker.viewedModels.length
+                padding: 10
+                spacing: 18
+
+                Repeater {
+                    model: [150, 120, 170]
+
+                    delegate: Rectangle {
+                        required property int modelData
+
+                        width: modelData
+                        height: 10
+                        radius: 5
+                        color: Theme.line
+                    }
+                }
+            }
+
+            Column {
+                visible: !picker.usable
+                width: parent.width - 16
+                padding: 10
+                spacing: 12
+
+                Text {
+                    width: parent.width - 20
+                    wrapMode: Text.Wrap
+                    text: picker.viewedStatus === "missing"
+                          ? `Skyra cannot find ${picker.library.nameOf(picker.viewing)} on this computer. Install ${picker.library.nameOf(picker.viewing)}, then check again.`
+                          : `${picker.library.nameOf(picker.viewing)} is not signed in`
+                    color: Theme.text
+                    font.pixelSize: Theme.sizeSecond
+                    lineHeightMode: Text.FixedHeight
+                    lineHeight: 21
+                }
+
+                Button {
+                    kind: "second"
+                    small: true
+                    label: picker.viewedStatus === "missing" ? "Check again" : "Sign in"
+                    onClicked: picker.viewedStatus === "missing" ? Agent.check(picker.viewing) : Agent.signIn(picker.viewing)
+                }
+            }
+
+            Text {
+                visible: picker.locked
+                width: parent.width - 16
+                leftPadding: 10
+                rightPadding: 10
+                topPadding: 4
+                bottomPadding: 4
+                wrapMode: Text.Wrap
+                text: `This chat stays with ${picker.library.nameOf(picker.provider)}. Start a new chat to use another agent.`
+                color: Theme.faintText
+                font.pixelSize: Theme.sizeSmall
+                lineHeightMode: Text.FixedHeight
+                lineHeight: 19
+            }
+        }
+
+        Rectangle {
+            visible: picker.reasoning
+            width: 1
+            height: Math.max(rail.height, middle.height, levels.visible ? levels.height : 0)
+            color: Theme.line
+        }
+
+        Column {
+            id: levels
+
+            visible: picker.reasoning
+            width: 176
+            padding: 8
+
+            Text {
+                leftPadding: 10
+                topPadding: 8
+                bottomPadding: 8
+                text: "Reasoning"
+                color: Theme.faintText
+                font.pixelSize: Theme.sizeSmall
+            }
+
+            Repeater {
+                model: picker.current?.efforts ?? []
+
+                delegate: Pressable {
+                    id: level
+
+                    required property string modelData
+
+                    width: levels.width - 16
+                    height: 36
+                    Accessible.role: Accessible.MenuItem
+                    Accessible.name: picker.levelName(modelData)
+                    Accessible.checked: modelData === picker.effort
+                    onClicked: {
+                        picker.chosen({ provider: picker.provider, model: picker.model, effort: level.modelData })
+                        picker.close()
+                    }
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: Theme.radiusRow - 2
+                        color: level.containsMouse ? Theme.hover : "transparent"
+                    }
+
+                    Row {
+                        x: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 8
+
+                        Text {
+                            text: picker.levelName(level.modelData)
+                            color: Theme.text
+                            font.pixelSize: Theme.sizeSecond
+                        }
+
+                        Text {
+                            visible: level.modelData === picker.current?.defaultEffort
+                            text: "Default"
+                            color: Theme.faintText
+                            font.pixelSize: Theme.sizeSecond
+                        }
+                    }
+
+                    Icon {
+                        visible: level.modelData === picker.effort
+                        anchors.right: parent.right
+                        anchors.rightMargin: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: Theme.text
+                        path: "m5 12 5 5 9-10"
+                    }
+                }
+            }
+        }
+    }
+}

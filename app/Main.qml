@@ -21,7 +21,9 @@ Window {
     property bool motion: true
     readonly property bool padShown: padOpen && introduced && library.current !== null && !library.settingsOpen
     readonly property string notesFile: ChatStore.notesFile(notesInFolder && library.folder && !Books.missing && !Books.unreadable ? library.folder : "")
-    readonly property string agentBlock: Agent.status === "signed_out" || Agent.status === "missing" ? "Sign in to an agent first" : ""
+    readonly property Chat composing: library.current ?? library.next
+    readonly property string agentStatus: library.statusOf(composing?.provider ?? library.defaultProvider)
+    readonly property string agentBlock: agentStatus === "signed_out" || agentStatus === "missing" ? "Sign in to an agent first" : ""
     readonly property real room: width - sidebar.width
     readonly property real padSpace: PadTheme.padWidth + Theme.padGap
     readonly property bool padOverlays: room - padSpace < Theme.mainMinimum
@@ -94,6 +96,9 @@ Window {
         property alias guessFirst: window.guessFirst
         property alias notesInFolder: window.notesInFolder
         property alias motion: window.motion
+        property alias defaultProvider: library.defaultProvider
+        property alias defaultModel: library.defaultModel
+        property alias defaultEffort: library.defaultEffort
     }
 
     FolderDialog {
@@ -150,7 +155,7 @@ Window {
             chat: library.current
             onExerciseFinished: composer.focusInput()
             onPadWanted: window.padOpen = true
-            onSettingsWanted: library.openSettings()
+            onSettingsWanted: library.openSettings("providers")
         }
 
         Loader {
@@ -176,12 +181,14 @@ Window {
             anchors.horizontalCenter: parent.horizontalCenter
             width: Math.min(parent.width, Theme.columnWidth + 2 * Theme.sideGutter)
             placeholder: library.current ? "Ask anything, or work it out on the pad" : "What do you want to learn today?"
+            library: window.library
+            chat: window.composing
             busy: library.current?.busy ?? false
             blocked: window.agentBlock
-            fixLabel: Agent.status === "missing" ? "Check again" : "Sign in"
+            fixLabel: window.agentStatus === "missing" ? "Check again" : "Sign in"
             onSubmitted: text => library.send(text)
             onStopped: library.current.stop()
-            onFixed: Agent.status === "missing" ? Agent.check() : Agent.signIn()
+            onFixed: window.agentStatus === "missing" ? Agent.check(window.composing.provider) : Agent.signIn(window.composing.provider)
         }
     }
 
@@ -288,7 +295,7 @@ Window {
 
     Shortcut {
         sequence: "Esc"
-        enabled: composer.busy && !library.settingsOpen
+        enabled: composer.busy && !library.settingsOpen && !composer.picking
         onActivated: library.current.stop()
     }
 
