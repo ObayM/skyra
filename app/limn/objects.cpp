@@ -1,0 +1,467 @@
+#include "objects.h"
+
+#include "palette.h"
+
+#include <QJsonArray>
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+
+namespace limn {
+
+namespace {
+
+const double strokeScale = 0.72;
+const double defaultFill = 0.15;
+
+QString kindOf(const QString &type)
+{
+    static const QHash<QString, QString> kinds = {
+        {"curve", "shape"}, {"area", "shape"}, {"line", "shape"}, {"circle", "shape"},
+        {"polygon", "shape"}, {"rect", "shape"}, {"vector", "shape"}, {"arc", "shape"},
+        {"point", "dot"}, {"label", "text"},
+    };
+    return kinds.value(type);
+}
+
+double strokePx(const Object &o, double fallback)
+{
+    return std::max(1.25, (o.width > 0 ? o.width : fallback) * strokeScale);
+}
+
+bool finite(QPointF p) { return std::isfinite(p.x()) && std::isfinite(p.y()); }
+
+bool clip(QPointF &a, QPointF &b, const QRectF &r)
+{
+    double t0 = 0, t1 = 1;
+    const double dx = b.x() - a.x(), dy = b.y() - a.y();
+    const double p[] = {-dx, dx, -dy, dy};
+    const double q[] = {a.x() - r.left(), r.right() - a.x(), a.y() - r.top(), r.bottom() - a.y()};
+    for (int i = 0; i < 4; i++) {
+        if (p[i] == 0) {
+            if (q[i] < 0)
+                return false;
+            continue;
+        }
+        const double t = q[i] / p[i];
+        if (p[i] < 0)
+            t0 = std::max(t0, t);
+        else
+            t1 = std::min(t1, t);
+    }
+    if (t0 > t1)
+        return false;
+    const QPointF start = a;
+    a = start + QPointF(dx, dy) * t0;
+    b = start + QPointF(dx, dy) * t1;
+    return true;
+}
+
+QPointF rotateAbout(QPointF p, QPointF origin, double degrees)
+{
+    if (!degrees || !std::isfinite(degrees))
+        return p;
+    const double a = degrees * std::numbers::pi / 180, c = std::cos(a), s = std::sin(a);
+    const QPointF d = p - origin;
+    return origin + QPointF(d.x() * c - d.y() * s, d.x() * s + d.y() * c);
+}
+
+QPolygonF closed(QPolygonF p)
+{
+    if (!p.isEmpty())
+        p.append(p.first());
+    return p;
+}
+
+void outline(Item &it, const QPolygonF &shape, const Object &o)
+{
+    for (const QPointF &p : shape)
+        if (!finite(p)) {
+            it.visible = false;
+            return;
+        }
+    it.fill = shape;
+    it.fillOpacity = o.opacity >= 0 ? o.opacity : defaultFill;
+    it.strokes = {closed(shape)};
+    it.width = strokePx(o, 1.5);
+}
+
+void curve(const Object &o, const Context &c, Item &it)
+{
+    const Frame &f = c.frame;
+    Scope s = c.scope;
+    const bool parametric = o.xExpr.valid();
+    const int n = std::clamp(parametric ? o.steps : 240, 2, 2000);
+    const double a0 = parametric ? o.tFrom : f.xMin, a1 = parametric ? o.tTo : f.xMax;
+    const double far = 10 * f.H;
+    const QRectF plot(f.padX, f.padY, f.W - 2 * f.padX, f.H - 2 * f.padY);
+    QPolygonF run;
+    double prevY = std::nan("");
+    QPointF end(std::nan(""), 0);
+    auto lift = [&] {
+        if (run.size() >= 2)
+            it.strokes.append(run);
+        run.clear();
+        prevY = std::nan("");
+    };
+    for (int i = 0; i <= n; i++) {
+        const double a = a0 + i * (a1 - a0) / n;
+        double x = a, y;
+        if (parametric) {
+            s[c.tSlot] = Value::of(a);
+            x = o.xExpr.number(s);
+            y = o.yExpr.number(s);
+        } else {
+            s[c.xSlot] = Value::of(a);
+            if (o.where.valid() && !o.where.truthy(s)) {
+                lift();
+                continue;
+            }
+            y = o.expr.number(s);
+        }
+        const QPointF P(f.toX(x), f.toY(y));
+        if (!finite(P) || P.y() < -far || P.y() > f.H + far) {
+            lift();
+            continue;
+        }
+        if (!std::isnan(prevY) && std::abs(P.y() - prevY) > f.H - 32)
+            lift();
+        run.append(P);
+        prevY = P.y();
+        if (plot.contains(P))
+            end = P;
+    }
+    lift();
+    it.width = strokePx(o, 3.5);
+    if (!o.label.isEmpty() && finite(end)) {
+        it.text = o.label.eval(c.scope);
+        it.at = end + QPointF(6, -10);
+    }
+}
+
+void area(const Object &o, const Context &c, Item &it)
+{
+    const Frame &f = c.frame;
+    Scope s = c.scope;
+    const double from = o.from.valid() ? o.from.number(s) : f.xMin;
+    const double to = o.to.valid() ? o.to.number(s) : f.xMax;
+    const double lo = std::max(f.xMin, std::min(from, to)), hi = std::min(f.xMax, std::max(from, to));
+    if (!(hi > lo)) {
+        it.visible = false;
+        return;
+    }
+    QPolygonF top, bottom;
+    const int n = 240;
+    for (int i = 0; i <= n; i++) {
+        const double x = lo + i * (hi - lo) / n;
+        s[c.xSlot] = Value::of(x);
+        const double yTop = o.expr.number(s);
+        const double yBottom = o.lower.valid() ? o.lower.number(s) : 0;
+        if (!std::isfinite(yTop) || !std::isfinite(yBottom))
+            continue;
+        top.append({f.toX(x), f.toY(yTop)});
+        bottom.prepend({f.toX(x), f.toY(yBottom)});
+    }
+    if (top.size() < 2) {
+        it.visible = false;
+        return;
+    }
+    it.fill = top + bottom;
+    it.fillOpacity = o.opacity >= 0 ? o.opacity : defaultFill;
+}
+
+void line(const Object &o, const Context &c, Item &it)
+{
+    const Frame &f = c.frame;
+    const Scope &s = c.scope;
+    double x1, y1, x2, y2;
+    if (!o.through.isEmpty() && o.slope.valid()) {
+        if (!c.points.contains(o.through)) {
+            it.visible = false;
+            return;
+        }
+        const QPointF anchor = c.points.value(o.through);
+        const double m = o.slope.number(s);
+        x1 = f.xMin;
+        y1 = anchor.y() + m * (f.xMin - anchor.x());
+        x2 = f.xMax;
+        y2 = anchor.y() + m * (f.xMax - anchor.x());
+    } else {
+        x1 = o.x1.valid() ? o.x1.number(s) : 0;
+        y1 = o.y1.valid() ? o.y1.number(s) : 0;
+        x2 = o.x2.valid() ? o.x2.number(s) : 0;
+        y2 = o.y2.valid() ? o.y2.number(s) : 0;
+    }
+    QPointF a(f.toX(x1), f.toY(y1)), b(f.toX(x2), f.toY(y2));
+    if (!finite(a) || !finite(b) || !clip(a, b, QRectF(-f.W, -f.H, 3 * f.W, 3 * f.H))) {
+        it.visible = false;
+        return;
+    }
+    it.strokes = {QPolygonF{a, b}};
+    it.width = f.numberline ? std::max(2.0, (o.width > 0 ? o.width : 8) * strokeScale) : strokePx(o, 2.5);
+}
+
+void circle(const Object &o, const Context &c, Item &it)
+{
+    const Frame &f = c.frame;
+    const double x = o.x.number(c.scope), y = o.y.number(c.scope), r = o.r.number(c.scope);
+    const QPointF center(f.toX(x), f.toY(y));
+    const double rx = std::abs(f.toX(x + r) - center.x()), ry = std::abs(f.toY(y + r) - center.y());
+    QPolygonF ring;
+    const int n = 96;
+    for (int i = 0; i < n; i++) {
+        const double a = 2 * std::numbers::pi * i / n;
+        ring.append(center + QPointF(rx * std::cos(a), -ry * std::sin(a)));
+    }
+    outline(it, ring, o);
+}
+
+void polygon(const Object &o, const Context &c, Item &it)
+{
+    const Frame &f = c.frame;
+    const double turn = o.rotate.valid() ? o.rotate.number(c.scope) : 0;
+    QPolygonF data;
+    for (const auto &[xe, ye] : o.points)
+        data.append({xe.number(c.scope), ye.number(c.scope)});
+    if (data.isEmpty()) {
+        it.visible = false;
+        return;
+    }
+    QPolygonF shape;
+    for (const QPointF &p : data) {
+        const QPointF q = rotateAbout(p, data.first(), turn);
+        shape.append({f.toX(q.x()), f.toY(q.y())});
+    }
+    outline(it, shape, o);
+}
+
+void rect(const Object &o, const Context &c, Item &it)
+{
+    const Frame &f = c.frame;
+    const double x = o.x.number(c.scope), y = o.y.number(c.scope);
+    const double w = o.w.number(c.scope), h = o.h.number(c.scope);
+    const double turn = o.rotate.valid() ? o.rotate.number(c.scope) : 0;
+    QPolygonF shape;
+    for (const QPointF &p : {QPointF(x, y), QPointF(x + w, y), QPointF(x + w, y + h), QPointF(x, y + h)}) {
+        const QPointF q = rotateAbout(p, {x, y}, turn);
+        shape.append({f.toX(q.x()), f.toY(q.y())});
+    }
+    outline(it, shape, o);
+}
+
+void vector(const Object &o, const Context &c, Item &it)
+{
+    const Frame &f = c.frame;
+    const QPointF a(f.toX(o.x1.number(c.scope)), f.toY(o.y1.number(c.scope)));
+    const QPointF b(f.toX(o.x2.number(c.scope)), f.toY(o.y2.number(c.scope)));
+    if (!finite(a) || !finite(b)) {
+        it.visible = false;
+        return;
+    }
+    it.width = strokePx(o, 3);
+    const double angle = std::atan2(b.y() - a.y(), b.x() - a.x());
+    const double head = std::max(10.0, it.width * 4.5), spread = std::numbers::pi / 8;
+    auto back = [&](double length, double turn) {
+        return b - QPointF(length * std::cos(angle + turn), length * std::sin(angle + turn));
+    };
+    const QPointF neck = back(0.72 * head, 0);
+    it.strokes = {QPolygonF{a, neck}};
+    it.fill = QPolygonF{b, back(head, -spread), neck, back(head, spread)};
+    it.fillOpacity = 1;
+}
+
+void arc(const Object &o, const Context &c, Item &it)
+{
+    const Frame &f = c.frame;
+    const double x = o.x.number(c.scope), y = o.y.number(c.scope), r = o.r.number(c.scope);
+    const double from = o.start.number(c.scope) * std::numbers::pi / 180;
+    const double to = o.end.number(c.scope) * std::numbers::pi / 180;
+    const QPointF center(f.toX(x), f.toY(y));
+    const double rp = std::abs(f.toX(x + r) - center.x());
+    if (!finite(center) || !std::isfinite(rp) || !std::isfinite(from) || !std::isfinite(to)) {
+        it.visible = false;
+        return;
+    }
+    const int n = int(std::clamp(std::abs(to - from) / (std::numbers::pi / 60), 8.0, 720.0));
+    QPolygonF run;
+    for (int i = 0; i <= n; i++) {
+        const double a = from + (to - from) * i / n;
+        run.append(center + QPointF(rp * std::cos(a), -rp * std::sin(a)));
+    }
+    it.strokes = {run};
+    it.width = strokePx(o, 2.5);
+}
+
+void point(const Object &o, const Context &c, Item &it)
+{
+    const Frame &f = c.frame;
+    it.at = {f.toX(o.x.number(c.scope)), f.toY(o.y.number(c.scope))};
+    if (!finite(it.at)) {
+        it.visible = false;
+        return;
+    }
+    it.draggable = o.drag.on;
+    it.open = o.open;
+    it.halo = haloColor(o.color);
+    it.radius = it.draggable ? 7 : 4.5 * std::clamp(o.radius / 7, 0.6, 1.4);
+    it.anchor = f.numberline ? 1 : 0;
+    if (it.draggable && !f.numberline)
+        it.guides = {QPolygonF{it.at, {it.at.x(), f.axisY()}}, QPolygonF{it.at, {f.axisX(), it.at.y()}}};
+    if (!o.label.isEmpty() && !(it.draggable && c.readout))
+        it.text = o.label.eval(c.scope);
+}
+
+void label(const Object &o, const Context &c, Item &it)
+{
+    const Frame &f = c.frame;
+    it.at = {f.toX(o.x.number(c.scope)), f.numberline ? f.H / 2 - 28 : f.toY(o.y.number(c.scope))};
+    if (!finite(it.at)) {
+        it.visible = false;
+        return;
+    }
+    it.text = o.text.eval(c.scope);
+    it.tex = o.tex;
+    it.anchor = f.numberline ? 1 : o.anchor;
+    it.size = o.fontSize > 0 ? o.fontSize : o.tex ? 18 : f.numberline ? 12 : 14;
+    if (o.color.isEmpty())
+        it.color = o.tex ? QColor("#f5f5f5") : paletteColor("neutral");
+}
+
+void readSnap(const QJsonValue &snap, Drag &d)
+{
+    if (snap.isDouble()) {
+        d.snapX = d.snapY = snap.toDouble();
+    } else if (snap.isArray()) {
+        d.snapX = snap.toArray().at(0).toDouble();
+        d.snapY = snap.toArray().at(1).toDouble();
+    } else if (snap.toString() == "grid") {
+        d.snapX = d.snapY = 1;
+    }
+}
+
+}
+
+Object Object::parse(const QJsonObject &json, Names &names)
+{
+    Object o;
+    o.type = json["type"].toString();
+    o.id = json["id"].toString();
+    o.color = json["color"].toString();
+    o.width = json["strokeWidth"].toDouble(-1);
+    o.opacity = json["opacity"].toDouble(-1);
+    const QString style = json["style"].toString();
+    o.dash = style == "dashed" ? 1 : style == "dotted" ? 2 : 0;
+    auto compile = [&](const char *key) { return Expr::compile(json[QLatin1String(key)], names); };
+    o.visibleIf = compile("visibleIf");
+    o.alpha = compile("alpha");
+    o.x = compile("x");
+    o.y = compile("y");
+    o.x1 = compile("x1");
+    o.y1 = compile("y1");
+    o.x2 = compile("x2");
+    o.y2 = compile("y2");
+    o.r = compile("r");
+    o.w = compile("w");
+    o.h = compile("h");
+    o.start = compile("start");
+    o.end = compile("end");
+    o.slope = compile("slope");
+    o.rotate = compile("rotate");
+    o.expr = compile("expr");
+    o.lower = compile("lower");
+    o.from = compile("from");
+    o.to = compile("to");
+    o.where = compile("where");
+    o.xExpr = compile("xExpr");
+    o.yExpr = compile("yExpr");
+    for (const QJsonValue &p : json["points"].toArray())
+        o.points.emplace_back(Expr::compile(p.toArray().at(0), names), Expr::compile(p.toArray().at(1), names));
+    o.through = json["through"].toString();
+    if (json.contains("label"))
+        o.label = LiveText::compile(json["label"], names);
+    if (json.contains("text"))
+        o.text = LiveText::compile(json["text"], names);
+    o.tex = json["tex"].toBool();
+    o.open = json["open"].toBool();
+    if (json["r"].isDouble())
+        o.radius = json["r"].toDouble();
+    o.fontSize = json["fontSize"].toDouble(-1);
+    const QString anchor = json["anchor"].toString();
+    o.anchor = anchor == "middle" ? 1 : anchor == "end" ? 2 : 0;
+    const QJsonArray t = json["tDomain"].toArray();
+    if (t.size() == 2) {
+        o.tFrom = t[0].toDouble();
+        o.tTo = t[1].toDouble();
+    }
+    o.steps = json["tSteps"].toInt(240);
+    if (json["draggable"].isObject()) {
+        const QJsonObject d = json["draggable"].toObject();
+        o.drag.on = true;
+        o.drag.axis = d["axis"].toString(QStringLiteral("xy"));
+        o.drag.bind = d["bind"].toString();
+        o.drag.bindY = d["bindY"].toString();
+        o.drag.along = d["along"].toObject()["ref"].toString();
+        readSnap(d["snap"], o.drag);
+    }
+    return o;
+}
+
+bool Object::supported() const
+{
+    return !kindOf(type).isEmpty();
+}
+
+Item buildItem(const Object &o, const Context &c)
+{
+    Item it;
+    it.kind = kindOf(o.type);
+    if (it.kind.isEmpty())
+        return it;
+    it.color = paletteColor(o.color);
+    it.dash = o.dash;
+    it.visible = !o.visibleIf.valid() || o.visibleIf.truthy(c.scope);
+    if (o.alpha.valid()) {
+        const double a = o.alpha.number(c.scope);
+        it.opacity = std::isfinite(a) ? std::clamp(a, 0.0, 1.0) : 0;
+        it.visible = it.visible && it.opacity >= 0.01;
+    }
+    if (!it.visible)
+        return it;
+    static const QHash<QString, void (*)(const Object &, const Context &, Item &)> builders = {
+        {"curve", curve}, {"area", area}, {"line", line}, {"circle", circle}, {"polygon", polygon},
+        {"rect", rect}, {"vector", vector}, {"arc", arc}, {"point", point}, {"label", label},
+    };
+    builders.value(o.type)(o, c, it);
+    return it;
+}
+
+QList<int> changedRoles(const Item &a, const Item &b)
+{
+    QList<int> roles;
+    auto check = [&](bool differs, int role) {
+        if (differs)
+            roles.append(role);
+    };
+    check(a.kind != b.kind, KindRole);
+    check(a.visible != b.visible, VisibleRole);
+    check(a.opacity != b.opacity, OpacityRole);
+    check(a.color != b.color, ColorRole);
+    check(a.width != b.width, WidthRole);
+    check(a.dash != b.dash, DashRole);
+    check(a.strokes != b.strokes, StrokesRole);
+    check(a.fill != b.fill, FillRole);
+    check(a.fillOpacity != b.fillOpacity, FillOpacityRole);
+    check(a.at != b.at, AtRole);
+    check(a.radius != b.radius, RadiusRole);
+    check(a.open != b.open, OpenRole);
+    check(a.draggable != b.draggable, DraggableRole);
+    check(a.halo != b.halo, HaloRole);
+    check(a.guides != b.guides, GuidesRole);
+    check(a.text != b.text, TextRole);
+    check(a.tex != b.tex, TexRole);
+    check(a.anchor != b.anchor, AnchorRole);
+    check(a.size != b.size, SizeRole);
+    return roles;
+}
+
+}

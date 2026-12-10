@@ -1,0 +1,33 @@
+#pragma once
+
+#include <QColor>
+#include <QPointF>
+#include <QString>
+#include <memory>
+
+class QPainter;
+
+namespace microtex {
+class Render;
+}
+
+namespace limn {
+
+class Formula {
+public:
+    Formula(const QString &tex, qreal pixelSize, QColor ink);
+    ~Formula();
+
+    bool valid() const { return render != nullptr; }
+    qreal width() const;
+    qreal height() const;
+    qreal depth() const;
+    qreal ascent() const { return height() - depth(); }
+    void setColor(QColor ink);
+    void draw(QPainter *painter, QPointF topLeft) const;
+
+private:
+    std::unique_ptr<microtex::Render> render;
+};
+
+}
