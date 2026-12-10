@@ -70,7 +70,7 @@ scene numberline {
   reaction r = "[CH2:1]=[CH2:2].BrBr>>Br[CH2:1][CH2:2]Br" { by: p } morphs the reactants (by 0) into the products (by 1). The :1, :2 maps say which atom becomes which. Drive by with a slider.
 - Marks in plane scenes. Their positions are scene points, their sizes pixels:
   angle a = [(4, 0), (0, 0), (4, 3)] { label: "θ" } marks the angle at the middle point. right instead of a label draws a right angle, r: sets the radius.
-  dimension d = (0, 0) -> (4, 0) { label: "4 cm", offset: -16 } is a measuring line beside a side, offset in pixels, negative for the other side.
+  dimension d = (0, 0) -> (4, 0) { label: "4 cm", offset: -16 } is a measuring line beside a side, offset in pixels, negative for the other side. With grid on, a side that lies on an axis needs offset 34 or -34 to clear the axis numbers.
   brace b = (4, 0) -> (4, 3) { label: "3 cm", flip } names a stretch, flip puts it on the other side.
   callout at (1, 3) = "the hypotenuse" { to: (2, 1.5) } is a note with a line to the point it is about.
   slope s = (1, 1) -> (3, 5) { run: "2", rise: "4" } is the dashed rise-over-run triangle between two points of a line. Labels can be live: run: "\${b - a}".
