@@ -22,7 +22,7 @@ QtObject {
     property var unnamed: []
     property ListModel recent: ListModel {}
     property ListModel archived: ListModel {}
-    readonly property string constellation: current ? current.constellation : latest ? Sky.constellationOf(latest.book, latest.chatId) : ""
+    readonly property string constellation: current ? current.constellation : latest ? Sky.constellationOf(latest.chatId) : ""
     readonly property var agentIds: ["claude", "codex", "agy"]
     readonly property var efforts: ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
 

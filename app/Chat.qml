@@ -43,7 +43,7 @@ QtObject {
     property string draft
     readonly property bool canSteer: provider !== "agy"
     readonly property bool busy: waiting || streaming
-    readonly property string constellation: Sky.constellationOf(book, chatId)
+    readonly property string constellation: Sky.constellationOf(chatId)
     readonly property bool started: messages.count > 0
 
     property ListModel messages: ListModel {}

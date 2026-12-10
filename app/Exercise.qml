@@ -9,8 +9,8 @@ Item {
 
     property var pose: ({})
     property var progress: ({})
-    property string constellation
     property string chatId
+    property string subject
     property bool flying
     property bool settled
 
@@ -84,7 +84,7 @@ Item {
         if (next.star) {
             flying = true
             column.forceLayout()
-            Sky.light(exercise.skill, constellation, chatId, learnedStar)
+            Sky.light(exercise.skill, chatId, subject, learnedStar)
         }
         if (next.outcome)
             report(next)

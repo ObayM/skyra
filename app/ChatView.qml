@@ -103,8 +103,8 @@ ListView {
         freeStudy: !view.chat?.book
         agent: view.chat?.provider ?? "claude"
         live: !!view.chat?.streaming && message.index === view.count - 1
-        constellation: view.chat?.constellation ?? ""
         chatId: view.chat?.chatId ?? ""
+        subject: view.chat?.subject ?? ""
         onRose: view.chat.settled = Math.max(view.chat.settled, message.index + 1)
         onRetry: view.chat.retry()
         onPadWanted: view.padWanted()

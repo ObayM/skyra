@@ -18,8 +18,8 @@ Item {
     property bool freeStudy
     property string agent
     property bool live
-    property string constellation
     property string chatId
+    property string subject
     property real gap
     property real inset
 
@@ -178,8 +178,8 @@ Item {
         Exercise {
             pose: JSON.parse(message.text)
             progress: JSON.parse(message.progress || "{}")
-            constellation: message.constellation
             chatId: message.chatId
+            subject: message.subject
             onRecorded: progress => message.recorded(progress)
             onFinished: result => message.finished(result)
         }

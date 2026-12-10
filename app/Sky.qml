@@ -24,16 +24,20 @@ QtObject {
         return stars.some(star => key(star.skill) === wanted)
     }
 
-    function constellationOf(book, chat) {
-        return book || "free:" + chat
+    function constellationOf(chat) {
+        return chat
+    }
+
+    function lessonOf(star) {
+        return star.chat || star.sky.replace(/^free:/, "")
     }
 
     function count(test) {
         return stars.filter(star => star.skill !== landing && test(star)).length
     }
 
-    function light(skill, constellation, chat, from) {
-        stars = stars.concat([{ skill, sky: constellation, chat, at: new Date().toISOString() }])
+    function light(skill, chat, subject, from) {
+        stars = stars.concat([{ skill, sky: constellationOf(chat), chat, subject, at: new Date().toISOString() }])
         ChatStore.saveStars(stars)
         landing = skill
         flying(skill, from)
@@ -126,7 +130,7 @@ QtObject {
     function layout(constellation) {
         const placed = []
         for (const star of stars) {
-            if (star.sky !== constellation)
+            if (lessonOf(star) !== constellation)
                 continue
             const next = random(hash(key(star.skill)))
             const kindRoll = next()
