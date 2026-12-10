@@ -18,6 +18,7 @@ public:
 
     QString freeDir() const;
     QUrl settingsFile() const;
+    static QString settingsPath();
 
     Q_INVOKABLE QString newId() const;
     Q_INVOKABLE QVariantList list();

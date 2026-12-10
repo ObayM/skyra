@@ -29,7 +29,12 @@ QString ChatStore::freeDir() const
 
 QUrl ChatStore::settingsFile() const
 {
-    return QUrl::fromLocalFile(m_root.filePath(QStringLiteral("settings.ini")));
+    return QUrl::fromLocalFile(settingsPath());
+}
+
+QString ChatStore::settingsPath()
+{
+    return QDir(dataRoot()).filePath(QStringLiteral("settings.ini"));
 }
 
 QString ChatStore::newId() const

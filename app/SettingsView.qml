@@ -8,7 +8,7 @@ Flickable {
 
     required property Library library
     required property var prefs
-    readonly property bool menuOpen: language.open || defaultChip.picking
+    readonly property bool menuOpen: language.open || zoom.open || defaultChip.picking
     readonly property int count: Books.books.length
     readonly property string folderLabel: Books.label(Books.folder)
 
@@ -247,6 +247,21 @@ Flickable {
                         name: "Motion"
                         on: view.prefs.motion
                         onToggled: view.prefs.motion = !view.prefs.motion
+                    }
+                }
+
+                SettingsRow {
+                    width: parent.width
+                    label: "Zoom"
+                    detail: "Make everything bigger or smaller. Skyra reopens to apply it."
+
+                    Select {
+                        id: zoom
+
+                        name: "Zoom"
+                        value: view.prefs.zoom
+                        options: view.prefs.zoomSteps.map(step => ({ value: String(step), label: step + "%" }))
+                        onPicked: value => view.prefs.setZoom(Number(value))
                     }
                 }
 

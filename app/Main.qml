@@ -19,6 +19,8 @@ Window {
     property bool guessFirst: true
     property bool notesInFolder: true
     property bool motion: true
+    property int zoom: 125
+    readonly property var zoomSteps: [100, 110, 125, 150]
     readonly property bool padShown: padOpen && introduced && library.current !== null && !library.settingsOpen
     readonly property string notesFile: ChatStore.notesFile(notesInFolder && library.folder && !Books.missing && !Books.unreadable ? library.folder : "")
     readonly property Chat composing: library.current ?? library.next
@@ -44,6 +46,20 @@ Window {
             composer.focusInput()
     }
     onPadShownChanged: if (!padShown && pad.activeFocus) composer.focusInput()
+
+    function setZoom(next) {
+        if (next === zoom)
+            return
+        zoom = next
+        settings.sync()
+        App.restart()
+    }
+
+    function stepZoom(by) {
+        const next = zoomSteps[zoomSteps.indexOf(zoom) + by]
+        if (next)
+            setZoom(next)
+    }
 
     Library {
         id: library
@@ -82,6 +98,8 @@ Window {
     }
 
     Settings {
+        id: settings
+
         location: ChatStore.settingsFile
         property alias x: window.x
         property alias y: window.y
@@ -96,6 +114,7 @@ Window {
         property alias guessFirst: window.guessFirst
         property alias notesInFolder: window.notesInFolder
         property alias motion: window.motion
+        property alias zoom: window.zoom
         property alias defaultProvider: library.defaultProvider
         property alias defaultModel: library.defaultModel
         property alias defaultEffort: library.defaultEffort
@@ -265,6 +284,16 @@ Window {
             library.goHome()
             composer.focusInput()
         }
+    }
+
+    Shortcut {
+        sequences: [StandardKey.ZoomIn, "Ctrl+="]
+        onActivated: window.stepZoom(1)
+    }
+
+    Shortcut {
+        sequences: [StandardKey.ZoomOut]
+        onActivated: window.stepZoom(-1)
     }
 
     Shortcut {

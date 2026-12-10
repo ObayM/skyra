@@ -1,3 +1,4 @@
+#include "app.h"
 #include "ink.h"
 #include "input.h"
 #include "latency.h"
@@ -98,8 +99,9 @@ static void playWhenSet(QQmlApplicationEngine &engine)
 
 int main(int argc, char *argv[])
 {
+    QCoreApplication::setApplicationName(QStringLiteral("skyra"));
+    App::useZoom();
     QGuiApplication app(argc, argv);
-    QGuiApplication::setApplicationName(QStringLiteral("skyra"));
     QGuiApplication::setDesktopFileName(QStringLiteral("skyra"));
     QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
     if (qEnvironmentVariableIsSet("SKYRA_SHOT"))

@@ -57,6 +57,7 @@ qt_add_qml_module(skyra
         answers.mjs
     SOURCES
         agent.h agent.cpp
+        app.h app.cpp
         books.h books.cpp
         chatstore.h chatstore.cpp
         prose.h prose.cpp
