@@ -363,6 +363,8 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     expect(prompts(h).at(-1)).toEqual([{ type: "text", text: "<lesson_language>Arabic</lesson_language>\n\nstream" }])
     await turn(h, { type: "check_pad", text: "", typed: "1. x = 2", lines: 1, language: "ar" })
     expect(prompts(h).at(-1)[0].text).toStartWith("<lesson_language>Arabic</lesson_language>\n\n<pad_check>")
+    await turn(h, { ...say("stream"), language: "ar", notation: "ar" })
+    expect(prompts(h).at(-1)).toEqual([{ type: "text", text: "<lesson_language>Arabic</lesson_language>\n<math_notation>arabic</math_notation>\n\nstream" }])
   })
 
   test("stop ends the turn without an error and the next turn works", async () => {

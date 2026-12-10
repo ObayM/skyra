@@ -36,6 +36,7 @@ type Chat = {
   memory: string | null
   plan: Plan | null
   language: string
+  notation: string
   guess: boolean
   wrote: boolean
   posed: boolean
@@ -510,6 +511,7 @@ function open(msg: any) {
     memory: typeof msg.memory === "string" && msg.memory ? msg.memory : null,
     plan: planFrom(msg.plan),
     language: typeof msg.language === "string" ? msg.language : "",
+    notation: typeof msg.notation === "string" ? msg.notation : "",
     guess: msg.guess !== false,
     wrote: false,
     posed: false,
@@ -583,7 +585,8 @@ const languageNames = new Intl.DisplayNames(["en"], { type: "language" })
 
 function withLanguage(chat: Chat, content: string | object[]) {
   if (!/^[a-z]{2,3}$/.test(chat.language)) return content
-  const tag = `<lesson_language>${languageNames.of(chat.language)}</lesson_language>\n\n`
+  const notation = chat.notation === "ar" ? "<math_notation>arabic</math_notation>\n" : ""
+  const tag = `<lesson_language>${languageNames.of(chat.language)}</lesson_language>\n${notation}\n`
   if (typeof content === "string") return tag + content
   return content.map((block: any, i) => (i === 0 && block.type === "text" ? { ...block, text: tag + block.text } : block))
 }
@@ -686,6 +689,7 @@ function pass(chat: Chat, msg: any) {
 
 function route(chat: Chat, msg: any) {
   if (typeof msg.language === "string" && msg.language) chat.language = msg.language
+  if (typeof msg.notation === "string") chat.notation = msg.notation
   if (msg.type === "send" && typeof msg.text === "string") send(chat, msg.text, claude!)
   else if (msg.type === "steer" && typeof msg.id === "string" && typeof msg.text === "string") steer(chat, msg.id, msg.text)
   else if (msg.type === "check_pad") checkWork(chat, msg, claude!)
