@@ -105,11 +105,19 @@ const writingPrompts = [
   "أين تقع العناصر الانتقالية في الجدول الدوري؟",
   "What happens to the atoms when ethene reacts with bromine?",
   "Why is ethanol an alcohol? I think it's because it has oxygen in it.",
+  "In a cube, what angle does the space diagonal make with the base? I guessed 45 degrees.",
+  "What does it mean for a line to be perpendicular to a plane? Show me.",
+  "How do you find the angle between two planes, like the two covers of a half-open book?",
+  "كيف أحدد موضع نقطة في الفراغ بإحداثياتها (س، ص، ع)؟ وما مساقطها على المحاور الثلاثة؟",
 ]
 
-const followUp = "I'm not sure, my guess is that it grows. Can you show me?"
+const followUps = {
+  en: "I'm not sure, my guess is that it grows. Can you show me?",
+  ar: "لست متأكداً، تخميني أنها تكبر. هل يمكنك أن تريني؟",
+}
 
 async function writingTurn(h: Helper, chat: string, prompt: string, dir: string) {
+  const followUp = /\p{Script=Arabic}/u.test(prompt) ? followUps.ar : followUps.en
   await openChat(h, chat)
   const from = h.seen.length
   const logFrom = h.logs.length
