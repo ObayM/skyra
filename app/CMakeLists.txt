@@ -49,6 +49,7 @@ qt_add_qml_module(skyra
         SettingsRow.qml
         Switch.qml
         Select.qml
+        AgentLogo.qml
         answers.mjs
     SOURCES
         agent.h agent.cpp
@@ -64,6 +65,9 @@ qt_add_qml_module(skyra
         fonts/IBMPlexSansArabic-Medium.ttf
         fonts/IBMPlexSansArabic-SemiBold.ttf
         fonts/IBMPlexSansArabic-Bold.ttf
+        logos/claude.svg
+        logos/codex.svg
+        logos/gemini.png
 )
 
 target_compile_definitions(skyra PRIVATE SKYRA_HELPER_DIR="${PROJECT_SOURCE_DIR}/helper")
