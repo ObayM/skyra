@@ -92,8 +92,29 @@ Item {
     Component {
         id: reply
 
-        Reply {
-            markdown: message.text
+        Column {
+            id: replyColumn
+
+            readonly property int settled: message.live ? Prose.settledLength(message.text) : message.text.length
+            readonly property string tail: message.text.slice(settled).replace(/^\n+/, "")
+
+            spacing: Theme.paragraphGap
+
+            Reply {
+                width: parent.width
+                visible: markdown !== ""
+                markdown: message.text.slice(0, replyColumn.settled)
+            }
+
+            Loader {
+                width: parent.width
+                active: replyColumn.tail !== ""
+                visible: active
+
+                sourceComponent: Reply {
+                    markdown: replyColumn.tail
+                }
+            }
         }
     }
 
