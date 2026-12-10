@@ -83,7 +83,7 @@ FocusScope {
     function check() {
         if (checkReason)
             return
-        tidy()
+        tidy(true)
         checkRequested()
     }
 
@@ -135,9 +135,9 @@ FocusScope {
         edit(index, cursor)
     }
 
-    function tidy() {
+    function tidy(all) {
         for (let index = entries.count - 1; index >= 0 && entries.count > 1; index--) {
-            if (blank(index) && !(index === current && activeFocus)) {
+            if (blank(index) && (all || !(index === current && activeFocus))) {
                 entries.remove(index)
                 if (current >= index && current > 0)
                     current--
