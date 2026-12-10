@@ -19,8 +19,9 @@ struct Frame {
     double W = 0, H = 0;
     double xMin = 0, xMax = 1, yMin = 0, yMax = 1;
     double padX = 0, padY = 0, sx = 1, sy = 1;
+    double left = 0, top = 0, right = 0, bottom = 0;
 
-    static Frame plane(double W, double H, double xMin, double xMax, double yMin, double yMax, bool equal);
+    static Frame plane(double W, double H, double xMin, double xMax, double yMin, double yMax, bool equal, bool grid);
     static Frame line(double W, double H, double xMin, double xMax);
 
     double toX(double x) const { return padX + (x - xMin) * sx; }

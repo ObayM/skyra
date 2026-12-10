@@ -263,7 +263,7 @@ void LimnScene::parseControls(const QJsonArray &controls)
 void LimnScene::rebuildFrame()
 {
     frame = spaceType == "numberline" ? Frame::line(w, h, xMin, xMax)
-                                      : Frame::plane(w, h, xMin, xMax, yMin, yMax, equalAspect);
+                                      : Frame::plane(w, h, xMin, xMax, yMin, yMax, equalAspect, showGrid);
     frameAxes = drawAxes(frame, showGrid, showAxes, xTitle, yTitle);
     emit frameChanged();
 }

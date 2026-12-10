@@ -95,7 +95,7 @@ void curve(const Object &o, const Context &c, Item &it)
     const int n = std::clamp(parametric ? o.steps : 240, 2, 2000);
     const double a0 = parametric ? o.tFrom : f.xMin, a1 = parametric ? o.tTo : f.xMax;
     const double far = 10 * f.H;
-    const QRectF plot(f.padX, f.padY, f.W - 2 * f.padX, f.H - 2 * f.padY);
+    const QRectF plot(QPointF(f.toX(f.xMin), f.toY(f.yMax)), QPointF(f.toX(f.xMax), f.toY(f.yMin)));
     QPolygonF run;
     double prevY = std::nan("");
     QPointF end(std::nan(""), 0);

@@ -42,7 +42,7 @@ double crisp(double v)
 
 }
 
-Frame Frame::plane(double W, double H, double xMin, double xMax, double yMin, double yMax, bool equal)
+Frame Frame::plane(double W, double H, double xMin, double xMax, double yMin, double yMax, bool equal, bool grid)
 {
     Frame f;
     f.W = W;
@@ -51,11 +51,15 @@ Frame Frame::plane(double W, double H, double xMin, double xMax, double yMin, do
     f.xMax = xMax;
     f.yMin = yMin;
     f.yMax = yMax;
-    const double innerW = W - 2 * plotPad, innerH = H - 2 * plotPad;
+    f.left = grid && xMin >= 0 ? 40 : plotPad;
+    f.top = plotPad;
+    f.right = W - plotPad;
+    f.bottom = H - (grid && yMin >= 0 ? 28 : plotPad);
+    const double innerW = f.right - f.left, innerH = f.bottom - f.top;
     f.sx = equal ? std::min(innerW / (xMax - xMin), innerH / (yMax - yMin)) : innerW / (xMax - xMin);
     f.sy = equal ? f.sx : innerH / (yMax - yMin);
-    f.padX = plotPad + (innerW - f.sx * (xMax - xMin)) / 2;
-    f.padY = plotPad + (innerH - f.sy * (yMax - yMin)) / 2;
+    f.padX = f.left + (innerW - f.sx * (xMax - xMin)) / 2;
+    f.padY = H - f.bottom + (innerH - f.sy * (yMax - yMin)) / 2;
     return f;
 }
 
@@ -93,13 +97,13 @@ Axes drawAxes(const Frame &f, bool grid, bool axes, const QString &xTitle, const
         return out;
     }
 
-    const double top = plotPad, bottom = f.H - plotPad, left = plotPad, right = f.W - plotPad;
+    const double top = f.top, bottom = f.bottom, left = f.left, right = f.right;
     const double ax = f.axisX(), ay = f.axisY();
     if (grid) {
         const double sx = niceStep(f.xMin, f.xMax, f.W < 420 ? 4 : 5);
         const double sy = niceStep(f.yMin, f.yMax, f.H < 260 ? 4 : 5);
-        const bool xBelow = ay <= bottom - 22;
-        const bool yRight = ax <= left + 22;
+        const bool xBelow = ay <= f.H - 22;
+        const bool yRight = ax < 30;
         for (double t : stops(f.xMin, f.xMax, sx)) {
             const double X = f.toX(t);
             out.grid.append(QPolygonF{{crisp(X), top}, {crisp(X), bottom}});
