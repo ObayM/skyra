@@ -112,6 +112,7 @@ export class AgySession {
   private ready = false
   private busy = false
   private closed = false
+  private sends = 0
   private gap = false
   private images = false
   private primed = true
@@ -138,7 +139,10 @@ export class AgySession {
     this.gap = false
     this.broken = null
     this.busy = true
-    if (!(await this.start()) || this.closed) return this.finish()
+    const sent = ++this.sends
+    const ok = await this.start()
+    if (sent !== this.sends || !this.busy) return
+    if (!ok || this.closed) return this.finish()
     if (!this.images && blocks.some(b => b.type === "image")) {
       this.report("unknown", "agy did not offer image input")
       return this.finish()
@@ -163,7 +167,8 @@ export class AgySession {
   stop() {
     if (!this.busy || this.opts.turn.stopping) return
     this.opts.turn.stopping = true
-    this.rpc?.notify("session/cancel", { sessionId: this.session })
+    if (this.ready) this.rpc?.notify("session/cancel", { sessionId: this.session })
+    else this.finish()
   }
 
   close() {

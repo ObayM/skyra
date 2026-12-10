@@ -81,11 +81,19 @@ async function isSignedIn(claude: string) {
 function createInbox() {
   const queue: object[] = []
   let wake: (() => void) | null = null
+  let held = true
   let ended = false
   return {
     push(content: string | object[]) {
       queue.push({ type: "user", message: { role: "user", content }, parent_tool_use_id: null })
       wake?.()
+    },
+    release() {
+      held = false
+      wake?.()
+    },
+    unsend() {
+      return queue.splice(0).length > 0
     },
     end() {
       ended = true
@@ -93,7 +101,7 @@ function createInbox() {
     },
     async *[Symbol.asyncIterator]() {
       while (true) {
-        while (queue.length) yield queue.shift()!
+        while (!held && queue.length) yield queue.shift()!
         if (ended) return
         await new Promise<void>(resolve => (wake = resolve))
         wake = null
@@ -356,7 +364,9 @@ async function start(chat: Chat, claude: string, resume?: string) {
   } catch {
     return
   }
-  if (chat.query === q && !chat.closed) out({ type: "ready", chat: chat.id, session: chat.session, model: chat.model })
+  if (chat.query !== q || chat.closed) return
+  chat.inbox.release()
+  out({ type: "ready", chat: chat.id, session: chat.session, model: chat.model })
 }
 
 function missing(): Kind | null {
@@ -470,6 +480,10 @@ function checkWork(chat: Chat, msg: any, claude: string) {
 function stop(chat: Chat) {
   if (chat.agent) return chat.agent.stop()
   if (!chat.busy || chat.stopping) return
+  if (chat.inbox.unsend()) {
+    resetTurn(chat)
+    return out({ type: "done", chat: chat.id, session: chat.session })
+  }
   chat.stopping = true
   chat.query?.interrupt().catch(error => log("interrupt failed", chat.id, error))
 }

@@ -121,7 +121,8 @@ async function handle(message: any) {
   const reply = (result: object) => send({ id, result })
   const fail = (code: number, text: string) => send({ id, error: { code, message: text } })
   const session = () => ({ sessionId, modes: { currentModeId: setup.mode ?? "default" }, models: { currentModelId: "gemini-fake" } })
-  if (method === "initialize")
+  if (method === "initialize") {
+    await Bun.sleep(setup.slowStart ?? 0)
     return reply({
       protocolVersion: 1,
       agentCapabilities: {
@@ -133,6 +134,7 @@ async function handle(message: any) {
       },
       authMethods: [{ id: "oauth-personal", name: "Log in with Google" }],
     })
+  }
   if (method === "authenticate") return setup.signedOut ? fail(-32000, "Authentication required") : reply({})
   if (method === "session/new" || method === "session/resume") {
     if (setup.signedOut) return fail(-32000, "Authentication required")

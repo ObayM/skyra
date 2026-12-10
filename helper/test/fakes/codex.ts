@@ -110,7 +110,7 @@ function handle(message: any) {
   const { id, method, params } = message
   const reply = (result: object) => send({ id, result })
   const fail = (code: number, text: string) => send({ id, error: { code, message: text } })
-  if (method === "initialize") return reply({ userAgent: "fake", codexHome: home })
+  if (method === "initialize") return void setTimeout(() => reply({ userAgent: "fake", codexHome: home }), setup.slowStart ?? 0)
   if (method === "initialized") return
   if (method === "account/read") return reply(setup.signedOut ? { account: null, requiresOpenaiAuth: true } : { account: { type: "chatgpt" }, requiresOpenaiAuth: true })
   if (method === "thread/start" || method === "thread/resume") {

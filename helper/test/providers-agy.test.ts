@@ -148,6 +148,22 @@ test("stop cancels and waits for the prompt to end", async () => {
   expect(sent(home, "session/cancel")).toEqual([{ sessionId: "s-1" }])
 })
 
+test("stop while the session boots ends the turn at once and starts no prompt", async () => {
+  const { home, session, of, waitFor } = open({ slowStart: 600 })
+  session.send(say("stream"))
+  await Bun.sleep(50)
+  session.stop()
+  await waitFor(e => e.type === "done", 300)
+  await waitFor(e => e.type === "ready")
+  await Bun.sleep(200)
+  expect(sent(home, "session/prompt")).toEqual([])
+  expect(of("error")).toEqual([])
+  expect(of("done")).toHaveLength(1)
+  await session.send(say("stream"))
+  await waitFor(e => e.type === "done" && of("done").length === 2)
+  expect(sent(home, "session/prompt")).toHaveLength(1)
+})
+
 test("resume reuses the session", async () => {
   const { home, session, waitFor } = open({}, { resume: "s-7" })
   await session.start()

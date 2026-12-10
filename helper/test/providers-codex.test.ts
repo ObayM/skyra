@@ -92,6 +92,21 @@ test("stop interrupts the turn and ends it without an error", async () => {
   expect(sent(home, "turn/interrupt")).toEqual([{ threadId: "thread-1", turnId: "turn-1" }])
 })
 
+test("stop while the session boots ends the turn at once and starts no turn", async () => {
+  const { home, session, of, waitFor } = open({ slowStart: 600 })
+  session.send(say("stream"))
+  await Bun.sleep(50)
+  session.stop()
+  await waitFor(e => e.type === "done", 300)
+  await waitFor(e => e.type === "ready")
+  await Bun.sleep(200)
+  expect(sent(home, "turn/start")).toEqual([])
+  expect(of("error")).toEqual([])
+  expect(of("done")).toHaveLength(1)
+  await session.send(say("stream"))
+  await waitFor(e => e.delta === "World")
+})
+
 test("resume reuses the thread and still locks every turn", async () => {
   const { home, session, waitFor } = open({}, { resume: "thread-9" })
   await session.send(say("stream"))

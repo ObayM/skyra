@@ -83,6 +83,7 @@ export class CodexSession {
   private busy = false
   private ready = false
   private closed = false
+  private sends = 0
   private warnings: string[] = []
   private failure: { info: unknown; message: string } | null = null
   private broken: string | null = null
@@ -108,7 +109,10 @@ export class CodexSession {
     this.item = this.failure = this.broken = this.turnId = null
     this.lostConnection = false
     this.busy = true
-    if (!(await this.start()) || this.closed) return this.finish()
+    const sent = ++this.sends
+    const ok = await this.start()
+    if (sent !== this.sends || !this.busy) return
+    if (!ok || this.closed) return this.finish()
     try {
       const { turn: started } = await this.rpc!.request("turn/start", {
         threadId: this.thread,
@@ -128,7 +132,8 @@ export class CodexSession {
   stop() {
     if (!this.busy || this.opts.turn.stopping) return
     this.opts.turn.stopping = true
-    this.interrupt()
+    if (this.ready) this.interrupt()
+    else this.finish()
   }
 
   close() {

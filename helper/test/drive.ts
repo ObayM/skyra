@@ -289,6 +289,29 @@ const scenarios: Record<string, () => Promise<void>> = {
     console.log(`   session kept: ${ready.session === done.session && done.session === after.session}`)
     await quit(h)
   },
+  async bootstop() {
+    const h = startHelper()
+    await h.waitFor(m => m.type === "hello")
+    const check = (name: string, ok: boolean) => console.log(`   ${ok ? "pass" : "FAIL"}: ${name}`)
+    const from = h.seen.length
+    h.write({ type: "open", chat: "bs", cwd, model: "sonnet" })
+    h.write({ type: "send", chat: "bs", text: "Write the numbers from 1 to 300 in words, one per line, nothing else." })
+    const stopAt = h.write({ type: "stop", chat: "bs" })
+    const done = await h.waitFor(m => h.seen.indexOf(m) >= from && m.chat === "bs" && m.type === "done")
+    await h.waitFor(m => m.chat === "bs" && m.type === "ready")
+    await Bun.sleep(3000)
+    const mine = h.seen.slice(from).filter(m => m.chat === "bs")
+    check(`done ${done.at - stopAt}ms after stop`, done.at - stopAt < 300)
+    check("no text and no error", !mine.some(m => m.type === "text" || m.type === "error"))
+    check("one done", mine.filter(m => m.type === "done").length === 1)
+    check("no turn ran", !/turn bs /.test(h.logs.join("")))
+    await ask(h, "bs", "Just say ok.")
+    check("the next turn replies", /ok/i.test(h.reply.get("bs") ?? ""))
+    h.write({ type: "open", chat: "bg", cwd, model: "sonnet" })
+    await ask(h, "bg", "Just say ok.")
+    check("a send before ready waits for the session and replies", /ok/i.test(h.reply.get("bg") ?? ""))
+    await quit(h)
+  },
   async resume() {
     const first = startHelper()
     await first.waitFor(m => m.type === "hello")
