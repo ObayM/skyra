@@ -17,6 +17,7 @@ Window {
     property bool settled
     property string language: "follow"
     property string interfaceLanguage: "en"
+    property string padEdge
     property bool guessFirst: true
     property bool motion: true
     property int zoom: 125
@@ -30,7 +31,7 @@ Window {
     readonly property real padSpace: PadTheme.padWidth + Theme.padGap
     readonly property bool padOverlays: room - padSpace < Theme.mainMinimum
     readonly property bool skyShown: library.latest !== null
-    readonly property bool padOnRight: !Language.rightToLeft
+    readonly property bool padOnRight: (padEdge || (Language.rightToLeft ? "left" : "right")) === "right"
     readonly property bool padBySidebar: padOnRight === Language.rightToLeft
     readonly property real areaLeft: Language.rightToLeft ? 0 : sidebar.width
     readonly property real padShift: padOverlays || !Theme.motion ? 0 : (padOnRight ? 1 : -1) * (padShown ? 1 - pad.slide : -pad.slide) * padSpace / 2
@@ -123,6 +124,7 @@ Window {
         property alias defaultEffort: library.defaultEffort
         property alias lastSubject: library.lastSubject
         property alias interfaceLanguage: window.interfaceLanguage
+        property alias padEdge: window.padEdge
     }
 
     SubjectDialog {

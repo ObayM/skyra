@@ -8,7 +8,7 @@ Flickable {
 
     required property Library library
     required property var prefs
-    readonly property bool menuOpen: interfaceLanguage.open || language.open || zoom.open || defaultChip.picking
+    readonly property bool menuOpen: interfaceLanguage.open || language.open || zoom.open || padEdge.open || defaultChip.picking
     readonly property string section: library.settingsTab
 
     component Group: Column {
@@ -195,6 +195,21 @@ Flickable {
                     name: qsTr("Motion")
                     on: view.prefs.motion
                     onToggled: view.prefs.motion = !view.prefs.motion
+                }
+            }
+
+            SettingsRow {
+                width: parent.width
+                label: qsTr("Pad side")
+                detail: qsTr("Where the pad opens in a lesson.")
+
+                Select {
+                    id: padEdge
+
+                    name: qsTr("Pad side")
+                    value: view.prefs.padOnRight ? "right" : "left"
+                    options: [{ value: "left", label: qsTr("Left") }, { value: "right", label: qsTr("Right") }]
+                    onPicked: value => view.prefs.padEdge = value
                 }
             }
         }
