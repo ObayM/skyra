@@ -65,7 +65,7 @@ Window {
     Library {
         id: library
 
-        onFolderWanted: folderDialog.open()
+        onSubjectWanted: subjectDialog.open()
     }
 
     Binding {
@@ -120,12 +120,26 @@ Window {
         property alias lastSubject: library.lastSubject
     }
 
+    SubjectDialog {
+        id: subjectDialog
+
+        x: (window.width - width) / 2
+        y: (window.height - height) / 2
+        library: library
+        onFolderWanted: name => {
+            folderDialog.name = name
+            folderDialog.open()
+        }
+    }
+
     FolderDialog {
         id: folderDialog
 
+        property string name
+
         title: "Choose folder"
-        currentFolder: library.folder ? "file://" + library.folder : StandardPaths.writableLocation(StandardPaths.HomeLocation)
-        onAccepted: library.folder = Books.localPath(selectedFolder)
+        currentFolder: StandardPaths.writableLocation(StandardPaths.HomeLocation)
+        onAccepted: library.addSubject(name, ChatStore.localPath(selectedFolder))
     }
 
     Sidebar {

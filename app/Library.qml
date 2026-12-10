@@ -28,7 +28,7 @@ QtObject {
     readonly property var agentIds: ["claude", "codex", "agy"]
     readonly property var efforts: ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
 
-    signal folderWanted
+    signal subjectWanted
 
     readonly property Component chatComponent: Component {
         Chat {
@@ -189,8 +189,8 @@ QtObject {
         }
     }
 
-    function chooseFolder() {
-        folderWanted()
+    function newSubject() {
+        subjectWanted()
     }
 
     function openSettings(tab) {
@@ -238,6 +238,17 @@ QtObject {
         recent.append({ kind: "group", group: label, subject })
         for (const chat of chats)
             recent.append(Object.assign({ kind: "chat" }, chat))
+    }
+
+    function addSubject(name, folder) {
+        let subject = subjects.find(known => known.folder === folder)
+        if (!subject) {
+            subject = { id: ChatStore.newId(), name: name || folder.split("/").filter(Boolean).pop() || folder, folder, created: new Date().toISOString() }
+            subjects = subjects.concat([subject])
+            ChatStore.saveSubjects(subjects)
+        }
+        newLesson(subject.id)
+        refresh()
     }
 
     function newLesson(subject) {

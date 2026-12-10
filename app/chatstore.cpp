@@ -189,6 +189,35 @@ QUrl ChatStore::urlOf(const QString &path) const
     return QUrl::fromLocalFile(path);
 }
 
+QString ChatStore::localPath(const QUrl &url) const
+{
+    return url.toLocalFile();
+}
+
+QString ChatStore::label(const QString &path) const
+{
+    const QString home = QDir::homePath();
+    if (path == home)
+        return QStringLiteral("~");
+    if (path.startsWith(home + u'/'))
+        return u'~' + path.mid(home.size());
+    return path;
+}
+
+QString ChatStore::subjectFolder(const QString &name) const
+{
+    QString clean = QString(name).replace(u'/', u'-').trimmed();
+    while (clean.startsWith(u'.'))
+        clean.remove(0, 1);
+    clean = clean.trimmed();
+    return clean.isEmpty() ? QString() : QDir::home().filePath(QStringLiteral("Skyra/") + clean);
+}
+
+bool ChatStore::makeFolder(const QString &path) const
+{
+    return !path.isEmpty() && QDir().mkpath(path);
+}
+
 void ChatStore::saveStars(const QVariantList &stars) const
 {
     QSaveFile file(m_root.filePath(QStringLiteral("stars.json")));

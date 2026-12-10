@@ -111,7 +111,7 @@ Flickable {
                     kind: "second"
                     small: true
                     label: view.count ? "Change" : "Choose folder"
-                    onClicked: view.library.chooseFolder()
+                    onClicked: view.library.newSubject()
                 }
             }
 

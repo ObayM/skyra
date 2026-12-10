@@ -600,7 +600,7 @@ Rectangle {
         height: 36
 
         Pressable {
-            id: folderButton
+            id: subjectButton
 
             anchors.right: settings.left
             anchors.rightMargin: 4
@@ -608,13 +608,13 @@ Rectangle {
             height: 36
             cursorShape: Qt.ArrowCursor
             Accessible.role: Accessible.Button
-            Accessible.name: "Choose folder"
-            onClicked: sidebar.library.chooseFolder()
+            Accessible.name: "New subject"
+            onClicked: sidebar.library.newSubject()
 
             Rectangle {
                 anchors.fill: parent
                 radius: Theme.radiusRow
-                color: folderButton.containsMouse ? Theme.hover : "transparent"
+                color: subjectButton.containsMouse ? Theme.hover : "transparent"
 
                 Behavior on color {
                     ColorAnimation {
@@ -625,8 +625,8 @@ Rectangle {
 
             Icon {
                 anchors.centerIn: parent
-                color: folderButton.containsMouse ? Theme.text : Theme.secondText
-                path: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
+                color: subjectButton.containsMouse ? Theme.text : Theme.secondText
+                path: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 10v6M9 13h6"
             }
         }
 

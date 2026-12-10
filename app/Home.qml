@@ -143,7 +143,7 @@ Flickable {
                 Button {
                     kind: "second"
                     label: "Choose folder"
-                    onClicked: home.library.chooseFolder()
+                    onClicked: home.library.newSubject()
                 }
             }
 
@@ -152,7 +152,7 @@ Flickable {
                 width: parent.width
                 kind: Books.missing ? "folder_gone" : "folder_unreadable"
                 folder: Books.label(Books.folder)
-                onRetry: home.library.chooseFolder()
+                onRetry: home.library.newSubject()
             }
 
             Item {
@@ -203,7 +203,7 @@ Flickable {
                 kind: "second"
                 small: true
                 label: "Choose folder"
-                onClicked: home.library.chooseFolder()
+                onClicked: home.library.newSubject()
             }
         }
 

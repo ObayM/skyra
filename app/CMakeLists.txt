@@ -15,6 +15,7 @@ qt_add_qml_module(skyra
         Chat.qml
         Sidebar.qml
         SidebarRow.qml
+        SubjectDialog.qml
         SkyStrip.qml
         Constellation.qml
         TopBar.qml

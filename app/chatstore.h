@@ -37,6 +37,10 @@ public:
     Q_INVOKABLE QString notesFile(const QString &folder) const;
     Q_INVOKABLE QUrl ensureFile(const QString &path) const;
     Q_INVOKABLE QUrl urlOf(const QString &path) const;
+    Q_INVOKABLE QString localPath(const QUrl &url) const;
+    Q_INVOKABLE QString label(const QString &path) const;
+    Q_INVOKABLE QString subjectFolder(const QString &name) const;
+    Q_INVOKABLE bool makeFolder(const QString &path) const;
 
 private:
     void adoptBookChats();

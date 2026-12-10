@@ -80,7 +80,7 @@ Rectangle {
                 Button {
                     kind: "second"
                     label: first.count ? "Change" : "Choose folder"
-                    onClicked: first.library.chooseFolder()
+                    onClicked: first.library.newSubject()
                 }
             }
         }
