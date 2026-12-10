@@ -15,6 +15,11 @@ QtObject {
     property bool archived
     property string session
     property string cwd
+    property string subject
+    property var subjects: []
+    readonly property var subjectEntry: subjects.find(entry => entry.id === subject) ?? null
+    readonly property string folder: subjectEntry?.folder ?? ""
+    readonly property string subjectName: subjectEntry?.name ?? ""
     property string book
     property string bookTitle
     property int pages
@@ -60,6 +65,7 @@ QtObject {
         archived = data.archived ?? false
         session = data.session ?? ""
         cwd = data.cwd
+        subject = data.subject ?? ""
         book = data.book ?? ""
         bookTitle = data.bookTitle ?? ""
         pages = data.pages ?? 0
@@ -86,7 +92,7 @@ QtObject {
     }
 
     function open() {
-        Agent.open(chatId, cwd, session, book ? { path: book, pages } : {}, { provider, model, effort })
+        Agent.open(chatId, cwd, session, { folder, name: subjectName, memory: ChatStore.notesFile(folder) }, { provider, model, effort })
     }
 
     function choose(choice, byLearner) {
@@ -375,7 +381,7 @@ QtObject {
             return
         if (!quietly)
             touch()
-        ChatStore.save({ id: chatId, provider, model, effort, title, named, unseen, pinned, archived, session, cwd, book, bookTitle, pages, page, topic, created, updated, messages: saved })
+        ChatStore.save({ id: chatId, provider, model, effort, title, named, unseen, pinned, archived, session, cwd, subject, book, bookTitle, pages, page, topic, created, updated, messages: saved })
     }
 
     function titleFrom(text) {

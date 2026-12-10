@@ -114,13 +114,13 @@ void Agent::settle(const QString &chat)
         writeOpen(chat);
 }
 
-void Agent::open(const QString &chat, const QString &cwd, const QString &resume, const QVariantMap &book, const QVariantMap &choice)
+void Agent::open(const QString &chat, const QString &cwd, const QString &resume, const QVariantMap &subject, const QVariantMap &choice)
 {
     m_closing.remove(chat);
     if (m_sessions.contains(chat) && !m_closed.contains(chat))
         return;
     m_closed.remove(chat);
-    m_sessions.insert(chat, {cwd, resume, book, choice});
+    m_sessions.insert(chat, {cwd, resume, subject, choice});
     if (!start())
         writeOpen(chat);
 }
@@ -312,16 +312,14 @@ void Agent::writeOpen(const QString &chat)
     message.insert(QStringLiteral("type"), QStringLiteral("open"));
     message.insert(QStringLiteral("chat"), chat);
     message.insert(QStringLiteral("cwd"), session.cwd);
-    for (auto it = session.choice.cbegin(); it != session.choice.cend(); ++it) {
-        if (!it.value().toString().isEmpty())
-            message.insert(it.key(), it.value().toString());
+    for (const QVariantMap &fields : {session.subject, session.choice}) {
+        for (auto it = fields.cbegin(); it != fields.cend(); ++it) {
+            if (!it.value().toString().isEmpty())
+                message.insert(it.key(), it.value().toString());
+        }
     }
     if (!session.resume.isEmpty())
         message["resume"] = session.resume;
-    if (!session.book.isEmpty()) {
-        message["book"] = session.book["path"].toString();
-        message["pages"] = session.book["pages"].toInt();
-    }
     write(message);
 }
 

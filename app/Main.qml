@@ -23,7 +23,7 @@ Window {
     property int zoom: 125
     readonly property var zoomSteps: [100, 110, 125, 150]
     readonly property bool padShown: padOpen && introduced && library.current !== null && !library.settingsOpen
-    readonly property string notesFile: ChatStore.notesFile(notesInFolder && library.folder && !Books.missing && !Books.unreadable ? library.folder : "")
+    readonly property string notesFile: ChatStore.notesFile("")
     readonly property Chat composing: library.current ?? library.next
     readonly property string agentStatus: library.statusOf(composing?.provider ?? library.defaultProvider)
     readonly property string agentBlock: agentStatus === "signed_out" || agentStatus === "missing" ? "Sign in to an agent first" : ""
@@ -77,7 +77,7 @@ Window {
     Binding {
         target: Agent
         property: "profile"
-        value: ({ language: window.language, guess: window.guessFirst, memory: window.notesFile })
+        value: ({ language: window.language, guess: window.guessFirst })
     }
 
     Binding {

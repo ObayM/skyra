@@ -15,6 +15,7 @@ QtObject {
     property string defaultModel: "sonnet"
     property string defaultEffort: "low"
     property var latest: null
+    property var subjects: ChatStore.loadSubjects()
     property var bookChats: ({})
     property var live: ({})
     property var naming: ({})
@@ -28,7 +29,9 @@ QtObject {
     signal folderWanted
 
     readonly property Component chatComponent: Component {
-        Chat {}
+        Chat {
+            subjects: library.subjects
+        }
     }
 
     property Connections agent: Connections {

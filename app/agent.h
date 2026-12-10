@@ -23,7 +23,7 @@ public:
     QVariantMap profile() const;
     void setProfile(const QVariantMap &profile);
 
-    Q_INVOKABLE void open(const QString &chat, const QString &cwd, const QString &resume, const QVariantMap &book, const QVariantMap &choice);
+    Q_INVOKABLE void open(const QString &chat, const QString &cwd, const QString &resume, const QVariantMap &subject, const QVariantMap &choice);
     Q_INVOKABLE void choose(const QString &chat, const QVariantMap &choice);
     Q_INVOKABLE void close(const QString &chat);
     Q_INVOKABLE void send(const QString &chat, const QString &text);
@@ -57,7 +57,7 @@ private:
     {
         QString cwd;
         QString resume;
-        QVariantMap book;
+        QVariantMap subject;
         QVariantMap choice;
     };
 
