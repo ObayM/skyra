@@ -580,7 +580,7 @@ void polygon3(const Object &o, const Context &c, Item &it)
     it.depth = depth / shape.size();
     const double k = drawn(o, c.scope);
     if (k >= 1) {
-        outline(it, shape, o, 0.22);
+        outline(it, shape, o, 0.08);
         return;
     }
     for (const QPointF &p : shape)
@@ -610,7 +610,7 @@ void plane3(const Object &o, const Context &c, Item &it)
     const int corners[4][2] = {{1, 1}, {-1, 1}, {-1, -1}, {1, -1}};
     for (const auto &[a, b] : corners)
         shape.append(f.project(step(step(center, across, half * a), up, half * b)));
-    outline(it, shape, o, 0.18);
+    outline(it, shape, o, 0.10);
     it.depth = f.depth(center);
     if (!o.label.isEmpty()) {
         it.text = o.label.eval(c.scope);

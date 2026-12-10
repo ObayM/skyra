@@ -68,6 +68,22 @@ void stack(std::vector<Item> &items)
         items[order[rank]].layer = int(rank);
 }
 
+void fadeFarFaces(std::vector<Item> &items, const std::vector<Object> &objects)
+{
+    double nearest = -qInf(), farthest = qInf();
+    for (size_t i = 0; i < items.size(); i++) {
+        if (objects[i].type != "polygon3" || !items[i].visible)
+            continue;
+        nearest = std::max(nearest, items[i].depth);
+        farthest = std::min(farthest, items[i].depth);
+    }
+    if (!(nearest > farthest))
+        return;
+    for (size_t i = 0; i < items.size(); i++)
+        if (objects[i].type == "polygon3" && items[i].visible)
+            items[i].opacity *= 0.4 + 0.6 * (items[i].depth - farthest) / (nearest - farthest);
+}
+
 Value fromVariant(const QVariant &v)
 {
     if (v.typeId() == QMetaType::Bool)
@@ -374,8 +390,10 @@ void LimnScene::refresh(bool all)
     next.reserve(objects.size());
     for (const Object &o : objects)
         next.push_back(buildItem(o, context));
-    if (frame.space3)
+    if (frame.space3) {
         stack(next);
+        fadeFarFaces(next, objects);
+    }
     for (size_t i = 0; i < objects.size(); i++) {
         if (all) {
             items[i] = std::move(next[i]);
