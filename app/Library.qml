@@ -162,6 +162,14 @@ QtObject {
         lastChat = target.chatId
     }
 
+    function startBook(book) {
+        openBook(book)
+        if (current?.book !== book.path || current.started)
+            return
+        current.report("<open_book>The learner pressed Open book to start this book.</open_book>")
+        refresh()
+    }
+
     function goHome() {
         settingsOpen = false
         current = null

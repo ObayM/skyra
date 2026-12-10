@@ -134,6 +134,7 @@ Window {
             anchors.bottom: composer.top
             width: parent.width
             library: library
+            arabic: window.language === "ar"
         }
 
         ChatView {

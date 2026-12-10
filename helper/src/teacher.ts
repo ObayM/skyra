@@ -107,7 +107,9 @@ Checking the pad:
 
 Whenever the lesson moves to a new topic, call note_place with a short name for it, so the learner can pick up there next time. Never name your tools to the learner or say that you saved the place.`
 
-export const bookContext = (book: string, pages: number) => `The learner opened a book: ${book} (a PDF, ${pages} pages). Teach from it. Read its pages with the Read tool and the pages parameter, a few pages at a time (pages: "2" or "2-4"), and only read what the lesson needs next. Trust the page image over the text layer, the text layer can be scrambled. Once you have read a page and start teaching from it, call note_place with that page and the concept on it. If a page can't be read, say "Skyra could not read page {page} of {book}. Try another page, or type what is on it in the chat." with the page and the book's title, in the learner's language.`
+export const bookContext = (book: string, pages: number) => `The learner opened a book: ${book} (a PDF, ${pages} pages). Teach from it. Read its pages with the Read tool and the pages parameter, a few pages at a time (pages: "2" or "2-4"), and only read what the lesson needs next. Trust the page image over the text layer, the text layer can be scrambled. Once you have read a page and start teaching from it, call note_place with that page and the concept on it. If a page can't be read, say "Skyra could not read page {page} of {book}. Try another page, or type what is on it in the chat." with the page and the book's title, in the learner's language.
+
+<open_book> comes from the app, not the learner's words: they pressed Open book to start this book. Read page 1 (if it is a cover or a contents page, find where the first chapter starts), then teach its first idea the usual way, in the book's language unless told otherwise.`
 
 export const memoryContext = (notes: string) => `Your notes about this learner, from earlier chats:
 ${notes ? `<notes>\n${notes}\n</notes>` : "(none yet)"}

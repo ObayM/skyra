@@ -6,6 +6,8 @@ Rectangle {
     property alias heading: title.text
     property alias detail: line.text
     property bool canContinue: true
+    property bool loading
+    property string action: "Continue"
     property string sky
 
     signal continued
@@ -34,9 +36,24 @@ Rectangle {
             font.weight: Font.DemiBold
         }
 
+        Item {
+            visible: card.loading
+            width: parent.width
+            height: 25
+
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                width: 260
+                height: 12
+                radius: 6
+                color: Theme.line
+            }
+        }
+
         Text {
             id: line
 
+            visible: !card.loading
             width: parent.width
             height: 25
             verticalAlignment: Text.AlignVCenter
@@ -53,7 +70,7 @@ Rectangle {
 
         Button {
             visible: card.canContinue
-            label: "Continue"
+            label: card.action
             onClicked: card.continued()
         }
     }

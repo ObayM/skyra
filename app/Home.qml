@@ -7,10 +7,14 @@ Flickable {
     id: home
 
     required property Library library
+    property bool arabic
     readonly property var latest: library.latest
     readonly property bool hasFolder: Books.folder !== ""
     readonly property bool folderBroken: Books.missing || Books.unreadable
     readonly property var failedBook: Books.books.find(book => book.path === library.failedBook) ?? null
+    readonly property var firstBook: Books.scanned && !folderBroken ? Books.books[0] ?? null : null
+    readonly property var starters: arabic ? ["لماذا لا يمكن القسمة على صفر؟", "لماذا يطفو رواد الفضاء في المدار؟", "لماذا يزيل الصابون الدهون؟", "لماذا تعكس المرآة اليمين واليسار؟"]
+                                           : ["Why can you never divide by zero?", "Why do astronauts float in orbit?", "Why does soap clean grease?", "Why do mirrors flip left and right?"]
 
     function bookDetail(book) {
         const count = library.bookChats[book.path] ?? 0
@@ -48,10 +52,12 @@ Flickable {
             visible: home.latest !== null || !home.folderBroken && (!Books.scanned || Books.books.length > 0)
             width: parent.width
             heading: home.latest ? Prose.isolated(home.latest.title || home.latest.bookTitle) : ""
-            detail: home.latest ? home.library.whereText(home.latest) : "Open any book below to start your first chapter."
-            canContinue: home.latest !== null
+            detail: home.latest ? home.library.whereText(home.latest) : home.firstBook ? `Nothing started yet. Start with ${Prose.isolated(home.firstBook.title)}, page 1.` : ""
+            loading: !home.latest && !home.firstBook
+            canContinue: home.latest !== null || home.firstBook !== null
+            action: home.latest ? "Continue" : "Open book"
             sky: home.library.constellation
-            onContinued: home.library.openChat(home.latest.chatId)
+            onContinued: home.latest ? home.library.openChat(home.latest.chatId) : home.library.startBook(home.firstBook)
         }
 
         Column {
@@ -180,6 +186,27 @@ Flickable {
             text: "Ask about anything, or add a folder of books whenever you want."
             color: Theme.secondText
             font.pixelSize: Theme.sizeBody
+        }
+
+        Column {
+            id: starterList
+
+            width: parent.width
+            spacing: Theme.chipGap
+
+            Repeater {
+                model: home.starters
+
+                delegate: Chip {
+                    required property string modelData
+
+                    anchors.horizontalCenter: starterList.horizontalCenter
+                    tone: "quiet"
+                    text: modelData
+                    maxWidth: starterList.width
+                    onClicked: home.library.send(modelData)
+                }
+            }
         }
 
         Button {
