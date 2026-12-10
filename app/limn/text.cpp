@@ -45,6 +45,17 @@ double precise(double x, int digits)
     return QString::number(x, 'e', digits - 1).toDouble();
 }
 
+QString shellTerm(double count, double index, bool tex, bool apart)
+{
+    static const QStringList aufbau = {"1s", "2s", "2p", "3s", "3p", "4s", "3d", "4p", "5s", "4d", "5p"};
+    const int n = int(jsRound(count));
+    const int i = int(index);
+    if (!(n > 0) || i < 0 || i >= aufbau.size())
+        return {};
+    const QString body = tex ? aufbau[i] + '^' + (n > 9 ? '{' + QString::number(n) + '}' : QString::number(n)) : aufbau[i] + superscript(n);
+    return apart ? (tex ? QStringLiteral(",\\ ") : QStringLiteral(" ")) + body : body;
+}
+
 }
 
 QString shortNum(double n)
@@ -116,6 +127,8 @@ QString LiveText::eval(const Scope &scope) const
 
 QString LiveText::format(const Expr &e, const Scope &scope) const
 {
+    if (e.call() == "shellterm")
+        return shellTerm(e.arg(0, scope).toNumber(), e.arg(1, scope).toNumber(), e.arg(2, scope).toNumber() != 0, e.arg(3, scope).toNumber() != 0);
     const Value v = e.eval(scope);
     if (v.kind == Value::Text)
         return v.text;
