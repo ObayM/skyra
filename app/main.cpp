@@ -1,14 +1,18 @@
+#include "ink.h"
+#include "input.h"
+#include "latency.h"
+
 #include <QFontDatabase>
 #include <QGuiApplication>
-#include <QKeyEvent>
 #include <QKeySequence>
-#include <QMouseEvent>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QTimer>
 #include <QtQml/QQmlExtensionPlugin>
+#include <qpa/qwindowsysteminterface.h>
 
 Q_IMPORT_QML_PLUGIN(LimnPlugin)
+Q_IMPORT_QML_PLUGIN(PadPlugin)
 
 static void useFonts()
 {
@@ -35,29 +39,34 @@ static void shootWhenSet(QQmlApplicationEngine &engine)
     }
 }
 
-static void send(QQuickWindow *window, QEvent::Type type, int key, const QString &text = {})
+static void press(QQuickWindow *window, QKeyCombination key, const QString &text = {})
 {
-    QKeyEvent event(type, key, Qt::NoModifier, text);
-    QCoreApplication::sendEvent(window, &event);
+    for (const QEvent::Type type : {QEvent::KeyPress, QEvent::KeyRelease})
+        QWindowSystemInterface::handleKeyEvent<QWindowSystemInterface::SynchronousDelivery>(window, type, key.key(), key.keyboardModifiers(), text);
+}
+
+static void drag(QQuickWindow *window, QPointF from, QPointF to)
+{
+    const int steps = 24;
+    sendMouse(window, QEvent::MouseButtonPress, from);
+    for (int i = 1; i <= steps; ++i)
+        sendMouse(window, QEvent::MouseMove, from + (to - from) * i / steps);
+    sendMouse(window, QEvent::MouseButtonRelease, to);
 }
 
 static void play(QQuickWindow *window, const QStringList &step)
 {
+    const QPointF at(step.value(2).toDouble(), step.value(3).toDouble());
     if (step[1] == QLatin1String("click")) {
-        const QPointF at(step.value(2).toDouble(), step.value(3).toDouble());
-        QMouseEvent press(QEvent::MouseButtonPress, at, window->mapToGlobal(at), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
-        QMouseEvent release(QEvent::MouseButtonRelease, at, window->mapToGlobal(at), Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
-        QCoreApplication::sendEvent(window, &press);
-        QCoreApplication::sendEvent(window, &release);
+        sendMouse(window, QEvent::MouseButtonPress, at);
+        sendMouse(window, QEvent::MouseButtonRelease, at);
+    } else if (step[1] == QLatin1String("drag")) {
+        drag(window, at, {step.value(4).toDouble(), step.value(5).toDouble()});
     } else if (step[1] == QLatin1String("type")) {
-        for (const QChar c : step.mid(2).join(u' ')) {
-            send(window, QEvent::KeyPress, 0, c);
-            send(window, QEvent::KeyRelease, 0, c);
-        }
+        for (const QChar c : step.mid(2).join(u' '))
+            press(window, Qt::Key(c.toUpper().unicode()), c);
     } else if (step[1] == QLatin1String("key")) {
-        const int key = QKeySequence::fromString(step.value(2))[0].key();
-        send(window, QEvent::KeyPress, key);
-        send(window, QEvent::KeyRelease, key);
+        press(window, QKeySequence::fromString(step.value(2))[0]);
     }
 }
 
@@ -91,5 +100,12 @@ int main(int argc, char *argv[])
     engine.loadFromModule("Skyra", "Main");
     shootWhenSet(engine);
     playWhenSet(engine);
+    if (const QString latency = qEnvironmentVariable("SKYRA_LATENCY"); !latency.isEmpty()) {
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
+        auto *ink = window ? window->findChild<PadInk *>() : nullptr;
+        if (!ink)
+            return 1;
+        runLatencyTest(window, ink, latency, [](int code) { QCoreApplication::exit(code); });
+    }
     return QCoreApplication::exec();
 }

@@ -26,7 +26,12 @@ qt_add_qml_module(pad
 target_compile_options(pad PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(pad PRIVATE Qt6::Quick Qt6::GuiPrivate)
 
-qt_add_executable(padview viewer.cpp input.h input.cpp latency.h latency.cpp)
+add_library(padprobe STATIC input.h input.cpp latency.h latency.cpp)
+target_include_directories(padprobe PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_options(padprobe PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(padprobe PUBLIC Qt6::Quick pad)
+
+qt_add_executable(padview viewer.cpp)
 
 qt_add_qml_module(padview
     URI PadViewer
@@ -43,4 +48,4 @@ qt_add_resources(padview "inter"
 )
 
 target_compile_options(padview PRIVATE -Wall -Wextra -Wpedantic)
-target_link_libraries(padview PRIVATE Qt6::Quick padplugin)
+target_link_libraries(padview PRIVATE Qt6::Quick padplugin padprobe)
