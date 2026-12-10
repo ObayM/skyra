@@ -7,6 +7,7 @@ Item {
     id: root
 
     property string sky
+    property var plan: null
 
     function pointOf(skill) {
         const point = stars.pointOf(skill)
@@ -100,6 +101,7 @@ Item {
         id: stars
 
         sky: root.sky
+        plan: root.plan
         width: parent.width
         height: 132
         margin: 22

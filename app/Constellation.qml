@@ -7,18 +7,21 @@ Item {
     id: root
 
     property string sky
+    property var plan: null
     property real margin: 22
     property real topMargin: margin
     property real lineOpacity: 0.38
     property real drawn: 1
 
-    readonly property var placed: Sky.layout(sky).map(star => ({
+    readonly property var placed: Sky.layout(sky, plan).map(star => ({
         skill: star.skill,
         kind: star.kind,
+        planned: star.planned,
         x: margin + star.u * (width - 2 * margin),
         y: topMargin + star.v * (height - topMargin - margin)
     }))
-    readonly property var shown: placed.filter(star => star.skill !== Sky.landing)
+    readonly property var shown: placed.filter(star => star.planned || star.skill !== Sky.landing)
+    readonly property var lit: shown.filter(star => !star.planned)
     readonly property bool empty: shown.length === 0
 
     function pointOf(skill) {
@@ -27,8 +30,8 @@ Item {
     }
 
     function edgeTo(index) {
-        const from = shown[index - 1]
-        const to = shown[index]
+        const from = lit[index - 1]
+        const to = lit[index]
         const reach = to.skill === Sky.fresh ? drawn : 1
         return [Qt.point(from.x, from.y), Qt.point(from.x + (to.x - from.x) * reach, from.y + (to.y - from.y) * reach)]
     }
@@ -37,7 +40,7 @@ Item {
         target: Sky
 
         function onLanded(skill) {
-            if (Theme.motion && root.shown.some(star => star.skill === skill))
+            if (Theme.motion && root.lit.some(star => star.skill === skill))
                 draw.restart()
         }
     }
@@ -72,7 +75,7 @@ Item {
             fillColor: "transparent"
 
             PathMultiline {
-                paths: root.shown.slice(1).map((_, i) => root.edgeTo(i + 1))
+                paths: root.lit.slice(1).map((_, i) => root.edgeTo(i + 1))
             }
         }
     }
@@ -84,14 +87,14 @@ Item {
             id: star
 
             required property var modelData
-            required property int index
-            readonly property bool fresh: modelData.skill === Sky.fresh
-            readonly property bool sparkle: fresh || modelData.kind === 3 || root.shown.length < 3 || index === root.shown.length - 1
+            readonly property bool fresh: modelData.skill === Sky.fresh && !modelData.planned
+            readonly property bool sparkle: modelData.planned || fresh || modelData.kind === 3 || root.lit.length < 3 || modelData.skill === root.lit[root.lit.length - 1].skill
             readonly property real radius: 1.1 + modelData.kind * 0.55
-            readonly property real sparkleSize: fresh ? 14 : 12
+            readonly property real sparkleSize: modelData.planned ? 9 : fresh ? 14 : 12
 
             x: modelData.x
             y: modelData.y
+            opacity: modelData.planned ? 0.4 : 1
 
             Rectangle {
                 visible: !star.sparkle

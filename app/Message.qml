@@ -184,6 +184,7 @@ Item {
             progress: JSON.parse(message.progress || "{}")
             chatId: message.chatId
             subject: message.subject
+            plan: message.plan
             onRecorded: progress => message.recorded(progress)
             onFinished: result => message.finished(result)
         }

@@ -14,7 +14,8 @@ Pressable {
     property real starOpacity: bright || lifted ? 1 : 0.55
     property bool titled: true
 
-    readonly property var shape: Sky.shape(lesson.stars.map(star => star.skill))
+    readonly property var stars: lesson.stars.filter(star => !star.dropped)
+    readonly property var shape: Sky.shape(lesson.stars.map(star => star.skill)).filter((_, i) => !lesson.stars[i].dropped)
     readonly property var points: shape.map(star => ({ x: star.u * Sky.areaWidth, y: star.v * Sky.areaHeight }))
     readonly property real minX: Math.min(...points.map(p => p.x))
     readonly property real maxX: Math.max(...points.map(p => p.x))
@@ -25,11 +26,11 @@ Pressable {
     readonly property var placed: points.length ? shape.map((star, i) => ({
         skill: star.skill,
         kind: star.kind,
-        planned: lesson.stars[i].planned,
+        planned: stars[i].planned,
         x: width / 2 + (points[i].x - (minX + maxX) / 2) * fit,
         y: height / 2 + (points[i].y - (minY + maxY) / 2) * fit
     })) : [{ skill: "", kind: 1, planned: true, x: width / 2, y: height / 2 }]
-    readonly property bool unlit: !lesson.stars.length
+    readonly property bool unlit: !stars.length
     readonly property var lit: placed.filter(star => !star.planned)
     readonly property int newest: bright ? placed.reduce((found, star, i) => star.planned ? found : i, -1) : -1
     readonly property real starsBottom: Math.max(...placed.map(star => star.y))
@@ -69,14 +70,14 @@ Pressable {
             required property var modelData
             required property int index
             readonly property bool newest: index === root.newest
-            readonly property bool sparkle: !modelData.planned && (newest || modelData.kind === 3 && root.dot >= 1)
+            readonly property bool sparkle: modelData.planned ? !root.unlit : newest || modelData.kind === 3 && root.dot >= 1
             readonly property real radius: (root.unlit ? 1.6 : modelData.planned ? 1.1 : 0.9 + modelData.kind * 0.5) * root.dot
-            readonly property real sparkleSize: newest ? 12 : 9
+            readonly property real sparkleSize: modelData.planned ? 7 : newest ? 12 : 9
             readonly property bool twinkles: !modelData.planned && Sky.hash(modelData.skill) % 13 === 0
 
             x: modelData.x
             y: modelData.y
-            opacity: root.unlit ? (root.bright || root.lifted ? 0.7 : 0.4) : modelData.planned ? 0.3 : root.starOpacity
+            opacity: root.unlit ? (root.bright || root.lifted ? 0.7 : 0.4) : modelData.planned ? 0.35 : root.starOpacity
 
             Behavior on opacity {
                 NumberAnimation {

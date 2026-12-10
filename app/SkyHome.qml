@@ -10,16 +10,26 @@ Item {
     property var sky: ({ groups: [], last: "" })
     readonly property var lessons: [].concat(...sky.groups.map(group => group.lessons))
     readonly property var lastLesson: lessons.find(lesson => lesson.id === sky.last) ?? null
-    readonly property int lit: lastLesson ? lastLesson.stars.filter(star => !star.planned).length : 0
-    readonly property int total: lastLesson ? lastLesson.stars.length : 0
+    readonly property var lastStars: lastLesson ? lastLesson.stars.filter(star => !star.dropped) : []
+    readonly property int lit: lastStars.filter(star => !star.planned).length
+    readonly property int total: lastStars.length
+
+    function earnedIn(chat) {
+        return Sky.stars.filter(star => star.skill !== Sky.landing && Sky.lessonOf(star) === chat.chatId)
+    }
 
     function lessonOf(chat) {
         return {
             id: chat.chatId,
             title: chat.title,
             started: chat.created || chat.updated,
-            stars: Sky.stars.filter(star => star.skill !== Sky.landing && Sky.lessonOf(star) === chat.chatId).map(star => ({ skill: star.skill, planned: false }))
+            stars: chat.plan ? chat.plan.concepts.map(concept => ({ skill: concept.name, planned: !Sky.lit(chat.chatId, concept.name), dropped: !!concept.dropped }))
+                             : earnedIn(chat).map(star => ({ skill: star.skill, planned: false }))
         }
+    }
+
+    function extrasOf(chats) {
+        return [].concat(...chats.filter(chat => chat.plan).map(chat => earnedIn(chat).filter(star => !Sky.inPlan(chat.plan, star.skill)).map(star => ({ skill: star.skill }))))
     }
 
     function realSky() {
@@ -30,7 +40,7 @@ Item {
             id: subject.id,
             name: library.subjectOf(subject.id)?.name ?? subject.name,
             lessons: chats.filter(chat => chat.subject === subject.id).map(lessonOf).sort(byStart),
-            extras: []
+            extras: extrasOf(chats.filter(chat => chat.subject === subject.id))
         }))
         const free = chats.filter(chat => !library.subjectOf(chat.subject))
         if (free.length)

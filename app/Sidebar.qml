@@ -69,6 +69,7 @@ Rectangle {
         width: parent.width
         height: 215
         sky: sidebar.library.constellation
+        plan: sidebar.library.plans[sidebar.library.constellation] ?? null
     }
 
     Rectangle {
@@ -452,12 +453,14 @@ Rectangle {
             required property string topic
             required property string provider
             required property bool unseen
+            readonly property var progress: Sky.progress(row.chatId, sidebar.library.plans[row.chatId] ?? null)
 
             width: chats.width
             heading: Prose.isolated(row.title)
             name: row.title
             detail: row.subject ? sidebar.library.placeText(row.page, row.topic) : sidebar.library.ago(row.updated)
-            stars: Sky.count(star => star.chat === row.chatId)
+            stars: row.progress.lit
+            planned: row.progress.total
             selected: sidebar.library.current?.chatId === row.chatId
             agent: row.provider
             working: sidebar.library.live[row.chatId]?.busy ?? false

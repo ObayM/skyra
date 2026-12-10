@@ -11,6 +11,7 @@ Item {
     property var progress: ({})
     property string chatId
     property string subject
+    property var plan: null
     property bool flying
     property bool settled
 
@@ -56,7 +57,8 @@ Item {
         const marked = exercise.correct !== undefined
         const body = guess ? Object.assign({ guess: next.tries[0] }, marked ? { matches_your_answer: isRight(next.tries[0]) } : {})
                            : Object.assign({ skill: exercise.skill, result: next.outcome, answers: next.tries, hints_seen: next.hints ?? 0 },
-                                           next.outcome === "right" ? { new_star: next.star } : {})
+                                           next.outcome === "right" ? { new_star: next.star } : {},
+                                           next.star && Sky.inPlan(plan, exercise.skill) && Sky.complete(chatId, plan) ? { plan_complete: true } : {})
         finished(`<exercise_result>${JSON.stringify(body)}</exercise_result>`)
     }
 
@@ -69,12 +71,13 @@ Item {
     function answer(given) {
         if (done)
             return
+        const planned = Sky.inPlan(plan, exercise.skill)
         const next = Object.assign({}, progress, { tries: tries.concat([given]) })
         if (guess) {
             next.outcome = "picked"
         } else if (isRight(given)) {
             next.outcome = "right"
-            next.star = !Sky.has(exercise.skill)
+            next.star = planned ? !Sky.earned(chatId, planned) : !Sky.has(exercise.skill)
         } else {
             const missed = misses + 1
             next.outcome = missed >= allowed ? "out_of_tries" : ""
@@ -84,7 +87,7 @@ Item {
         if (next.star) {
             flying = true
             column.forceLayout()
-            Sky.light(exercise.skill, chatId, subject, learnedStar)
+            Sky.light(planned || exercise.skill, chatId, subject, learnedStar)
         }
         if (next.outcome)
             report(next)
@@ -128,7 +131,7 @@ Item {
         target: Sky
 
         function onLanded(skill) {
-            if (card.flying && skill === card.exercise.skill)
+            if (card.flying && Sky.key(skill) === Sky.key(card.exercise.skill))
                 card.flying = false
         }
     }

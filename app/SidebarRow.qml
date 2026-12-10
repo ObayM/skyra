@@ -8,6 +8,7 @@ Pressable {
     property string detail
     property bool selected
     property int stars
+    property int planned
     property string agent
     property bool working
     property bool unread
@@ -211,11 +212,11 @@ Pressable {
     Text {
         id: count
 
-        visible: row.stars > 0
+        visible: row.stars > 0 || row.planned > 0
         anchors.right: logo.visible ? logo.left : parent.right
         anchors.rightMargin: logo.visible ? 8 : 10
         y: 34
-        text: `${row.stars} ★`
+        text: row.stars < row.planned ? `${row.stars} of ${row.planned} ★` : `${row.stars} ★`
         color: Theme.gold
         font.pixelSize: Theme.sizeSmall
         font.features: Theme.numbers
