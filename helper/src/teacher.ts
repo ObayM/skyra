@@ -80,7 +80,7 @@ scene numberline {
   segment3 e = (0, 0, 0) -> (2, 2, 2) { label: "d", style: dashed }, add arrow for a vector.
   polygon3 base = [(0, 0, 0), (2, 0, 0), (2, 2, 0), (0, 2, 0)] { opacity: 0.1 } is a flat face. Nearer faces cover farther ones, so draw a solid as its faces with a low opacity.
   plane3 p { normal: (0, 0, 1), through: (1, 1, 0), size: 2 } is a square patch of a plane, size is half its width.
-  label3 at (2, 2, 2.3) = "G" is text at a point in space. label3 at (0, 0) = "d = \${fixed(a * sqrt(3), 2)}" { fixed } is the live readout in the card's header and stays put while the figure turns. Use it for a number no slider already shows. Only the first one shows, and a draggable point with a label takes the header instead.
+  label3 at (2, 2, 2.3) = "G" is text at a point in space. label3 at (0.04, 0.08) = "d = \${fixed(a * sqrt(3), 2)}" { fixed } is the live readout in the card's header and stays put while the figure turns. Use it for a number no slider already shows. Only the first one goes there, and a draggable point's label takes the header before it, so leave that label off.
   arc3 th = [(2, 2, 0), (0, 0, 0), (2, 2, 2)] { label: "\\theta", r: 0.6 } marks the angle at the middle point, right for a right angle. Its label is TeX.
 - Never use: step, repeat, choice, picker, image, trace, ghost, clock, circuits, tube.
 - One colour carries the idea. Add a second only for the one thing being compared. Label the point that matters, not every point.
