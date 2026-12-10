@@ -48,6 +48,10 @@ qt_add_qml_module(skyra
         fonts/Inter-Medium.ttf
         fonts/Inter-SemiBold.ttf
         fonts/Inter-Bold.ttf
+        fonts/IBMPlexSansArabic-Regular.ttf
+        fonts/IBMPlexSansArabic-Medium.ttf
+        fonts/IBMPlexSansArabic-SemiBold.ttf
+        fonts/IBMPlexSansArabic-Bold.ttf
 )
 
 target_compile_definitions(skyra PRIVATE SKYRA_HELPER_DIR="${PROJECT_SOURCE_DIR}/helper")

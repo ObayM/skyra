@@ -4,10 +4,11 @@
 #include <QQuickWindow>
 #include <QTimer>
 
-static void useInter()
+static void useFonts()
 {
-    for (const char *weight : {"Regular", "Medium", "SemiBold", "Bold"})
-        QFontDatabase::addApplicationFont(QStringLiteral(":/qt/qml/Skyra/fonts/Inter-%1.ttf").arg(QLatin1StringView(weight)));
+    for (const char *family : {"Inter", "IBMPlexSansArabic"})
+        for (const char *weight : {"Regular", "Medium", "SemiBold", "Bold"})
+            QFontDatabase::addApplicationFont(QStringLiteral(":/qt/qml/Skyra/fonts/%1-%2.ttf").arg(QLatin1StringView(family), QLatin1StringView(weight)));
     QGuiApplication::setFont(QFont(QStringList{QStringLiteral("Inter"), QStringLiteral("IBM Plex Sans Arabic")}));
 }
 
@@ -36,7 +37,7 @@ int main(int argc, char *argv[])
     QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
     if (qEnvironmentVariableIsSet("SKYRA_SHOT"))
         QQuickWindow::setSceneGraphBackend(QStringLiteral("rhi"));
-    useInter();
+    useFonts();
 
     QQmlApplicationEngine engine;
     engine.setInitialProperties({{QStringLiteral("autoSend"), qEnvironmentVariable("SKYRA_SHOT_SEND")},
