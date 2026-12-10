@@ -167,10 +167,32 @@ async function checkReply(chat: string, lines: number) {
   out({ type: "done", chat, session: `fake-${chat}` })
 }
 
-let agent = process.env.SKYRA_FAKE_AGENT
+const every = ["low", "medium", "high", "xhigh", "max"]
+const models = {
+  claude: [
+    { id: "opus", name: "Opus 5.5", efforts: every, defaultEffort: null },
+    { id: "fable", name: "Fable 5.2", efforts: every, defaultEffort: null },
+    { id: "sonnet", name: "Sonnet 5.5", efforts: every, defaultEffort: null },
+    { id: "haiku", name: "Haiku 5.5", efforts: every, defaultEffort: null },
+    { id: "claude-haiku-4-5-20251001", name: "Haiku 4.5", efforts: [], defaultEffort: null },
+  ],
+  codex: [
+    { id: "gpt-6-luna", name: "GPT-6-Luna", efforts: every, defaultEffort: "medium" },
+    { id: "gpt-5.6-luna", name: "GPT-5.6-Luna", efforts: every, defaultEffort: "medium" },
+  ],
+  agy: [
+    { id: "gemini-4-neon", name: "Gemini 4 Neon", efforts: ["low", "medium", "high", "xhigh"], defaultEffort: "high" },
+    { id: "gemini-4-carbon", name: "Gemini 4 Carbon", efforts: ["low", "medium", "high"], defaultEffort: "high" },
+    { id: "gemini-pro-orchestrator-neon", name: "Orchestrator (Neon)", efforts: [], defaultEffort: null },
+    { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", efforts: ["low", "medium", "high"], defaultEffort: "high" },
+  ],
+}
+const agents: Record<string, string | undefined> = { claude: process.env.SKYRA_FAKE_AGENT, codex: process.env.SKYRA_FAKE_CODEX, agy: process.env.SKYRA_FAKE_AGY }
 
 function hello() {
-  out({ type: "hello", claude: agent === "missing" ? null : "fake", version: "fake", signedIn: !agent })
+  const providers = Object.entries(agents).map(([id, state]) => ({ id, path: state === "missing" ? null : "fake", version: state === "missing" ? null : "fake", signedIn: !state }))
+  out({ type: "hello", providers })
+  for (const { id, signedIn } of providers) if (signedIn) out({ type: "models", provider: id, models: models[id as keyof typeof models] })
 }
 
 hello()
@@ -179,7 +201,7 @@ for await (const line of console) {
   if (!line.trim()) continue
   const msg = JSON.parse(line)
   if (msg.type === "check" || msg.type === "signin") {
-    if (msg.type === "signin") agent = undefined
+    if (msg.type === "signin") agents[msg.provider ?? "claude"] = undefined
     hello()
   }
   if (msg.type === "check_pad") checkReply(msg.chat, msg.lines)
