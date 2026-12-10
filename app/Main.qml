@@ -125,6 +125,7 @@ Window {
             chat: library.settingsOpen ? null : library.current
             folder: library.settingsOpen || !Books.folder ? "" : Books.label(Books.folder)
             padOpen: window.padOpen
+            scrolled: chatView.visible && !chatView.atYBeginning
             onPadToggled: window.padOpen = !window.padOpen
         }
 
@@ -138,6 +139,8 @@ Window {
         }
 
         ChatView {
+            id: chatView
+
             visible: library.current !== null && !library.settingsOpen
             anchors.top: topBar.bottom
             anchors.bottom: composer.top

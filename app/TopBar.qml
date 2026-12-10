@@ -6,6 +6,7 @@ Item {
     property Chat chat
     property string folder
     property bool padOpen
+    property bool scrolled
 
     signal padToggled
 
@@ -49,6 +50,20 @@ Item {
             color: Theme.text
             font.pixelSize: Theme.sizeHeading
             font.weight: Font.DemiBold
+        }
+    }
+
+    Rectangle {
+        anchors.bottom: parent.bottom
+        width: parent.width
+        height: 1
+        color: Theme.line
+        opacity: bar.scrolled ? 1 : 0
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: Theme.hoverDuration
+            }
         }
     }
 
