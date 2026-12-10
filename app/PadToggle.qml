@@ -15,7 +15,8 @@ Pressable {
     Rectangle {
         anchors.fill: parent
         radius: Theme.radiusRow
-        color: toggle.on || toggle.containsMouse ? Theme.hover : "transparent"
+        color: toggle.on || toggle.containsMouse ? Theme.selected : Theme.hover
+        border.color: Theme.line
 
         Behavior on color {
             ColorAnimation {
