@@ -5,7 +5,7 @@ export function makePdf(pages: string[]) {
   objects[2] = `<< /Type /Pages /Kids [${kids}] /Count ${pages.length} >>`
   objects[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"
   pages.forEach((text, i) => {
-    const stream = `BT /F1 40 Tf 60 600 Td (${text.replace(/[()\\]/g, "\\$&")}) Tj ET`
+    const stream = `BT /F1 24 Tf 60 600 Td (${text.replace(/[()\\]/g, "\\$&")}) Tj ET`
     objects[4 + i * 2] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + i * 2} 0 R >>`
     objects[5 + i * 2] = `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`
   })
