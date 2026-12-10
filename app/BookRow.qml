@@ -5,6 +5,7 @@ Pressable {
 
     property string heading
     property string detail
+    property int stars
 
     height: 72
 
@@ -30,7 +31,7 @@ Pressable {
     Column {
         x: 46
         anchors.verticalCenter: parent.verticalCenter
-        width: parent.width - 60
+        width: parent.width - 60 - count.width - 14
 
         Text {
             width: parent.width
@@ -53,5 +54,17 @@ Pressable {
             lineHeightMode: Text.FixedHeight
             lineHeight: 21
         }
+    }
+
+    Text {
+        id: count
+
+        anchors.right: parent.right
+        anchors.rightMargin: 14
+        anchors.verticalCenter: parent.verticalCenter
+        text: `${row.stars} ★`
+        color: row.stars > 0 ? Theme.gold : Theme.faintText
+        font.pixelSize: Theme.sizeSecond
+        font.features: Theme.numbers
     }
 }

@@ -48,6 +48,7 @@ Flickable {
             heading: home.latest ? Prose.isolated(home.latest.title || home.latest.bookTitle) : ""
             detail: home.latest ? home.library.whereText(home.latest) : "Open any book below to start your first chapter."
             canContinue: home.latest !== null
+            sky: home.library.constellation
             onContinued: home.library.openChat(home.latest.chatId)
         }
 
@@ -75,6 +76,7 @@ Flickable {
                     width: shelf.width
                     heading: modelData.title
                     detail: home.bookDetail(modelData)
+                    stars: Sky.count(star => star.sky === modelData.path)
                     onClicked: home.library.openBook(modelData)
                 }
             }

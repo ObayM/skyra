@@ -6,6 +6,13 @@ import QtQuick.Shapes
 Item {
     id: root
 
+    property string sky
+
+    function pointOf(skill) {
+        const point = stars.pointOf(skill)
+        return point ? stars.mapToItem(root, point.x, point.y) : null
+    }
+
     readonly property var dust: {
         let seed = 11
         const next = () => (seed = seed * 16807 % 2147483647) / 2147483647
@@ -90,6 +97,9 @@ Item {
     }
 
     Constellation {
+        id: stars
+
+        sky: root.sky
         width: parent.width
         height: 132
         margin: 22

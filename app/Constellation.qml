@@ -6,18 +6,61 @@ import QtQuick.Shapes
 Item {
     id: root
 
-    property int lit: 9
+    property string sky
     property real margin: 22
     property real topMargin: margin
     property real lineOpacity: 0.38
+    property real drawn: 1
 
-    readonly property var stars: [[90, 470, 1], [150, 390, 2], [235, 430, 1], [210, 300, 2], [300, 330, 1], [330, 220, 2], [405, 265, 3], [480, 340, 1], [455, 170, 2], [370, 110, 1], [520, 100, 1], [545, 210, 2], [505, 440, 1], [410, 490, 2]]
-    readonly property var edges: [[0, 1], [1, 2], [1, 3], [2, 4], [3, 4], [4, 5], [5, 6], [6, 7], [6, 8], [8, 9], [8, 10], [8, 11], [7, 12], [12, 13]]
-    readonly property var placed: stars.map(([x, y, kind]) => ({
-        x: margin + (x - 90) / 455 * (width - 2 * margin),
-        y: topMargin + (y - 100) / 390 * (height - topMargin - margin),
-        kind
+    readonly property var placed: Sky.layout(sky).map(star => ({
+        skill: star.skill,
+        kind: star.kind,
+        x: margin + star.u * (width - 2 * margin),
+        y: topMargin + star.v * (height - topMargin - margin)
     }))
+    readonly property var shown: placed.filter(star => star.skill !== Sky.landing)
+    readonly property bool empty: shown.length === 0
+
+    function pointOf(skill) {
+        const star = placed.find(star => star.skill === skill)
+        return star ? Qt.point(star.x, star.y) : null
+    }
+
+    function edgeTo(index) {
+        const from = shown[index - 1]
+        const to = shown[index]
+        const reach = to.skill === Sky.fresh ? drawn : 1
+        return [Qt.point(from.x, from.y), Qt.point(from.x + (to.x - from.x) * reach, from.y + (to.y - from.y) * reach)]
+    }
+
+    Connections {
+        target: Sky
+
+        function onLanded(skill) {
+            if (root.shown.some(star => star.skill === skill))
+                draw.restart()
+        }
+    }
+
+    SequentialAnimation {
+        id: draw
+
+        PropertyAction {
+            target: root
+            property: "drawn"
+            value: 0
+        }
+        PauseAnimation {
+            duration: 100
+        }
+        NumberAnimation {
+            target: root
+            property: "drawn"
+            to: 1
+            duration: 800
+            easing.type: Easing.OutCubic
+        }
+    }
 
     Shape {
         anchors.fill: parent
@@ -29,46 +72,77 @@ Item {
             fillColor: "transparent"
 
             PathMultiline {
-                paths: root.edges.filter(([a, b]) => a < root.lit && b < root.lit)
-                                 .map(([a, b]) => [Qt.point(root.placed[a].x, root.placed[a].y), Qt.point(root.placed[b].x, root.placed[b].y)])
+                paths: root.shown.slice(1).map((_, i) => root.edgeTo(i + 1))
             }
         }
     }
 
     Repeater {
-        model: root.placed
+        model: root.shown
 
         delegate: Item {
             id: star
 
             required property var modelData
-            required property int index
-            readonly property bool owned: star.index < root.lit
-            readonly property real radius: owned ? 0.8 + modelData.kind * 0.55 : 0.9
+            readonly property bool fresh: modelData.skill === Sky.fresh
+            readonly property bool sparkle: fresh || modelData.kind === 3
+            readonly property real radius: 0.8 + modelData.kind * 0.55
+            readonly property real sparkleSize: fresh ? 14 : 12
 
             x: modelData.x
             y: modelData.y
 
             Rectangle {
-                visible: !(star.owned && star.modelData.kind === 3)
+                visible: !star.sparkle
                 x: -star.radius
                 y: -star.radius
                 width: 2 * star.radius
                 height: width
                 radius: star.radius
                 color: "white"
-                opacity: star.owned ? 1 : 0.22
                 antialiasing: true
             }
 
             Star {
-                visible: star.owned && star.modelData.kind === 3
-                x: -6
-                y: -6
-                size: 12
+                visible: star.sparkle
+                x: -star.sparkleSize / 2
+                y: -star.sparkleSize / 2
+                size: star.sparkleSize
                 viewBox: 12
-                color: "white"
+                color: star.fresh ? Theme.gold : "white"
                 path: "M6 0Q6 6 12 6Q6 6 6 12Q6 6 0 6Q6 6 6 0z"
+            }
+
+            Connections {
+                target: Sky
+
+                function onLanded(skill) {
+                    if (skill === star.modelData.skill)
+                        pop.restart()
+                }
+            }
+
+            ParallelAnimation {
+                id: pop
+
+                NumberAnimation {
+                    target: star
+                    property: "scale"
+                    from: 5
+                    to: 1
+                    duration: 800
+                    easing.type: Easing.Bezier
+                    easing.bezierCurve: Theme.spring
+                }
+                NumberAnimation {
+                    target: star
+                    property: "opacity"
+                    from: 0
+                    to: 1
+                    duration: 800
+                    easing.type: Easing.Bezier
+                    easing.bezierCurve: Theme.ease
+                }
             }
         }
     }

@@ -6,6 +6,7 @@ Rectangle {
     property alias heading: title.text
     property alias detail: line.text
     property bool canContinue: true
+    property string sky
 
     signal continued
 
@@ -17,7 +18,7 @@ Rectangle {
     Column {
         x: 22
         anchors.verticalCenter: parent.verticalCenter
-        width: parent.width - 44 - sky.width - 18
+        width: parent.width - 44 - (sky.visible ? sky.width + 18 : 0)
 
         Text {
             id: title
@@ -60,6 +61,7 @@ Rectangle {
     Item {
         id: sky
 
+        visible: !stars.empty
         anchors.right: parent.right
         anchors.rightMargin: 22
         anchors.verticalCenter: parent.verticalCenter
@@ -67,6 +69,9 @@ Rectangle {
         height: 106
 
         Constellation {
+            id: stars
+
+            sky: card.sky
             anchors.centerIn: parent
             width: 296
             height: 150

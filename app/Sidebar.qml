@@ -6,13 +6,17 @@ Rectangle {
     id: sidebar
 
     required property Library library
+    readonly property alias strip: strip
 
     width: Theme.sidebarWidth
     color: Theme.surface
 
     SkyStrip {
+        id: strip
+
         width: parent.width
         height: 215
+        sky: sidebar.library.constellation
     }
 
     Rectangle {
@@ -177,6 +181,7 @@ Rectangle {
             width: chats.width
             heading: Prose.isolated(row.title || row.bookTitle)
             detail: row.book ? sidebar.library.placeText(row.page, row.topic) : sidebar.library.ago(row.updated)
+            stars: Sky.count(star => star.chat === row.chatId)
             selected: sidebar.library.current?.chatId === row.chatId
             onClicked: sidebar.library.openChat(row.chatId)
         }
