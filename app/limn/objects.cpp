@@ -470,18 +470,38 @@ QPointF awayFrom(QPointF p, QPointF centre)
     return reach < 12 ? QPointF(0, 1) : d / reach;
 }
 
-QPointF offAxis(const Frame &f, const Vec3 &p, QPointF away)
+QPointF clearOfAxes(const Frame &f, const Vec3 &p, QPointF away)
 {
-    if ((p[0] != 0) + (p[1] != 0) + (p[2] != 0) != 1)
-        return away;
-    Vec3 unit{};
-    unit[p[0] != 0 ? 0 : p[1] != 0 ? 1 : 2] = 1;
-    const QPointF along = f.project(unit) - f.project({0, 0, 0});
-    const double length = std::hypot(along.x(), along.y());
-    if (length < 1)
-        return away;
-    const QPointF n = QPointF(-along.y(), along.x()) / length;
-    return QPointF::dotProduct(n, away) < 0 ? -n : n;
+    const double lo[] = {f.xMin, f.yMin, f.zMin}, hi[] = {f.xMax, f.yMax, f.zMax};
+    QList<QPointF> rays;
+    for (int k = 0; k < 3; k++) {
+        if (p[(k + 1) % 3] != 0 || p[(k + 2) % 3] != 0)
+            continue;
+        Vec3 next = p;
+        next[k] += 1;
+        const QPointF along = f.project(next) - f.project(p);
+        const double length = std::hypot(along.x(), along.y());
+        if (length < 1)
+            continue;
+        if (p[k] < hi[k])
+            rays.append(along / length);
+        if (p[k] > lo[k])
+            rays.append(-along / length);
+    }
+    QPointF best = away;
+    double bestScore = -qInf();
+    for (int i = 0; i < 24 && !rays.isEmpty(); i++) {
+        const QPointF way(std::cos(i * std::numbers::pi / 12), std::sin(i * std::numbers::pi / 12));
+        double gap = std::numbers::pi;
+        for (const QPointF &ray : rays)
+            gap = std::min(gap, std::acos(std::clamp(QPointF::dotProduct(way, ray), -1.0, 1.0)));
+        const double score = gap + 0.25 * QPointF::dotProduct(way, away);
+        if (score > bestScore) {
+            bestScore = score;
+            best = way;
+        }
+    }
+    return best;
 }
 
 void point3(const Object &o, const Context &c, Item &it)
@@ -505,7 +525,7 @@ void point3(const Object &o, const Context &c, Item &it)
     if (!o.label.isEmpty() && !(it.draggable && c.readout)) {
         it.text = o.label.eval(c.scope);
         it.size = 13;
-        it.labelAt = notePlace(it, it.at, offAxis(f, p, awayFrom(it.at, c.centre)), it.radius + 10);
+        it.labelAt = notePlace(it, it.at, clearOfAxes(f, p, awayFrom(it.at, c.centre)), it.radius + 10);
     }
 }
 
