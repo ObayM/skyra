@@ -24,6 +24,7 @@ Window {
     readonly property string agentBlock: Agent.status === "signed_out" || Agent.status === "missing" ? "Sign in to an agent first" : ""
     readonly property real room: width - sidebar.width
     readonly property real padSpace: PadTheme.padWidth + Theme.padGap
+    readonly property bool padOverlays: room - padSpace < Theme.mainMinimum
 
     width: 1280
     height: 800
@@ -115,13 +116,13 @@ Window {
     Item {
         visible: window.introduced
         anchors.left: sidebar.right
-        width: window.padShown ? Math.max(window.room - window.padSpace, Math.min(window.room, Theme.mainMinimum)) : window.room
+        width: window.padShown && !window.padOverlays ? window.room - window.padSpace : window.room
         height: parent.height
 
         TopBar {
             id: topBar
 
-            width: window.padShown ? Math.min(parent.width, window.room - window.padSpace) : parent.width
+            width: parent.width
             chat: library.settingsOpen ? null : library.current
             folder: library.settingsOpen || !Books.folder ? "" : Books.label(Books.folder)
             padOpen: window.padOpen
@@ -181,6 +182,26 @@ Window {
             onSubmitted: text => library.send(text)
             onStopped: library.current.stop()
             onFixed: Agent.status === "missing" ? Agent.check() : Agent.signIn()
+        }
+    }
+
+    Rectangle {
+        x: sidebar.width
+        width: window.room
+        height: window.height
+        color: Theme.night
+        opacity: window.padShown && window.padOverlays ? 0.5 : 0
+        visible: opacity > 0
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: Theme.fadeDuration
+            }
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: window.padOpen = false
         }
     }
 
