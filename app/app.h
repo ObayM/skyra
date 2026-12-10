@@ -12,5 +12,5 @@ public:
     using QObject::QObject;
 
     static void useZoom();
-    Q_INVOKABLE void restart();
+    Q_INVOKABLE void zoomTo(int zoom);
 };

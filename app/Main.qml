@@ -51,8 +51,7 @@ Window {
         if (next === zoom)
             return
         zoom = next
-        settings.sync()
-        App.restart()
+        App.zoomTo(next)
     }
 
     function stepZoom(by) {
@@ -98,8 +97,6 @@ Window {
     }
 
     Settings {
-        id: settings
-
         location: ChatStore.settingsFile
         property alias x: window.x
         property alias y: window.y

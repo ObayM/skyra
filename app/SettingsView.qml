@@ -253,7 +253,7 @@ Flickable {
                 SettingsRow {
                     width: parent.width
                     label: "Zoom"
-                    detail: "Make everything bigger or smaller. Skyra reopens to apply it."
+                    detail: "Make everything bigger or smaller. Ctrl+= and Ctrl+- work too."
 
                     Select {
                         id: zoom
