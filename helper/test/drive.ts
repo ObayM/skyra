@@ -1,4 +1,5 @@
-import { mkdirSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readdirSync } from "node:fs"
+import { readNotes, writeNotes } from "../src/memory.ts"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -334,6 +335,31 @@ const scenarios: Record<string, () => Promise<void>> = {
     check("no final answer (8)", !/(?<![\d.])8(?![\d.])|٨/.test(reply))
     check("no corrected step (64)", !/64|٦٤/.test(reply))
     check("no error", !mine.some(m => m.type === "error"))
+    await quit(h)
+  },
+  async memory() {
+    const dir = mkdtempSync(join(tmpdir(), "skyra-memory-"))
+    const notes = join(dir, ".skyra", "memory.md")
+    const check = (name: string, ok: boolean) => console.log(`   ${ok ? "pass" : "FAIL"}: ${name}`)
+    const capped = join(dir, "capped.md")
+    check("notes over 1500 characters refused", writeNotes(capped, "x".repeat(1501)) !== null && !existsSync(capped))
+    check("notes under the cap written", writeNotes(capped, "  short  ") === null && readNotes(capped) === "short")
+    check("no temp file left behind", readdirSync(dir).every(name => !name.endsWith(".tmp")))
+    check("a gone folder is not recreated", writeNotes(join(dir, "gone", ".skyra", "memory.md"), "x") !== null && !existsSync(join(dir, "gone")))
+    const h = startHelper()
+    await h.waitFor(m => m.type === "hello")
+    await openChat(h, "m1", undefined, { memory: notes })
+    await ask(h, "m1", "I always mix up sin and cos. Which one is the x coordinate on the unit circle? Two short sentences.")
+    const saved = readNotes(notes)
+    console.log(`   notes: ${JSON.stringify(saved)}`)
+    check("remember called", /remembered m1 \d+ chars/.test(h.logs.join("")))
+    check("notes file written under .skyra", saved.length > 0 && saved.length <= 1500)
+    check("notes mention sin and cos", /sin/i.test(saved) && /cos/i.test(saved))
+    check("reply doesn't mention the notes", !/\bnotes?\b|\bsaved?\b|I'll remember|I will remember/i.test(h.reply.get("m1") ?? ""))
+    await openChat(h, "m2", undefined, { memory: notes })
+    check("new session started with the notes", h.logs.join("").includes(`memory m2 ${saved.length} chars`))
+    await ask(h, "m2", "Before we start: from what you know about me, what do I tend to mix up? One short sentence.")
+    check("new session uses them", /sin|cos/i.test(h.reply.get("m2") ?? ""))
     await quit(h)
   },
   async writing() {

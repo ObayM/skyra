@@ -91,7 +91,13 @@ async function stream(chat: string, turn: { stopped: boolean }, body: string) {
 async function reply(chat: string, text: string) {
   const turn = { stopped: false }
   running.set(chat, turn)
-  await sleep(900)
+  await sleep(/\bslow\b/.test(text) ? 17_000 : 900)
+  const failing = /\bfail:(\w+)/.exec(text)?.[1]
+  if (failing) {
+    running.delete(chat)
+    out({ type: "error", chat, kind: failing, message: "fake", ...(failing === "limit" ? { resetsAt: new Date(Date.now() + 2 * 3600_000).toISOString() } : {}) })
+    return out({ type: "done", chat, session: `fake-${chat}` })
+  }
   if (books.has(chat)) {
     out({ type: "reading", chat, page: 2 })
     await sleep(1500)
@@ -145,8 +151,9 @@ async function checkReply(chat: string, lines: number) {
   out({ type: "done", chat, session: `fake-${chat}` })
 }
 
+let agent = process.env.SKYRA_FAKE_AGENT
+
 function hello() {
-  const agent = process.env.SKYRA_FAKE_AGENT
   out({ type: "hello", claude: agent === "missing" ? null : "fake", version: "fake", signedIn: !agent })
 }
 
@@ -155,9 +162,13 @@ hello()
 for await (const line of console) {
   if (!line.trim()) continue
   const msg = JSON.parse(line)
-  if (msg.type === "check" || msg.type === "signin") hello()
+  if (msg.type === "check" || msg.type === "signin") {
+    if (msg.type === "signin") agent = undefined
+    hello()
+  }
   if (msg.type === "check_pad") checkReply(msg.chat, msg.lines)
   if (msg.type === "open") {
+    console.error("[fake] open", JSON.stringify(msg))
     if (msg.book) books.set(msg.chat, msg.book)
     out({ type: "ready", chat: msg.chat, session: msg.resume ?? `fake-${msg.chat}`, model: "fake" })
   }

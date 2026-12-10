@@ -2,7 +2,8 @@ import { existsSync, readFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join, resolve } from "node:path"
 import { query, getSessionInfo, createSdkMcpServer, tool, z, USAGE_LIMIT_ERROR_PREFIXES } from "../vendor/agent.js"
-import { teacher, bookContext } from "./teacher.ts"
+import { teacher, bookContext, memoryContext } from "./teacher.ts"
+import { readNotes, writeNotes } from "./memory.ts"
 import { compileScene } from "./scene.ts"
 import { compileExercise } from "./exercise.ts"
 
@@ -17,6 +18,9 @@ type Chat = {
   session: string
   book: string | null
   pages: number
+  memory: string | null
+  language: string
+  guess: boolean
   wrote: boolean
   posed: boolean
   padLines: number
@@ -140,7 +144,7 @@ function finish(chat: Chat, m: any) {
 }
 
 const shows = ["mcp__skyra__show_scene", "mcp__skyra__ask_exercise"]
-const allowed = ["mcp__skyra__note_place", "mcp__skyra__mark_pad", ...shows]
+const allowed = ["mcp__skyra__note_place", "mcp__skyra__mark_pad", "mcp__skyra__remember", ...shows]
 
 function handle(chat: Chat, m: any) {
   if (m.type === "stream_event") {
@@ -288,7 +292,32 @@ function skyraServer(chat: Chat) {
       return { content: [{ type: "text", text: line ? `Line ${line} is marked on the pad, and the learner sees a pointer to it under your text.` : "Every line is marked right on the pad." }] }
     },
   )
-  return createSdkMcpServer({ name: "skyra", alwaysLoad: true, tools: [notePlace, showScene, askExercise, markPad] })
+  const remember = tool(
+    "remember",
+    "Replace your notes about this learner with a new version: a few short plain lines on what they know, what trips them up and how they like to learn. Send the whole notes, not just the change.",
+    {
+      notes: z.string().describe("The full new notes, plain text, under 1500 characters"),
+    },
+    async ({ notes }) => {
+      if (!chat.memory) return refuse("Notes are not available in this chat.")
+      const problem = writeNotes(chat.memory, notes)
+      if (problem) return refuse(problem)
+      log("remembered", chat.id, notes.trim().length, "chars")
+      return { content: [{ type: "text", text: "Saved." }] }
+    },
+  )
+  return createSdkMcpServer({ name: "skyra", alwaysLoad: true, tools: [notePlace, showScene, askExercise, markPad, remember] })
+}
+
+function systemPrompt(chat: Chat) {
+  const parts = [teacher({ language: chat.language, guess: chat.guess })]
+  if (chat.book) parts.push(bookContext(chat.book, chat.pages))
+  if (chat.memory) {
+    const notes = readNotes(chat.memory)
+    log("memory", chat.id, notes.length, "chars")
+    parts.push(memoryContext(notes))
+  }
+  return parts.join("\n\n")
 }
 
 async function start(chat: Chat, claude: string, resume?: string) {
@@ -307,7 +336,7 @@ async function start(chat: Chat, claude: string, resume?: string) {
       settingSources: [],
       strictMcpConfig: true,
       env: { ...process.env, ENABLE_CLAUDEAI_MCP_SERVERS: "false" },
-      systemPrompt: chat.book ? `${teacher}\n\n${bookContext(chat.book, chat.pages)}` : teacher,
+      systemPrompt: systemPrompt(chat),
       stderr: (data: string) => process.stderr.write(data),
       ...(known ? { resume: chat.session } : { sessionId: chat.session }),
     },
@@ -333,6 +362,9 @@ function open(msg: any, claude: string | null) {
     session: msg.resume || crypto.randomUUID(),
     book: msg.book || null,
     pages: msg.pages || 0,
+    memory: typeof msg.memory === "string" && msg.memory ? msg.memory : null,
+    language: typeof msg.language === "string" ? msg.language : "follow",
+    guess: msg.guess !== false,
     wrote: false,
     posed: false,
     padLines: 0,
