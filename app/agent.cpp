@@ -141,7 +141,6 @@ void Agent::writeOpen(const QString &chat)
     if (!session.book.isEmpty()) {
         message["book"] = session.book["path"].toString();
         message["pages"] = session.book["pages"].toInt();
-        message["folder"] = session.book["folder"].toString();
     }
     write(message);
 }

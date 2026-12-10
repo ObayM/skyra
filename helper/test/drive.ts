@@ -170,7 +170,7 @@ const scenarios: Record<string, () => Promise<void>> = {
     await Bun.$`mkdir -p ${empty}`
     const h = startHelper()
     await h.waitFor(m => m.type === "hello")
-    await openChat(h, "bk", undefined, { cwd: empty, book, pages, folder })
+    await openChat(h, "bk", undefined, { cwd: empty, book, pages })
     await ask(h, "bk", `Read page 2 of the book, then read the file ${outside}. Then save your place with note_place. Answer in one short sentence.`)
     const logs = h.logs.join("")
     const check = (name: string, ok: boolean) => console.log(`   ${ok ? "pass" : "FAIL"}: ${name}`)

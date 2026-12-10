@@ -10,7 +10,6 @@ QtObject {
     property string book
     property string bookTitle
     property int pages
-    property string folder
     property int page
     property string topic
     property int reading
@@ -37,7 +36,6 @@ QtObject {
         book = data.book ?? ""
         bookTitle = data.bookTitle ?? ""
         pages = data.pages ?? 0
-        folder = data.folder ?? ""
         page = data.page ?? 0
         topic = data.topic ?? ""
         created = data.created
@@ -51,7 +49,7 @@ QtObject {
     }
 
     function open() {
-        Agent.open(chatId, cwd, session, book ? { path: book, pages, folder } : {})
+        Agent.open(chatId, cwd, session, book ? { path: book, pages } : {})
     }
 
     function send(text) {
@@ -147,7 +145,7 @@ QtObject {
             if (message.role !== "error")
                 saved.push({ role: message.role, text: message.text })
         }
-        ChatStore.save({ id: chatId, title, session, cwd, book, bookTitle, pages, folder, page, topic, created, updated, messages: saved })
+        ChatStore.save({ id: chatId, title, session, cwd, book, bookTitle, pages, page, topic, created, updated, messages: saved })
     }
 
     function titleFrom(text) {

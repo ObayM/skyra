@@ -116,7 +116,7 @@ QtObject {
     function openBook(book) {
         let target = Object.values(live).find(chat => chat.book === book.path && !chat.started)
         if (!target)
-            target = fresh({ book: book.path, bookTitle: book.title, pages: book.pages, folder: Books.folder })
+            target = fresh({ book: book.path, bookTitle: book.title, pages: book.pages })
         current = target
         lastChat = target.chatId
     }

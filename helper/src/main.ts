@@ -15,7 +15,6 @@ type Chat = {
   session: string
   book: string | null
   pages: number
-  folder: string | null
   wrote: boolean
   inbox: Inbox
   query: ReturnType<typeof query> | null
@@ -260,7 +259,6 @@ function open(msg: any, claude: string | null) {
     session: msg.resume || crypto.randomUUID(),
     book: msg.book || null,
     pages: msg.pages || 0,
-    folder: msg.folder || null,
     wrote: false,
     inbox: createInbox(),
     query: null,
