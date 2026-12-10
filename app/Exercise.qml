@@ -289,7 +289,7 @@ Item {
 
         Row {
             visible: card.quiz && !card.guess && !card.done && (card.exercise.hints.length > 0 || card.misses > 0)
-            x: -12
+            x: -18
 
             Button {
                 visible: card.exercise.hints.length > 0
