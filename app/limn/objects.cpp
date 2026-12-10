@@ -317,6 +317,7 @@ void point(const Object &o, const Context &c, Item &it)
     it.halo = haloColor(o.color);
     it.radius = it.draggable ? 7 : 4.5 * std::clamp(o.radius / 7, 0.6, 1.4);
     it.anchor = f.numberline ? 1 : 0;
+    it.labelAt = it.anchor == 1 ? QPointF(it.at.x(), it.at.y() - 18) : QPointF(it.at.x() + it.radius + 6, it.at.y() - it.radius - 4);
     if (it.draggable && !f.numberline)
         it.guides = {QPolygonF{it.at, {it.at.x(), f.axisY()}}, QPolygonF{it.at, {f.axisX(), it.at.y()}}};
     if (!o.label.isEmpty() && !(it.draggable && c.readout))
@@ -450,6 +451,39 @@ QPolygonF partial(const QPolygonF &run, double k)
     return out;
 }
 
+QPointF notePlace(Item &it, QPointF p, QPointF away, double gap)
+{
+    it.anchor = away.x() > 0.35 ? 0 : away.x() < -0.35 ? 2 : 1;
+    return p + away * (gap + std::abs(away.y()) * it.size * 0.5) + QPointF(0, 0.35 * it.size);
+}
+
+void noteText(Item &it, QPointF p, QPointF away, double gap, const QString &text)
+{
+    it.at = notePlace(it, p, away, gap);
+    it.text = text;
+}
+
+QPointF awayFrom(QPointF p, QPointF centre)
+{
+    const QPointF d = p - centre;
+    const double reach = std::hypot(d.x(), d.y());
+    return reach < 12 ? QPointF(0, 1) : d / reach;
+}
+
+QPointF offAxis(const Frame &f, const Vec3 &p, QPointF away)
+{
+    if ((p[0] != 0) + (p[1] != 0) + (p[2] != 0) != 1)
+        return away;
+    Vec3 unit{};
+    unit[p[0] != 0 ? 0 : p[1] != 0 ? 1 : 2] = 1;
+    const QPointF along = f.project(unit) - f.project({0, 0, 0});
+    const double length = std::hypot(along.x(), along.y());
+    if (length < 1)
+        return away;
+    const QPointF n = QPointF(-along.y(), along.x()) / length;
+    return QPointF::dotProduct(n, away) < 0 ? -n : n;
+}
+
 void point3(const Object &o, const Context &c, Item &it)
 {
     const Frame &f = c.frame;
@@ -468,8 +502,11 @@ void point3(const Object &o, const Context &c, Item &it)
         const QPointF foot = f.project({p[0], p[1], 0});
         it.guides = {QPolygonF{it.at, foot}, QPolygonF{foot, f.project({p[0], 0, 0})}, QPolygonF{foot, f.project({0, p[1], 0})}};
     }
-    if (!o.label.isEmpty() && !(it.draggable && c.readout))
+    if (!o.label.isEmpty() && !(it.draggable && c.readout)) {
         it.text = o.label.eval(c.scope);
+        it.size = 13;
+        it.labelAt = notePlace(it, it.at, offAxis(f, p, awayFrom(it.at, c.centre)), it.radius + 10);
+    }
 }
 
 void segment3(const Object &o, const Context &c, Item &it)
@@ -488,11 +525,16 @@ void segment3(const Object &o, const Context &c, Item &it)
         arrow(it, A, B);
     else
         it.strokes = {QPolygonF{A, B}};
-    if (!o.label.isEmpty()) {
-        it.text = o.label.eval(c.scope);
-        it.at = (A + B) / 2 + QPointF(8, -6);
-        it.size = 13;
-    }
+    if (o.label.isEmpty())
+        return;
+    const QPointF mid = (A + B) / 2, along = B - A;
+    const double length = std::hypot(along.x(), along.y());
+    QPointF n = length < 1 ? awayFrom(mid, c.centre) : QPointF(-along.y(), along.x()) / length;
+    const double fromCentre = QPointF::dotProduct(n, mid - c.centre), upRight = n.x() - n.y();
+    if ((std::abs(fromCentre) < 4 ? upRight : fromCentre) < 0)
+        n = -n;
+    it.size = 13;
+    noteText(it, mid, n, 10, o.label.eval(c.scope));
 }
 
 void polygon3(const Object &o, const Context &c, Item &it)
@@ -575,13 +617,6 @@ void label3(const Object &o, const Context &c, Item &it)
     it.size = o.fontSize > 0 ? o.fontSize : o.tex ? 16 : 13;
     if (o.color.isEmpty())
         it.color = o.tex ? QColor("#f5f5f5") : paletteColor("neutral");
-}
-
-void noteText(Item &it, QPointF p, QPointF away, double gap, const QString &text)
-{
-    it.at = p + away * (gap + std::abs(away.y()) * it.size * 0.5) + QPointF(0, 0.35 * it.size);
-    it.anchor = away.x() > 0.35 ? 0 : away.x() < -0.35 ? 2 : 1;
-    it.text = text;
 }
 
 void note(const Object &o, Item &it)
@@ -927,6 +962,32 @@ bool Object::supported() const
     return !kindOf(type).isEmpty();
 }
 
+Vec3 figureCentre(const std::vector<Object> &objects, const Scope &s, const Frame &f)
+{
+    Vec3 lo{qInf(), qInf(), qInf()}, hi{-qInf(), -qInf(), -qInf()};
+    auto add = [&](const Vec3 &p) {
+        if (!finite3(p))
+            return;
+        for (int k = 0; k < 3; k++) {
+            lo[k] = std::min(lo[k], p[k]);
+            hi[k] = std::max(hi[k], p[k]);
+        }
+    };
+    for (const Object &o : objects) {
+        if (o.type == "point3" || o.type == "plane3")
+            add(vec3(o.x, o.y, o.z, s));
+        if (o.type == "segment3") {
+            add(vec3(o.x1, o.y1, o.z1, s));
+            add(vec3(o.x2, o.y2, o.z2, s));
+        }
+        for (const auto &[x, y, z] : o.points3)
+            add(vec3(x, y, z, s));
+    }
+    if (!finite3(lo))
+        return {(f.xMin + f.xMax) / 2, (f.yMin + f.yMax) / 2, (f.zMin + f.zMax) / 2};
+    return {(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2};
+}
+
 Item buildItem(const Object &o, const Context &c)
 {
     Item it;
@@ -995,6 +1056,7 @@ QList<int> changedRoles(const Item &a, const Item &b)
     check(a.layer != b.layer, LayerRole);
     check(a.fillColor != b.fillColor, FillColorRole);
     check(a.labelShift != b.labelShift, LabelShiftRole);
+    check(a.labelAt != b.labelAt, LabelAtRole);
     return roles;
 }
 

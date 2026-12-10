@@ -34,6 +34,7 @@ enum ItemRole {
     LayerRole,
     FillColorRole,
     LabelShiftRole,
+    LabelAtRole,
 };
 
 struct Item {
@@ -58,6 +59,7 @@ struct Item {
     int anchor = 0;
     double size = 14;
     QPointF labelShift;
+    QPointF labelAt;
     int layer = 0;
     double depth = 0;
 };
@@ -119,8 +121,10 @@ struct Context {
     int xSlot;
     int tSlot;
     bool readout;
+    QPointF centre;
 };
 
+Vec3 figureCentre(const std::vector<Object> &objects, const Scope &s, const Frame &f);
 Item buildItem(const Object &o, const Context &c);
 QList<int> changedRoles(const Item &a, const Item &b);
 

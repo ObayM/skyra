@@ -121,6 +121,7 @@ QVariant LimnScene::data(const QModelIndex &index, int role) const
     case LayerRole: return it.layer;
     case FillColorRole: return it.fillColor;
     case LabelShiftRole: return it.labelShift;
+    case LabelAtRole: return it.labelAt;
     }
     return {};
 }
@@ -134,6 +135,7 @@ QHash<int, QByteArray> LimnScene::roleNames() const
         {DraggableRole, "draggable"}, {HaloRole, "halo"}, {GuidesRole, "guides"}, {TextRole, "label"},
         {TexRole, "tex"}, {AnchorRole, "anchor"}, {SizeRole, "size"}, {LayerRole, "layer"},
         {FillColorRole, "fillInk"}, {LabelShiftRole, "labelShift"},
+        {LabelAtRole, "labelAt"},
     };
 }
 
@@ -363,7 +365,8 @@ void LimnScene::refresh(bool all)
     if (frame.space3 && (cameraAngle(cameraAz, scope, 55) != frame.azimuth || cameraAngle(cameraEl, scope, 26) != frame.elevation))
         rebuildFrame();
     const QHash<QString, QPointF> points = pointPositions();
-    const Context context{frame, scope, points, xSlot, tSlot, readoutObject >= 0};
+    const QPointF centre = frame.space3 ? frame.project(figureCentre(objects, scope, frame)) : QPointF();
+    const Context context{frame, scope, points, xSlot, tSlot, readoutObject >= 0, centre};
     std::vector<Item> next;
     next.reserve(objects.size());
     for (const Object &o : objects)
