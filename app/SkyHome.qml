@@ -1,21 +1,17 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import "sample.mjs" as Sample
 
 Item {
     id: home
 
     required property Library library
-    property int version: 1
-    property bool sample
     property real covered
     property var sky: ({ groups: [], last: "" })
     readonly property var lessons: [].concat(...sky.groups.map(group => group.lessons))
     readonly property var lastLesson: lessons.find(lesson => lesson.id === sky.last) ?? null
     readonly property int lit: lastLesson ? lastLesson.stars.filter(star => !star.planned).length : 0
     readonly property int total: lastLesson ? lastLesson.stars.length : 0
-    property string sampleFocus
 
     function lessonOf(chat) {
         return {
@@ -44,25 +40,10 @@ Item {
 
     function rebuild() {
         if (visible)
-            sky = sample ? Sample.sampleSky() : realSky()
-    }
-
-    function open(id) {
-        if (!sample)
-            library.openChat(id)
-    }
-
-    function pick(id) {
-        if (sample) {
-            sampleFocus = id
-            return
-        }
-        library.next?.useSubject(id)
-        library.lastSubject = id
+            sky = realSky()
     }
 
     onVisibleChanged: rebuild()
-    onSampleChanged: rebuild()
     Component.onCompleted: rebuild()
 
     Connections {
@@ -85,15 +66,6 @@ Item {
         function onDataChanged() {
             Qt.callLater(home.rebuild)
         }
-    }
-
-    Text {
-        anchors.right: parent.right
-        anchors.rightMargin: Theme.sideGutter
-        y: -(Theme.topBarHeight + height) / 2
-        text: `Sky ${home.version}, ${home.sample ? "sample data" : "your data"}`
-        color: Theme.faintText
-        font.pixelSize: Theme.sizeHint
     }
 
     Item {
@@ -139,48 +111,17 @@ Item {
             anchors.leftMargin: 16
             small: true
             label: "Continue"
-            onClicked: home.open(home.lastLesson.id)
+            onClicked: home.library.openChat(home.lastLesson.id)
         }
     }
 
-    Loader {
+    OpenSky {
         x: Theme.sideGutter
         y: lead.y + lead.height + 20
         width: home.width - 2 * Theme.sideGutter
         height: home.height - home.covered - y - 16
-        sourceComponent: [openSky, bandSky, routeSky][home.version - 1] ?? openSky
-    }
-
-    Component {
-        id: openSky
-
-        OpenSky {
-            groups: home.sky.groups
-            last: home.sky.last
-            onOpened: id => home.open(id)
-        }
-    }
-
-    Component {
-        id: bandSky
-
-        BandSky {
-            groups: home.sky.groups
-            last: home.sky.last
-            onOpened: id => home.open(id)
-        }
-    }
-
-    Component {
-        id: routeSky
-
-        RouteSky {
-            groups: home.sky.groups
-            last: home.sky.last
-            chosen: home.sample ? home.sampleFocus || home.sky.groups.find(group => group.lessons.some(lesson => lesson.id === home.sky.last))?.id || ""
-                               : home.library.next?.subject ?? ""
-            onOpened: id => home.open(id)
-            onPicked: id => home.pick(id)
-        }
+        groups: home.sky.groups
+        last: home.sky.last
+        onOpened: id => home.library.openChat(id)
     }
 }

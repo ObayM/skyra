@@ -24,8 +24,6 @@ qt_add_qml_module(skyra
         SkyHome.qml
         SkyLesson.qml
         OpenSky.qml
-        BandSky.qml
-        RouteSky.qml
         ChatView.qml
         Message.qml
         Bubble.qml
@@ -59,7 +57,6 @@ qt_add_qml_module(skyra
         ModelPicker.qml
         ProviderCard.qml
         answers.mjs
-        sample.mjs
     SOURCES
         agent.h agent.cpp
         app.h app.cpp

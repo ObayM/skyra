@@ -19,8 +19,6 @@ Window {
     property bool guessFirst: true
     property bool motion: true
     property int zoom: 125
-    property int skyVersion: 1
-    property bool skySample
     readonly property var zoomSteps: [100, 110, 125, 150]
     readonly property bool padShown: padOpen && introduced && library.current !== null && !library.settingsOpen
     readonly property string notesFile: ChatStore.notesFile("")
@@ -30,7 +28,7 @@ Window {
     readonly property real room: width - sidebar.width
     readonly property real padSpace: PadTheme.padWidth + Theme.padGap
     readonly property bool padOverlays: room - padSpace < Theme.mainMinimum
-    readonly property bool skyShown: skySample || library.latest !== null
+    readonly property bool skyShown: library.latest !== null
     readonly property real padShift: padOverlays || !Theme.motion ? 0 : (padShown ? 1 - pad.slide : -pad.slide) * padSpace / 2
 
     width: 1280
@@ -111,8 +109,6 @@ Window {
         property alias defaultModel: library.defaultModel
         property alias defaultEffort: library.defaultEffort
         property alias lastSubject: library.lastSubject
-        property alias skyVersion: window.skyVersion
-        property alias skySample: window.skySample
     }
 
     SubjectDialog {
@@ -187,8 +183,6 @@ Window {
             width: parent.width
             covered: composer.boxHeight
             library: library
-            version: window.skyVersion
-            sample: window.skySample
         }
 
         ChatView {
@@ -395,26 +389,6 @@ Window {
     Shortcut {
         sequences: [StandardKey.ZoomOut]
         onActivated: window.stepZoom(-1)
-    }
-
-    Shortcut {
-        sequence: "Ctrl+Alt+1"
-        onActivated: window.skyVersion = 1
-    }
-
-    Shortcut {
-        sequence: "Ctrl+Alt+2"
-        onActivated: window.skyVersion = 2
-    }
-
-    Shortcut {
-        sequence: "Ctrl+Alt+3"
-        onActivated: window.skyVersion = 3
-    }
-
-    Shortcut {
-        sequence: "Ctrl+Alt+0"
-        onActivated: window.skySample = !window.skySample
     }
 
     Shortcut {
