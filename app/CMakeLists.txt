@@ -55,6 +55,7 @@ qt_add_qml_module(skyra
         ModelPicker.qml
         ProviderCard.qml
         answers.mjs
+        sample.mjs
     SOURCES
         agent.h agent.cpp
         app.h app.cpp
