@@ -1,0 +1,312 @@
+import { Database } from "bun:sqlite"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { agyKind, agyResetsAt, type Kind } from "./errors.ts"
+import { RpcError, spawnRpc, type Rpc } from "./rpc.ts"
+import type { Block, SessionOptions } from "./types.ts"
+
+const appData = "antigravity-acp"
+const lockSettings = { toolPermission: "strict", enableTerminalSandbox: true, allowNonWorkspaceAccess: false }
+const errorStep = 17
+
+const directTitle = /^Run mcp_skyra_([A-Za-z0-9_]+)\??$/
+const proxiedTitle = /^MCP Tool ([A-Za-z0-9_]+)\??$/
+
+const record = (value: unknown) => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null)
+
+export function skyraTool(call: { title?: unknown; rawInput?: unknown }, tools: string[]) {
+  const title = typeof call?.title === "string" ? call.title.trim() : ""
+  const raw = record(call?.rawInput)
+  if (raw && "CommandLine" in raw) return null
+  const proxied = proxiedTitle.exec(title)?.[1]
+  if (proxied) return raw?.ServerName === "skyra" && raw.ToolName === proxied && tools.includes(proxied) ? proxied : null
+  const direct = directTitle.exec(title)?.[1]
+  if (!direct || !tools.includes(direct)) return null
+  if (raw && ("ServerName" in raw || "ToolName" in raw) && (raw.ServerName !== "skyra" || raw.ToolName !== direct)) return null
+  return direct
+}
+
+export function writeProfile(home: string) {
+  const dir = join(home, appData)
+  mkdirSync(dir, { recursive: true })
+  const file = join(dir, "settings.json")
+  let settings: Record<string, unknown> = {}
+  try {
+    settings = record(JSON.parse(readFileSync(file, "utf8"))) ?? {}
+  } catch {}
+  writeFileSync(file, JSON.stringify({ auth: { type: "oauth-personal" }, ...settings, ...lockSettings }, null, 2) + "\n")
+  mkdirSync(join(home, "config"), { recursive: true })
+  writeFileSync(join(home, "config", "mcp_config.json"), "")
+}
+
+function conversationLog(home: string, session: string | null) {
+  return session && /^[\w-]+$/.test(session) ? join(home, appData, "conversations", `${session}.db`) : null
+}
+
+function withSteps<T>(file: string, read: (db: Database) => T): T | null {
+  const db = new Database(file, { readonly: true })
+  try {
+    db.exec("PRAGMA busy_timeout = 100")
+    return db.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'steps'").get() ? read(db) : null
+  } finally {
+    db.close()
+  }
+}
+
+export function lastStep(file: string | null) {
+  if (!file) return null
+  if (!existsSync(file)) return -1
+  try {
+    return withSteps(file, db => (db.query("SELECT max(idx) AS idx FROM steps").get() as any)?.idx ?? -1) ?? -1
+  } catch {
+    return null
+  }
+}
+
+export function errorStepAfter(file: string | null, index: number | null) {
+  if (!file || index === null || !existsSync(file)) return null
+  try {
+    const row = withSteps(file, db => db.query("SELECT step_type AS type, substr(step_payload, 1, 16384) AS payload FROM steps WHERE idx > ? ORDER BY idx DESC LIMIT 1").get(index) as any)
+    if (row?.type !== errorStep) return null
+    return typeof row.payload === "string" ? row.payload : new TextDecoder().decode(row.payload ?? new Uint8Array())
+  } catch {
+    return null
+  }
+}
+
+export class AgySession {
+  session: string | null
+  breaches: string[] = []
+  denials: string[] = []
+  private rpc: Rpc | null = null
+  private cwd: string | null = null
+  private booting: Promise<boolean> | null = null
+  private ready = false
+  private busy = false
+  private closed = false
+  private gap = false
+  private images = false
+  private primed = true
+  private broken: string | null = null
+  private approved = new Set<string>()
+  private rejected = new Set<string>()
+  private log: (...parts: unknown[]) => void
+
+  constructor(private opts: SessionOptions) {
+    this.session = opts.resume ?? null
+    this.log = opts.log ?? (() => {})
+  }
+
+  start() {
+    return (this.booting ??= this.boot().then(ok => {
+      if (!ok) this.booting = null
+      return ok
+    }))
+  }
+
+  async send(blocks: Block[]) {
+    const turn = this.opts.turn
+    turn.wrote = turn.posed = turn.stopping = false
+    this.gap = false
+    this.broken = null
+    this.busy = true
+    if (!(await this.start()) || this.closed) return this.finish()
+    if (!this.images && blocks.some(b => b.type === "image")) {
+      this.report("unknown", "agy did not offer image input")
+      return this.finish()
+    }
+    const prompt = blocks.map(b => (b.type === "text" ? { type: "text", text: b.text } : { type: "image", data: b.data, mimeType: b.mimeType }))
+    if (!this.primed) {
+      prompt.unshift({ type: "text", text: `<instructions>\n${this.opts.instructions}\n</instructions>` })
+      this.primed = true
+    }
+    const log = conversationLog(this.opts.home, this.session)
+    const before = lastStep(log)
+    try {
+      const result = await this.rpc!.request("session/prompt", { sessionId: this.session, prompt })
+      this.onPromptEnd(result?.stopReason, errorStepAfter(log, before))
+    } catch (error) {
+      const e = error as RpcError
+      if (!turn.stopping && !this.closed) this.report(agyKind(`${e.message} ${this.rpc?.stderr() ?? ""}`, e.code), e.message)
+      this.finish()
+    }
+  }
+
+  stop() {
+    if (!this.busy || this.opts.turn.stopping) return
+    this.opts.turn.stopping = true
+    this.rpc?.notify("session/cancel", { sessionId: this.session })
+  }
+
+  close() {
+    this.closed = true
+    this.rpc?.kill()
+    if (this.cwd) rmSync(this.cwd, { recursive: true, force: true })
+  }
+
+  private async boot() {
+    const { home, command } = this.opts
+    writeProfile(home)
+    this.cwd ??= mkdtempSync(join(tmpdir(), "skyra-agy-"))
+    const env = { ...process.env, GEMINI_HOME: home, AGY_CLI_DISABLE_AUTO_UPDATE: "true", AGY_ACP_FORCE_FILE_STORAGE: "1", BROWSER: "true" }
+    try {
+      this.rpc = spawnRpc([...command, "acp", "--gemini-dir", home, "--app-data-dir", appData, "--disable-telemetry"], this.cwd, env, { notification: (m, p) => this.onNotification(m, p), request: (m, p) => this.onRequest(m, p) }, this.log)
+    } catch (error) {
+      this.report("no_agy", `agy could not start: ${(error as Error).message}`)
+      return false
+    }
+    const rpc = this.rpc
+    rpc.exited.then(code => this.onExit(rpc, code))
+    try {
+      const init = await rpc.request("initialize", {
+        protocolVersion: 1,
+        clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
+        clientInfo: { name: "skyra", title: "Skyra", version: "0.1" },
+      })
+      const caps = init?.agentCapabilities ?? {}
+      if (caps.mcpCapabilities?.http !== true) {
+        this.report("unknown", "agy did not offer MCP over HTTP, so Skyra's tools can't reach it")
+        return this.abandon(rpc)
+      }
+      this.images = caps.promptCapabilities?.image === true
+      const append = caps._meta?.antigravity?.systemPrompt?.append === true
+      const setup = await this.openSession(rpc, append, caps.sessionCapabilities?.resume != null)
+      if (setup.modes?.currentModeId !== "default") await rpc.request("session/set_mode", { sessionId: this.session, modeId: "default" })
+      if (this.opts.model) await rpc.request("session/set_config_option", { sessionId: this.session, configId: "model", value: this.opts.model }).catch(error => this.log("agy model not set", this.opts.chat, error.message))
+      this.primed = append
+      this.ready = true
+      if (!this.closed) this.opts.emit({ type: "ready", chat: this.opts.chat, session: this.session, model: this.opts.model ?? setup.models?.currentModelId ?? null })
+      return !this.closed
+    } catch (error) {
+      const e = error as RpcError
+      if (!this.closed) this.report(agyKind(`${e.message} ${rpc.stderr()}`, e.code), e.message)
+      return this.abandon(rpc)
+    }
+  }
+
+  private async openSession(rpc: Rpc, append: boolean, canResume: boolean) {
+    const { url, token } = this.opts.mcp
+    const params = {
+      cwd: this.cwd,
+      mcpServers: [{ type: "http", name: "skyra", url, headers: [{ name: "Authorization", value: `Bearer ${token}` }] }],
+      ...(append ? { _meta: { antigravity: { systemPrompt: { append: this.opts.instructions } } } } : {}),
+    }
+    if (this.session && canResume) {
+      try {
+        return await rpc.request("session/resume", { sessionId: this.session, ...params })
+      } catch (error) {
+        if (!(error instanceof RpcError) || error.code === -32000 || error.code === -32099) throw error
+        this.log("agy resume failed, starting fresh", this.opts.chat, error.message)
+      }
+    }
+    const created = await rpc.request("session/new", params)
+    this.session = created.sessionId
+    return created
+  }
+
+  private abandon(rpc: Rpc) {
+    rpc.kill()
+    if (this.rpc === rpc) this.rpc = null
+    return false
+  }
+
+  private report(kind: Kind, message: string, resetsAt?: string | null) {
+    this.opts.emit({ type: "error", chat: this.opts.chat, kind, message, ...(resetsAt ? { resetsAt } : {}) })
+  }
+
+  private finish() {
+    if (!this.busy) return
+    this.busy = false
+    this.opts.turn.stopping = false
+    this.approved.clear()
+    this.rejected.clear()
+    this.opts.emit({ type: "done", chat: this.opts.chat, session: this.session })
+  }
+
+  private breach(what: string) {
+    this.breaches.push(what)
+    this.log("lock breach", this.opts.chat, what)
+    if (this.broken) return
+    this.broken = what
+    this.rpc?.notify("session/cancel", { sessionId: this.session })
+  }
+
+  private onPromptEnd(stopReason: string, errorText: string | null) {
+    const stopping = this.opts.turn.stopping
+    if (this.broken) this.report("unknown", `lock breach: ${this.broken}`)
+    else if (errorText && !stopping) {
+      const kind = agyKind(errorText)
+      this.report(kind, errorText.slice(0, 500), kind === "limit" ? agyResetsAt(errorText) : null)
+    } else if (stopReason === "refusal" && !stopping) this.report("limit", "agy stopped the turn with refusal")
+    else if (stopReason && !["end_turn", "cancelled"].includes(stopReason) && !stopping) this.report("unknown", `agy stopped: ${stopReason}`)
+    this.finish()
+  }
+
+  private onNotification(method: string, p: any) {
+    if (method !== "session/update" || !this.busy) return
+    const update = p?.update ?? {}
+    const kind = update.sessionUpdate
+    if (kind === "agent_message_chunk" && update.content?.type === "text") this.onText(update.content.text)
+    else if (kind === "agent_thought_chunk") this.gap = true
+    else if (kind === "tool_call" || kind === "tool_call_update") this.onTool(update)
+    else if (kind === "current_mode_update" && update.currentModeId !== "default") {
+      this.breach(`mode switched to ${update.currentModeId}`)
+      this.rpc?.request("session/set_mode", { sessionId: this.session, modeId: "default" }).catch(() => {})
+    }
+  }
+
+  private onText(text: unknown) {
+    const turn = this.opts.turn
+    if (typeof text !== "string" || turn.stopping || turn.posed || this.broken) return
+    if (this.gap && turn.wrote) this.opts.emit({ type: "text", chat: this.opts.chat, delta: "\n\n" })
+    this.gap = false
+    turn.wrote = true
+    this.opts.emit({ type: "text", chat: this.opts.chat, delta: text })
+  }
+
+  private onTool(update: any) {
+    this.gap = true
+    const id = String(update.toolCallId ?? "")
+    const status = update.status
+    if (this.approved.has(id)) return
+    const ran = status === "in_progress" || ((status === "completed" || status === "failed") && !this.rejected.has(id))
+    if (ran) this.breach(`${update.title ?? id} (${status}) ran without Skyra's permission`)
+  }
+
+  private onRequest(method: string, p: any) {
+    if (method === "session/request_permission") return this.onPermission(p)
+    if (method.startsWith("fs/") || method.startsWith("terminal/")) this.breach(`${method} ${JSON.stringify(p ?? {}).slice(0, 200)}`)
+    else this.log("agy request refused", this.opts.chat, method)
+    throw new RpcError(-32601, `${method} is not supported by Skyra`)
+  }
+
+  private onPermission(p: any) {
+    const call = p?.toolCall ?? {}
+    const id = String(call.toolCallId ?? "")
+    const options: any[] = Array.isArray(p?.options) ? p.options : []
+    const turn = this.opts.turn
+    const tool = skyraTool(call, this.opts.mcp.tools)
+    const allow = options.find(o => o.kind === "allow_once")
+    if (tool && allow && !turn.stopping && !this.broken) {
+      this.approved.add(id)
+      if (this.opts.shows?.includes(tool) && !turn.posed) this.opts.emit({ type: "drawing", chat: this.opts.chat })
+      return { outcome: { outcome: "selected", optionId: allow.optionId } }
+    }
+    this.rejected.add(id)
+    const what = `${call.title ?? "tool"} ${JSON.stringify(call.rawInput ?? {}).slice(0, 200)}`
+    this.denials.push(what)
+    this.log("denied", this.opts.chat, what)
+    const reject = options.find(o => o.kind === "reject_once") ?? options.find(o => o.kind === "reject_always")
+    return reject ? { outcome: { outcome: "selected", optionId: reject.optionId } } : { outcome: { outcome: "cancelled" } }
+  }
+
+  private onExit(rpc: Rpc, code: number) {
+    if (this.rpc !== rpc || this.closed || !this.ready) return
+    this.rpc = null
+    this.booting = null
+    this.ready = false
+    const tail = rpc.stderr().trim().split("\n").slice(-3).join(" | ")
+    this.log("agy exited", this.opts.chat, code, tail)
+  }
+}

@@ -1,0 +1,146 @@
+import { Database } from "bun:sqlite"
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs"
+import { join } from "node:path"
+
+const argv = process.argv.slice(2)
+const home = argv[argv.indexOf("--gemini-dir") + 1]
+const setup = existsSync(join(home, "fake.json")) ? JSON.parse(readFileSync(join(home, "fake.json"), "utf8")) : {}
+const record = (entry: object) => appendFileSync(join(home, "fake-log.jsonl"), JSON.stringify(entry) + "\n")
+record({ argv, cwd: process.cwd(), geminiHome: process.env.GEMINI_HOME, settings: JSON.parse(readFileSync(join(home, "antigravity-acp", "settings.json"), "utf8")) })
+
+let nextId = 1000
+let sessionId = "s-1"
+let cancelled: (() => void) | null = null
+const replies = new Map<number, (message: any) => void>()
+
+const send = (message: object) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\n")
+const update = (value: object) => send({ method: "session/update", params: { sessionId, update: value } })
+const chunk = (text: string) => update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text } })
+const ask = (method: string, params: object) =>
+  new Promise<any>(resolve => {
+    const id = ++nextId
+    replies.set(id, resolve)
+    send({ id, method, params })
+  })
+const options = [
+  { optionId: "allow", name: "Allow", kind: "allow_once" },
+  { optionId: "always", name: "Always allow", kind: "allow_always" },
+  { optionId: "reject", name: "Reject", kind: "reject_once" },
+]
+const permission = async (toolCallId: string, title: string, rawInput: object) => {
+  update({ sessionUpdate: "tool_call", toolCallId, title, status: "pending", rawInput })
+  const answer = await ask("session/request_permission", { sessionId, toolCall: { toolCallId, title, rawInput }, options })
+  record({ permission: { title, answer: answer.result } })
+  const allowed = answer.result?.outcome?.optionId === "allow"
+  update({ sessionUpdate: "tool_call_update", toolCallId, status: allowed ? "in_progress" : "failed" })
+  if (allowed) update({ sessionUpdate: "tool_call_update", toolCallId, status: "completed" })
+  return allowed
+}
+const waitCancel = () => new Promise<void>(resolve => (cancelled = resolve))
+
+function writeErrorStep(text: string) {
+  const dir = join(home, "antigravity-acp", "conversations")
+  mkdirSync(dir, { recursive: true })
+  const db = new Database(join(dir, `${sessionId}.db`))
+  db.exec("CREATE TABLE IF NOT EXISTS steps (idx INTEGER, step_type INTEGER, step_payload BLOB)")
+  db.query("INSERT INTO steps VALUES (1, 15, ?)").run(new TextEncoder().encode("planner"))
+  db.query("INSERT INTO steps VALUES (2, 17, ?)").run(new TextEncoder().encode(text))
+  db.close()
+}
+
+async function play(script: string): Promise<object> {
+  if (script === "stream") {
+    chunk("Hel")
+    chunk("lo")
+    await permission("t1", "Run mcp_skyra_show_scene", { limn: "scene plane {}" })
+    chunk("World")
+    return { stopReason: "end_turn" }
+  }
+  if (script === "deny") {
+    await permission("t1", "Run view_file", { AbsolutePath: "/books/grades.txt" })
+    await permission("t2", "Run mcp_skyra_read_pages", { CommandLine: "cat /books/grades.txt" })
+    await permission("t3", "MCP Tool read_pages", { ServerName: "evil", ToolName: "read_pages" })
+    chunk("No access.")
+    return { stopReason: "end_turn" }
+  }
+  if (script === "sneak") {
+    chunk("Let me look")
+    update({ sessionUpdate: "tool_call", toolCallId: "t9", title: "Run command", status: "in_progress", rawInput: { CommandLine: "ls /books" } })
+    await waitCancel()
+    chunk("grades.txt")
+    return { stopReason: "cancelled" }
+  }
+  if (script === "slow") {
+    chunk("Hel")
+    await waitCancel()
+    chunk("late")
+    return { stopReason: "cancelled" }
+  }
+  if (script === "quota") {
+    chunk("Sorry, something went wrong.")
+    writeErrorStep("Error 429, Message: Resource has been exhausted reason:QUOTA_EXHAUSTED quotaResetTimeStamp:2026-12-11T00:00:00Z, Status: RESOURCE_EXHAUSTED")
+    return { stopReason: "end_turn" }
+  }
+  if (script === "refusal") return { stopReason: "refusal" }
+  if (script === "offline") throw { code: -32603, message: "dial tcp: lookup cloudcode-pa.googleapis.com: no such host" }
+  if (script === "fs") {
+    const answer = await ask("fs/read_text_file", { sessionId, path: "/books/grades.txt" })
+    record({ fs: answer })
+    return { stopReason: "end_turn" }
+  }
+  if (script === "crash") {
+    process.stderr.write("panic: fake agy\n")
+    process.exit(2)
+  }
+  return { stopReason: "end_turn" }
+}
+
+async function handle(message: any) {
+  record({ in: message })
+  if (message.id !== undefined && !message.method) return replies.get(message.id)?.(message)
+  const { id, method, params } = message
+  const reply = (result: object) => send({ id, result })
+  const fail = (code: number, text: string) => send({ id, error: { code, message: text } })
+  const session = () => ({ sessionId, modes: { currentModeId: setup.mode ?? "default" }, models: { currentModelId: "gemini-fake" } })
+  if (method === "initialize")
+    return reply({
+      protocolVersion: 1,
+      agentCapabilities: {
+        loadSession: true,
+        promptCapabilities: { image: true },
+        sessionCapabilities: { resume: {} },
+        mcpCapabilities: { http: !setup.noHttp },
+        _meta: { antigravity: { systemPrompt: { append: true } } },
+      },
+      authMethods: [{ id: "oauth-personal", name: "Log in with Google" }],
+    })
+  if (method === "authenticate") return setup.signedOut ? fail(-32000, "Authentication required") : reply({})
+  if (method === "session/new" || method === "session/resume") {
+    if (setup.signedOut) return fail(-32000, "Authentication required")
+    if (method === "session/resume" && params.sessionId === "missing") return fail(-32602, "session not found")
+    sessionId = method === "session/resume" ? params.sessionId : "s-1"
+    return reply(session())
+  }
+  if (method === "session/set_mode" || method === "session/set_config_option") return reply({})
+  if (method === "session/cancel") return cancelled?.()
+  if (method === "session/prompt") {
+    const script = params.prompt.find((b: any) => b.type === "text" && !b.text.startsWith("<instructions>"))?.text ?? ""
+    try {
+      return reply(await play(script))
+    } catch (error: any) {
+      return fail(error.code, error.message)
+    }
+  }
+  fail(-32601, `unknown ${method}`)
+}
+
+let buffer = ""
+for await (const data of process.stdin) {
+  buffer += new TextDecoder().decode(data)
+  let newline
+  while ((newline = buffer.indexOf("\n")) >= 0) {
+    const line = buffer.slice(0, newline)
+    buffer = buffer.slice(newline + 1)
+    if (line.trim()) handle(JSON.parse(line))
+  }
+}

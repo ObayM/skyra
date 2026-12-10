@@ -1,0 +1,85 @@
+import { existsSync, readdirSync } from "node:fs"
+import { homedir } from "node:os"
+import { join } from "node:path"
+
+export type Found = { path: string; version: string }
+
+type Where = { setting?: string | null; home?: string; path?: string }
+
+type Version = [number, number, number]
+
+const minimum: Record<"codex" | "agy", Version> = { codex: [0, 174, 0], agy: [1, 5, 1] }
+
+const versionPatterns = {
+  codex: /^codex-cli (\d+)\.(\d+)\.(\d+)(?:-[\w.]+)?\s*$/,
+  agy: /^(\d+)\.(\d+)\.(\d+)(?:-[\w.]+)?\s*$/,
+}
+
+const serverArgs = { codex: ["app-server", "--help"], agy: ["acp", "--help"] }
+
+async function run(cmd: string[]) {
+  try {
+    const proc = Bun.spawn(cmd, { stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: 15_000 })
+    const [text, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited])
+    return { text, code }
+  } catch {
+    return { text: "", code: -1 }
+  }
+}
+
+function atLeast(version: Version, floor: Version) {
+  for (let i = 0; i < 3; i++) if (version[i] !== floor[i]) return version[i] > floor[i]
+  return true
+}
+
+export async function check(kind: "codex" | "agy", path: string): Promise<(Found & { parts: Version }) | null> {
+  if (!existsSync(path)) return null
+  const { text, code } = await run([path, "--version"])
+  const match = code === 0 ? versionPatterns[kind].exec(text.trim()) : null
+  if (!match) return null
+  const parts = [Number(match[1]), Number(match[2]), Number(match[3])] as Version
+  if (!atLeast(parts, minimum[kind])) return null
+  if ((await run([path, ...serverArgs[kind]])).code !== 0) return null
+  return { path, version: text.trim().replace(/^codex-cli /, ""), parts }
+}
+
+function vscodeCodex(home: string) {
+  const roots = [".vscode/extensions", ".vscode-insiders/extensions"].map(dir => join(home, dir))
+  return roots.flatMap(root => {
+    try {
+      return readdirSync(root)
+        .filter(name => name.startsWith("openai.chatgpt-"))
+        .map(name => join(root, name, "bin/linux-x86_64/codex"))
+    } catch {
+      return []
+    }
+  })
+}
+
+async function first(kind: "codex" | "agy", candidates: (string | null | undefined)[]) {
+  for (const path of candidates) {
+    if (!path) continue
+    const found = await check(kind, path)
+    if (found) return { path: found.path, version: found.version }
+  }
+  return null
+}
+
+async function newest(kind: "codex" | "agy", paths: string[]) {
+  const found = (await Promise.all(paths.map(path => check(kind, path)))).filter(f => !!f)
+  found.sort((a, b) => (atLeast(a.parts, b.parts) ? -1 : 1))
+  return found[0] ? { path: found[0].path, version: found[0].version } : null
+}
+
+export async function findCodex({ setting, home = homedir(), path = process.env.PATH }: Where = {}): Promise<Found | null> {
+  return (await first("codex", [setting, Bun.which("codex", { PATH: path ?? "" }), join(home, ".local/bin/codex")])) ?? (await newest("codex", vscodeCodex(home)))
+}
+
+export async function findAgy({ setting, home = homedir(), path = process.env.PATH }: Where = {}): Promise<Found | null> {
+  return first("agy", [setting, Bun.which("agy", { PATH: path ?? "" }), join(home, ".local/bin/agy")])
+}
+
+export function providerHome(name: "codex" | "agy", env = process.env) {
+  const data = env.XDG_DATA_HOME || join(env.HOME || homedir(), ".local/share")
+  return join(data, "skyra", "providers", name)
+}

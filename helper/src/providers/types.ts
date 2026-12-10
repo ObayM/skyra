@@ -1,0 +1,19 @@
+export type Block = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string }
+
+export type Turn = { wrote: boolean; posed: boolean; stopping: boolean }
+
+export type SessionOptions = {
+  chat: unknown
+  command: string[]
+  home: string
+  instructions: string
+  mcp: { url: string; token: string; tools: string[] }
+  shows?: string[]
+  model?: string
+  resume?: string
+  turn: Turn
+  emit: (msg: object) => void
+  log?: (...parts: unknown[]) => void
+}
+
+export const lockRefusal = "Skyra only lets you use Skyra's own tools."
