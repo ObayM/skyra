@@ -30,6 +30,7 @@ Item {
     signal finished(string result)
     signal padWanted
     signal settingsWanted
+    signal nextWanted
 
     readonly property bool card: !["learner", "check", "agent"].includes(role)
 
@@ -60,6 +61,8 @@ Item {
                 return exercise
             case "plan":
                 return planCard
+            case "next":
+                return nextCard
             case "result":
                 return null
             case "added":
@@ -196,6 +199,16 @@ Item {
         PlanCard {
             plan: message.plan
             chatId: message.chatId
+        }
+    }
+
+    Component {
+        id: nextCard
+
+        NextCard {
+            title: message.title
+            started: message.text !== ""
+            onOpened: message.nextWanted()
         }
     }
 

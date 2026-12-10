@@ -82,6 +82,8 @@ QtObject {
                 messages.append(entry("check", message.text, "", "", "", "", message.lines, message.typed))
             else if (message.role === "pad")
                 messages.append(entry("pad", "", "", "", "", "", message.wrong))
+            else if (message.role === "next")
+                messages.append(entry("next", message.chat, "", "", message.title))
             else
                 messages.append(entry(message.role, message.text))
         }
@@ -309,6 +311,14 @@ QtObject {
         save()
     }
 
+    function suggest(title) {
+        flush()
+        reading = 0
+        checking = false
+        messages.append(entry("next", "", "", "", title))
+        save()
+    }
+
     function record(index, progress) {
         messages.setProperty(index, "progress", JSON.stringify(progress))
         save()
@@ -414,6 +424,8 @@ QtObject {
                 saved.push(Object.assign({ role: "check", text: message.text, lines: message.number }, message.typed ? { typed: message.typed } : {}))
             else if (message.role === "pad")
                 saved.push({ role: "pad", wrong: message.number })
+            else if (message.role === "next")
+                saved.push(Object.assign({ role: "next", title: message.title }, message.text ? { chat: message.text } : {}))
             else if (message.role !== "error")
                 saved.push({ role: message.role, text: message.text })
         }

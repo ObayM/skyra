@@ -299,6 +299,8 @@ void Agent::handle(const QJsonObject &message)
         emit padMarked(chat, message["wrong"].toInt());
     } else if (type == QLatin1String("planned")) {
         emit planned(chat, message["plan"].toObject().toVariantMap());
+    } else if (type == QLatin1String("next")) {
+        emit suggested(chat, message["title"].toString());
     } else if (type == QLatin1String("done")) {
         remember(chat, session);
         m_replying.remove(chat);

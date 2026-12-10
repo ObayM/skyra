@@ -50,6 +50,7 @@ signals:
     void exercisePosed(const QString &chat, const QString &pose);
     void padMarked(const QString &chat, int wrong);
     void planned(const QString &chat, const QVariantMap &plan);
+    void suggested(const QString &chat, const QString &title);
     void done(const QString &chat, const QString &session);
     void failed(const QString &chat, const QString &kind, const QString &resetsAt);
     void titled(const QString &chat, const QString &title);

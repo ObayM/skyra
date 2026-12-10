@@ -69,6 +69,9 @@ QtObject {
             target.planned(plan)
             library.plans = Object.assign({}, library.plans, { [chat]: plan })
         }
+        function onSuggested(chat, title) {
+            library.live[chat]?.suggest(title)
+        }
         function onReading(chat, page) {
             library.live[chat]?.read(page)
         }
@@ -398,6 +401,26 @@ QtObject {
         current = target
         lastChat = id
         latest = updateRow(id, { updated: target.updated }) ?? latest
+    }
+
+    function startNext(index) {
+        const from = current
+        const card = from.messages.get(index)
+        if (card.text && ChatStore.load(card.text).id)
+            return openChat(card.text)
+        const lesson = fresh({ subject: from.subject, cwd: from.cwd, title: card.title, named: true, picked: true, provider: from.provider, model: from.model, effort: from.effort })
+        from.messages.setProperty(index, "text", lesson.chatId)
+        from.save(true)
+        current = lesson
+        lastChat = lesson.chatId
+        lesson.report(nextOpening(from, card.title))
+        refresh()
+    }
+
+    function nextOpening(from, title) {
+        const covered = Sky.concepts(from.plan).join(", ")
+        const place = from.page ? `page ${from.page}` + (from.topic ? `, ${from.topic}` : "") : from.topic
+        return `<next_lesson>The learner pressed Start on the next lesson you suggested, "${title}". The last lesson, "${from.title}", covered ${covered}.` + (place ? ` It stopped at ${place}.` : "") + "</next_lesson>"
     }
 
     function goHome() {

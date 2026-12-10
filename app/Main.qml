@@ -198,6 +198,7 @@ Window {
             onExerciseFinished: composer.focusInput()
             onPadWanted: window.padOpen = true
             onSettingsWanted: library.openSettings("agents")
+            onNextWanted: index => library.startNext(index)
 
             transform: Translate {
                 x: window.padShift

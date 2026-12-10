@@ -19,6 +19,7 @@ ListView {
     signal exerciseFinished
     signal padWanted
     signal settingsWanted
+    signal nextWanted(int index)
 
     model: chat?.messages ?? null
     clip: true
@@ -109,6 +110,7 @@ ListView {
         onRetry: view.chat.retry()
         onPadWanted: view.padWanted()
         onSettingsWanted: view.settingsWanted()
+        onNextWanted: view.nextWanted(message.index)
         onRecorded: progress => view.chat.record(message.index, progress)
         onSceneMoved: values => view.chat.keepScene(message.index, values)
         onFinished: result => {
