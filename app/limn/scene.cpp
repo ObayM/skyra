@@ -338,7 +338,9 @@ qreal LimnScene::heightFor(qreal width) const
 {
     if (spaceType == "numberline")
         return 112;
-    return std::clamp(std::round(width * 0.6), 220.0, 460.0);
+    if (equalAspect)
+        return std::clamp(std::round(width * (yMax - yMin) / (xMax - xMin)), 220.0, 460.0);
+    return std::clamp(std::round(width * 0.42), 200.0, 330.0);
 }
 
 QVariant LimnScene::value(const QString &name) const
