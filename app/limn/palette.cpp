@@ -21,6 +21,9 @@ const QHash<QString, QColor> &tokens()
         {"resistance", QColor("#4fd1a0")},
         {"charge", QColor("#e08fff")},
         {"field", QColor("#ff8fc8")},
+        {"var(--color-neutral-800)", QColor("#f5f5f5")},
+        {"var(--color-neutral-500)", QColor("#a1a1a1")},
+        {"var(--color-neutral-400)", QColor("#6b6b6b")},
     };
     return table;
 }
