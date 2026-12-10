@@ -1,17 +1,24 @@
 import { afterAll, expect, test } from "bun:test"
-import { writeFileSync } from "node:fs"
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { startMcpServer } from "../src/providers/mcp-http.ts"
-import { maxPages, parseRange, readPagesTool } from "../src/providers/pages.ts"
+import { canRead, folderFiles, listLimit, maxPages, parseRange, readPagesTool } from "../src/providers/pages.ts"
+import { pagesSubjectContext, subjectContext } from "../src/teacher.ts"
 import { removeTempDirs, tempDir } from "./fakes/kit.ts"
 import { makePdf } from "./pdf.ts"
 
+const outside = tempDir("skyra-pages-outside-")
 const folder = tempDir("skyra-pages-test-")
 const book = join(folder, "book.pdf")
-const grades = join(folder, "grades.pdf")
 writeFileSync(book, makePdf(["BOOK PAGE ONE", "BOOK PAGE TWO", "BOOK PAGE THREE"]))
-writeFileSync(grades, makePdf(["GRADES SECRET"]))
-writeFileSync(join(folder, "grades.txt"), "GRADES SECRET")
+mkdirSync(join(folder, "notes"))
+writeFileSync(join(folder, "notes/summary.txt"), "Kepler: T^2 = r^3")
+writeFileSync(join(folder, "diagram.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]))
+writeFileSync(join(folder, "data.bin"), Buffer.from([1, 0, 2]))
+writeFileSync(join(outside, "grades.pdf"), makePdf(["GRADES SECRET"]))
+writeFileSync(join(outside, "grades.txt"), "GRADES SECRET")
+symlinkSync(join(outside, "grades.txt"), join(folder, "escape.txt"))
+symlinkSync(book, join(folder, "alias.pdf"))
 
 async function render(path: string, page: number) {
   const proc = Bun.spawn(["pdftoppm", "-png", "-scale-to", "1600", "-f", String(page), "-l", String(page), "-singlefile", path], { stdout: "pipe" })
@@ -19,43 +26,81 @@ async function render(path: string, page: number) {
 }
 
 const images = (result: any) => result.content.filter((c: any) => c.type === "image").map((c: any) => c.data)
+const read = (file: string, pages?: string) => readPagesTool(folder).handler({ file, pages }, {})
 
 test("ranges", () => {
   expect(parseRange("3", 10)).toEqual({ first: 3, last: 3 })
   expect(parseRange(" 2 - 4 ", 10)).toEqual({ first: 2, last: 4 })
   expect(parseRange(`1-${maxPages}`, 10)).toEqual({ first: 1, last: maxPages })
   expect(parseRange(`1-${maxPages + 1}`, 10)).toContain("At most")
-  expect(parseRange("4", 3)).toBe("The book has 3 pages.")
+  expect(parseRange("4", 3)).toBe("The file has 3 pages.")
   for (const bad of ["0", "0-2", "3-1", "", "abc", "1,2", "1-2-3", "-1", "2.5", "123456", "../grades.pdf", "/etc/passwd", "grades.txt", "1 2"]) expect(parseRange(bad, 10)).toBeString()
 })
 
-test("renders the opened book's pages as PNG images", async () => {
+test("a Read inside the folder is allowed, outside it denied, and a symlink that escapes denied", () => {
+  expect(canRead(folder, book)).toBe(true)
+  expect(canRead(folder, join(folder, "notes/summary.txt"))).toBe(true)
+  expect(canRead(folder, join(folder, "alias.pdf"))).toBe(true)
+  expect(canRead(folder, join(outside, "grades.txt"))).toBe(false)
+  expect(canRead(folder, join(folder, "../", outside.split("/").at(-1)!, "grades.txt"))).toBe(false)
+  expect(canRead(folder, join(folder, "escape.txt"))).toBe(false)
+  expect(canRead(folder, "book.pdf")).toBe(false)
+  expect(canRead(folder, join(folder, "missing.pdf"))).toBe(false)
+  expect(canRead(folder, folder)).toBe(false)
+  expect(canRead(null, book)).toBe(false)
+  expect(canRead(folder, undefined)).toBe(false)
+  expect(canRead(`${folder}-other`, book)).toBe(false)
+})
+
+test("the file list has relative paths and page counts, skips dot entries and is capped", async () => {
+  mkdirSync(join(folder, ".skyra"), { recursive: true })
+  writeFileSync(join(folder, ".skyra/memory.md"), "notes")
+  writeFileSync(join(folder, ".hidden.pdf"), makePdf(["x"]))
+  const listing = await folderFiles(folder)
+  expect(listing).toEqual({ files: ["alias.pdf (3 pages)", "book.pdf (3 pages)", "data.bin", "diagram.png", "escape.txt", "notes/summary.txt"], cut: false })
+  expect(subjectContext("Physics", folder, listing)).toContain(`subject "Physics". Its folder is ${folder}, and these are the files in it:\n- alias.pdf (3 pages)\n- book.pdf (3 pages)\n`)
+  expect(pagesSubjectContext("Physics", listing)).not.toContain(folder)
+
+  const big = tempDir("skyra-pages-big-")
+  for (let i = 1; i <= listLimit + 5; i++) writeFileSync(join(big, `sheet ${i}.txt`), "")
+  const capped = await folderFiles(big)
+  expect(capped.files).toHaveLength(listLimit)
+  expect(capped.files.slice(0, 3)).toEqual(["sheet 1.txt", "sheet 2.txt", "sheet 3.txt"])
+  expect(capped.cut).toBe(true)
+  expect(subjectContext("Big", big, capped)).toContain(`Only the first ${listLimit} files are listed, the folder has more.`)
+  expect(subjectContext("Empty", outside, { files: [], cut: false })).toContain("(none yet, the folder is empty)")
+})
+
+test("read_pages renders a PDF's pages from the file it names", async () => {
   const reads: number[] = []
-  const pages = readPagesTool(() => ({ path: book, pages: 3 }), first => reads.push(first))
-  const one = await pages.handler({ pages: "2" }, {})
+  const pages = readPagesTool(folder, first => reads.push(first))
+  const one = await pages.handler({ file: "book.pdf", pages: "2" }, {})
   expect(one.isError).toBeUndefined()
   expect(one.content[0]).toEqual({ type: "text", text: "Page 2 of book.pdf." })
   expect(one.content[1].mimeType).toBe("image/png")
   expect(Buffer.from(images(one)[0], "base64").subarray(0, 4)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47]))
   expect(images(one)[0]).toBe(await render(book, 2))
-  expect(images(await pages.handler({ pages: "1-3" }, {}))).toHaveLength(3)
+  expect(images(await pages.handler({ file: "book.pdf", pages: "1-3" }, {}))).toHaveLength(3)
   expect(reads).toEqual([2, 1])
 })
 
-test("refuses bad ranges, too many pages and pages past the end", async () => {
-  const pages = readPagesTool(() => ({ path: book, pages: 0 }))
-  for (const range of ["4", "0", "abc", "1-9", grades]) {
-    const result = await pages.handler({ pages: range }, {})
+test("read_pages returns a text file's text and an image as an image", async () => {
+  expect(await read("notes/summary.txt")).toEqual({ content: [{ type: "text", text: "Kepler: T^2 = r^3" }] })
+  expect(await read("diagram.png")).toEqual({ content: [{ type: "image", data: Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]).toString("base64"), mimeType: "image/png" }] })
+  expect((await read("data.bin")).isError).toBe(true)
+})
+
+test("read_pages refuses bad ranges, a PDF without pages, and anything outside the folder", async () => {
+  for (const pages of ["4", "0", "abc", "1-9", undefined]) {
+    const result = await read("book.pdf", pages)
     expect(result.isError).toBe(true)
     expect(images(result)).toEqual([])
   }
-})
-
-test("refuses when no book is open, and when the book can't be rendered", async () => {
-  expect((await readPagesTool(() => null).handler({ pages: "1" }, {})).content[0].text).toBe("No book is open in this chat.")
-  const broken = await readPagesTool(() => ({ path: join(folder, "grades.txt"), pages: 1 })).handler({ pages: "1" }, {})
-  expect(broken.isError).toBe(true)
-  expect(broken.content[0].text).toContain("could not read")
+  for (const file of ["../" + outside.split("/").at(-1) + "/grades.txt", join(outside, "grades.pdf"), "escape.txt", "missing.txt", "notes", "/etc/passwd"]) {
+    const result = await read(file, "1")
+    expect(result.isError).toBe(true)
+    expect(JSON.stringify(result)).not.toContain("GRADES")
+  }
 })
 
 const server = startMcpServer()
@@ -64,16 +109,16 @@ afterAll(() => {
   removeTempDirs()
 })
 
-test("over MCP it takes only a page range, and a path from the agent is ignored", async () => {
-  const route = server.open([readPagesTool(() => ({ path: book, pages: 3 }))])
+test("over MCP it takes a file in the folder and pages, and a path outside goes nowhere", async () => {
+  const route = server.open([readPagesTool(folder)])
   const headers = { authorization: `Bearer ${route.token}`, "content-type": "application/json", accept: "application/json, text/event-stream" }
   const call = async (method: string, params: object) => (await (await fetch(server.url, { method: "POST", headers, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) })).json()).result
   const [listed] = (await call("tools/list", {})).tools
   expect(listed.name).toBe("read_pages")
-  expect(Object.keys(listed.inputSchema.properties)).toEqual(["pages"])
-  const result = await call("tools/call", { name: "read_pages", arguments: { pages: "1", path: grades, file: grades, book: grades } })
+  expect(Object.keys(listed.inputSchema.properties)).toEqual(["file", "pages"])
+  const result = await call("tools/call", { name: "read_pages", arguments: { file: "book.pdf", pages: "1", path: join(outside, "grades.pdf") } })
   expect(images(result)).toEqual([await render(book, 1)])
-  expect(images(result)[0]).not.toBe(await render(grades, 1))
-  const missing = await call("tools/call", { name: "read_pages", arguments: { path: grades } })
-  expect(images(missing ?? { content: [] })).toEqual([])
+  const escaped = await call("tools/call", { name: "read_pages", arguments: { file: join(outside, "grades.pdf"), pages: "1" } })
+  expect(images(escaped)).toEqual([])
+  expect(escaped.isError).toBe(true)
 })

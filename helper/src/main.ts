@@ -1,11 +1,12 @@
 import { existsSync, readFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
-import { basename, join, resolve } from "node:path"
+import { basename, join } from "node:path"
 import { query, getSessionInfo, createSdkMcpServer, tool, z, USAGE_LIMIT_ERROR_PREFIXES } from "../vendor/agent.js"
-import { teacher, bookContext, pagesBookContext, memoryContext } from "./teacher.ts"
+import { teacher, subjectContext, pagesSubjectContext, memoryContext } from "./teacher.ts"
 import { readNotes, writeNotes } from "./memory.ts"
 import { compileScene } from "./scene.ts"
 import { compileExercise } from "./exercise.ts"
+import { canRead, folderFiles, isPdf, readPagesTool } from "./providers/pages.ts"
 import type { AgySession } from "./providers/agy.ts"
 import type { CodexSession } from "./providers/codex.ts"
 import type { Found } from "./providers/find.ts"
@@ -27,8 +28,8 @@ type Chat = {
   model: string
   effort: string | null
   session: string
-  book: string | null
-  pages: number
+  folder: string | null
+  name: string
   memory: string | null
   language: string
   guess: boolean
@@ -247,22 +248,25 @@ async function pump(chat: Chat, q: ReturnType<typeof query>) {
   }
 }
 
-function isBook(chat: Chat, path: unknown) {
-  return !!chat.book && typeof path === "string" && resolve(path) === resolve(chat.book)
-}
-
 function firstPage(pages: unknown) {
   return Number.parseInt(String(pages ?? "1"), 10) || 1
 }
 
+const outsideFolder = "Skyra only allows reading files inside this subject's folder."
+
 async function permit(chat: Chat, name: string, input: Record<string, unknown>) {
-  if (allowed.includes(name)) return { behavior: "allow" as const, updatedInput: input }
-  if (name === "Read" && isBook(chat, input.file_path)) {
-    out({ type: "reading", chat: chat.id, page: firstPage(input.pages) })
-    return { behavior: "allow" as const, updatedInput: input }
-  }
+  if (allowed.includes(name) || (name === "Read" && canRead(chat.folder, input.file_path))) return { behavior: "allow" as const, updatedInput: input }
   log("denied", chat.id, name, JSON.stringify(input).slice(0, 200))
-  return { behavior: "deny" as const, message: "Skyra only allows reading the book the learner opened." }
+  return { behavior: "deny" as const, message: outsideFolder }
+}
+
+async function guardRead(chat: Chat, input: Record<string, unknown>) {
+  if (!canRead(chat.folder, input.file_path)) {
+    log("denied", chat.id, "Read", JSON.stringify(input).slice(0, 200))
+    return { hookSpecificOutput: { hookEventName: "PreToolUse" as const, permissionDecision: "deny" as const, permissionDecisionReason: outsideFolder } }
+  }
+  if (isPdf(String(input.file_path))) out({ type: "reading", chat: chat.id, page: firstPage(input.pages) })
+  return {}
 }
 
 const refuse = (text: string) => ({ content: [{ type: "text" as const, text }], isError: true })
@@ -273,7 +277,7 @@ function skyraTools(chat: Chat) {
     "note_place",
     "Save where the lesson is, so the learner can pick up there next time. Call it when the lesson moves to a new topic, or to a new page once you have read it.",
     {
-      page: z.number().int().positive().optional().describe("The book page the lesson is on, if a book is open"),
+      page: z.number().int().positive().optional().describe("The page of the file the lesson is on, if you are teaching from one"),
       topic: z.string().describe("The concept being taught, in a few words and in the learner's language, like \"Quantum numbers\". Never just the page number."),
     },
     async ({ page, topic }) => {
@@ -358,9 +362,12 @@ function skyraTools(chat: Chat) {
   return [notePlace, showScene, askExercise, markPad, remember]
 }
 
-function systemPrompt(chat: Chat) {
+async function systemPrompt(chat: Chat) {
   const parts = [teacher({ language: chat.language, guess: chat.guess })]
-  if (chat.book) parts.push(chat.provider === "claude" ? bookContext(chat.book, chat.pages) : pagesBookContext(basename(chat.book), chat.pages))
+  if (chat.folder) {
+    const listing = await folderFiles(chat.folder)
+    parts.push(chat.provider === "claude" ? subjectContext(chat.name, chat.folder, listing) : pagesSubjectContext(chat.name, listing))
+  }
   if (chat.memory) {
     const notes = readNotes(chat.memory)
     log("memory", chat.id, notes.length, "chars")
@@ -370,7 +377,7 @@ function systemPrompt(chat: Chat) {
 }
 
 async function start(chat: Chat, claude: string, resume?: string) {
-  const known = resume ? await getSessionInfo(resume, { dir: chat.cwd }).catch(() => undefined) : undefined
+  const [known, prompt] = await Promise.all([resume ? getSessionInfo(resume, { dir: chat.cwd }).catch(() => undefined) : undefined, systemPrompt(chat)])
   if (chat.closed) return
   log("start", chat.id, chat.model, `effort ${chat.effort ?? "default"}`)
   const q = query({
@@ -381,13 +388,14 @@ async function start(chat: Chat, claude: string, resume?: string) {
       ...(chat.effort ? { effort: chat.effort } : {}),
       cwd: chat.cwd,
       includePartialMessages: true,
-      tools: chat.book ? ["Read"] : [],
+      tools: chat.folder ? ["Read"] : [],
       mcpServers: { skyra: createSdkMcpServer({ name: "skyra", alwaysLoad: true, tools: skyraTools(chat) }) },
       canUseTool: (name, input) => permit(chat, name, input),
+      hooks: { PreToolUse: [{ matcher: "Read", hooks: [async hook => guardRead(chat, (hook as { tool_input: Record<string, unknown> }).tool_input)] }] },
       settingSources: [],
       strictMcpConfig: true,
       env: { ...process.env, ENABLE_CLAUDEAI_MCP_SERVERS: "false" },
-      systemPrompt: systemPrompt(chat),
+      systemPrompt: prompt,
       stderr: (data: string) => process.stderr.write(data),
       ...(known ? { resume: chat.session } : { sessionId: chat.session }),
     },
@@ -426,8 +434,8 @@ function open(msg: any) {
     model: typeof msg.model === "string" && msg.model ? msg.model : provider === "claude" ? "sonnet" : "",
     effort: typeof msg.effort === "string" && msg.effort ? msg.effort : null,
     session: msg.resume || crypto.randomUUID(),
-    book: msg.book || null,
-    pages: msg.pages || 0,
+    folder: typeof msg.folder === "string" && msg.folder ? msg.folder : null,
+    name: typeof msg.name === "string" && msg.name ? msg.name : typeof msg.folder === "string" ? basename(msg.folder) : "",
     memory: typeof msg.memory === "string" && msg.memory ? msg.memory : null,
     language: typeof msg.language === "string" ? msg.language : "follow",
     guess: msg.guess !== false,
@@ -457,22 +465,21 @@ function open(msg: any) {
 }
 
 async function openAgent(chat: Chat, id: AgentId, resume?: string) {
-  const [provider, found] = await Promise.all([load(id), find(id)])
+  const [provider, found, instructions] = await Promise.all([load(id), find(id), systemPrompt(chat)])
   if (chat.closed) return
   if (!found) {
     chats.delete(chat.id)
     return unavailable(chat.id, id)
   }
   mcp ??= provider.startMcpServer(log)
-  const book = chat.book
-  const tools = [...skyraTools(chat), ...(book ? [provider.readPagesTool(() => ({ path: book, pages: chat.pages }), page => out({ type: "reading", chat: chat.id, page }))] : [])]
+  const tools = [...skyraTools(chat), ...(chat.folder ? [readPagesTool(chat.folder, page => out({ type: "reading", chat: chat.id, page }))] : [])]
   const served = mcp.open(tools)
   chat.closeTools = served.close
   chat.agent = new provider.Session({
     chat: chat.id,
     command: [found.path],
     home: provider.home,
-    instructions: systemPrompt(chat),
+    instructions,
     mcp: { url: served.url, token: served.token, tools: tools.map(t => t.name) },
     shows: ["show_scene", "ask_exercise"],
     ...(chat.model ? { model: chat.model } : {}),
@@ -730,16 +737,15 @@ async function agentName(id: AgentId, text: string, model: unknown, effort: unkn
 type Provider = Awaited<ReturnType<typeof loadProvider>>
 
 async function loadProvider(name: AgentId) {
-  const [agent, { findCodex, findAgy, providerHome }, { startMcpServer }, { readPagesTool }] = await Promise.all([
+  const [agent, { findCodex, findAgy, providerHome }, { startMcpServer }] = await Promise.all([
     name === "codex"
       ? import("./providers/codex.ts").then(m => ({ Session: m.CodexSession, status: m.codexStatus, login: m.codexLogin }))
       : import("./providers/agy.ts").then(m => ({ Session: m.AgySession, status: m.agyStatus, login: m.agyLogin })),
     import("./providers/find.ts"),
     import("./providers/mcp-http.ts"),
-    import("./providers/pages.ts"),
   ])
   const find = () => (name === "codex" ? findCodex({ setting: process.env.SKYRA_CODEX }) : findAgy({ setting: process.env.SKYRA_AGY }))
-  return { name, home: providerHome(name), find, ...agent, startMcpServer, readPagesTool }
+  return { name, home: providerHome(name), find, ...agent, startMcpServer }
 }
 
 const ids: Id[] = ["claude", "codex", "agy"]

@@ -110,10 +110,11 @@ function mcpServer(h: Helper) {
   return { url: server.url, auth: server.headers[0].value }
 }
 
-function makeBook(name = "chem lesson.pdf") {
-  const path = join(tempDir("skyra-main-books-"), name)
-  writeFileSync(path, makePdf(["PAGE ONE", "PAGE TWO"]))
-  return path
+function makeSubject() {
+  const folder = tempDir("skyra-main-subject-")
+  writeFileSync(join(folder, "chem lesson.pdf"), makePdf(["PAGE ONE", "PAGE TWO"]))
+  writeFileSync(join(folder, "notes.txt"), "Atoms first.")
+  return folder
 }
 
 const scene = `scene plane {
@@ -135,16 +136,16 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
   const session = name === "codex" ? "thread-1" : "s-1"
   const hello = (h: Helper, signedIn: boolean) => ({ id: name, path: h[name], version: name === "codex" ? "0.180.0" : "1.5.27", signedIn })
 
-  test("hello names the agent and its state, open warms a session with the book by name", async () => {
+  test("hello names the agent and its state, open warms a session with the subject's files", async () => {
     const h = startHelper(name)
-    const book = makeBook()
+    const folder = makeSubject()
     expect(await stateOf(h, name)).toEqual(hello(h, true))
-    expect(await open(h, { book, pages: 2 })).toEqual({ type: "ready", chat: "c1", session, model: name === "codex" ? "gpt-fake" : "gemini-fake" })
+    expect(await open(h, { folder, name: "Chemistry" })).toEqual({ type: "ready", chat: "c1", session, model: name === "codex" ? "gpt-fake" : "gemini-fake" })
     const params = firstStart(h)
     const instructions = name === "codex" ? params.developerInstructions : params._meta.antigravity.systemPrompt.append
     expect(instructions).toStartWith("You are Skyra")
-    expect(instructions).toContain("The learner opened a book: chem lesson.pdf (a PDF, 2 pages). Teach from it. Read its pages with read_pages")
-    expect(instructions).not.toContain(book)
+    expect(instructions).toContain(`This chat is a lesson in the learner's subject "Chemistry". These are the files in its folder:\n- chem lesson.pdf (2 pages)\n- notes.txt\n\nRead a file with read_pages`)
+    expect(instructions).not.toContain(folder)
     expect(instructions).not.toContain("Read tool")
     if (name === "codex") expect(params.model).toBeUndefined()
     else expect(sent(h.home, "session/set_config_option")).toEqual([])
@@ -191,7 +192,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     }
   })
 
-  test("without a book there is no read_pages", async () => {
+  test("without a subject there is no read_pages", async () => {
     const h = startHelper(name)
     await open(h)
     if (name === "codex") expect(firstStart(h).config["mcp_servers.skyra"].enabled_tools).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "remember"])
@@ -244,14 +245,32 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     expect(toolResults(h)[0].result.isError).toBe(true)
   })
 
-  test("read_pages reads the open book and the app hears which page", async () => {
+  test("read_pages reads a file in the subject folder and the app hears which page", async () => {
     const h = startHelper(name)
-    await open(h, { book: makeBook(), pages: 2 })
-    const events = await turn(h, say(tools({ call: "read_pages", args: { pages: "2" } })))
-    expect(events.find(m => m.type === "reading")).toEqual({ type: "reading", chat: "c1", page: 2 })
-    const [{ result }] = toolResults(h)
-    expect(result.content[0]).toEqual({ type: "text", text: "Page 2 of chem lesson.pdf." })
-    expect(result.content[1].type).toBe("image")
+    await open(h, { folder: makeSubject() })
+    const events = await turn(h, say(tools({ call: "read_pages", args: { file: "chem lesson.pdf", pages: "2" } }, { call: "read_pages", args: { file: "notes.txt" } })))
+    expect(events.filter(m => m.type === "reading")).toEqual([{ type: "reading", chat: "c1", page: 2 }])
+    const [first, second] = toolResults(h)
+    expect(first.result.content[0]).toEqual({ type: "text", text: "Page 2 of chem lesson.pdf." })
+    expect(first.result.content[1].type).toBe("image")
+    expect(second.result.content).toEqual([{ type: "text", text: "Atoms first." }])
+  })
+
+  test("each chat keeps its own notes file", async () => {
+    const h = startHelper(name)
+    const subject = join(makeSubject(), ".skyra", "memory.md")
+    const free = join(tempDir("skyra-main-notes-"), "memory.md")
+    writeFileSync(free, "Likes pictures.")
+    for (const [chat, memory] of [["c1", subject], ["c2", free]]) {
+      h.write({ type: "open", chat, cwd: "/tmp", provider: name, memory })
+      await h.waitFor(m => m.chat === chat && m.type === "ready")
+    }
+    const starts = name === "codex" ? sent(h.home, "thread/start").map(p => p.developerInstructions) : sent(h.home, "session/new").filter(p => p.mcpServers.length).map(p => p._meta.antigravity.systemPrompt.append)
+    expect(starts[0]).toContain("Your notes about this learner, from earlier chats:\n(none yet)")
+    expect(starts[1]).toContain("<notes>\nLikes pictures.\n</notes>")
+    await turn(h, say(tools({ call: "remember", args: { notes: "Mixes up sin and cos." } })))
+    expect(readFileSync(subject, "utf8")).toBe("Mixes up sin and cos.\n")
+    expect(readFileSync(free, "utf8")).toBe("Likes pictures.")
   })
 
   test("check_pad sends the pen image as an image block", async () => {
