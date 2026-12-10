@@ -9,25 +9,12 @@ Rectangle {
 
     signal finished
 
-    readonly property bool hasFolder: Books.folder !== ""
-    readonly property int count: Books.books.length
-    readonly property string folderLabel: Books.label(Books.folder)
+    readonly property var subject: library.subjectOf(library.lastSubject)
     readonly property var ids: library.agentIds
     readonly property string signedIn: library.statusOf(library.defaultProvider) === "ready" ? library.defaultProvider : ids.find(id => library.statusOf(id) === "ready") ?? ""
     readonly property string signedOut: library.statusOf(library.defaultProvider) === "signed_out" ? library.defaultProvider : ids.find(id => library.statusOf(id) === "signed_out") ?? ""
     readonly property bool ready: signedIn !== ""
     readonly property string status: ready ? "ready" : ids.some(id => library.statusOf(id) === "checking") ? "checking" : signedOut ? "signed_out" : "missing"
-    readonly property string folderText: {
-        if (!hasFolder)
-            return "Choose a folder of books"
-        if (Books.missing)
-            return `Skyra cannot find your books folder at ${folderLabel}. Put the folder back, or choose its new location.`
-        if (Books.unreadable)
-            return `Skyra cannot open your books folder at ${folderLabel}. Check that you can open it, or choose another folder.`
-        if (!count)
-            return `No PDF books in ${folderLabel}`
-        return `${folderLabel}, ${count} ${count === 1 ? "book" : "books"} found`
-    }
 
     color: Theme.night
 
@@ -73,13 +60,12 @@ Rectangle {
 
         SetupRow {
             width: parent.width
-            heading: "Your folder"
-            detail: first.folderText
-            loading: first.hasFolder && !Books.scanned
+            heading: "Your first subject"
+            detail: first.subject ? `${first.subject.name}, ${ChatStore.label(first.subject.folder)}` : "Optional. Make one for a course you take, or just ask anything."
             trailing: Component {
                 Button {
                     kind: "second"
-                    label: first.count ? "Change" : "Choose folder"
+                    label: "New subject"
                     onClicked: first.library.newSubject()
                 }
             }
@@ -157,7 +143,7 @@ Rectangle {
             width: parent.width
             implicitHeight: Math.round(Theme.sizeBody * 1.55 + 26)
             enabled: first.ready
-            label: first.hasFolder ? "Open my folder" : "Start learning"
+            label: "Start learning"
             onClicked: first.finished()
         }
 
