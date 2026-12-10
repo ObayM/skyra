@@ -10,6 +10,9 @@ QtObject {
     property bool picked
     property string title
     property bool named
+    property bool unseen
+    property bool pinned
+    property bool archived
     property string session
     property string cwd
     property string book
@@ -45,6 +48,9 @@ QtObject {
         effort = data.effort ?? "low"
         title = data.title ?? ""
         named = data.named ?? false
+        unseen = data.unseen ?? false
+        pinned = data.pinned ?? false
+        archived = data.archived ?? false
         session = data.session ?? ""
         cwd = data.cwd
         book = data.book ?? ""
@@ -277,12 +283,6 @@ QtObject {
         updated = new Date().toISOString()
     }
 
-    function rename(name) {
-        title = name
-        named = true
-        save(true)
-    }
-
     function save(quietly) {
         const saved = []
         for (let i = 0; i < messages.count; i++) {
@@ -302,7 +302,7 @@ QtObject {
             return
         if (!quietly)
             touch()
-        ChatStore.save({ id: chatId, provider, model, effort, title, named, session, cwd, book, bookTitle, pages, page, topic, created, updated, messages: saved })
+        ChatStore.save({ id: chatId, provider, model, effort, title, named, unseen, pinned, archived, session, cwd, book, bookTitle, pages, page, topic, created, updated, messages: saved })
     }
 
     function titleFrom(text) {

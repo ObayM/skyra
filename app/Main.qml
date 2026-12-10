@@ -368,7 +368,7 @@ Window {
 
     Shortcut {
         sequence: "Esc"
-        enabled: composer.busy && !library.settingsOpen && !composer.picking
+        enabled: composer.busy && !library.settingsOpen && !composer.picking && !sidebar.editing
         onActivated: library.current.stop()
     }
 

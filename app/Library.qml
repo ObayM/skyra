@@ -20,6 +20,7 @@ QtObject {
     property var naming: ({})
     property var unnamed: []
     property ListModel recent: ListModel {}
+    property ListModel archived: ListModel {}
     readonly property string constellation: current ? current.constellation : latest ? Sky.constellationOf(latest.book, latest.chatId) : ""
     readonly property var agentIds: ["claude", "codex", "agy"]
     readonly property var efforts: ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
@@ -66,7 +67,12 @@ QtObject {
                 library.latest = row
         }
         function onDone(chat, session) {
-            library.live[chat]?.finish(session)
+            const target = library.live[chat]
+            if (!target)
+                return
+            target.unseen = target !== library.current
+            target.finish(session)
+            library.updateRow(chat, { unseen: target.unseen })
             library.nameChat(chat)
         }
         function onFailed(chat, kind, resetsAt) {
@@ -83,7 +89,7 @@ QtObject {
         }
         function onTitled(chat, title) {
             delete library.naming[chat]
-            if (title)
+            if (title && !ChatStore.load(chat).named)
                 library.rename(chat, title)
             library.nameNext()
         }
@@ -201,26 +207,30 @@ QtObject {
         const chats = ChatStore.list()
         const counts = {}
         for (const chat of chats) {
-            chat.group = groupOf(chat.book)
+            chat.group = chat.pinned ? "Pinned" : groupOf(chat.book)
             if (chat.book)
                 counts[chat.book] = (counts[chat.book] ?? 0) + 1
         }
-        const newest = chats[0] ?? null
-        chats.sort((a, b) => (a.book ? 0 : 1) - (b.book ? 0 : 1) || a.group.localeCompare(b.group) || (a.updated < b.updated) - (a.updated > b.updated))
+        const newest = chats.find(chat => !chat.archived) ?? null
+        const rank = chat => chat.pinned ? 0 : chat.book ? 1 : 2
+        chats.sort((a, b) => rank(a) - rank(b) || a.group.localeCompare(b.group) || (a.updated < b.updated) - (a.updated > b.updated))
         recent.clear()
+        archived.clear()
         for (const chat of chats.filter(matches))
-            recent.append(chat)
+            (chat.archived ? archived : recent).append(chat)
         bookChats = counts
         latest = newest ? updateRow(newest.chatId, {}) ?? newest : null
     }
 
     function updateRow(chatId, fields) {
-        for (let i = 0; i < recent.count; i++) {
-            if (recent.get(i).chatId !== chatId)
-                continue
-            for (const key in fields)
-                recent.setProperty(i, key, fields[key])
-            return recent.get(i)
+        for (const rows of [recent, archived]) {
+            for (let i = 0; i < rows.count; i++) {
+                if (rows.get(i).chatId !== chatId)
+                    continue
+                for (const key in fields)
+                    rows.setProperty(i, key, fields[key])
+                return rows.get(i)
+            }
         }
         return null
     }
@@ -254,18 +264,34 @@ QtObject {
         while (!Object.keys(naming).length && unnamed.length && !nameChat(unnamed.shift())) {}
     }
 
-    function rename(id, title) {
+    function change(id, fields) {
         if (live[id]) {
-            live[id].rename(title)
+            for (const key in fields)
+                live[id][key] = fields[key]
+            live[id].save(true)
         } else {
-            const data = ChatStore.load(id)
-            data.title = title
-            data.named = true
-            ChatStore.save(data)
+            ChatStore.save(Object.assign(ChatStore.load(id), fields))
         }
-        const row = updateRow(id, { title })
+    }
+
+    function rename(id, title) {
+        const named = title.trim()
+        if (!named)
+            return
+        change(id, { title: named, named: true })
+        const row = updateRow(id, { title: named })
         if (row && latest?.chatId === id)
             latest = row
+    }
+
+    function pin(id, pinned) {
+        change(id, { pinned })
+        refresh()
+    }
+
+    function archive(id, archived) {
+        change(id, { archived, pinned: false })
+        refresh()
     }
 
     function chat(id) {
@@ -274,6 +300,7 @@ QtObject {
             created.load(ChatStore.load(id))
             created.open()
             live[id] = created
+            liveChanged()
         }
         return live[id]
     }
@@ -282,6 +309,10 @@ QtObject {
         settingsOpen = false
         const target = chat(id)
         target.settled = target.messages.count
+        if (target.unseen) {
+            change(id, { unseen: false })
+            updateRow(id, { unseen: false })
+        }
         target.touch()
         ChatStore.touch(id, target.updated)
         current = target
@@ -329,6 +360,7 @@ QtObject {
         }, starting(), extra)) as Chat
         created.open()
         live[created.chatId] = created
+        liveChanged()
         return created
     }
 

@@ -46,7 +46,9 @@ static QVariantMap header(const QVariantMap &chat)
 {
     return {{"chatId", chat["id"]}, {"title", chat["title"]}, {"updated", chat["updated"]},
             {"book", chat["book"].toString()}, {"bookTitle", chat["bookTitle"].toString()},
-            {"page", chat["page"].toInt()}, {"topic", chat["topic"].toString()}};
+            {"page", chat["page"].toInt()}, {"topic", chat["topic"].toString()},
+            {"provider", chat.value("provider", QStringLiteral("claude")).toString()},
+            {"unseen", chat["unseen"].toBool()}, {"pinned", chat["pinned"].toBool()}, {"archived", chat["archived"].toBool()}};
 }
 
 QVariantList ChatStore::list()

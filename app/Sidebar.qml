@@ -1,12 +1,16 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls.Basic as Controls
+import QtQuick.Effects
 
 Rectangle {
     id: sidebar
 
     required property Library library
     readonly property alias strip: strip
+    property string editing
+    property bool showArchived
 
     signal searchLeft
 
@@ -279,7 +283,72 @@ Rectangle {
             lineHeight: 20
         }
 
-        delegate: SidebarRow {
+        delegate: chatRow
+
+        footer: Column {
+            width: chats.width
+            visible: sidebar.library.archived.count > 0
+
+            Pressable {
+                id: archivedToggle
+
+                width: parent.width
+                height: 44
+                Accessible.role: Accessible.Button
+                Accessible.name: sidebar.showArchived ? "Hide archived chats" : "Show archived chats"
+                onClicked: sidebar.showArchived = !sidebar.showArchived
+
+                Text {
+                    x: 10
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 8
+                    text: "Archived"
+                    color: archivedToggle.containsMouse ? Theme.secondText : Theme.faintText
+                    font.pixelSize: Theme.sizeSmall
+                }
+
+                Text {
+                    anchors.right: chevron.left
+                    anchors.rightMargin: 6
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 8
+                    text: sidebar.library.archived.count
+                    color: Theme.faintText
+                    font.pixelSize: Theme.sizeSmall
+                    font.features: Theme.numbers
+                }
+
+                Icon {
+                    id: chevron
+
+                    anchors.right: parent.right
+                    anchors.rightMargin: 8
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 9
+                    size: 14
+                    color: Theme.faintText
+                    path: "m9 6 6 6-6 6"
+                    rotation: sidebar.showArchived ? 90 : 0
+
+                    Behavior on rotation {
+                        NumberAnimation {
+                            duration: Theme.hoverDuration
+                        }
+                    }
+                }
+            }
+
+            Repeater {
+                model: sidebar.showArchived ? sidebar.library.archived : null
+                delegate: chatRow
+            }
+        }
+    }
+
+    Component {
+        id: chatRow
+
+        SidebarRow {
             id: row
 
             required property string chatId
@@ -289,13 +358,132 @@ Rectangle {
             required property string bookTitle
             required property int page
             required property string topic
+            required property string provider
+            required property bool unseen
+            required property bool pinned
+            required property bool archived
 
             width: chats.width
             heading: Prose.isolated(row.title || row.bookTitle)
+            name: row.title || row.bookTitle
             detail: row.book ? sidebar.library.placeText(row.page, row.topic) : sidebar.library.ago(row.updated)
             stars: Sky.count(star => star.chat === row.chatId)
             selected: sidebar.library.current?.chatId === row.chatId
-            onClicked: sidebar.library.openChat(row.chatId)
+            agent: row.provider
+            working: sidebar.library.live[row.chatId]?.busy ?? false
+            unread: row.unseen
+            editing: sidebar.editing === row.chatId
+            onOpened: sidebar.library.openChat(row.chatId)
+            onMenuWanted: (x, y) => sidebar.openMenu(row, x, y)
+            onRenamed: text => sidebar.library.rename(row.chatId, text)
+            onEditEnded: sidebar.editing = ""
+        }
+    }
+
+    function openMenu(row, x, y) {
+        const at = row.mapToItem(sidebar, x, y)
+        rowMenu.chatId = row.chatId
+        rowMenu.pinned = row.pinned
+        rowMenu.archived = row.archived
+        rowMenu.x = Math.min(at.x, sidebar.width - rowMenu.width - 8)
+        rowMenu.y = at.y
+        rowMenu.open()
+    }
+
+    Controls.Popup {
+        id: rowMenu
+
+        property string chatId
+        property bool pinned
+        property bool archived
+        property bool renaming
+        readonly property var actions: [
+            { label: "Rename", act: () => rowMenu.renaming = true },
+            ...(archived ? [] : [{ label: pinned ? "Unpin" : "Pin", act: () => sidebar.library.pin(rowMenu.chatId, !rowMenu.pinned) }]),
+            { label: archived ? "Restore" : "Archive", act: () => sidebar.library.archive(rowMenu.chatId, !rowMenu.archived) }
+        ]
+
+        padding: 6
+        focus: true
+        closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
+        onClosed: {
+            if (renaming)
+                sidebar.editing = chatId
+            renaming = false
+        }
+
+        background: Item {
+            RectangularShadow {
+                anchors.fill: parent
+                offset.y: 16
+                blur: 40
+                spread: -12
+                radius: Theme.radiusButton
+                color: Qt.rgba(0, 0, 0, 0.95)
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                radius: Theme.radiusButton
+                color: Theme.raised
+                border.color: Theme.surfaceInputLine
+
+                EdgeLight {
+                    inset: Theme.radiusButton
+                }
+            }
+        }
+
+        enter: Transition {
+            NumberAnimation {
+                property: "opacity"
+                from: 0
+                to: 1
+                duration: Theme.fadeDuration
+            }
+        }
+
+        exit: Transition {
+            NumberAnimation {
+                property: "opacity"
+                to: 0
+                duration: Theme.fadeDuration * Theme.leaveFactor
+            }
+        }
+
+        contentItem: Column {
+            Repeater {
+                model: rowMenu.actions
+
+                delegate: Pressable {
+                    id: action
+
+                    required property var modelData
+
+                    width: 160
+                    height: 36
+                    Accessible.role: Accessible.MenuItem
+                    Accessible.name: modelData.label
+                    onClicked: {
+                        rowMenu.close()
+                        action.modelData.act()
+                    }
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: Theme.radiusRow - 2
+                        color: action.containsMouse ? Theme.hover : "transparent"
+                    }
+
+                    Text {
+                        x: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: action.modelData.label
+                        color: Theme.text
+                        font.pixelSize: Theme.sizeBody
+                    }
+                }
+            }
         }
     }
 
