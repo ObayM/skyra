@@ -40,7 +40,7 @@ Rectangle {
         case "folder_gone":
             return `Skyra cannot find your books folder at ${folder}. Put the folder back, or choose its new location.`
         case "folder_unreadable":
-            return `Skyra cannot open your books folder at ${folder}. Check that you can open it, or choose another folder.`
+            return `Skyra cannot open your books folder at ${folder}. Check the folder on your computer, or choose another folder.`
         case "book_failed":
             return `Skyra could not open ${book}. Try again, or open another book.`
         default:

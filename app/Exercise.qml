@@ -61,7 +61,7 @@ Item {
 
     function missNote(given, missed, last) {
         const opening = missed === 1 ? "Not yet." : "Still not quite."
-        const reason = why(given) || (last ? "" : missed === 1 ? "Check each step once more." : "Try a hint, or show the answer.")
+        const reason = why(given) || (last ? "" : missed === 1 ? "Check each step again." : "Try a hint, or show the answer.")
         return reason ? `${opening} ${reason}` : opening
     }
 

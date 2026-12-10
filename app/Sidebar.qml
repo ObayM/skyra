@@ -212,8 +212,7 @@ Rectangle {
             width: chats.width - 20
             wrapMode: Text.Wrap
             text: sidebar.library.query.trim() ? `Nothing matches "${sidebar.library.query.trim()}". Try another word.`
-                : Books.folder && (!Books.scanned || Books.books.length) ? "Nothing started yet. Open a book to begin its first chapter."
-                : "Your chats show up here."
+                : "Your chats appear here once you ask a question or open a book."
             color: Theme.secondText
             font.pixelSize: Theme.sizeSmall
             lineHeightMode: Text.FixedHeight

@@ -107,7 +107,7 @@ Flickable {
                         return `${view.folderLabel}, ${view.count} ${view.count === 1 ? "book" : "books"} found`
                     }
                     problem: Books.missing ? `Skyra cannot find your books folder at ${view.folderLabel}. Put the folder back, or choose its new location.`
-                           : Books.unreadable ? `Skyra cannot open your books folder at ${view.folderLabel}. Check that you can open it, or choose another folder.`
+                           : Books.unreadable ? `Skyra cannot open your books folder at ${view.folderLabel}. Check the folder on your computer, or choose another folder.`
                            : ""
 
                     Button {

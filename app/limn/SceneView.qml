@@ -68,7 +68,7 @@ Rectangle {
             width: parent.width
             visible: scene.error !== ""
             padding: 16
-            text: "This scene uses something Skyra can't draw yet."
+            text: "Skyra cannot draw this scene yet. Continue in words."
             wrapMode: Text.Wrap
             color: SceneTheme.secondText
             font.family: SceneTheme.font
