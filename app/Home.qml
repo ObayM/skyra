@@ -175,20 +175,38 @@ Flickable {
     Column {
         visible: !column.visible
         x: (home.width - width) / 2
-        y: (home.height - height) / 2
+        y: home.height - height - 24
         width: Math.min(Theme.columnWidth, home.width - 2 * Theme.sideGutter)
-        spacing: Theme.messageGap
+        spacing: 14
 
-        Text {
+        Item {
             width: parent.width
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
-            text: "Ask about anything, or add a folder of books whenever you want."
-            color: Theme.secondText
-            font.pixelSize: Theme.sizeBody
+            height: Math.max(intro.height, folderButton.height)
+
+            Text {
+                id: intro
+
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width - folderButton.width - 16
+                wrapMode: Text.Wrap
+                text: "Ask about anything, or add a folder of books whenever you want."
+                color: Theme.secondText
+                font.pixelSize: Theme.sizeBody
+            }
+
+            Button {
+                id: folderButton
+
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                kind: "second"
+                small: true
+                label: "Choose folder"
+                onClicked: home.library.chooseFolder()
+            }
         }
 
-        Column {
+        Flow {
             id: starterList
 
             width: parent.width
@@ -200,20 +218,12 @@ Flickable {
                 delegate: Chip {
                     required property string modelData
 
-                    anchors.horizontalCenter: starterList.horizontalCenter
                     tone: "quiet"
                     text: modelData
                     maxWidth: starterList.width
                     onClicked: home.library.send(modelData)
                 }
             }
-        }
-
-        Button {
-            anchors.horizontalCenter: parent.horizontalCenter
-            kind: "second"
-            label: "Choose folder"
-            onClicked: home.library.chooseFolder()
         }
     }
 }
