@@ -262,7 +262,7 @@ void ProseText::typeset(const QStringList &math)
     for (QTextCursor hit = m_document->find(placeholder); !hit.isNull(); hit = m_document->find(placeholder, hit)) {
         const QString tex = math.value(hit.selectedText().front().unicode() - firstPlaceholder);
         if (typesettable(tex))
-            m_layout->insertFormula(hit, std::make_unique<limn::Formula>(tex, m_font.pixelSize(), m_color));
+            m_layout->insertFormula(hit, std::make_unique<limn::Formula>(tex, m_font.pixelSize() * limn::mathBesideInter, m_color));
         else
             hit.insertText(tex);
     }

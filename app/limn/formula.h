@@ -13,6 +13,8 @@ class Render;
 
 namespace limn {
 
+constexpr qreal mathBesideInter = 1.06;
+
 class Formula {
 public:
     Formula(const QString &tex, qreal pixelSize, QColor ink);

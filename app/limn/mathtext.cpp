@@ -77,7 +77,7 @@ void LimnMathText::rebuild()
     for (const QRegularExpressionMatch &match : math.globalMatch(source)) {
         cursor.insertText(source.mid(from, match.capturedStart() - from));
         from = match.capturedEnd();
-        auto formula = std::make_unique<limn::Formula>(match.captured(1), pixelSize, ink);
+        auto formula = std::make_unique<limn::Formula>(match.captured(1), pixelSize * limn::mathBesideInter, ink);
         if (!formula->valid()) {
             cursor.insertText(match.captured());
             continue;
