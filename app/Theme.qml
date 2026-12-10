@@ -20,6 +20,7 @@ QtObject {
     readonly property color gold: "#ffd479"
     readonly property color softRed: "#ff8f8f"
     readonly property color softRedFill: Qt.rgba(1, 0.561, 0.561, 0.08)
+    readonly property color softRedLine: Qt.rgba(1, 0.561, 0.561, 0.28)
 
     readonly property int radiusRow: 10
     readonly property int radiusButton: 12
@@ -64,6 +65,8 @@ QtObject {
     readonly property real arriveRise: 10
     readonly property var spring: [0.2, 1.3, 0.4, 1, 1, 1]
     readonly property var ease: [0.3, 0.9, 0.3, 1, 1, 1]
+
+    readonly property var numbers: ({ "tnum": 1 })
 
     readonly property string starPath: "M12 1c1 7 4 10 11 11-7 1-10 4-11 11-1-7-4-10-11-11 7-1 10-4 11-11z"
 }

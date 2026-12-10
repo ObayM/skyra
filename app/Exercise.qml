@@ -1,0 +1,396 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Limn
+import "answers.mjs" as Answers
+
+Item {
+    id: card
+
+    property var pose: ({})
+    property var progress: ({})
+    property string constellation
+    property string chatId
+    property bool flying
+    property bool settled
+
+    signal recorded(var progress)
+    signal finished(string result)
+
+    readonly property var exercise: pose.exercise
+    readonly property bool guess: !!pose.guess
+    readonly property bool quiz: exercise.kind === "quiz"
+    readonly property var tries: progress.tries ?? []
+    readonly property string outcome: progress.outcome ?? ""
+    readonly property bool done: outcome !== ""
+    readonly property int misses: tries.filter(given => !isRight(given)).length
+    readonly property int allowed: quiz ? Math.min(2, exercise.options.length - 1) : 3
+    readonly property int hintsSeen: progress.hints ?? 0
+    readonly property bool rtl: /^[^A-Za-z؀-ۿ]*[؀-ۿ]/.test(exercise.prompt)
+    readonly property var note: outcome === "right" ? null : progress.note ?? null
+    readonly property string feedback: outcome === "right" && !flying ? "right" : note ? note.text : ""
+    readonly property string heading: pose.number && pose.total ? `Exercise ${pose.number} of ${pose.total}` : "Exercise"
+    readonly property string rightLine: {
+        const given = tries[tries.length - 1] ?? ""
+        const shown = quiz || !exercise.unit || given.endsWith(exercise.unit) ? given : `${given} ${exercise.unit}`
+        return progress.star ? `Right, ${shown}. That one is yours now` : `Right, ${shown}.`
+    }
+
+    implicitHeight: column.implicitHeight
+
+    function isRight(given) {
+        return quiz ? given === exercise.options[exercise.correct].text : Answers.checkNumber(given, exercise).verdict === "right"
+    }
+
+    function why(given) {
+        return quiz ? exercise.options.find(option => option.text === given)?.why ?? "" : Answers.checkNumber(given, exercise).why
+    }
+
+    function record(next) {
+        progress = next
+        recorded(next)
+    }
+
+    function report(next) {
+        const marked = exercise.correct !== undefined
+        const body = guess ? Object.assign({ guess: next.tries[0] }, marked ? { matches_your_answer: isRight(next.tries[0]) } : {})
+                           : Object.assign({ skill: exercise.skill, result: next.outcome, answers: next.tries, hints_seen: next.hints ?? 0 },
+                                           next.outcome === "right" ? { new_star: next.star } : {})
+        finished(`<exercise_result>${JSON.stringify(body)}</exercise_result>`)
+    }
+
+    function missNote(given, missed, last) {
+        const opening = missed === 1 ? "Not yet." : "Still not quite."
+        const reason = why(given) || (last ? "" : missed === 1 ? "Check each step once more." : "Try a hint, or show the answer.")
+        return reason ? `${opening} ${reason}` : opening
+    }
+
+    function answer(given, from) {
+        if (done)
+            return
+        const next = Object.assign({}, progress, { tries: tries.concat([given]) })
+        if (guess) {
+            next.outcome = "picked"
+        } else if (isRight(given)) {
+            next.outcome = "right"
+            next.star = !Sky.has(exercise.skill)
+        } else {
+            const missed = misses + 1
+            next.outcome = missed >= allowed ? "out_of_tries" : ""
+            next.note = { tone: "wrong", text: missNote(given, missed, missed >= allowed) }
+        }
+        record(next)
+        if (next.star) {
+            flying = true
+            Sky.light(exercise.skill, constellation, chatId, from)
+        }
+        if (next.outcome)
+            report(next)
+    }
+
+    function check(from) {
+        const typed = field.text.trim()
+        if (Answers.checkNumber(typed, exercise).verdict === "unreadable")
+            record(Object.assign({}, progress, { note: { tone: "plain", text: "Write a number first." } }))
+        else
+            answer(typed, from)
+    }
+
+    function hint() {
+        const left = hintsSeen < exercise.hints.length
+        record(Object.assign({}, progress, {
+            hints: hintsSeen + (left ? 1 : 0),
+            note: { tone: "plain", text: left ? exercise.hints[hintsSeen] : "No hints left for this exercise." }
+        }))
+    }
+
+    function reveal() {
+        const next = Object.assign({}, progress, { outcome: "asked_for_answer", note: null })
+        record(next)
+        report(next)
+    }
+
+    function toneOf(index) {
+        const text = exercise.options[index].text
+        if (tries.includes(text))
+            return guess || index === exercise.correct ? "chosen" : "wrong"
+        if (!guess && done && index === exercise.correct)
+            return "answer"
+        return ""
+    }
+
+    onFeedbackChanged: if (settled && feedback) arrive.restart()
+    Component.onCompleted: settled = true
+
+    Connections {
+        target: Sky
+
+        function onLanded(skill) {
+            if (card.flying && skill === card.exercise.skill)
+                card.flying = false
+        }
+    }
+
+    Rectangle {
+        visible: !card.guess
+        anchors.fill: parent
+        radius: Theme.radiusCard
+        color: Theme.surface
+        border.color: Theme.line
+    }
+
+    Column {
+        id: column
+
+        x: card.guess ? 0 : 16
+        width: parent.width - 2 * x
+        topPadding: card.guess ? 0 : 12
+        bottomPadding: card.guess ? 0 : 16
+        spacing: card.guess ? Theme.messageGap : 14
+
+        Item {
+            visible: !card.guess
+            width: parent.width
+            height: 22
+
+            Text {
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                text: card.heading
+                color: Theme.secondText
+                font.pixelSize: Theme.sizeSecond
+            }
+
+            Text {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(implicitWidth, parent.width * 0.6)
+                text: card.exercise.skill ?? ""
+                elide: Text.ElideRight
+                color: Theme.secondText
+                font.pixelSize: Theme.sizeSecond
+            }
+        }
+
+        ProseText {
+            width: parent.width
+            markdown: card.exercise.prompt
+            color: Theme.text
+            font.pixelSize: Theme.sizeBody
+            lineHeight: Theme.bodyLineHeight
+            paragraphGap: Theme.paragraphGap
+        }
+
+        Flow {
+            visible: card.quiz
+            width: parent.width
+            spacing: Theme.chipGap
+            layoutDirection: card.rtl ? Qt.RightToLeft : Qt.LeftToRight
+
+            Repeater {
+                model: card.quiz ? card.exercise.options : []
+
+                delegate: Chip {
+                    id: chip
+
+                    required property var modelData
+                    required property int index
+
+                    text: modelData.text
+                    tone: card.toneOf(index)
+                    maxWidth: column.width
+                    enabled: !card.done && tone === ""
+                    opacity: card.done && tone === "" ? 0.55 : 1
+                    onClicked: card.answer(modelData.text, chip)
+                }
+            }
+        }
+
+        Flow {
+            visible: !card.quiz
+            width: parent.width
+            spacing: 10
+
+            Rectangle {
+                width: 110
+                height: check.height
+                radius: Theme.radiusButton
+                color: Theme.surface
+                border.color: field.activeFocus && !card.done ? Theme.blueLight : Theme.inputLine
+
+                Behavior on border.color {
+                    ColorAnimation {
+                        duration: Theme.hoverDuration
+                    }
+                }
+
+                TextInput {
+                    id: field
+
+                    anchors.fill: parent
+                    leftPadding: 14
+                    rightPadding: 14
+                    verticalAlignment: TextInput.AlignVCenter
+                    horizontalAlignment: TextInput.AlignRight
+                    readOnly: card.done
+                    clip: true
+                    text: card.quiz ? "" : card.tries[card.tries.length - 1] ?? ""
+                    color: card.note?.tone === "wrong" && text === card.tries[card.tries.length - 1] ? Theme.softRed : Theme.text
+                    selectionColor: Theme.selection
+                    selectedTextColor: Theme.text
+                    font.pixelSize: Theme.sizeBody
+                    font.features: Theme.numbers
+                    Accessible.name: card.exercise.unit ? `Your answer in ${card.exercise.unit}` : "Your answer"
+                    onAccepted: card.check(check)
+
+                    Text {
+                        visible: !field.text && !field.preeditText
+                        anchors.right: parent.right
+                        anchors.rightMargin: 14
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "0"
+                        color: Theme.faintText
+                        font: field.font
+                    }
+                }
+            }
+
+            Text {
+                visible: !!card.exercise.unit
+                height: check.height
+                verticalAlignment: Text.AlignVCenter
+                text: card.exercise.unit ?? ""
+                color: Theme.secondText
+                font.pixelSize: Theme.sizeBody
+            }
+
+            Button {
+                id: check
+
+                visible: !card.done
+                label: "Check"
+                onClicked: card.check(check)
+            }
+
+            Button {
+                visible: !card.done && card.exercise.hints.length > 0
+                kind: "ghost"
+                label: "Hint"
+                onClicked: card.hint()
+            }
+
+            Button {
+                visible: !card.done && card.misses > 0
+                kind: "ghost"
+                label: "Show answer"
+                onClicked: card.reveal()
+            }
+        }
+
+        Row {
+            visible: card.quiz && !card.guess && !card.done && (card.exercise.hints.length > 0 || card.misses > 0)
+            x: -12
+
+            Button {
+                visible: card.exercise.hints.length > 0
+                kind: "ghost"
+                label: "Hint"
+                onClicked: card.hint()
+            }
+
+            Button {
+                visible: card.misses > 0
+                kind: "ghost"
+                label: "Show answer"
+                onClicked: card.reveal()
+            }
+        }
+
+        Item {
+            id: feedbackSlot
+
+            visible: card.feedback !== ""
+            width: parent.width
+            height: card.outcome === "right" ? learned.height : noteBox.height
+
+            transform: Translate {
+                id: rise
+            }
+
+            Rectangle {
+                id: noteBox
+
+                visible: card.outcome !== "right"
+                width: parent.width
+                height: noteText.implicitHeight + 20
+                radius: Theme.radiusNote
+                color: card.note?.tone === "wrong" ? Theme.softRedFill : Theme.raised
+
+                LimnMathText {
+                    id: noteText
+
+                    x: 14
+                    y: 10
+                    width: parent.width - 28
+                    text: card.note?.text ?? ""
+                    color: card.note?.tone === "wrong" ? Theme.softRed : Theme.text
+                    font.pixelSize: Theme.sizeNote
+                    lineHeight: 1.55
+                }
+            }
+
+            Row {
+                id: learned
+
+                visible: card.outcome === "right"
+                spacing: 8
+
+                Star {
+                    visible: !!card.progress.star
+                    anchors.verticalCenter: parent.verticalCenter
+                    size: 16
+                    color: Theme.gold
+                }
+
+                Icon {
+                    visible: !card.progress.star
+                    anchors.verticalCenter: parent.verticalCenter
+                    size: 16
+                    stroke: 2
+                    color: Theme.gold
+                    path: "M5 12.5l4.5 4.5L19 7"
+                }
+
+                LimnMathText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: card.rightLine
+                    color: Theme.gold
+                    font.pixelSize: Theme.sizeSecond
+                }
+            }
+
+            ParallelAnimation {
+                id: arrive
+
+                NumberAnimation {
+                    target: rise
+                    property: "y"
+                    from: Theme.arriveRise
+                    to: 0
+                    duration: Theme.arriveDuration
+                    easing.type: Easing.Bezier
+                    easing.bezierCurve: Theme.spring
+                }
+                NumberAnimation {
+                    target: feedbackSlot
+                    property: "opacity"
+                    from: 0
+                    to: 1
+                    duration: Theme.arriveDuration
+                    easing.type: Easing.Bezier
+                    easing.bezierCurve: Theme.ease
+                }
+            }
+        }
+    }
+}

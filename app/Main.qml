@@ -84,6 +84,7 @@ Window {
             anchors.bottom: composer.top
             width: parent.width
             chat: library.current
+            onExerciseFinished: composer.focusInput()
         }
 
         Composer {
@@ -97,6 +98,11 @@ Window {
             onSubmitted: text => library.send(text)
             onStopped: library.current.stop()
         }
+    }
+
+    StarFlight {
+        anchors.fill: parent
+        strip: sidebar.strip
     }
 
     FirstRun {

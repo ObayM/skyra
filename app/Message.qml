@@ -12,12 +12,18 @@ Item {
     required property string kind
     required property string resetsAt
     required property string title
+    required property string progress
     property bool rises
     property bool freeStudy
     property bool live
+    property string constellation
+    property string chatId
 
     signal retry
+    signal recorded(var progress)
+    signal finished(string result)
 
+    visible: role !== "result"
     implicitHeight: body.implicitHeight
     transform: Translate {
         id: shift
@@ -35,6 +41,10 @@ Item {
                 return message.text.includes("$") ? mathReply : reply
             case "scene":
                 return scene
+            case "exercise":
+                return exercise
+            case "result":
+                return null
             default:
                 return note
             }
@@ -76,6 +86,19 @@ Item {
         SceneView {
             json: message.text
             title: message.title
+        }
+    }
+
+    Component {
+        id: exercise
+
+        Exercise {
+            pose: JSON.parse(message.text)
+            progress: JSON.parse(message.progress || "{}")
+            constellation: message.constellation
+            chatId: message.chatId
+            onRecorded: progress => message.recorded(progress)
+            onFinished: result => message.finished(result)
         }
     }
 

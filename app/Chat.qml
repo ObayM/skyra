@@ -20,7 +20,9 @@ QtObject {
     property int settled
     property int turnStart
     property string pending
+    property string owed
     readonly property bool busy: waiting || streaming
+    readonly property string constellation: Sky.constellationOf(book, chatId)
     readonly property bool started: messages.count > 0
 
     property ListModel messages: ListModel {}
@@ -44,13 +46,15 @@ QtObject {
         for (const message of data.messages ?? []) {
             if (message.role === "scene")
                 messages.append(entry("scene", JSON.stringify(message.scene), "", "", message.title))
+            else if (message.role === "exercise")
+                messages.append(entry("exercise", JSON.stringify(message.pose), "", "", "", JSON.stringify(message.progress ?? {})))
             else
                 messages.append(entry(message.role, message.text))
         }
     }
 
-    function entry(role, text, kind, resetsAt, title) {
-        return { role, text: text ?? "", kind: kind ?? "", resetsAt: resetsAt ?? "", title: title ?? "" }
+    function entry(role, text, kind, resetsAt, title, progress) {
+        return { role, text: text ?? "", kind: kind ?? "", resetsAt: resetsAt ?? "", title: title ?? "", progress: progress ?? "" }
     }
 
     function open() {
@@ -77,7 +81,7 @@ QtObject {
 
     function retry() {
         for (let i = messages.count - 1; i >= 0; i--) {
-            if (messages.get(i).role === "learner") {
+            if (messages.get(i).role === "learner" || messages.get(i).role === "result") {
                 if (messages.get(messages.count - 1).role === "error")
                     messages.remove(messages.count - 1)
                 ask(messages.get(i).text)
@@ -124,6 +128,29 @@ QtObject {
         messages.append(entry("scene", scene, "", "", sceneTitle))
     }
 
+    function pose(posed) {
+        flush()
+        reading = 0
+        waiting = false
+        streaming = true
+        messages.append(entry("exercise", posed, "", "", "", "{}"))
+    }
+
+    function record(index, progress) {
+        messages.setProperty(index, "progress", JSON.stringify(progress))
+        save()
+    }
+
+    function report(result) {
+        if (busy) {
+            owed = result
+            return
+        }
+        messages.append(entry("result", result))
+        ask(result)
+        save()
+    }
+
     function flush() {
         if (!pending)
             return
@@ -140,6 +167,14 @@ QtObject {
         if (newSession)
             session = newSession
         save()
+        payOwed()
+    }
+
+    function payOwed() {
+        const result = owed
+        owed = ""
+        if (result)
+            report(result)
     }
 
     function fail(kind, resetsAt) {
@@ -149,6 +184,7 @@ QtObject {
         streaming = false
         messages.append(entry("error", "", kind, resetsAt))
         save()
+        payOwed()
     }
 
     function touch() {
@@ -164,6 +200,8 @@ QtObject {
             const message = messages.get(i)
             if (message.role === "scene")
                 saved.push({ role: "scene", scene: JSON.parse(message.text), title: message.title })
+            else if (message.role === "exercise")
+                saved.push({ role: "exercise", pose: JSON.parse(message.text), progress: JSON.parse(message.progress) })
             else if (message.role !== "error")
                 saved.push({ role: message.role, text: message.text })
         }

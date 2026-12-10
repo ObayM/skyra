@@ -4,7 +4,7 @@ pkg_check_modules(Poppler REQUIRED IMPORTED_TARGET poppler-qt6)
 
 qt_add_executable(skyra main.cpp)
 
-set_source_files_properties(Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(Theme.qml Sky.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
 qt_add_qml_module(skyra
     URI Skyra
@@ -38,6 +38,11 @@ qt_add_qml_module(skyra
         FirstRun.qml
         SetupRow.qml
         BookRow.qml
+        Sky.qml
+        Exercise.qml
+        Chip.qml
+        StarFlight.qml
+        answers.mjs
     SOURCES
         agent.h agent.cpp
         books.h books.cpp

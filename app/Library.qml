@@ -11,6 +11,7 @@ QtObject {
     property var bookChats: ({})
     property var live: ({})
     property ListModel recent: ListModel {}
+    readonly property string constellation: current ? current.constellation : latest ? Sky.constellationOf(latest.book, latest.chatId) : ""
 
     signal folderWanted
 
@@ -34,6 +35,9 @@ QtObject {
         }
         function onSceneShown(chat, scene, title) {
             library.live[chat]?.show(scene, title)
+        }
+        function onExercisePosed(chat, pose) {
+            library.live[chat]?.pose(pose)
         }
         function onReading(chat, page) {
             library.live[chat]?.read(page)

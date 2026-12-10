@@ -120,6 +120,11 @@ void Agent::handle(const QJsonObject &message)
         emit drawing(chat);
     } else if (type == QLatin1String("scene")) {
         emit sceneShown(chat, QString::fromUtf8(QJsonDocument(message["scene"].toObject()).toJson(QJsonDocument::Compact)), message["title"].toString());
+    } else if (type == QLatin1String("exercise")) {
+        QJsonObject pose = message;
+        pose.remove(QStringLiteral("type"));
+        pose.remove(QStringLiteral("chat"));
+        emit exercisePosed(chat, QString::fromUtf8(QJsonDocument(pose).toJson(QJsonDocument::Compact)));
     } else if (type == QLatin1String("done")) {
         remember(chat, session);
         m_replying.remove(chat);

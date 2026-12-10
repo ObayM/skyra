@@ -11,6 +11,8 @@ Flickable {
     property bool pinning
     property real knownHeight
 
+    signal exerciseFinished
+
     contentHeight: column.height + 36
     clip: true
     boundsBehavior: Flickable.StopAtBounds
@@ -56,7 +58,14 @@ Flickable {
                 rises: message.index >= view.chat.settled
                 freeStudy: !view.chat.book
                 live: view.chat.streaming && message.index === view.chat.messages.count - 1
+                constellation: view.chat.constellation
+                chatId: view.chat.chatId
                 onRetry: view.chat.retry()
+                onRecorded: progress => view.chat.record(message.index, progress)
+                onFinished: result => {
+                    view.chat.report(result)
+                    view.exerciseFinished()
+                }
             }
         }
 

@@ -1,5 +1,6 @@
 #include "chatstore.h"
 
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSaveFile>
@@ -66,5 +67,22 @@ void ChatStore::save(const QVariantMap &chat) const
     if (!file.open(QIODevice::WriteOnly))
         return;
     file.write(QJsonDocument(QJsonObject::fromVariantMap(chat)).toJson());
+    file.commit();
+}
+
+QVariantList ChatStore::loadStars() const
+{
+    QFile file(m_root.filePath(QStringLiteral("stars.json")));
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    return QJsonDocument::fromJson(file.readAll()).object()["stars"].toArray().toVariantList();
+}
+
+void ChatStore::saveStars(const QVariantList &stars) const
+{
+    QSaveFile file(m_root.filePath(QStringLiteral("stars.json")));
+    if (!file.open(QIODevice::WriteOnly))
+        return;
+    file.write(QJsonDocument(QJsonObject{{"stars", QJsonArray::fromVariantList(stars)}}).toJson());
     file.commit();
 }
