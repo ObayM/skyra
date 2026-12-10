@@ -89,7 +89,7 @@ QtObject {
         }
         function onTitled(chat, title) {
             delete library.naming[chat]
-            if (title && !ChatStore.load(chat).named)
+            if (title && !(library.live[chat]?.named ?? ChatStore.load(chat).named))
                 library.rename(chat, title)
             library.nameNext()
         }
@@ -159,7 +159,7 @@ QtObject {
 
     function start() {
         refresh()
-        unnamed = ChatStore.list().map(chat => chat.chatId)
+        unnamed = ChatStore.list().filter(chat => !chat.named).map(chat => chat.chatId)
         nameNext()
         if (lastChat && updateRow(lastChat, {}))
             openChat(lastChat)
@@ -251,9 +251,11 @@ QtObject {
     }
 
     function nameChat(id) {
+        if (naming[id] || live[id]?.named)
+            return false
         const data = ChatStore.load(id)
         const text = excerptOf(data.messages ?? [])
-        if (data.named || naming[id] || !text)
+        if (data.named || !text)
             return false
         naming[id] = true
         Agent.title(id, text, choiceFor(data.provider ?? "claude", data.model, "none"))
