@@ -17,6 +17,7 @@ static constexpr char16_t popIsolate = 0x2069;
 static constexpr char16_t firstPlaceholder = 0xE000;
 static constexpr qreal displayScale = 1.12;
 static constexpr qreal displayGap = 14;
+static constexpr qreal arabicScale = 1.1;
 
 static QString isolate(const QString &math)
 {
@@ -101,6 +102,16 @@ static void restyle(QTextDocument *document)
     }
 }
 
+static void enlarge(QTextCursor &cursor, const QTextBlock &block, qreal pixelSize)
+{
+    QTextCharFormat bigger;
+    bigger.setProperty(QTextFormat::FontPixelSize, qRound(pixelSize));
+    cursor.setPosition(block.position());
+    cursor.setPosition(block.position() + block.length() - 1, QTextCursor::KeepAnchor);
+    cursor.mergeCharFormat(bigger);
+    cursor.mergeBlockCharFormat(bigger);
+}
+
 static void shape(QTextDocument *document, qreal lineHeight, qreal paragraphGap)
 {
     QTextCursor cursor(document);
@@ -113,11 +124,14 @@ static void shape(QTextDocument *document, qreal lineHeight, qreal paragraphGap)
         QTextBlockFormat format = block.blockFormat();
         format.setLayoutDirection(rtl ? Qt::RightToLeft : Qt::LeftToRight);
         format.setAlignment(Qt::AlignAbsolute | (rtl ? Qt::AlignRight : Qt::AlignLeft));
-        format.setLineHeight(lineHeight, QTextBlockFormat::FixedHeight);
+        const bool arabic = rtl && !display;
+        format.setLineHeight(arabic ? lineHeight * arabicScale : lineHeight, QTextBlockFormat::FixedHeight);
         format.setTopMargin(display && block.previous().isValid() ? displayGap : 0);
         format.setBottomMargin(!block.next().isValid() ? 0 : display ? displayGap : sameList(block) ? paragraphGap / 2 : paragraphGap);
         cursor.setPosition(block.position());
         cursor.setBlockFormat(format);
+        if (arabic)
+            enlarge(cursor, block, document->defaultFont().pixelSize() * arabicScale);
         if (!rtl)
             dropIsolates(cursor, block);
     }
