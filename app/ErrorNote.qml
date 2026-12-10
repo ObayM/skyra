@@ -4,6 +4,7 @@ Rectangle {
     id: note
 
     property string kind
+    property string agent
     property string resetsAt
     property string folder
     property string book
@@ -31,17 +32,16 @@ Rectangle {
     readonly property string wording: {
         switch (kind) {
         case "signed_out":
-            return `${Agent.name} is not signed in right now. Sign in and try again.`
+            return `${agent} is not signed in right now. Sign in and try again.`
         case "limit":
-            return resetsAt ? `Your ${Agent.name} subscription reached its limit until ${until(resetsAt)}. Come back then, or switch agents in settings.`
-                            : `Your ${Agent.name} subscription reached its limit for now. Try again later, or switch agents in settings.`
+            return resetsAt ? `Your ${agent} subscription reached its limit until ${until(resetsAt)}. Come back then, or switch agents in settings.`
+                            : `Your ${agent} subscription reached its limit for now. Try again later, or switch agents in settings.`
         case "offline":
-            return `Skyra cannot reach ${Agent.name} without an internet connection. Check your connection and try again.`
+            return `Skyra cannot reach ${agent} without an internet connection. Check your connection and try again.`
         case "no_claude":
-            return "No supported agent installed. Install Claude, Codex or Gemini, then check again."
         case "no_codex":
         case "no_agy":
-            return `Skyra cannot find ${Agent.name} on this computer. Install ${Agent.name}, then check again.`
+            return `Skyra cannot find ${agent} on this computer. Install ${agent}, then check again.`
         case "folder_gone":
             return `Skyra cannot find your books folder at ${folder}. Put the folder back, or choose its new location.`
         case "folder_unreadable":

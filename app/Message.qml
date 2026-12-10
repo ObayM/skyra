@@ -16,6 +16,7 @@ Item {
     required property int number
     property bool rises
     property bool freeStudy
+    property string agent
     property bool live
     property string constellation
     property string chatId
@@ -164,13 +165,14 @@ Item {
 
         ErrorNote {
             kind: message.kind
+            agent: Agent.agents[message.agent]?.name ?? ""
             resetsAt: message.resetsAt
             freeStudy: message.freeStudy
             onRetry: {
                 if (message.kind === "signed_out")
-                    Agent.signIn()
+                    Agent.signIn(message.agent)
                 else if (["no_claude", "no_codex", "no_agy"].includes(message.kind))
-                    Agent.check()
+                    Agent.check(message.agent)
                 else if (message.kind === "limit")
                     message.settingsWanted()
                 else

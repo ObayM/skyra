@@ -12,7 +12,11 @@ Rectangle {
     readonly property bool hasFolder: Books.folder !== ""
     readonly property int count: Books.books.length
     readonly property string folderLabel: Books.label(Books.folder)
-    readonly property bool ready: Agent.status === "ready"
+    readonly property var ids: library.agentIds
+    readonly property string signedIn: library.statusOf(library.defaultProvider) === "ready" ? library.defaultProvider : ids.find(id => library.statusOf(id) === "ready") ?? ""
+    readonly property string signedOut: library.statusOf(library.defaultProvider) === "signed_out" ? library.defaultProvider : ids.find(id => library.statusOf(id) === "signed_out") ?? ""
+    readonly property bool ready: signedIn !== ""
+    readonly property string status: ready ? "ready" : ids.some(id => library.statusOf(id) === "checking") ? "checking" : signedOut ? "signed_out" : "missing"
     readonly property string folderText: {
         if (!hasFolder)
             return "Choose a folder of books"
@@ -84,20 +88,19 @@ Rectangle {
         SetupRow {
             width: parent.width
             heading: "Your agent"
-            loading: Agent.status === "checking"
+            loading: first.status === "checking"
             detail: {
-                switch (Agent.status) {
+                switch (first.status) {
                 case "ready":
-                    return `${Agent.name} is signed in on this computer.`
+                    return `${first.library.nameOf(first.signedIn)} is signed in on this computer.`
                 case "signed_out":
-                    return `${Agent.name} is not signed in`
+                    return `${first.library.nameOf(first.signedOut)} is not signed in`
                 default:
-                    return Agent.name === "Claude" ? "No supported agent installed. Install Claude, Codex or Gemini, then check again."
-                                                   : `Skyra cannot find ${Agent.name} on this computer. Install ${Agent.name}, then check again.`
+                    return "No supported agent installed. Install Claude, Codex or Gemini, then check again."
                 }
             }
             trailing: {
-                switch (Agent.status) {
+                switch (first.status) {
                 case "ready":
                     return readyMark
                 case "signed_out":
@@ -135,7 +138,7 @@ Rectangle {
                 Button {
                     kind: "second"
                     label: "Sign in"
-                    onClicked: Agent.signIn()
+                    onClicked: Agent.signIn(first.signedOut)
                 }
             }
 
@@ -159,7 +162,7 @@ Rectangle {
         }
 
         Text {
-            visible: !first.ready && Agent.status !== "checking"
+            visible: !first.ready && first.status !== "checking"
             text: "Sign in to an agent first"
             color: Theme.secondText
             font.pixelSize: Theme.sizeSecond
