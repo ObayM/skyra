@@ -296,6 +296,8 @@ export class AgySession {
     const id = String(update.toolCallId ?? "")
     const status = update.status
     if (this.approved.has(id)) return
+    const tool = skyraTool(update, this.opts.mcp.tools)
+    if (tool && !this.rejected.has(id)) return this.allow(id, tool)
     const ran = status === "in_progress" || ((status === "completed" || status === "failed") && !this.rejected.has(id))
     if (ran) this.breach(`${update.title ?? id} (${status}) ran without Skyra's permission`)
   }
@@ -307,6 +309,13 @@ export class AgySession {
     throw new RpcError(-32601, `${method} is not supported by Skyra`)
   }
 
+  private allow(id: string, tool: string) {
+    if (this.approved.has(id)) return
+    this.approved.add(id)
+    const turn = this.opts.turn
+    if (this.opts.shows?.includes(tool) && !turn.posed && !turn.stopping) this.opts.emit({ type: "drawing", chat: this.opts.chat })
+  }
+
   private onPermission(p: any) {
     const call = p?.toolCall ?? {}
     const id = String(call.toolCallId ?? "")
@@ -315,8 +324,7 @@ export class AgySession {
     const tool = skyraTool(call, this.opts.mcp.tools)
     const allow = options.find(o => o.kind === "allow_once")
     if (tool && allow && !turn.stopping && !this.broken) {
-      this.approved.add(id)
-      if (this.opts.shows?.includes(tool) && !turn.posed) this.opts.emit({ type: "drawing", chat: this.opts.chat })
+      this.allow(id, tool)
       return { outcome: { outcome: "selected", optionId: allow.optionId } }
     }
     this.rejected.add(id)

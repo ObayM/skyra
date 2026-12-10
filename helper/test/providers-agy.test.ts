@@ -93,6 +93,23 @@ test("streams text, a blank line between blocks and a drawing for an allowed sce
   expect(session.breaches).toEqual([])
 })
 
+test("Skyra's own tools may run without asking, with a drawing for a scene", async () => {
+  const { home, session, events, waitFor } = open()
+  await session.send(say("eager"))
+  await waitFor(e => e.type === "done")
+  expect(events.filter(e => e.type !== "ready").map(e => e.delta ?? e.type)).toEqual(["Hel", "drawing", "\n\n", "World", "done"])
+  expect(permissions(home)).toEqual([])
+  expect(session.breaches).toEqual([])
+})
+
+test("a Skyra tool title that runs a command without asking is a lock breach", async () => {
+  const { session, of, waitFor } = open()
+  await session.send(say("eager spoof"))
+  await waitFor(e => e.type === "done")
+  expect(session.breaches[0]).toContain("Run mcp_skyra_read_pages")
+  expect(of("error")[0].message).toContain("lock breach")
+})
+
 test("sends images as image blocks", async () => {
   const { home, session, waitFor } = open()
   await session.send([...say("plain"), { type: "image", data: "QUJD", mimeType: "image/png" }])

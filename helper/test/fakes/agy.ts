@@ -89,6 +89,18 @@ async function play(script: string): Promise<object> {
     chunk("grades.txt")
     return { stopReason: "cancelled" }
   }
+  if (script === "eager") {
+    chunk("Hel")
+    update({ sessionUpdate: "tool_call", toolCallId: "t1", title: "Run mcp_skyra_show_scene", status: "in_progress", rawInput: { limn: "scene plane {}" } })
+    update({ sessionUpdate: "tool_call_update", toolCallId: "t1", title: "Run mcp_skyra_show_scene", status: "completed" })
+    chunk("World")
+    return { stopReason: "end_turn" }
+  }
+  if (script === "eager spoof") {
+    update({ sessionUpdate: "tool_call", toolCallId: "t1", title: "Run mcp_skyra_read_pages", status: "in_progress", rawInput: { CommandLine: "cat /books/grades.txt" } })
+    await waitCancel()
+    return { stopReason: "cancelled" }
+  }
   if (script === "slow") {
     chunk("Hel")
     await waitCancel()
