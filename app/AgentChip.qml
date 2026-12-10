@@ -18,7 +18,7 @@ Pressable {
     implicitWidth: row.width + 20
     implicitHeight: Theme.minPressable
     Accessible.role: Accessible.ComboBox
-    Accessible.name: "Model"
+    Accessible.name: qsTr("Model")
     Accessible.description: label.text
     onClicked: picker.open()
 

@@ -16,6 +16,7 @@ Window {
     property bool padOpen: true
     property bool settled
     property string language: "follow"
+    property string interfaceLanguage: "en"
     property bool guessFirst: true
     property bool motion: true
     property int zoom: 125
@@ -24,7 +25,7 @@ Window {
     readonly property string notesFile: ChatStore.notesFile("")
     readonly property Chat composing: library.current ?? library.next
     readonly property string agentStatus: library.statusOf(composing?.provider ?? library.defaultProvider)
-    readonly property string agentBlock: agentStatus === "signed_out" || agentStatus === "missing" ? "Sign in to an agent first" : ""
+    readonly property string agentBlock: agentStatus === "signed_out" || agentStatus === "missing" ? qsTr("Sign in to an agent first") : ""
     readonly property real room: width - sidebar.width
     readonly property real padSpace: PadTheme.padWidth + Theme.padGap
     readonly property bool padOverlays: room - padSpace < Theme.mainMinimum
@@ -74,6 +75,12 @@ Window {
     }
 
     Binding {
+        target: Language
+        property: "current"
+        value: window.interfaceLanguage
+    }
+
+    Binding {
         target: Theme
         property: "motion"
         value: window.motion
@@ -109,6 +116,7 @@ Window {
         property alias defaultModel: library.defaultModel
         property alias defaultEffort: library.defaultEffort
         property alias lastSubject: library.lastSubject
+        property alias interfaceLanguage: window.interfaceLanguage
     }
 
     SubjectDialog {
@@ -128,7 +136,7 @@ Window {
 
         property string name
 
-        title: "Choose folder"
+        title: qsTr("Choose folder")
         currentFolder: StandardPaths.writableLocation(StandardPaths.HomeLocation)
         onAccepted: {
             const folder = ChatStore.localPath(selectedFolder)
@@ -172,7 +180,7 @@ Window {
             width: parent.width
             covered: composer.boxHeight
             library: library
-            arabic: window.language === "ar"
+            arabic: window.language === "ar" || window.language === "follow" && Language.rightToLeft
         }
 
         SkyHome {
@@ -232,7 +240,7 @@ Window {
             height: 32
             layer.enabled: false
             Accessible.role: Accessible.Button
-            Accessible.name: "Scroll to bottom"
+            Accessible.name: qsTr("Scroll to bottom")
             onClicked: chatView.toEnd()
 
             Behavior on opacity {
@@ -279,13 +287,13 @@ Window {
             anchors.bottom: parent.bottom
             anchors.horizontalCenter: parent.horizontalCenter
             width: Math.min(parent.width, Theme.columnWidth + 2 * Theme.sideGutter)
-            placeholder: library.current?.busy ? (library.current.canSteer ? "Steer this reply, or press Ctrl+Enter to queue" : "Queue a message. This agent finishes its reply first")
-                       : library.current ? "Ask anything, or work it out on the pad" : "What do you want to learn today?"
+            placeholder: library.current?.busy ? (library.current.canSteer ? qsTr("Steer this reply, or press Ctrl+Enter to queue") : qsTr("Queue a message. This agent finishes its reply first"))
+                       : library.current ? qsTr("Ask anything, or work it out on the pad") : qsTr("What do you want to learn today?")
             library: window.library
             chat: window.composing
             busy: library.current?.busy ?? false
             blocked: window.agentBlock
-            fixLabel: window.agentStatus === "missing" ? "Check again" : "Sign in"
+            fixLabel: window.agentStatus === "missing" ? qsTr("Check again") : qsTr("Sign in")
             onSubmitted: text => library.send(text)
             onSteered: text => library.current.steer(text)
             onQueued: text => library.current.queue(text)
@@ -330,7 +338,7 @@ Window {
         visible: slide > 0
         chat: library.current
         side: window.padSide || (window.stylus ? "pen" : "type")
-        checkBlocked: library.current?.busy ? "Wait for Skyra to finish" : window.agentBlock
+        checkBlocked: library.current?.busy ? qsTr("Wait for Skyra to finish") : window.agentBlock
         onChecked: (lines, typed) => library.check(composer.take(), lines, typed)
         onSideChosen: picked => window.padSide = picked
         onBoxLeft: composer.focusInput()

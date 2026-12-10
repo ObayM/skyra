@@ -12,32 +12,32 @@ Rectangle {
     readonly property string action: {
         switch (kind) {
         case "signed_out":
-            return "Sign in"
+            return qsTr("Sign in")
         case "limit":
-            return "Open settings"
+            return qsTr("Open settings")
         case "no_claude":
         case "no_codex":
         case "no_agy":
-            return "Check again"
+            return qsTr("Check again")
         default:
-            return "Try again"
+            return qsTr("Try again")
         }
     }
     readonly property string wording: {
         switch (kind) {
         case "signed_out":
-            return `${agent} is not signed in right now. Sign in and try again.`
+            return qsTr("%1 is not signed in right now. Sign in and try again.").arg(agent)
         case "limit":
-            return resetsAt ? `Your ${agent} subscription reached its limit until ${until(resetsAt)}. Come back then, or switch agents in settings.`
-                            : `Your ${agent} subscription reached its limit for now. Try again later, or switch agents in settings.`
+            return resetsAt ? qsTr("Your %1 subscription reached its limit until %2. Come back then, or switch agents in settings.").arg(agent).arg(until(resetsAt))
+                            : qsTr("Your %1 subscription reached its limit for now. Try again later, or switch agents in settings.").arg(agent)
         case "offline":
-            return `Skyra cannot reach ${agent} without an internet connection. Check your connection and try again.`
+            return qsTr("Skyra cannot reach %1 without an internet connection. Check your connection and try again.").arg(agent)
         case "no_claude":
         case "no_codex":
         case "no_agy":
-            return `Skyra cannot find ${agent} on this computer. Install ${agent}, then check again.`
+            return qsTr("Skyra cannot find %1 on this computer. Install %1, then check again.").arg(agent)
         default:
-            return "Something went wrong on Skyra's side. Try again, or start a new chat."
+            return qsTr("Something went wrong on Skyra's side. Try again, or start a new chat.")
         }
     }
 
@@ -49,8 +49,8 @@ Rectangle {
             return time
         const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1)
         if (at.toDateString() === tomorrow.toDateString())
-            return "tomorrow at " + time
-        return at.toLocaleDateString(Qt.locale(), "dddd") + " at " + time
+            return qsTr("tomorrow at %1").arg(time)
+        return qsTr("%1 at %2").arg(at.toLocaleDateString(Qt.locale(), "dddd")).arg(time)
     }
 
     implicitHeight: Math.max(message.height, retryButton.height) + 20

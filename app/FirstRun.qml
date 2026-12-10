@@ -51,7 +51,7 @@ Rectangle {
             width: parent.width
             bottomPadding: 10
             wrapMode: Text.Wrap
-            text: "Learn anything, with or without your own books.\nTwo things and you're in."
+            text: qsTr("Learn anything, with or without your own books.\nTwo things and you're in.")
             color: Theme.secondText
             font.pixelSize: Theme.sizeBody
             lineHeightMode: Text.FixedHeight
@@ -60,12 +60,12 @@ Rectangle {
 
         SetupRow {
             width: parent.width
-            heading: "Your first subject"
-            detail: first.subject ? `${first.subject.name}, ${ChatStore.label(first.subject.folder)}` : "Optional. Make one for a course you take, or just ask anything."
+            heading: qsTr("Your first subject")
+            detail: first.subject ? qsTr("%1, %2").arg(first.subject.name).arg(ChatStore.label(first.subject.folder)) : qsTr("Optional. Make one for a course you take, or just ask anything.")
             trailing: Component {
                 Button {
                     kind: "second"
-                    label: "New subject"
+                    label: qsTr("New subject")
                     onClicked: first.library.newSubject()
                 }
             }
@@ -73,16 +73,16 @@ Rectangle {
 
         SetupRow {
             width: parent.width
-            heading: "Your agent"
+            heading: qsTr("Your agent")
             loading: first.status === "checking"
             detail: {
                 switch (first.status) {
                 case "ready":
-                    return `${first.library.nameOf(first.signedIn)} is signed in on this computer.`
+                    return qsTr("%1 is signed in on this computer.").arg(first.library.nameOf(first.signedIn))
                 case "signed_out":
-                    return `${first.library.nameOf(first.signedOut)} is not signed in`
+                    return qsTr("%1 is not signed in").arg(first.library.nameOf(first.signedOut))
                 default:
-                    return "No supported agent installed. Install Claude, Codex or Gemini, then check again."
+                    return qsTr("No supported agent installed. Install Claude, Codex or Gemini, then check again.")
                 }
             }
             trailing: {
@@ -111,7 +111,7 @@ Rectangle {
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "Ready"
+                        text: qsTr("Ready")
                         color: Theme.secondText
                         font.pixelSize: Theme.sizeSecond
                     }
@@ -123,7 +123,7 @@ Rectangle {
 
                 Button {
                     kind: "second"
-                    label: "Sign in"
+                    label: qsTr("Sign in")
                     onClicked: Agent.signIn(first.signedOut)
                 }
             }
@@ -133,7 +133,7 @@ Rectangle {
 
                 Button {
                     kind: "second"
-                    label: "Check again"
+                    label: qsTr("Check again")
                     onClicked: Agent.check()
                 }
             }
@@ -143,13 +143,13 @@ Rectangle {
             width: parent.width
             implicitHeight: Math.round(Theme.sizeBody * 1.55 + 26)
             enabled: first.ready
-            label: "Start learning"
+            label: qsTr("Start learning")
             onClicked: first.finished()
         }
 
         Text {
             visible: !first.ready && first.status !== "checking"
-            text: "Sign in to an agent first"
+            text: qsTr("Sign in to an agent first")
             color: Theme.secondText
             font.pixelSize: Theme.sizeSecond
         }
@@ -157,7 +157,7 @@ Rectangle {
         Text {
             width: parent.width
             wrapMode: Text.Wrap
-            text: "Skyra runs on the Claude, Codex or Gemini subscription you already have."
+            text: qsTr("Skyra runs on the Claude, Codex or Gemini subscription you already have.")
             color: Theme.faintText
             font.pixelSize: Theme.sizeSmall
             lineHeightMode: Text.FixedHeight

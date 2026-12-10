@@ -22,7 +22,7 @@ Item {
 
         x: 16
         anchors.verticalCenter: parent.verticalCenter
-        text: "Next:"
+        text: qsTr("Next:")
         color: Theme.secondText
         font.pixelSize: Theme.sizeBody
     }
@@ -50,7 +50,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         small: true
         kind: card.started ? "second" : "primary"
-        label: card.started ? "Open" : "Start"
+        label: card.started ? qsTr("Open") : qsTr("Start")
         onClicked: card.opened()
     }
 }

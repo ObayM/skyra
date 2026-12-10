@@ -31,7 +31,7 @@ Flickable {
 
         Text {
             topPadding: 28
-            text: "Pick up where you stopped"
+            text: qsTr("Pick up where you stopped")
             color: Theme.text
             font.pixelSize: Theme.sizeTitle
             font.weight: Font.DemiBold
@@ -65,7 +65,7 @@ Flickable {
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width - subjectButton.width - 16
                 wrapMode: Text.Wrap
-                text: "Ask about anything, or make a subject for a course whenever you want."
+                text: qsTr("Ask about anything, or make a subject for a course whenever you want.")
                 color: Theme.secondText
                 font.pixelSize: Theme.sizeBody
             }
@@ -77,7 +77,7 @@ Flickable {
                 anchors.verticalCenter: parent.verticalCenter
                 kind: "second"
                 small: true
-                label: "New subject"
+                label: qsTr("New subject")
                 onClicked: home.library.newSubject()
             }
         }

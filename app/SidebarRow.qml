@@ -185,16 +185,16 @@ Pressable {
 
             visible: !row.archived
             path: row.pinned ? "M12 17v5M15 9.34V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H7.89M2 2l20 20M9 9v1.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h11" : "M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
-            Accessible.name: row.pinned ? "Unpin chat" : "Pin chat"
+            Accessible.name: row.pinned ? qsTr("Unpin chat") : qsTr("Pin chat")
             onClicked: row.pinToggled()
         }
 
         RowAction {
             id: stow
 
-            label: row.archived ? "Unarchive" : "Archive"
+            label: row.archived ? qsTr("Unarchive") : qsTr("Archive")
             path: row.archived ? "M3 3h18a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM4 8v11a2 2 0 0 0 2 2h2M20 8v11a2 2 0 0 1-2 2h-2M9 15l3-3 3 3M12 12v9" : "M3 3h18a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"
-            Accessible.name: row.archived ? "Unarchive chat" : "Archive chat"
+            Accessible.name: row.archived ? qsTr("Unarchive chat") : qsTr("Archive chat")
             onClicked: row.archiveToggled()
         }
     }
@@ -216,7 +216,7 @@ Pressable {
         anchors.right: logo.visible ? logo.left : parent.right
         anchors.rightMargin: logo.visible ? 8 : 10
         y: 34
-        text: row.stars < row.planned ? `${row.stars} of ${row.planned} ★` : `${row.stars} ★`
+        text: row.stars < row.planned ? qsTr("%1 of %2 ★").arg(row.stars).arg(row.planned) : `${row.stars} ★`
         color: Theme.gold
         font.pixelSize: Theme.sizeSmall
         font.features: Theme.numbers

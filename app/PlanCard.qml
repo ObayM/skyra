@@ -31,7 +31,7 @@ Item {
 
         Text {
             height: 30
-            text: "This lesson"
+            text: qsTr("This lesson")
             color: Theme.secondText
             font.pixelSize: Theme.sizeSecond
         }

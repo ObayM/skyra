@@ -77,7 +77,7 @@ Item {
         id: bubble
 
         Bubble {
-            text: message.role === "check" && !message.text ? "Check my work" : message.text
+            text: message.role === "check" && !message.text ? qsTr("Check my work") : message.text
         }
     }
 
@@ -217,7 +217,7 @@ Item {
 
         Text {
             wrapMode: Text.Wrap
-            text: message.text
+            text: qsTr("Added %1 to this subject's folder.").arg(message.text.split("\n").map(name => Prose.isolated(name)).join(", "))
             color: Theme.secondText
             font.pixelSize: Theme.sizeSecond
         }

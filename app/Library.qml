@@ -34,6 +34,14 @@ QtObject {
         }
     }
 
+    property Connections interfaceLanguage: Connections {
+        target: Language
+
+        function onCurrentChanged() {
+            library.refresh()
+        }
+    }
+
     property Connections agent: Connections {
         target: Agent
 
@@ -234,10 +242,10 @@ QtObject {
         plans = chats.reduce((found, chat) => chat.plan ? Object.assign(found, { [chat.chatId]: chat.plan }) : found, {})
         recent.clear()
         archived.clear()
-        addGroup("Pinned", "", open.filter(chat => chat.pinned))
+        addGroup(qsTr("Pinned"), "", open.filter(chat => chat.pinned))
         for (const subject of subjectOrder)
             addGroup(subject.name, subject.id, open.filter(chat => !chat.pinned && chat.subject === subject.id), !query.trim())
-        addGroup("Free study", "", open.filter(chat => !chat.pinned && !subjectOf(chat.subject)))
+        addGroup(qsTr("Free study"), "", open.filter(chat => !chat.pinned && !subjectOf(chat.subject)))
         for (const chat of shown.filter(chat => chat.archived))
             archived.append(rowOf(chat))
         latest = newest ? updateRow(newest.chatId, {}) ?? newest : null
@@ -464,12 +472,13 @@ QtObject {
 
     function placeText(page, topic) {
         if (!page)
-            return "Just started"
-        return topic ? `Page ${page}, ${topic}` : `Page ${page}`
+            return qsTr("Just started")
+        return topic ? qsTr("Page %1, %2").arg(page).arg(topic) : qsTr("Page %1").arg(page)
     }
 
     function whereText(chat) {
-        return `${ago(chat.updated)} in ${subjectOf(chat.subject)?.name ?? "Free study"}.` + (chat.topic ? ` You were on ${chat.topic}.` : "")
+        const where = qsTr("%1 in %2.").arg(ago(chat.updated)).arg(subjectOf(chat.subject)?.name ?? qsTr("Free study"))
+        return chat.topic ? qsTr("%1 You were on %2.").arg(where).arg(chat.topic) : where
     }
 
     function ago(iso) {
@@ -478,15 +487,15 @@ QtObject {
         const day = date => new Date(date.getFullYear(), date.getMonth(), date.getDate())
         const days = Math.round((day(now) - day(then)) / 86400000)
         if (days <= 0)
-            return "Today"
+            return qsTr("Today")
         if (days === 1)
-            return "Yesterday"
+            return qsTr("Yesterday")
         if (days < 7)
-            return days + " days ago"
+            return qsTr("%n days ago", "", days)
         if (days < 14)
-            return "Last week"
+            return qsTr("Last week")
         if (days < 60)
-            return Math.floor(days / 7) + " weeks ago"
-        return Math.floor(days / 30) + " months ago"
+            return qsTr("%n weeks ago", "", Math.floor(days / 7))
+        return qsTr("%n months ago", "", Math.floor(days / 30))
     }
 }

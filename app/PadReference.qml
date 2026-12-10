@@ -37,7 +37,7 @@ Pressable {
 
         x: 32
         anchors.verticalCenter: parent.verticalCenter
-        text: `Line ${pill.line} on your pad`
+        text: qsTr("Line %1 on your pad").arg(pill.line)
         color: Theme.softRed
         font.pixelSize: Theme.sizeSecond
         font.features: Theme.numbers

@@ -94,7 +94,7 @@ Controls.Popup {
         spacing: 14
 
         Text {
-            text: "New subject"
+            text: qsTr("New subject")
             color: Theme.text
             font.pixelSize: Theme.sizeHeading
             font.weight: Font.Medium
@@ -119,7 +119,7 @@ Controls.Popup {
                 selectionColor: Theme.selection
                 selectedTextColor: Theme.text
                 font.pixelSize: Theme.sizeBody
-                Accessible.name: "Subject name"
+                Accessible.name: qsTr("Subject name")
                 onTextEdited: {
                     dialog.failed = false
                     dialog.tooBig = false
@@ -128,7 +128,7 @@ Controls.Popup {
 
                 Text {
                     visible: !field.text && !field.preeditText
-                    text: "Name it, like Chemistry"
+                    text: qsTr("Name it, like Chemistry")
                     color: Theme.faintText
                     font: field.font
                 }
@@ -138,10 +138,10 @@ Controls.Popup {
         Text {
             width: parent.width
             wrapMode: Text.Wrap
-            text: dialog.failed ? `Skyra could not make a folder at ${ChatStore.label(dialog.folder)}. Try another name, or use a folder you have.`
-                : dialog.tooBig ? "That folder is too big for one subject. Choose a folder inside it, like one for a single course."
-                : dialog.folder ? `Skyra keeps its files in ${ChatStore.label(dialog.folder)}.`
-                : "Skyra makes a folder for its files."
+            text: dialog.failed ? qsTr("Skyra could not make a folder at %1. Try another name, or use a folder you have.").arg(ChatStore.label(dialog.folder))
+                : dialog.tooBig ? qsTr("That folder is too big for one subject. Choose a folder inside it, like one for a single course.")
+                : dialog.folder ? qsTr("Skyra keeps its files in %1.").arg(ChatStore.label(dialog.folder))
+                : qsTr("Skyra makes a folder for its files.")
             color: dialog.failed || dialog.tooBig ? Theme.softRed : Theme.secondText
             font.pixelSize: Theme.sizeSecond
         }
@@ -153,7 +153,7 @@ Controls.Popup {
             Button {
                 kind: "second"
                 small: true
-                label: "Use a folder I have"
+                label: qsTr("Use a folder I have")
                 onClicked: {
                     dialog.close()
                     dialog.folderWanted(dialog.name)
@@ -165,7 +165,7 @@ Controls.Popup {
 
                 anchors.right: parent.right
                 small: true
-                label: "Create subject"
+                label: qsTr("Create subject")
                 enabled: dialog.folder !== ""
                 onClicked: dialog.create()
             }

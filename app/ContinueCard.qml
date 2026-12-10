@@ -7,7 +7,7 @@ Rectangle {
     property alias detail: line.text
     property bool canContinue: true
     property bool loading
-    property string action: "Continue"
+    property string action: qsTr("Continue")
     property string sky
     property int stars
 

@@ -5,7 +5,7 @@ import QtQuick
 Row {
     id: thinking
 
-    property string label: "Skyra is thinking"
+    property string label: qsTr("Skyra is thinking")
 
     spacing: 6
 

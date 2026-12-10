@@ -25,7 +25,7 @@ Controls.Popup {
     signal chosen(var choice)
 
     function levelName(level) {
-        return { none: "None", minimal: "Minimal", low: "Low", medium: "Medium", high: "High", xhigh: "Extra high", max: "Max" }[level] ?? level.charAt(0).toUpperCase() + level.slice(1)
+        return { none: qsTr("None"), minimal: qsTr("Minimal"), low: qsTr("Low"), medium: qsTr("Medium"), high: qsTr("High"), xhigh: qsTr("Extra high"), max: qsTr("Max") }[level] ?? level.charAt(0).toUpperCase() + level.slice(1)
     }
 
     function pick(id) {
@@ -112,7 +112,7 @@ Controls.Popup {
                     cursorShape: allowed ? Qt.PointingHandCursor : Qt.ArrowCursor
                     Accessible.role: Accessible.PageTab
                     Accessible.name: picker.library.nameOf(modelData)
-                    Accessible.description: allowed ? "" : `This chat stays with ${picker.library.nameOf(picker.provider)}`
+                    Accessible.description: allowed ? "" : qsTr("This chat stays with %1").arg(picker.library.nameOf(picker.provider))
                     onClicked: {
                         picker.viewing = modelData
                         picker.query = ""
@@ -181,7 +181,7 @@ Controls.Popup {
                     font.pixelSize: Theme.sizeSecond
                     selectionColor: Theme.selection
                     clip: true
-                    Accessible.name: "Search models"
+                    Accessible.name: qsTr("Search models")
                     onTextEdited: picker.query = text
                     Keys.onReturnPressed: {
                         if (!picker.usable || !picker.shown.length)
@@ -192,7 +192,7 @@ Controls.Popup {
 
                     Text {
                         visible: !search.text && !search.preeditText
-                        text: "Search models"
+                        text: qsTr("Search models")
                         color: Theme.faintText
                         font: search.font
                     }
@@ -266,7 +266,7 @@ Controls.Popup {
                 width: parent.width - 16
                 padding: 10
                 wrapMode: Text.Wrap
-                text: `Nothing matches "${picker.query.trim()}". Try another word.`
+                text: qsTr("Nothing matches \"%1\". Try another word.").arg(picker.query.trim())
                 color: Theme.secondText
                 font.pixelSize: Theme.sizeSecond
             }
@@ -300,8 +300,8 @@ Controls.Popup {
                     width: parent.width - 20
                     wrapMode: Text.Wrap
                     text: picker.viewedStatus === "missing"
-                          ? `Skyra cannot find ${picker.library.nameOf(picker.viewing)} on this computer. Install ${picker.library.nameOf(picker.viewing)}, then check again.`
-                          : `${picker.library.nameOf(picker.viewing)} is not signed in`
+                          ? qsTr("Skyra cannot find %1 on this computer. Install %1, then check again.").arg(picker.library.nameOf(picker.viewing))
+                          : qsTr("%1 is not signed in").arg(picker.library.nameOf(picker.viewing))
                     color: Theme.text
                     font.pixelSize: Theme.sizeSecond
                     lineHeightMode: Text.FixedHeight
@@ -324,7 +324,7 @@ Controls.Popup {
                 topPadding: 4
                 bottomPadding: 4
                 wrapMode: Text.Wrap
-                text: `This chat stays with ${picker.library.nameOf(picker.provider)}. Start a new chat to use another agent.`
+                text: qsTr("This chat stays with %1. Start a new chat to use another agent.").arg(picker.library.nameOf(picker.provider))
                 color: Theme.faintText
                 font.pixelSize: Theme.sizeSmall
                 lineHeightMode: Text.FixedHeight
@@ -350,7 +350,7 @@ Controls.Popup {
                 leftPadding: 10
                 topPadding: 8
                 bottomPadding: 8
-                text: "Reasoning"
+                text: qsTr("Reasoning")
                 color: Theme.faintText
                 font.pixelSize: Theme.sizeSmall
             }
@@ -393,7 +393,7 @@ Controls.Popup {
 
                         Text {
                             visible: level.modelData === picker.current?.defaultEffort
-                            text: "Default"
+                            text: qsTr("Default")
                             color: Theme.faintText
                             font.pixelSize: Theme.sizeSecond
                         }

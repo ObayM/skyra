@@ -10,7 +10,7 @@ Pressable {
     height: 36
     cursorShape: Qt.ArrowCursor
     Accessible.role: Accessible.Button
-    Accessible.name: "Pad"
+    Accessible.name: qsTr("Pad")
 
     Rectangle {
         anchors.fill: parent

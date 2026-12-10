@@ -118,7 +118,7 @@ FocusScope {
             y: 3
 
             Repeater {
-                model: [{ side: "pen", label: "Write" }, { side: "type", label: "Type" }]
+                model: [{ side: "pen", label: qsTr("Write") }, { side: "type", label: qsTr("Type") }]
 
                 delegate: Pressable {
                     id: option

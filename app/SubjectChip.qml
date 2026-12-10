@@ -12,7 +12,7 @@ Pressable {
     property real lift
     readonly property bool picking: menu.opened
     readonly property var options: library.subjectOrder.map(subject => ({ value: subject.id, label: subject.name }))
-                                   .concat([{ value: "", label: "Free study" }, { value: "new", label: "New subject" }])
+                                   .concat([{ value: "", label: qsTr("Free study") }, { value: "new", label: qsTr("New subject") }])
 
     function pick(value) {
         if (value === "new") {
@@ -26,7 +26,7 @@ Pressable {
     implicitWidth: row.width + 20
     implicitHeight: Theme.minPressable
     Accessible.role: Accessible.ComboBox
-    Accessible.name: "Subject"
+    Accessible.name: qsTr("Subject")
     Accessible.description: label.text
     onClicked: menu.open()
 
@@ -61,7 +61,7 @@ Pressable {
             anchors.verticalCenter: parent.verticalCenter
             width: Math.min(implicitWidth, 200)
             elide: Text.ElideRight
-            text: chip.chat?.subjectName || "Free study"
+            text: chip.chat?.subjectName || qsTr("Free study")
             color: chip.containsMouse || menu.opened ? Theme.text : Theme.secondText
             font.pixelSize: Theme.sizeSecond
         }

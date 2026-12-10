@@ -8,7 +8,7 @@ FocusScope {
     id: box
 
     property string checkBlocked
-    property string title: "Pad"
+    property string title: qsTr("Pad")
     property int current
     property bool resting
     property bool marked
@@ -16,7 +16,7 @@ FocusScope {
     property var lines: []
     readonly property int count: lines.length
     readonly property bool empty: count === 0
-    readonly property string checkReason: empty ? "Type your working first" : checkBlocked
+    readonly property string checkReason: empty ? qsTr("Type your working first") : checkBlocked
 
     signal checkRequested
     signal edited
@@ -216,7 +216,7 @@ FocusScope {
             anchors.rightMargin: 12
             y: 12
             icon: PadTheme.clearPath
-            name: "Clear pad"
+            name: qsTr("Clear pad")
             enabled: !box.empty
             onClicked: confirm.shown = true
         }
@@ -325,7 +325,7 @@ FocusScope {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
-            text: "Type your working here, one step per line"
+            text: qsTr("Type your working here, one step per line")
             color: PadTheme.faintText
             font.pixelSize: PadTheme.sizeBody
         }
@@ -365,7 +365,7 @@ FocusScope {
             x: 12
             y: 12
             width: parent.width - 24
-            label: "Check my work"
+            label: qsTr("Check my work")
             enabled: !box.checkReason
             onClicked: box.check()
         }
@@ -430,7 +430,7 @@ FocusScope {
             Text {
                 id: question
 
-                text: "Clear everything on the pad?"
+                text: qsTr("Clear everything on the pad?")
                 color: PadTheme.text
                 font.pixelSize: PadTheme.sizeNote
             }
@@ -444,13 +444,13 @@ FocusScope {
                 PadButton {
                     small: true
                     kind: "second"
-                    label: "Keep working"
+                    label: qsTr("Keep working")
                     onClicked: confirm.shown = false
                 }
 
                 PadButton {
                     small: true
-                    label: "Clear pad"
+                    label: qsTr("Clear pad")
                     onClicked: {
                         confirm.shown = false
                         box.clear()

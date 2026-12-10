@@ -140,8 +140,8 @@ ListView {
 
             x: (view.width - view.columnWidth) / 2
             visible: waiting.shown
-            label: view.chat?.reading ? `Reading page ${view.chat.reading}` : view.chat?.checking ? "Reading your pad"
-                 : waiting.long ? "Still thinking. This one is taking a little longer." : "Skyra is thinking"
+            label: view.chat?.reading ? qsTr("Reading page %1").arg(view.chat.reading) : view.chat?.checking ? qsTr("Reading your pad")
+                 : waiting.long ? qsTr("Still thinking. This one is taking a little longer.") : qsTr("Skyra is thinking")
         }
 
         onShownChanged: {

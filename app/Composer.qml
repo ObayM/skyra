@@ -153,7 +153,7 @@ Item {
                         anchors.right: unqueue.visible ? unqueue.left : parent.right
                         anchors.rightMargin: unqueue.visible ? 4 : 8
                         anchors.verticalCenter: parent.verticalCenter
-                        text: heldRow.modelData.steer ? "Not read yet" : "Queued"
+                        text: heldRow.modelData.steer ? qsTr("Not read yet") : qsTr("Queued")
                         color: Theme.faintText
                         font.pixelSize: Theme.sizeSmall
                     }
@@ -167,7 +167,7 @@ Item {
                         width: 24
                         height: 24
                         Accessible.role: Accessible.Button
-                        Accessible.name: "Remove from queue"
+                        Accessible.name: qsTr("Remove from queue")
                         onClicked: composer.chat.unqueue(heldRow.modelData.index)
 
                         Rectangle {
@@ -304,7 +304,7 @@ Item {
             path: !composer.busy ? "M12 19V5M6 11l6-6 6 6" : composer.queueing ? composer.queueIcon : composer.steerIcon
             enabled: composer.busy || !composer.blocked
             opacity: enabled ? 1 : 0.4
-            Accessible.name: stopping ? "Stop" : !composer.busy ? composer.blocked || "Send" : composer.queueing ? "Queue" : "Steer"
+            Accessible.name: stopping ? qsTr("Stop") : !composer.busy ? composer.blocked || qsTr("Send") : composer.queueing ? qsTr("Queue") : qsTr("Steer")
             onClicked: mouse => stopping ? composer.stopped() : composer.submit((mouse.modifiers & Qt.ControlModifier) !== 0)
         }
 
@@ -319,7 +319,7 @@ Item {
             height: 32
             pressScale: 0.94
             Accessible.role: Accessible.Button
-            Accessible.name: "Stop"
+            Accessible.name: qsTr("Stop")
             onClicked: composer.stopped()
 
             Rectangle {

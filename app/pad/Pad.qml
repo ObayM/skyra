@@ -6,13 +6,13 @@ Rectangle {
     id: pad
 
     property string tool: "pen"
-    property string title: "Pad"
+    property string title: qsTr("Pad")
     property string checkBlocked
     readonly property alias ink: ink
     readonly property bool empty: ink.empty
     readonly property var lines: ink.lines
     readonly property bool drawing: input.active
-    readonly property string checkReason: ink.empty ? "Write on the pad first" : checkBlocked
+    readonly property string checkReason: ink.empty ? qsTr("Write on the pad first") : checkBlocked
 
     signal checkRequested
     signal edited
@@ -78,14 +78,14 @@ Rectangle {
 
             PadTool {
                 icon: PadTheme.penPath
-                name: "Pen"
+                name: qsTr("Pen")
                 selected: pad.tool === "pen"
                 onClicked: pad.tool = "pen"
             }
 
             PadTool {
                 icon: PadTheme.eraserPath
-                name: "Eraser"
+                name: qsTr("Eraser")
                 selected: pad.tool === "eraser"
                 onClicked: pad.tool = "eraser"
             }
@@ -97,14 +97,14 @@ Rectangle {
 
             PadTool {
                 icon: PadTheme.undoPath
-                name: "Undo"
+                name: qsTr("Undo")
                 enabled: ink.canUndo
                 onClicked: ink.undo()
             }
 
             PadTool {
                 icon: PadTheme.clearPath
-                name: "Clear pad"
+                name: qsTr("Clear pad")
                 enabled: !ink.empty
                 onClicked: pad.askClear()
             }
@@ -188,7 +188,7 @@ Rectangle {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
-                text: "Work it out here with your pen or mouse"
+                text: qsTr("Work it out here with your pen or mouse")
                 color: PadTheme.faintText
                 font.pixelSize: PadTheme.sizeBody
             }
@@ -256,7 +256,7 @@ Rectangle {
             x: 12
             y: 12
             width: parent.width - 24
-            label: "Check my work"
+            label: qsTr("Check my work")
             enabled: !pad.checkReason
             onClicked: pad.checkRequested()
         }
@@ -321,7 +321,7 @@ Rectangle {
             Text {
                 id: question
 
-                text: "Clear everything on the pad?"
+                text: qsTr("Clear everything on the pad?")
                 color: PadTheme.text
                 font.pixelSize: PadTheme.sizeNote
             }
@@ -335,13 +335,13 @@ Rectangle {
                 PadButton {
                     small: true
                     kind: "second"
-                    label: "Keep working"
+                    label: qsTr("Keep working")
                     onClicked: confirm.shown = false
                 }
 
                 PadButton {
                     small: true
-                    label: "Clear pad"
+                    label: qsTr("Clear pad")
                     onClicked: {
                         confirm.shown = false
                         ink.clear()

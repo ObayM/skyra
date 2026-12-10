@@ -44,7 +44,7 @@ Item {
         }))
         const free = chats.filter(chat => !library.subjectOf(chat.subject))
         if (free.length)
-            groups.push({ id: "", name: "Free study", lessons: free.map(lessonOf).sort(byStart), extras: [] })
+            groups.push({ id: "", name: qsTr("Free study"), lessons: free.map(lessonOf).sort(byStart), extras: [] })
         return { groups, last: library.latest?.chatId ?? "" }
     }
 
@@ -108,7 +108,7 @@ Item {
             anchors.left: title.right
             anchors.leftMargin: 10
             anchors.verticalCenter: parent.verticalCenter
-            text: home.lit < home.total ? `${home.lit} of ${home.total} ★` : `${home.lit} ★`
+            text: home.lit < home.total ? qsTr("%1 of %2 ★").arg(home.lit).arg(home.total) : `${home.lit} ★`
             color: Theme.gold
             font.pixelSize: Theme.sizeSecond
             font.features: Theme.numbers
@@ -120,7 +120,7 @@ Item {
             anchors.left: count.visible ? count.right : title.right
             anchors.leftMargin: 16
             small: true
-            label: "Continue"
+            label: qsTr("Continue")
             onClicked: home.library.openChat(home.lastLesson.id)
         }
     }

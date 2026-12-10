@@ -29,13 +29,13 @@ Item {
     readonly property int hintsSeen: progress.hints ?? 0
     readonly property bool rtl: /^[^A-Za-z؀-ۿ]*[؀-ۿ]/.test(exercise.prompt)
     readonly property var note: outcome === "right" ? null : progress.note ?? null
-    readonly property string feedback: outcome === "right" ? "right" : note ? note.text : ""
-    readonly property string heading: pose.number && pose.total ? `Exercise ${pose.number} of ${pose.total}` : "Exercise"
+    readonly property string feedback: outcome === "right" ? "right" : noteWording(note)
+    readonly property string heading: pose.number && pose.total ? qsTr("Exercise %1 of %2").arg(pose.number).arg(pose.total) : qsTr("Exercise")
     readonly property string rightLine: {
         const given = tries[tries.length - 1] ?? ""
         const printed = quiz ? given : given.replace(/(^|[\s(,=])-(?=[\d.])/g, "$1\u2212")
         const shown = quiz || !exercise.unit || given.endsWith(exercise.unit) ? printed : `${printed} ${exercise.unit}`
-        return progress.star ? `Right, ${shown}. That one is yours now` : `Right, ${shown}.`
+        return progress.star ? qsTr("Right, %1. That one is yours now").arg(shown) : qsTr("Right, %1.").arg(shown)
     }
 
     implicitHeight: column.implicitHeight
@@ -63,9 +63,21 @@ Item {
     }
 
     function missNote(given, missed, last) {
-        const opening = missed === 1 ? "Not yet." : "Still not quite."
-        const reason = why(given) || (last ? "" : missed === 1 ? "Check each step again." : "Try a hint, or show the answer.")
+        const opening = missed === 1 ? qsTr("Not yet.") : qsTr("Still not quite.")
+        const reason = why(given) || (last ? "" : missed === 1 ? qsTr("Check each step again.") : qsTr("Try a hint, or show the answer."))
         return reason ? `${opening} ${reason}` : opening
+    }
+
+    function noteWording(shown) {
+        if (!shown)
+            return ""
+        if (shown.text !== undefined)
+            return shown.text
+        if (shown.tone === "wrong")
+            return missNote(shown.given, shown.missed, shown.last)
+        if (shown.hint !== undefined)
+            return shown.hint < exercise.hints.length ? exercise.hints[shown.hint] : qsTr("No hints left for this exercise.")
+        return qsTr("Write a number first.")
     }
 
     function answer(given) {
@@ -81,7 +93,7 @@ Item {
         } else {
             const missed = misses + 1
             next.outcome = missed >= allowed ? "out_of_tries" : ""
-            next.note = { tone: "wrong", text: missNote(given, missed, missed >= allowed) }
+            next.note = { tone: "wrong", given, missed, last: missed >= allowed }
         }
         record(next)
         if (next.star) {
@@ -96,7 +108,7 @@ Item {
     function check() {
         const typed = field.text.trim()
         if (Answers.checkNumber(typed, exercise).verdict === "unreadable")
-            record(Object.assign({}, progress, { note: { tone: "plain", text: "Write a number first." } }))
+            record(Object.assign({}, progress, { note: { tone: "plain" } }))
         else
             answer(typed)
     }
@@ -105,7 +117,7 @@ Item {
         const left = hintsSeen < exercise.hints.length
         record(Object.assign({}, progress, {
             hints: hintsSeen + (left ? 1 : 0),
-            note: { tone: "plain", text: left ? exercise.hints[hintsSeen] : "No hints left for this exercise." }
+            note: { tone: "plain", hint: left ? hintsSeen : exercise.hints.length }
         }))
     }
 
@@ -245,7 +257,7 @@ Item {
                     selectedTextColor: Theme.text
                     font.pixelSize: Theme.sizeBody
                     font.features: Theme.numbers
-                    Accessible.name: card.exercise.unit ? `Your answer in ${card.exercise.unit}` : "Your answer"
+                    Accessible.name: card.exercise.unit ? qsTr("Your answer in %1").arg(card.exercise.unit) : qsTr("Your answer")
                     onAccepted: card.check()
 
                     Text {
@@ -273,21 +285,21 @@ Item {
                 id: check
 
                 visible: !card.done
-                label: "Check"
+                label: qsTr("Check")
                 onClicked: card.check()
             }
 
             Button {
                 visible: !card.done && card.exercise.hints.length > 0
                 kind: "ghost"
-                label: "Hint"
+                label: qsTr("Hint")
                 onClicked: card.hint()
             }
 
             Button {
                 visible: !card.done && card.misses > 0
                 kind: "ghost"
-                label: "Show answer"
+                label: qsTr("Show answer")
                 onClicked: card.reveal()
             }
         }
@@ -299,14 +311,14 @@ Item {
             Button {
                 visible: card.exercise.hints.length > 0
                 kind: "ghost"
-                label: "Hint"
+                label: qsTr("Hint")
                 onClicked: card.hint()
             }
 
             Button {
                 visible: card.misses > 0
                 kind: "ghost"
-                label: "Show answer"
+                label: qsTr("Show answer")
                 onClicked: card.reveal()
             }
         }
@@ -337,7 +349,7 @@ Item {
                     x: 14
                     y: 10
                     width: parent.width - 28
-                    text: card.note?.text ?? ""
+                    text: card.feedback
                     color: card.note?.tone === "wrong" ? Theme.softRed : Theme.text
                     font.pixelSize: Theme.sizeNote
                     lineHeight: 1.55

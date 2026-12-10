@@ -8,7 +8,7 @@ Flickable {
 
     required property Library library
     required property var prefs
-    readonly property bool menuOpen: language.open || zoom.open || defaultChip.picking
+    readonly property bool menuOpen: interfaceLanguage.open || language.open || zoom.open || defaultChip.picking
     readonly property string section: library.settingsTab
 
     component Group: Column {
@@ -76,7 +76,7 @@ Flickable {
 
         Text {
             topPadding: 28
-            text: ({ general: "General", appearance: "Appearance", agents: "Agents", keyboard: "Keyboard" })[view.section] ?? ""
+            text: ({ general: qsTr("General"), appearance: qsTr("Appearance"), agents: qsTr("Agents"), keyboard: qsTr("Keyboard") })[view.section] ?? ""
             color: Theme.text
             font.pixelSize: Theme.sizeTitle
             font.weight: Font.DemiBold
@@ -85,7 +85,7 @@ Flickable {
 
         Group {
             visible: view.section === "general"
-            label: "Memory"
+            label: qsTr("Memory")
 
             SettingsRow {
                 id: notes
@@ -94,14 +94,14 @@ Flickable {
 
                 width: parent.width
                 first: true
-                label: "What Skyra remembers"
-                detail: `Free study notes, in ${ChatStore.label(view.prefs.notesFile)}. Each subject keeps its own notes in its folder.`
-                problem: failed ? "Skyra could not open this file." : ""
+                label: qsTr("What Skyra remembers")
+                detail: qsTr("Free study notes, in %1. Each subject keeps its own notes in its folder.").arg(ChatStore.label(view.prefs.notesFile))
+                problem: failed ? qsTr("Skyra could not open this file.") : ""
 
                 Button {
                     kind: "second"
                     small: true
-                    label: "Open file"
+                    label: qsTr("Open file")
                     onClicked: {
                         const url = ChatStore.ensureFile(view.prefs.notesFile)
                         notes.failed = !url.toString() || !Qt.openUrlExternally(url)
@@ -112,35 +112,52 @@ Flickable {
 
         Group {
             visible: view.section === "general"
-            label: "Teaching"
+            label: qsTr("Language")
 
             SettingsRow {
                 width: parent.width
                 first: true
-                label: "Language"
-                detail: "The agent answers in the language you write in."
+                label: qsTr("Interface")
+                detail: qsTr("The words and layout of Skyra.")
 
                 Select {
-                    id: language
+                    id: interfaceLanguage
 
-                    name: "Language"
-                    value: view.prefs.language
-                    options: [
-                        { value: "follow", label: "Follow me" },
-                        { value: "en", label: "English" },
-                        { value: "ar", label: "العربية" }
-                    ]
-                    onPicked: value => view.prefs.language = value
+                    name: qsTr("Interface language")
+                    value: Language.current
+                    options: Language.all.map(language => ({ value: language.code, label: language.name }))
+                    onPicked: value => view.prefs.interfaceLanguage = value
                 }
             }
 
             SettingsRow {
                 width: parent.width
-                label: "Guess before the answer"
-                detail: "Ask me to predict before explaining."
+                label: qsTr("Teaching")
+                detail: qsTr("What the agent teaches in. Follow me takes the language of each lesson's first message.")
+
+                Select {
+                    id: language
+
+                    name: qsTr("Teaching language")
+                    value: view.prefs.language
+                    options: [{ value: "follow", label: qsTr("Follow me") }].concat(Language.all.map(language => ({ value: language.code, label: language.name })))
+                    onPicked: value => view.prefs.language = value
+                }
+            }
+        }
+
+        Group {
+            visible: view.section === "general"
+            label: qsTr("Teaching")
+
+            SettingsRow {
+                width: parent.width
+                first: true
+                label: qsTr("Guess before the answer")
+                detail: qsTr("Ask me to predict before explaining.")
 
                 Switch {
-                    name: "Guess before the answer"
+                    name: qsTr("Guess before the answer")
                     on: view.prefs.guessFirst
                     onToggled: view.prefs.guessFirst = !view.prefs.guessFirst
                 }
@@ -153,13 +170,13 @@ Flickable {
             SettingsRow {
                 width: parent.width
                 first: true
-                label: "Zoom"
-                detail: "Make everything bigger or smaller."
+                label: qsTr("Zoom")
+                detail: qsTr("Make everything bigger or smaller.")
 
                 Select {
                     id: zoom
 
-                    name: "Zoom"
+                    name: qsTr("Zoom")
                     value: view.prefs.zoom
                     options: view.prefs.zoomSteps.map(step => ({ value: String(step), label: step + "%" }))
                     onPicked: value => view.prefs.setZoom(Number(value))
@@ -168,11 +185,11 @@ Flickable {
 
             SettingsRow {
                 width: parent.width
-                label: "Motion"
-                detail: "Springy movement and the star animation."
+                label: qsTr("Motion")
+                detail: qsTr("Springy movement and the star animation.")
 
                 Switch {
-                    name: "Motion"
+                    name: qsTr("Motion")
                     on: view.prefs.motion
                     onToggled: view.prefs.motion = !view.prefs.motion
                 }
@@ -181,13 +198,13 @@ Flickable {
 
         Group {
             visible: view.section === "agents"
-            label: "New chats"
+            label: qsTr("New chats")
 
             SettingsRow {
                 width: parent.width
                 first: true
-                label: "Default for new chats"
-                detail: "A chat keeps its agent after the first message."
+                label: qsTr("Default for new chats")
+                detail: qsTr("A chat keeps its agent after the first message.")
 
                 AgentChip {
                     id: defaultChip
@@ -210,7 +227,7 @@ Flickable {
 
             Text {
                 leftPadding: 2
-                text: "Your agents"
+                text: qsTr("Your agents")
                 color: Theme.secondText
                 font.pixelSize: Theme.sizeSmall
                 font.weight: Font.Medium
@@ -234,17 +251,17 @@ Flickable {
 
             Repeater {
                 model: [
-                    { label: "New chat", keys: ["Ctrl", "N"] },
-                    { label: "Search chats", keys: ["/"] },
-                    { label: "Send, or steer a running reply", keys: ["Enter"] },
-                    { label: "Queue a message to send after the reply", keys: ["Ctrl", "Enter"] },
-                    { label: "New line", keys: ["Shift", "Enter"] },
-                    { label: "Stop the reply", keys: ["Esc"] },
-                    { label: "Open or close the pad", keys: ["P"] },
-                    { label: "Undo on the pad", keys: ["Ctrl", "Z"] },
-                    { label: "Zoom in", keys: ["Ctrl", "="] },
-                    { label: "Zoom out", keys: ["Ctrl", "-"] },
-                    { label: "Close settings", keys: ["Esc"] }
+                    { label: qsTr("New chat"), keys: ["Ctrl", "N"] },
+                    { label: qsTr("Search chats"), keys: ["/"] },
+                    { label: qsTr("Send, or steer a running reply"), keys: ["Enter"] },
+                    { label: qsTr("Queue a message to send after the reply"), keys: ["Ctrl", "Enter"] },
+                    { label: qsTr("New line"), keys: ["Shift", "Enter"] },
+                    { label: qsTr("Stop the reply"), keys: ["Esc"] },
+                    { label: qsTr("Open or close the pad"), keys: ["P"] },
+                    { label: qsTr("Undo on the pad"), keys: ["Ctrl", "Z"] },
+                    { label: qsTr("Zoom in"), keys: ["Ctrl", "="] },
+                    { label: qsTr("Zoom out"), keys: ["Ctrl", "-"] },
+                    { label: qsTr("Close settings"), keys: ["Esc"] }
                 ]
 
                 SettingsRow {

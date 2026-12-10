@@ -116,7 +116,7 @@ Rectangle {
         spacing: 2
 
         NavRow {
-            label: "Back to chats"
+            label: qsTr("Back to chats")
             icon: "M19 12H5M12 19l-7-7 7-7"
             onClicked: sidebar.library.closeSettings()
 
@@ -132,17 +132,17 @@ Rectangle {
             x: 10
             topPadding: 20
             bottomPadding: 8
-            text: "Settings"
+            text: qsTr("Settings")
             color: Theme.faintText
             font.pixelSize: Theme.sizeSmall
         }
 
         Repeater {
             model: [
-                { id: "general", label: "General", icon: "M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4" },
-                { id: "appearance", label: "Appearance", icon: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6z" },
-                { id: "agents", label: "Agents", icon: "M12 8V4H8M6 8h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zM2 14h2M20 14h2M15 13v2M9 13v2" },
-                { id: "keyboard", label: "Keyboard", icon: "M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8" }
+                { id: "general", label: qsTr("General"), icon: "M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4" },
+                { id: "appearance", label: qsTr("Appearance"), icon: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6z" },
+                { id: "agents", label: qsTr("Agents"), icon: "M12 8V4H8M6 8h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zM2 14h2M20 14h2M15 13v2M9 13v2" },
+                { id: "keyboard", label: qsTr("Keyboard"), icon: "M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8" }
             ]
 
             NavRow {
@@ -201,7 +201,7 @@ Rectangle {
             selectionColor: Theme.selection
             selectedTextColor: Theme.text
             font.pixelSize: Theme.sizeBody
-            Accessible.name: "Search"
+            Accessible.name: qsTr("Search")
             onTextChanged: sidebar.library.query = text
             Keys.onShortcutOverride: event => event.accepted = event.key === Qt.Key_Escape
             Keys.onEscapePressed: {
@@ -215,7 +215,7 @@ Rectangle {
 
             Text {
                 visible: !searchInput.text && !searchInput.preeditText
-                text: "Search"
+                text: qsTr("Search")
                 color: Theme.secondText
                 font: searchInput.font
             }
@@ -265,7 +265,7 @@ Rectangle {
                 y: 12
                 width: parent.width - 20
                 wrapMode: Text.Wrap
-                text: query ? `Nothing matches "${query}". Try another word.` : "Your chats appear here once you ask a question."
+                text: query ? qsTr("Nothing matches \"%1\". Try another word.").arg(query) : qsTr("Your chats appear here once you ask a question.")
                 color: Theme.secondText
                 font.pixelSize: Theme.sizeSmall
                 lineHeightMode: Text.FixedHeight
@@ -297,14 +297,14 @@ Rectangle {
                 width: parent.width
                 height: 44
                 Accessible.role: Accessible.Button
-                Accessible.name: sidebar.showArchived ? "Hide archived chats" : "Show archived chats"
+                Accessible.name: sidebar.showArchived ? qsTr("Hide archived chats") : qsTr("Show archived chats")
                 onClicked: sidebar.showArchived = !sidebar.showArchived
 
                 Text {
                     x: 10
                     anchors.bottom: parent.bottom
                     anchors.bottomMargin: 8
-                    text: "Archived"
+                    text: qsTr("Archived")
                     color: archivedToggle.containsMouse ? Theme.secondText : Theme.faintText
                     font.pixelSize: Theme.sizeSmall
                 }
@@ -393,7 +393,7 @@ Rectangle {
                 anchors.rightMargin: 6
                 anchors.bottom: parent.bottom
                 path: "M12 5v14M5 12h14"
-                Accessible.name: "New lesson"
+                Accessible.name: qsTr("New lesson")
                 onClicked: sidebar.library.newLesson(header.subject)
             }
 
@@ -480,18 +480,18 @@ Rectangle {
         const pinned = row.pinned
         const archived = row.archived
         return [
-            { label: "Rename", act: () => rowMenu.renames = id },
-            ...(archived ? [] : [{ label: pinned ? "Unpin" : "Pin", act: () => sidebar.library.pin(id, !pinned) }]),
-            { label: archived ? "Unarchive" : "Archive", act: () => sidebar.library.archive(id, !archived) }
+            { label: qsTr("Rename"), act: () => rowMenu.renames = id },
+            ...(archived ? [] : [{ label: pinned ? qsTr("Unpin") : qsTr("Pin"), act: () => sidebar.library.pin(id, !pinned) }]),
+            { label: archived ? qsTr("Unarchive") : qsTr("Archive"), act: () => sidebar.library.archive(id, !archived) }
         ]
     }
 
     function subjectActions(id) {
         return [
-            { label: "New lesson", act: () => sidebar.library.newLesson(id) },
-            { label: "Rename", act: () => rowMenu.renames = id },
-            { label: "Open folder", act: () => sidebar.library.openFolder(id) },
-            { label: "Open notes", act: () => sidebar.library.openNotes(id) }
+            { label: qsTr("New lesson"), act: () => sidebar.library.newLesson(id) },
+            { label: qsTr("Rename"), act: () => rowMenu.renames = id },
+            { label: qsTr("Open folder"), act: () => sidebar.library.openFolder(id) },
+            { label: qsTr("Open notes"), act: () => sidebar.library.openNotes(id) }
         ]
     }
 
@@ -611,7 +611,7 @@ Rectangle {
             height: 36
             cursorShape: Qt.ArrowCursor
             Accessible.role: Accessible.Button
-            Accessible.name: "New subject"
+            Accessible.name: qsTr("New subject")
             onClicked: sidebar.library.newSubject()
 
             Rectangle {
@@ -642,7 +642,7 @@ Rectangle {
             height: 36
             cursorShape: Qt.ArrowCursor
             Accessible.role: Accessible.Button
-            Accessible.name: "Settings"
+            Accessible.name: qsTr("Settings")
             onClicked: sidebar.library.settingsOpen ? sidebar.library.closeSettings() : sidebar.library.openSettings()
 
             Rectangle {

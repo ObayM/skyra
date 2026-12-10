@@ -183,13 +183,13 @@ QtObject {
         added = [...added, ...names]
         if (!started)
             return
-        messages.append(entry("added", `Added ${names.map(name => Prose.isolated(name)).join(", ")} to this subject's folder.`))
+        messages.append(entry("added", names.join("\n")))
         save()
     }
 
     function check(text, lines, typed) {
         if (!title)
-            title = text ? titleFrom(text) : "Check my work"
+            title = text ? titleFrom(text) : qsTr("Check my work")
         dropNote()
         messages.append(entry("check", text, "", "", "", "", lines, typed))
         askToCheck(text, lines, typed)

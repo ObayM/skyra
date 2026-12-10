@@ -9,7 +9,7 @@ Item {
 
     signal padToggled
 
-    readonly property string group: chat ? chat.subjectName || "Free study" : ""
+    readonly property string group: chat ? chat.subjectName || qsTr("Free study") : ""
     readonly property real room: width - 2 * Theme.sideGutter - (padToggle.visible ? padToggle.width + 10 : 0)
 
     height: Theme.topBarHeight
