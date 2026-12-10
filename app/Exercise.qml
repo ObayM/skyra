@@ -83,7 +83,7 @@ Item {
     function answer(given) {
         if (done)
             return
-        const planned = Sky.inPlan(plan, exercise.skill)
+        const planned = guess ? "" : Sky.inPlan(plan, exercise.skill)
         const next = Object.assign({}, progress, { tries: tries.concat([given]) })
         if (guess) {
             next.outcome = "picked"
