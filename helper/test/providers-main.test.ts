@@ -155,7 +155,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
       headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: mcpServer(h).auth },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
     }).then(r => r.json())
-    expect(listed.result.tools.map((t: any) => t.name)).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "remember", "read_pages"])
+    expect(listed.result.tools.map((t: any) => t.name)).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "remember", "plan_lesson", "next_lesson", "read_pages"])
     expect(chatErrors(h)).toEqual([])
   })
 
@@ -235,6 +235,59 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
       exercise: { kind: "quiz", options: [{ text: "3" }, { text: "2" }], correct: 0, prompt: "Which is bigger?", hints: [], skill: "comparing numbers" },
     })
     expect(readFileSync(memory, "utf8").trim()).toBe("Likes pictures.")
+  })
+
+  const kepler = ["Kepler's first law", "Kepler's second law", "Kepler's third law"]
+  const plan = (title: string, concepts: string[]) => ({ call: "plan_lesson", args: { title, concepts } })
+  const lastResult = (h: Helper) => toolResults(h).at(-1).result
+
+  test("a lesson plan reaches the app, and a re-plan keeps earned concepts in their place", async () => {
+    const h = startHelper(name)
+    await open(h, { folder: makeSubject(), plan: { title: "Orbits", concepts: [{ name: kepler[0], earned: true }, { name: kepler[1] }, { name: kepler[2] }] } })
+    const dropped = await turn(h, say(tools(plan("Orbits", kepler.slice(1).concat(["Orbital speed"])))))
+    expect(dropped.filter(m => m.type === "planned")).toEqual([])
+    expect(lastResult(h)).toEqual({ content: [{ type: "text", text: `The learner already earned "${kepler[0]}". Earned concepts stay in the plan, so keep it in the list.` }], isError: true })
+    const events = await turn(h, say(tools({ say: "Here is the plan." }, plan("Orbits and speed", ["kepler's  FIRST law", kepler[2], "Orbital speed"]), { say: "First, ellipses." })))
+    expect(shape(events)).toEqual(["Here is the plan.", "planned", "First, ellipses.", "done"])
+    expect(events.find(m => m.type === "planned")).toEqual({
+      type: "planned",
+      chat: "c1",
+      plan: { title: "Orbits and speed", concepts: [{ name: kepler[0] }, { name: kepler[1], dropped: true }, { name: kepler[2] }, { name: "Orbital speed" }] },
+    })
+    h.write({ type: "plan", chat: "c1", plan: { title: "Orbits and speed", concepts: [{ name: kepler[0], earned: true }, { name: kepler[1], dropped: true }, { name: kepler[2], earned: true }, { name: "Orbital speed", earned: true }] } })
+    const back = await turn(h, say(tools(plan("Orbits and speed", [kepler[0], kepler[1], kepler[2], "Orbital speed"]))))
+    expect(back.find(m => m.type === "planned").plan.concepts).toEqual([{ name: kepler[0] }, { name: kepler[1] }, { name: kepler[2] }, { name: "Orbital speed" }])
+    await turn(h, say(tools(plan("Orbits and speed", [kepler[0], kepler[2], "Orbital speed"]))))
+    expect(lastResult(h).content[0].text).toStartWith("Saved. Every concept in the plan is earned, so the lesson is done.")
+  })
+
+  test("plan_lesson refuses a plan without a title, too few or too many concepts, and a concept twice", async () => {
+    const h = startHelper(name)
+    await open(h, { folder: makeSubject() })
+    const tries: [string, string[], string][] = [
+      [" ", kepler, "Give the lesson a short title."],
+      ["Orbits", kepler.slice(0, 2), "A plan has 3 to 12 concepts. You gave 2."],
+      ["Orbits", Array.from({ length: 13 }, (_, i) => `Concept ${i + 1}`), "A plan has 3 to 12 concepts. You gave 13."],
+      ["Orbits", [...kepler, " Kepler's Third  law"], `"Kepler's Third  law" is in the plan twice. Give each concept once.`],
+      ["Orbits", [...kepler, "  "], "Every concept needs a name."],
+    ]
+    for (const [title, concepts, refusal] of tries) {
+      const events = await turn(h, say(tools(plan(title, concepts))))
+      expect(events.filter(m => m.type === "planned")).toEqual([])
+      expect(lastResult(h)).toEqual({ content: [{ type: "text", text: refusal }], isError: true })
+    }
+  })
+
+  test("next_lesson needs a plan, then shows its card last and ends the turn", async () => {
+    const h = startHelper(name)
+    await open(h, { folder: makeSubject() })
+    const early = await turn(h, say(tools({ call: "next_lesson", args: { title: "Tides" } })))
+    expect(early.filter(m => m.type === "next")).toEqual([])
+    expect(lastResult(h).isError).toBe(true)
+    await turn(h, say(tools(plan("Orbits", kepler))))
+    const events = await turn(h, say(tools({ say: "That was the whole lesson." }, { call: "next_lesson", args: { title: " Tides " } }, { say: "This never shows." })))
+    expect(shape(events)).toEqual(["That was the whole lesson.", "next", "done"])
+    expect(events.find(m => m.type === "next")).toEqual({ type: "next", chat: "c1", title: "Tides" })
   })
 
   test("a broken scene goes back to the agent and nothing reaches the app", async () => {

@@ -21,6 +21,9 @@ type State = { id: Id; path: string | null; version: string | null; signedIn: bo
 
 type Inbox = ReturnType<typeof createInbox>
 
+type Concept = { name: string; dropped?: boolean; earned?: boolean }
+type Plan = { title: string; concepts: Concept[] }
+
 type Chat = {
   id: unknown
   provider: Id
@@ -31,6 +34,7 @@ type Chat = {
   folder: string | null
   name: string
   memory: string | null
+  plan: Plan | null
   language: string
   guess: boolean
   wrote: boolean
@@ -178,7 +182,7 @@ function finish(chat: Chat, m: any) {
 }
 
 const shows = ["mcp__skyra__show_scene", "mcp__skyra__ask_exercise"]
-const allowed = ["mcp__skyra__note_place", "mcp__skyra__mark_pad", "mcp__skyra__remember", ...shows]
+const allowed = ["mcp__skyra__note_place", "mcp__skyra__mark_pad", "mcp__skyra__remember", "mcp__skyra__plan_lesson", "mcp__skyra__next_lesson", ...shows]
 
 function handle(chat: Chat, m: any) {
   if (m.type === "stream_event") {
@@ -271,6 +275,34 @@ async function guardRead(chat: Chat, input: Record<string, unknown>) {
 
 const refuse = (text: string) => ({ content: [{ type: "text" as const, text }], isError: true })
 const turnOver = refuse("The learner already has an exercise card from this turn. End your turn now.")
+const conceptKey = (name: string) => name.trim().toLowerCase().replace(/\s+/g, " ")
+
+function planProblem(plan: Plan | null, title: string, names: string[]) {
+  if (!title.trim()) return "Give the lesson a short title."
+  if (names.length < 3 || names.length > 12) return `A plan has 3 to 12 concepts. You gave ${names.length}.`
+  if (names.some(name => !name.trim())) return "Every concept needs a name."
+  const keys = names.map(conceptKey)
+  const twice = names.find((_, i) => keys.indexOf(keys[i]) !== i)
+  if (twice) return `"${twice.trim()}" is in the plan twice. Give each concept once.`
+  const kept = plan?.concepts.filter(c => c.earned && !c.dropped && !keys.includes(conceptKey(c.name))).map(c => `"${c.name}"`) ?? []
+  if (kept.length) return `The learner already earned ${kept.join(", ")}. Earned concepts stay in the plan, so keep ${kept.length === 1 ? "it" : "them"} in the list.`
+  return null
+}
+
+function replan(plan: Plan | null, title: string, names: string[]): Plan {
+  const old = plan?.concepts ?? []
+  const keys = names.map(conceptKey)
+  const known = old.map(c => conceptKey(c.name))
+  return {
+    title: title.trim(),
+    concepts: [
+      ...old.map(c => (keys.includes(conceptKey(c.name)) ? { name: c.name, ...(c.earned ? { earned: true } : {}) } : { name: c.name, dropped: true })),
+      ...names.filter((_, i) => !known.includes(keys[i])).map(name => ({ name: name.trim().replace(/\s+/g, " ") })),
+    ],
+  }
+}
+
+const shownPlan = (plan: Plan) => ({ title: plan.title, concepts: plan.concepts.map(({ name, dropped }) => (dropped ? { name, dropped } : { name })) })
 
 function skyraTools(chat: Chat) {
   const notePlace = tool(
@@ -359,7 +391,46 @@ function skyraTools(chat: Chat) {
       return { content: [{ type: "text", text: "Saved." }] }
     },
   )
-  return [notePlace, showScene, askExercise, markPad, remember]
+  const planLesson = tool(
+    "plan_lesson",
+    "Plan a lesson you teach from the subject's files, after reading what it covers and before teaching it. The learner sees the concepts as an outline and as faint stars that light one by one. Call it again to add or drop concepts the learner hasn't earned yet.",
+    {
+      title: z.string().describe("The lesson's title, a few words in the learner's language"),
+      concepts: z.array(z.string()).describe("3 to 12 concepts in the order you will teach them, a few words each, in the learner's language"),
+    },
+    async ({ title, concepts }) => {
+      if (chat.posed) return turnOver
+      const refused = planProblem(chat.plan, title, concepts)
+      if (refused) return refuse(refused)
+      if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
+      chat.plan = replan(chat.plan, title, concepts)
+      out({ type: "planned", chat: chat.id, plan: shownPlan(chat.plan) })
+      chat.wrote = false
+      const done = chat.plan.concepts.every(c => c.dropped || c.earned)
+      return { content: [{ type: "text", text: done ? "Saved. Every concept in the plan is earned, so the lesson is done. Wrap it up in a few lines, name the next lesson and call next_lesson." : "Saved. Teach the concepts in this order, and give each exercise on one of them its name word for word as skill." }] }
+    },
+  )
+  const nextLesson = tool(
+    "next_lesson",
+    "After you wrap up a finished lesson, suggest the next one. The learner sees its title under your text with a Start button that opens it as a new chat. Call it last, it ends your turn.",
+    {
+      title: z.string().describe("The next lesson's title, a few words in the learner's language"),
+    },
+    async ({ title }) => {
+      if (chat.posed) return turnOver
+      if (!chat.plan) return refuse("This chat has no lesson plan, so there is no next lesson to start. Suggest what to learn next in words.")
+      if (!title.trim()) return refuse("Give the next lesson a short title.")
+      if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
+      out({ type: "next", chat: chat.id, title: title.trim() })
+      chat.posed = true
+      return { content: [{ type: "text", text: "Shown under your text. Your turn is over: write nothing more." }] }
+    },
+  )
+  return [notePlace, showScene, askExercise, markPad, remember, ...(chat.folder ? [planLesson, nextLesson] : [])]
+}
+
+function planFrom(value: any): Plan | null {
+  return value && typeof value.title === "string" && Array.isArray(value.concepts) ? { title: value.title, concepts: value.concepts } : null
 }
 
 async function systemPrompt(chat: Chat) {
@@ -437,6 +508,7 @@ function open(msg: any) {
     folder: typeof msg.folder === "string" && msg.folder ? msg.folder : null,
     name: typeof msg.name === "string" && msg.name ? msg.name : typeof msg.folder === "string" ? basename(msg.folder) : "",
     memory: typeof msg.memory === "string" && msg.memory ? msg.memory : null,
+    plan: planFrom(msg.plan),
     language: typeof msg.language === "string" ? msg.language : "follow",
     guess: msg.guess !== false,
     wrote: false,
@@ -606,6 +678,7 @@ function route(chat: Chat, msg: any) {
   if (msg.type === "send" && typeof msg.text === "string") send(chat, msg.text, claude!)
   else if (msg.type === "steer" && typeof msg.id === "string" && typeof msg.text === "string") steer(chat, msg.id, msg.text)
   else if (msg.type === "check_pad") checkWork(chat, msg, claude!)
+  else if (msg.type === "plan") chat.plan = planFrom(msg.plan)
   else if (msg.type === "stop") stop(chat)
   else if (msg.type === "close") close(chat)
   else log("unknown message", JSON.stringify(msg).slice(0, 200))
