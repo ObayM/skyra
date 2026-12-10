@@ -270,18 +270,26 @@ Rectangle {
             }
         }
 
-        Text {
-            visible: chats.count === 0
-            x: 10
-            y: 12
-            width: chats.width - 20
-            wrapMode: Text.Wrap
-            text: sidebar.library.query.trim() ? `Nothing matches "${sidebar.library.query.trim()}". Try another word.`
-                : "Your chats appear here once you ask a question or open a book."
-            color: Theme.secondText
-            font.pixelSize: Theme.sizeSmall
-            lineHeightMode: Text.FixedHeight
-            lineHeight: 20
+        header: Item {
+            width: chats.width
+            height: empty.visible ? empty.height + 24 : 0
+
+            Text {
+                id: empty
+
+                readonly property string query: sidebar.library.query.trim()
+
+                visible: chats.count === 0 && (query !== "" || sidebar.library.archived.count === 0)
+                x: 10
+                y: 12
+                width: parent.width - 20
+                wrapMode: Text.Wrap
+                text: query ? `Nothing matches "${query}". Try another word.` : "Your chats appear here once you ask a question or open a book."
+                color: Theme.secondText
+                font.pixelSize: Theme.sizeSmall
+                lineHeightMode: Text.FixedHeight
+                lineHeight: 20
+            }
         }
 
         delegate: chatRow
