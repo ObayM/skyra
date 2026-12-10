@@ -1,0 +1,669 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>skyra · design language v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600&family=Caveat:wght@500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #04050a;
+  --card: #0b0d16;
+  --raised: #131726;
+  --fg: #f2f4fb;
+  --dim: #9aa2b8;
+  --faint: #636b82;
+  --line: rgb(165 185 255 / 10%);
+  --input: rgb(165 185 255 / 16%);
+  --hover: rgb(165 185 255 / 7%);
+  --primary: oklch(0.6 0.2 264);
+  --primary-hi: oklch(0.72 0.17 264);
+  --star: #ffd479;
+  --bad: #ff9a9a;
+  --spring: cubic-bezier(.2, 1.3, .4, 1);
+  --ease: cubic-bezier(.3, .9, .3, 1);
+  --display: "Sora", "Inter", system-ui, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font: 16px/1.55 "Inter", system-ui, sans-serif; -webkit-font-smoothing: antialiased; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; overflow: hidden; }
+::selection { background: oklch(0.6 0.2 264 / 45%); }
+* { scrollbar-width: thin; scrollbar-color: rgb(165 185 255 / 18%) transparent; }
+button, input, textarea { font: inherit; color: inherit; background: none; border: 0; outline: 0; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--primary-hi); outline-offset: 2px; }
+svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+svg.s { fill: currentColor; flex: none; }
+h1 { font: 600 30px/1.15 var(--display); letter-spacing: -0.03em; }
+h2 { font: 600 17px/1.3 var(--display); letter-spacing: -0.01em; }
+.dim { color: var(--dim); } .faint { color: var(--faint); } .small { font-size: 14px; } .gold { color: var(--star); }
+kbd { font: 12px "Inter", sans-serif; color: var(--faint); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; background: rgb(165 185 255 / 4%); }
+
+.card { position: relative; background: linear-gradient(180deg, rgb(190 205 255 / 4.500%), transparent 46%), var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: inset 0 1px 0 rgb(255 255 255 / 4%); }
+.card.glow::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: radial-gradient(340px circle at var(--mx, -400px) var(--my, -400px), rgb(140 165 255 / 9%), transparent 70%); }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 18px; border-radius: 12px; font-weight: 600; white-space: nowrap; transition: filter .15s, background .15s, border-color .15s, transform .18s var(--spring), box-shadow .2s; }
+.btn:active { transform: scale(.96); }
+.btn.primary { background: linear-gradient(180deg, oklch(0.66 0.19 264), oklch(0.55 0.21 264)); color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%), 0 0 0 1px oklch(0.5 0.2 264); }
+.btn.primary:hover { filter: brightness(1.12); box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%), 0 0 0 1px oklch(0.5 0.2 264), 0 6px 26px oklch(0.6 0.2 264 / 38%); }
+.btn.second { border: 1px solid var(--input); background: rgb(165 185 255 / 3%); }
+.btn.second:hover { background: var(--hover); border-color: rgb(165 185 255 / 30%); }
+.btn.ghost { color: var(--dim); font-weight: 500; padding: 10px 12px; }
+.btn.ghost:hover { color: var(--fg); background: var(--hover); }
+.btn.sm { padding: 6px 14px; font-size: 14px; border-radius: 10px; }
+.icon { width: 34px; height: 34px; border-radius: 9px; display: inline-grid; place-items: center; color: var(--dim); transition: background .15s, color .15s, transform .18s var(--spring); }
+.icon:hover, .icon.on { background: var(--hover); color: var(--fg); }
+.icon:active { transform: scale(.9); }
+.chip { border: 1px solid var(--input); border-radius: 999px; padding: 8px 16px; background: rgb(165 185 255 / 3%); transition: background .15s, border-color .15s, transform .18s var(--spring), color .15s; }
+.chip:hover { background: var(--hover); border-color: rgb(165 185 255 / 32%); transform: translateY(-1px); }
+.chip:active { transform: scale(.96); }
+.chip.on { background: var(--fg); color: #05060c; border-color: var(--fg); }
+.chip.right { background: rgb(255 212 121 / 12%); color: var(--star); border-color: rgb(255 212 121 / 45%); }
+.tog { width: 42px; height: 24px; border-radius: 999px; background: rgb(165 185 255 / 16%); position: relative; transition: background .2s; flex: none; }
+.tog::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .28s var(--spring); }
+.tog.on { background: var(--primary); }
+.tog.on::after { transform: translateX(18px); }
+.field { border: 1px solid var(--input); border-radius: 12px; padding: 10px 14px; background: rgb(0 0 0 / 30%); transition: border-color .15s, box-shadow .15s; }
+.field:focus { border-color: var(--primary-hi); box-shadow: 0 0 0 4px oklch(0.6 0.2 264 / 18%); }
+.lit { display: inline-flex; align-items: center; gap: 8px; color: var(--star); font-size: 14px; }
+.lit svg { width: 16px; height: 16px; }
+.think { display: inline-flex; gap: 6px; color: var(--dim); align-items: center; }
+.think svg { width: 12px; height: 12px; color: var(--primary-hi); animation: think 1.4s ease-in-out infinite; }
+.think svg:nth-child(2) { animation-delay: .18s; } .think svg:nth-child(3) { animation-delay: .36s; }
+@keyframes think { 0%, 100% { opacity: .2; transform: scale(.7) rotate(0); } 40% { opacity: 1; transform: scale(1.2) rotate(45deg); } }
+.new { animation: in .45s var(--spring) both; }
+.w { opacity: 0; animation: w .35s forwards; }
+@keyframes w { to { opacity: 1; } }
+@keyframes in { from { opacity: 0; transform: translateY(10px); } }
+@keyframes pop { from { transform: scale(5); opacity: 0; } }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes tw { 50% { opacity: .2; } }
+@keyframes shoot { 0%, 91% { opacity: 0; transform: translate(0, 0); } 92% { opacity: 1; } 100% { opacity: 0; transform: translate(-150px, 70px); } }
+@keyframes ring { to { transform: scale(7); opacity: 0; } }
+.pop { animation: pop .8s var(--spring) both; transform-box: fill-box; transform-origin: center; }
+.draw { stroke-dasharray: 1; animation: draw .8s .1s ease-out both; }
+.tw { animation: tw 5s ease-in-out infinite; }
+.fly { position: fixed; left: 0; top: 0; width: 24px; height: 24px; margin: -12px; color: var(--star); filter: drop-shadow(0 0 10px #ffd479) drop-shadow(0 0 22px rgb(255 212 121 / 60%)); z-index: 30; pointer-events: none; }
+.ring { position: fixed; width: 12px; height: 12px; margin: -6px; border-radius: 50%; border: 1.5px solid var(--star); z-index: 30; pointer-events: none; animation: ring .8s ease-out forwards; }
+
+.side { width: 300px; background: linear-gradient(180deg, #080a13, #06070d); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 14px 10px; gap: 3px; min-height: 0; position: relative; }
+.side > * { position: relative; }
+.side > .sky { position: absolute; inset: 0 0 auto 0; width: 100%; height: 215px; pointer-events: none; background: radial-gradient(130% 100% at 75% 0%, #17226a 0%, #0a1030 42%, transparent 76%); -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent); }
+.sky g { transition: transform .5s ease-out; }
+.sky .shoot { opacity: 0; animation: shoot 12s linear infinite; }
+.brand { display: flex; align-items: center; gap: 9px; padding: 6px 10px 92px; font: 600 20px/1 var(--display); letter-spacing: -0.03em; }
+.brand svg { transition: transform .8s var(--spring); }
+.brand:hover svg { transform: rotate(180deg) scale(1.15); }
+.search { display: flex; align-items: center; gap: 10px; color: var(--dim); padding: 9px 10px; border-radius: 10px; text-align: left; border: 1px solid transparent; backdrop-filter: blur(6px); background: rgb(4 5 10 / 35%); border-color: var(--line); margin: 0 2px 6px; }
+.search:hover { color: var(--fg); border-color: rgb(165 185 255 / 26%); }
+.search kbd { margin-left: auto; }
+.group { color: var(--faint); font-size: 13px; padding: 16px 10px 6px; display: flex; justify-content: space-between; }
+.row { display: block; width: 100%; text-align: left; padding: 10px; border-radius: 11px; transition: background .15s; position: relative; }
+.row:hover { background: var(--hover); }
+.row.on { background: rgb(165 185 255 / 9%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 5%); }
+.row.on::before { content: ""; position: absolute; left: -10px; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--primary-hi); }
+.row b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row small { display: flex; justify-content: space-between; color: var(--dim); font-size: 13px; margin-top: 2px; }
+.stars { color: var(--star); font-variant-numeric: tabular-nums; }
+.side .foot { margin-top: auto; display: flex; justify-content: space-between; align-items: center; color: var(--dim); font-size: 14px; padding: 8px 4px 0 10px; border-top: 1px solid var(--line); }
+
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; }
+.main::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 300px; background: radial-gradient(62% 100% at 50% 0%, rgb(48 70 190 / 17%), transparent 72%); pointer-events: none; }
+.main > * { position: relative; }
+.top { height: 56px; display: flex; align-items: center; gap: 10px; padding: 0 24px; font-size: 16px; flex: none; }
+.top b { font: 600 16px var(--display); letter-spacing: -0.01em; }
+.top .sp { margin-left: auto; display: flex; gap: 14px; align-items: center; }
+.steps { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--faint); }
+.steps span { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; transition: color .3s, background .3s; }
+.steps span::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .5; transition: background .3s, opacity .3s, transform .4s var(--spring); }
+.steps .done { color: var(--dim); } .steps .done::before { background: var(--star); opacity: 1; }
+.steps .now { color: var(--fg); background: rgb(165 185 255 / 9%); } .steps .now::before { background: var(--primary-hi); opacity: 1; transform: scale(1.3); }
+.view { display: none; flex: 1; overflow-y: auto; padding: 8px 24px 28px; scroll-behavior: smooth; min-height: 0; }
+.view.show { display: block; animation: in .35s var(--ease) both; }
+.view.set, .view.lang { padding-bottom: 96px; }
+.col { max-width: 780px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+.me { align-self: flex-end; background: linear-gradient(180deg, #1a2036, #141829); border: 1px solid var(--line); padding: 10px 16px; border-radius: 18px 18px 6px 18px; max-width: 80%; }
+.ai { display: grid; grid-template-columns: 22px 1fr; gap: 12px; }
+.ai > svg { width: 16px; height: 16px; margin-top: 5px; color: var(--primary-hi); }
+.ai p + p { margin-top: 10px; }
+.ai b { font-weight: 600; }
+.ind { margin-left: 34px; }
+.scene header, .ex header { display: flex; justify-content: space-between; align-items: center; padding: 12px 12px 6px 18px; color: var(--dim); font-size: 14px; }
+.scene header b { color: var(--fg); font-weight: 500; font-variant-numeric: tabular-nums; margin-left: auto; margin-right: 8px; }
+.scene svg.plot { display: block; width: 100%; touch-action: none; }
+.scene text { font: 12px "Inter", sans-serif; fill: var(--faint); }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.ex .body { padding: 6px 18px 18px; display: flex; flex-direction: column; gap: 14px; }
+.ex .ans { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ex .field { width: 110px; text-align: right; font-variant-numeric: tabular-nums; }
+.tries { display: inline-flex; gap: 5px; }
+.tries i { width: 7px; height: 7px; border-radius: 50%; background: rgb(165 185 255 / 20%); transition: background .3s; }
+.tries i.used { background: var(--bad); } .tries i.won { background: var(--star); }
+.note { font-size: 15px; padding: 10px 14px; border-radius: 12px; background: var(--raised); display: inline-block; }
+.note.bad { color: var(--bad); background: rgb(255 154 154 / 8%); }
+.ref { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--bad); border: 1px solid rgb(255 154 154 / 30%); border-radius: 999px; padding: 4px 12px; align-self: flex-start; cursor: default; transition: background .15s; }
+.ref:hover { background: rgb(255 154 154 / 10%); }
+.ref i { width: 7px; height: 7px; border-radius: 50%; background: var(--bad); }
+
+.composer { max-width: 828px; width: 100%; margin: 0 auto; padding: 0 24px 76px; flex: none; }
+.composer .box { background: linear-gradient(180deg, rgb(190 205 255 / 5%), transparent 60%), var(--card); border: 1px solid var(--input); border-radius: 22px; padding: 14px 14px 10px 18px; box-shadow: inset 0 1px 0 rgb(255 255 255 / 5%), 0 18px 50px rgb(0 0 0 / 50%); transition: border-color .2s, box-shadow .2s; }
+.composer .box:focus-within { border-color: oklch(0.72 0.17 264 / 70%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 5%), 0 0 0 4px oklch(0.6 0.2 264 / 16%), 0 18px 50px rgb(0 0 0 / 50%); }
+.composer textarea { width: 100%; resize: none; height: 28px; padding: 2px 0; margin-bottom: 10px; display: block; }
+.composer textarea::placeholder { color: var(--faint); }
+.composer .bar { display: flex; align-items: center; gap: 4px; color: var(--dim); font-size: 14px; }
+.pill { display: flex; align-items: center; gap: 8px; padding: 7px 11px; border-radius: 10px; transition: background .15s, color .15s; }
+.pill:hover { background: var(--hover); color: var(--fg); }
+.pill i { width: 7px; height: 7px; border-radius: 50%; background: #5fd49a; }
+.send { margin-left: auto; width: 38px; height: 38px; border-radius: 50%; background: radial-gradient(circle at 26% 82%, #8f9bff 0%, #343bb8 38%, #0e1040 76%); color: #fff; display: grid; place-items: center; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 16%), 0 0 0 0 oklch(0.6 0.2 264 / 0%); transition: box-shadow .25s, transform .2s var(--spring); position: relative; overflow: hidden; flex: none; }
+.send::before { content: ""; position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fff; top: 9px; left: 26px; box-shadow: -14px 6px 0 -0.300px rgb(255 255 255 / 70%), -5px 19px 0 -0.400px rgb(255 255 255 / 60%); animation: tw 3s ease-in-out infinite; }
+.send:hover { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 22%), 0 0 26px 2px oklch(0.6 0.2 264 / 55%); transform: translateY(-1px) scale(1.05); }
+.send:active { transform: scale(.92); }
+
+.pad { width: 410px; margin: 12px 12px 68px 0; display: flex; flex-direction: column; overflow: hidden; transition: width .32s var(--ease), margin .32s, opacity .2s; }
+.pad.off { width: 0; margin-right: 0; opacity: 0; border-width: 0; }
+.pad header { display: flex; align-items: center; gap: 2px; padding: 10px 10px 8px 18px; white-space: nowrap; }
+.pad header b { font: 600 16px var(--display); margin-right: auto; }
+.pad header .icon.on { color: var(--primary-hi); background: oklch(0.6 0.2 264 / 16%); }
+.sheet { flex: 1; position: relative; min-height: 0; background-image: radial-gradient(rgb(165 185 255 / 13%) 1px, transparent 1px); background-size: 22px 22px; background-position: 11px 11px; overflow: hidden; }
+.sheet canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.sheet .empty { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 14px; align-items: center; justify-content: center; color: var(--faint); pointer-events: none; text-align: center; padding: 0 40px; transition: opacity .2s; }
+.sheet .empty svg { width: 150px; opacity: .85; }
+.hand { position: absolute; inset: 0; padding: 22px 22px; font: 500 34px/1.9 "Caveat", cursive; display: none; white-space: nowrap; }
+.hand div { position: relative; padding-left: 12px; border-radius: 8px; opacity: .5; transition: opacity .4s, background .4s, box-shadow .4s; }
+.hand div::after { content: ""; position: absolute; right: 12px; top: 50%; width: 16px; height: 16px; margin-top: -8px; background: var(--star); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1c1 7 4 10 11 11-7 1-10 4-11 11-1-7-4-10-11-11 7-1 10-4 11-11z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1c1 7 4 10 11 11-7 1-10 4-11 11-1-7-4-10-11-11 7-1 10-4 11-11z'/%3E%3C/svg%3E") center / contain no-repeat; transform: scale(0); transition: transform .5s var(--spring); }
+.hand .good { opacity: 1; } .hand .good::after { transform: scale(1); }
+.hand .wrong { opacity: 1; background: rgb(255 154 154 / 10%); box-shadow: inset 3px 0 0 var(--bad); }
+.hand .wrong.pulse { background: rgb(255 154 154 / 22%); }
+.hand .after { opacity: .32; }
+.scan { position: absolute; left: 10px; right: 10px; top: 12px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--primary-hi), #fff, var(--primary-hi), transparent); box-shadow: 0 0 18px 3px oklch(0.6 0.2 264 / 70%); opacity: 0; pointer-events: none; }
+.scan.run { opacity: 1; transition: top 1.25s cubic-bezier(.5, 0, .5, 1), opacity .3s; }
+.pad footer { padding: 12px; display: grid; gap: 8px; }
+.pad footer .btn { width: 100%; padding: 12px; }
+
+.home .hi { margin-top: 26px; color: var(--primary-hi); font-size: 14px; display: flex; gap: 8px; align-items: center; }
+.cont { display: grid; grid-template-columns: 1fr 300px; align-items: stretch; overflow: hidden; }
+.cont .l { padding: 24px 0 24px 26px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.cont .l .btns { margin-top: 16px; display: flex; gap: 8px; }
+.cont .r { position: relative; background: radial-gradient(110% 100% at 80% 20%, #17226a 0%, #0a1030 48%, transparent 80%); -webkit-mask-image: linear-gradient(90deg, transparent, #000 34%); mask-image: linear-gradient(90deg, transparent, #000 34%); }
+.cont .r svg { width: 100%; height: 100%; display: block; }
+.cont .r span { position: absolute; right: 16px; bottom: 12px; font-size: 13px; }
+.stat { display: flex; gap: 22px; color: var(--dim); font-size: 14px; padding: 0 4px; }
+.stat b { color: var(--fg); font: 600 15px var(--display); margin-right: 4px; font-variant-numeric: tabular-nums; }
+.list { display: flex; flex-direction: column; }
+.item { display: flex; align-items: center; gap: 14px; padding: 13px 14px; border-radius: 12px; transition: background .15s, transform .2s var(--spring); text-align: left; width: 100%; }
+.item:hover { background: var(--hover); transform: translateX(3px); }
+.item .t { flex: 1; min-width: 0; }
+.item .t b { font-weight: 600; display: block; }
+.bar2 { width: 86px; height: 4px; border-radius: 4px; background: rgb(165 185 255 / 14%); overflow: hidden; flex: none; }
+.bar2 i { display: block; height: 100%; border-radius: 4px; background: var(--star); }
+.sec { color: var(--faint); font-size: 14px; padding: 10px 14px 4px; }
+
+.first { display: none; grid-column: 1 / -1; place-items: center; overflow-y: auto; padding: 24px 24px 90px; position: relative; background: radial-gradient(70% 60% at 50% 0%, #121b58 0%, #070a1e 45%, var(--bg) 78%); }
+.first.show { display: grid; }
+.first > svg.bg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.first .in { position: relative; width: min(480px, 100%); display: flex; flex-direction: column; gap: 14px; }
+.first .con { width: 100%; height: 150px; }
+.first .wm { display: flex; align-items: center; gap: 12px; font: 700 52px/1 var(--display); letter-spacing: -0.05em; }
+.first .tag { font: 500 19px/1.3 var(--display); letter-spacing: -0.01em; margin-bottom: 12px; }
+.step { display: flex; align-items: center; gap: 14px; padding: 16px 18px; }
+.step .t { flex: 1; }
+.step .t b { font-weight: 600; display: block; }
+.ok { color: #5fd49a; font-size: 14px; white-space: nowrap; display: inline-flex; gap: 8px; align-items: center; }
+.ok i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+.set .line { display: flex; align-items: center; gap: 16px; padding: 16px 18px; }
+.set .line + .line { border-top: 1px solid var(--line); }
+.set .line .t { flex: 1; }
+.set .line .t b { font-weight: 600; display: block; }
+.sel { border: 1px solid var(--input); border-radius: 10px; padding: 7px 12px; display: inline-flex; gap: 10px; align-items: center; }
+
+.lang .col { max-width: 940px; gap: 14px; }
+.lang h2 { margin-top: 28px; }
+.sw { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.sw div { border-radius: 16px; border: 1px solid var(--line); height: 100px; padding: 12px; display: flex; flex-direction: column; justify-content: flex-end; font-size: 13px; }
+.sw span { opacity: .65; }
+.spec { padding: 20px 22px; display: flex; gap: 14px 18px; flex-wrap: wrap; align-items: center; }
+.type { padding: 14px 22px; }
+.type div { display: flex; align-items: baseline; gap: 18px; padding: 8px 0; }
+.type div > span:first-child { width: 150px; flex: none; }
+.shape { display: flex; gap: 14px; flex-wrap: wrap; }
+.shape div { width: 120px; height: 84px; background: var(--card); border: 1px solid var(--line); display: grid; place-items: center; font-size: 13px; color: var(--dim); }
+.rules { padding: 18px 22px; display: grid; gap: 10px; }
+.rules p { max-width: 70ch; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.moment { padding: 20px 22px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.voice { display: grid; grid-template-columns: 1fr 1fr; }
+.voice > div { padding: 18px 22px; display: grid; gap: 8px; align-content: start; }
+.voice > div + div { border-left: 1px solid var(--line); }
+.voice s { color: var(--faint); }
+
+.scrim { position: fixed; inset: 0; background: rgb(2 3 8 / 62%); backdrop-filter: blur(3px); z-index: 20; display: none; }
+.pal { position: fixed; left: 50%; top: 16vh; width: min(580px, calc(100vw - 32px)); transform: translateX(-50%); z-index: 21; display: none; overflow: hidden; box-shadow: 0 30px 90px rgb(0 0 0 / 70%), inset 0 1px 0 rgb(255 255 255 / 5%); }
+.pal.show, .scrim.show { display: block; animation: in .22s var(--ease) both; }
+.pal.show { animation-name: palin; }
+@keyframes palin { from { opacity: 0; transform: translateX(-50%) translateY(-8px) scale(.98); } }
+.pal input { width: 100%; padding: 18px 20px; font-size: 17px; border-bottom: 1px solid var(--line); }
+.pal input::placeholder { color: var(--faint); }
+.pal .res { padding: 8px; max-height: 320px; overflow-y: auto; }
+.pal .res button { display: flex; width: 100%; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 10px; text-align: left; color: var(--dim); }
+.pal .res button:hover, .pal .res button.sel { background: var(--hover); color: var(--fg); }
+.pal .res span { margin-left: auto; font-size: 13px; color: var(--faint); }
+
+.mock { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 19; display: flex; align-items: center; gap: 2px; background: #161a28; border: 1px dashed rgb(165 185 255 / 34%); border-radius: 999px; padding: 5px 6px 5px 14px; font-size: 14px; white-space: nowrap; max-width: calc(100vw - 24px); overflow-x: auto; }
+.mock span { color: var(--faint); margin-right: 8px; }
+.mock button { padding: 6px 12px; border-radius: 999px; color: var(--dim); }
+.mock button:hover { color: var(--fg); }
+.mock button.on { background: var(--fg); color: #05060c; font-weight: 600; }
+@media (max-width: 1100px) { .side { display: none; } .steps { display: none; } }
+@media (max-width: 760px) { .pad { display: none; } .two, .voice, .cont { grid-template-columns: 1fr; } .cont .r { height: 140px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .w { opacity: 1; } }
+</style>
+</head>
+<body>
+
+<aside class="side" id="side">
+  <svg class="sky" id="sky" viewBox="0 0 300 215" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><g id="skyFar"></g><g id="skyNear"></g></svg>
+  <div class="brand"><svg class="s" viewBox="0 0 24 24" width="22" height="22"><use href="#star"/></svg>skyra</div>
+  <button class="search" id="searchBtn"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.500-3.500"/></svg>Search or jump to <kbd>/</kbd></button>
+  <div class="group"><span>~/G12/Physics</span></div>
+  <button class="row"><b>3 · Motion in a plane</b><small><span>Constellation complete</span><span class="stars">12 ★</span></small></button>
+  <button class="row on" data-go="lesson"><b>4 · Gravitation</b><small><span>Page 84, Kepler's laws</span><span class="stars" id="count">9 ★</span></small></button>
+  <button class="row"><b>5 · Work and energy</b><small><span>Not started</span><span>0 of 11</span></small></button>
+  <div class="group"><span>~/G12/Maths</span></div>
+  <button class="row"><b>2 · Limits</b><small><span>Page 31, one-sided limits</span><span class="stars">5 ★</span></small></button>
+  <button class="row"><b>3 · Derivatives</b><small><span>Not started</span><span>0 of 16</span></small></button>
+  <div class="foot"><span><b class="gold">4</b> reviews due</span><button class="icon" data-go="settings" title="Settings"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.900 4.900 7 7M17 17l2.100 2.100M4.900 19.100 7 17M17 7l2.100-2.100"/></svg></button></div>
+</aside>
+
+<main class="main" id="main">
+  <div class="top"><span class="dim" id="c1"></span><span class="faint" id="cs">/</span><b id="c2"></b>
+    <div class="sp">
+      <div class="steps" id="steps"><span>Guess</span><span>Try it</span><span>Get it</span><span>Practice</span></div>
+      <button class="icon on" id="padToggle" title="Pad (P)"><svg class="i" viewBox="0 0 24 24"><path d="M4 20l4-1L19 8a2.100 2.100 0 0 0-3-3L5 16z"/></svg></button>
+    </div>
+  </div>
+
+  <section class="view home" id="v-home"><div class="col">
+    <div class="hi"><svg class="s" viewBox="0 0 24 24" width="13" height="13"><use href="#star"/></svg><span id="hi"></span></div>
+    <h1>Pick up where you stopped</h1>
+    <div class="card cont glow">
+      <div class="l"><h2>Gravitation</h2><div class="dim">Physics, page 84. You were on Kepler's laws,<br>five stars from finishing the chapter.</div>
+        <div class="btns"><button class="btn primary" data-go="lesson">Continue</button><button class="btn ghost">Start something new</button></div></div>
+      <div class="r"><svg id="mini" viewBox="0 0 300 190" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg><span class="gold" id="miniCount"></span></div>
+    </div>
+    <div class="stat"><span><b>3</b>nights in a row</span><span><b id="total">38</b>stars in your sky</span></div>
+    <div class="list">
+      <div class="sec">In this folder</div>
+      <button class="item"><svg class="i" viewBox="0 0 24 24"><path d="M5 4h10l4 4v12H5zM15 4v4h4"/></svg><div class="t"><b>Physics, grade 12.pdf</b><span class="dim small">312 pages, 2 chapters started</span></div><div class="bar2"><i style="width:24%"></i></div><span class="stars small">21 ★</span></button>
+      <button class="item"><svg class="i" viewBox="0 0 24 24"><path d="M5 4h10l4 4v12H5zM15 4v4h4"/></svg><div class="t"><b>Maths, grade 12.pdf</b><span class="dim small">268 pages, 1 chapter started</span></div><div class="bar2"><i style="width:8%"></i></div><span class="stars small">5 ★</span></button>
+      <button class="item"><svg class="i" viewBox="0 0 24 24"><path d="M5 4h10l4 4v12H5zM15 4v4h4"/></svg><div class="t"><b>Chemistry, grade 12.pdf</b><span class="dim small">290 pages, a whole empty sky</span></div><div class="bar2"><i style="width:0"></i></div><span class="faint small">0 ★</span></button>
+      <div class="sec">Fading stars, worth a quick review</div>
+      <button class="item"><svg class="i" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.200M4 4v4h4"/></svg><div class="t"><b>Range of a projectile</b><span class="dim small">Learned 6 days ago</span></div><span class="btn second sm">Review</span></button>
+      <button class="item"><svg class="i" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.200M4 4v4h4"/></svg><div class="t"><b>Centripetal force</b><span class="dim small">Learned 3 days ago</span></div><span class="btn second sm">Review</span></button>
+    </div>
+  </div></section>
+
+  <section class="view" id="v-lesson"><div class="col" id="lesson">
+    <div class="me">why does mars take longer to go round the sun?</div>
+    <div class="ai"><svg class="s" viewBox="0 0 24 24"><use href="#star"/></svg><div><p>Before I show you, make a guess. If a planet sits <b>twice as far</b> from the sun as Earth, is its year twice as long, more, or less?</p></div></div>
+    <div class="chips ind" id="chips"><button class="chip">Twice as long</button><button class="chip" data-ok>More than twice</button><button class="chip">Less than twice</button></div>
+    <div class="ai"><svg class="s" viewBox="0 0 24 24"><use href="#star"/></svg><div><p>Not sure? Try it first. Drag the planet outward and watch its year.</p></div></div>
+    <div class="card scene glow ind">
+      <header><span>Distance from the sun and length of the year</span><b id="read"></b><button class="icon" id="resetScene" title="Reset"><svg class="i" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.200M4 4v4h4"/></svg></button></header>
+      <svg class="plot" id="plot" viewBox="0 0 780 320">
+        <g stroke="rgb(165 185 255 / 8%)"><path d="M60 40H750M60 110H750M60 180H750M60 250H750"/></g>
+        <path d="M60 20V270H750" fill="none" stroke="rgb(165 185 255 / 26%)"/>
+        <text x="60" y="292">0</text><text x="228" y="292">1 AU</text><text x="398" y="292">2 AU</text><text x="568" y="292">3 AU</text><text x="700" y="292">distance</text>
+        <text x="14" y="254">0</text><text x="14" y="184">2 yr</text><text x="14" y="114">4 yr</text><text x="14" y="44">6 yr</text>
+        <path id="curveGlow" fill="none" stroke="oklch(0.6 0.2 264 / 35%)" stroke-width="9" stroke-linecap="round"/>
+        <path id="curve" fill="none" stroke="oklch(0.74 0.16 264)" stroke-width="2.5"/>
+        <path id="guide" fill="none" stroke="rgb(255 255 255 / 30%)" stroke-dasharray="3 6"/>
+        <circle id="earth" cx="230" cy="215" r="4" fill="none" stroke="rgb(255 255 255 / 45%)"/><text x="244" y="240">Earth</text>
+        <circle id="halo" r="18" fill="oklch(0.6 0.2 264 / 28%)"/>
+        <circle id="pt" r="7.500" fill="#fff"/>
+        <circle id="hit" r="28" fill="transparent" style="cursor:grab"/>
+      </svg>
+    </div>
+  </div></section>
+
+  <section class="view" id="v-exercise"><div class="col" id="exCol">
+    <div class="ai"><svg class="s" viewBox="0 0 24 24"><use href="#star"/></svg><div><p>Your turn. Use the law you just found.</p></div></div>
+    <div class="card ex glow ind">
+      <header><span>Exercise 2 of 3 · Kepler's third law</span><span class="tries" id="tries" title="Tries"><i></i><i></i><i></i></span></header>
+      <div class="body">
+        <p>A probe orbits the sun at <b>4 AU</b>. How long is its year?</p>
+        <div class="ans"><input class="field" id="ans" inputmode="decimal" placeholder="0" aria-label="Your answer in years"><span class="dim">years</span><button class="btn primary" id="exCheck">Check</button><button class="btn ghost" id="exHint">Hint</button></div>
+        <div id="exOut"></div>
+      </div>
+    </div>
+  </div></section>
+
+  <section class="view" id="v-check"><div class="col" id="checkCol"></div></section>
+
+  <section class="view set" id="v-settings"><div class="col">
+    <h1 style="margin-top:28px">Settings</h1>
+    <div class="card">
+      <div class="line"><div class="t"><b>Agent</b><span class="dim small">Skyra uses the subscription you already have.</span></div><span class="sel">Claude <svg class="i" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></span></div>
+      <div class="line"><div class="t"><b>Language</b><span class="dim small">The agent answers in the language you write in.</span></div><span class="sel">Follow me <svg class="i" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></span></div>
+      <div class="line"><div class="t"><b>Guess before the answer</b><span class="dim small">Ask me to predict before explaining.</span></div><button class="tog on" aria-label="Guess before the answer"></button></div>
+      <div class="line"><div class="t"><b>Notes in my folder</b><span class="dim small">Keep what Skyra remembers as plain files next to my books.</span></div><button class="tog on" aria-label="Notes in my folder"></button></div>
+      <div class="line"><div class="t"><b>Motion</b><span class="dim small">Springy movement, the flying star and the living sky.</span></div><button class="tog on" aria-label="Motion"></button></div>
+      <div class="line"><div class="t"><b>Open the pad</b></div><kbd>P</kbd></div>
+      <div class="line"><div class="t"><b>Search or jump to</b></div><kbd>/</kbd></div>
+    </div>
+  </div></section>
+
+  <section class="view lang" id="v-language"><div class="col">
+    <h1 style="margin-top:28px">The design language, version 2</h1>
+    <p class="dim" style="max-width:68ch">Same bones as version 1, with more life. The black is now a night blue, headings have their own typeface, and two moments are built to be felt: a star that flies into your sky when you learn something, and a light that reads your handwriting and stops at the first wrong step.</p>
+
+    <h2>Two moments to feel</h2>
+    <div class="two">
+      <div class="card moment glow"><h2 style="margin:0">A star flies to your sky</h2><p class="dim">Get something right and a gold star leaves your answer, arcs across the window and lands in the constellation in the sidebar.</p><button class="btn primary" id="demoStar">Light a star</button></div>
+      <div class="card moment glow"><h2 style="margin:0">Skyra reads your work</h2><p class="dim">Press "Check my work" and a line of light moves down your pad, marks what's right and stops on the first step that isn't.</p><button class="btn second" data-go="check">Watch it read</button></div>
+    </div>
+
+    <h2>Colour</h2>
+    <div class="sw">
+      <div style="background:#04050a">Night<span>#04050a, the window</span></div>
+      <div style="background:#0b0d16">Surface<span>#0b0d16, panels</span></div>
+      <div style="background:#131726">Raised<span>#131726, your messages</span></div>
+      <div style="background:#f2f4fb;color:#05060c">Text<span>#f2f4fb</span></div>
+      <div style="background:#9aa2b8;color:#05060c">Second text<span>#9aa2b8</span></div>
+      <div style="background:var(--primary)">Blue<span>the one main action</span></div>
+      <div style="background:#ffd479;color:#05060c">Star gold<span>you learned something</span></div>
+      <div style="background:#ff9a9a;color:#05060c">Soft red<span>the step that went wrong</span></div>
+    </div>
+    <p class="dim small">Every grey leans slightly blue, so the whole app feels like night without a single picture. Panels catch a faint light on their top edge.</p>
+
+    <h2>Type</h2>
+    <div class="card type">
+      <div><span class="faint small">Name, Sora bold</span><span style="font:700 30px/1 var(--display);letter-spacing:-.05em">skyra</span></div>
+      <div><span class="faint small">Title, Sora 30</span><span style="font:600 30px/1.15 var(--display);letter-spacing:-.03em">Pick up where you stopped</span></div>
+      <div><span class="faint small">Heading, Sora 17</span><span style="font:600 17px var(--display)">Gravitation</span></div>
+      <div><span class="faint small">Body, Inter 16</span><span>If a planet sits twice as far from the sun, is its year twice as long?</span></div>
+      <div><span class="faint small">Second, Inter 14</span><span class="dim small">Physics, page 84. You were on Kepler's laws.</span></div>
+      <div><span class="faint small">Your handwriting</span><span style="font:500 30px/1 Caveat,cursive">T² = r³</span></div>
+    </div>
+    <p class="dim small">Sora for the name and headings (the word is Japanese for sky), Inter for everything you read. No uppercase labels, no monospace.</p>
+
+    <h2>Shape</h2>
+    <div class="shape"><div style="border-radius:11px">11, rows</div><div style="border-radius:12px">12, buttons</div><div style="border-radius:18px">18, cards</div><div style="border-radius:22px">22, composer</div><div style="border-radius:999px">pill, chips</div></div>
+
+    <h2>Controls</h2>
+    <div class="card spec">
+      <button class="btn primary">Check my work</button><button class="btn second">Review</button><button class="btn ghost">Hint</button>
+      <button class="chip">More than twice</button><button class="chip on">Chosen</button><button class="chip right">Right</button>
+      <button class="tog on" aria-label="Example switch"></button><button class="tog" aria-label="Example switch"></button>
+      <input class="field" style="width:120px" placeholder="0" aria-label="Example field"><kbd>P</kbd>
+      <button class="send" aria-label="Send"><svg class="i" viewBox="0 0 24 24" style="stroke-width:2.2"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+    </div>
+    <p class="dim small">Hover and press everything. Buttons spring, the send button glows, cards catch a soft light under your cursor.</p>
+
+    <h2>Feedback</h2>
+    <div class="card spec">
+      <span class="lit"><svg class="s" viewBox="0 0 24 24"><use href="#star"/></svg>Kepler's third law is now in your sky</span>
+      <span class="note bad">Not yet. Look at the cube again.</span>
+      <span class="ref"><i></i>Line 2 on your pad</span>
+      <span class="think"><svg class="s" viewBox="0 0 24 24"><use href="#star"/></svg><svg class="s" viewBox="0 0 24 24"><use href="#star"/></svg><svg class="s" viewBox="0 0 24 24"><use href="#star"/></svg><span class="small">Reading your working</span></span>
+    </div>
+
+    <h2>How Skyra talks</h2>
+    <div class="card voice">
+      <div><span class="faint small">Like this</span><p>Clear skies tonight.</p><p>Not yet. What is 4 × 4 × 4?</p><p>Right, 8 years. That one is yours now.</p><p>290 pages, a whole empty sky.</p></div>
+      <div><span class="faint small">Never like this</span><p><s>Welcome back, superstar!</s></p><p><s>Oops! That's incorrect.</s></p><p><s>Amazing job!!! +10 XP</s></p><p><s>You haven't started this course yet.</s></p></div>
+    </div>
+    <p class="dim small">Calm, short, a little warm. It asks a question when you're wrong and says one plain thing when you're right. No points, no streak pressure, no exclamation marks.</p>
+
+    <h2>Where the art lives</h2>
+    <div class="card rules">
+      <p>The sky strip behind the sidebar top (your real constellation for the open chapter, it drifts a little with your mouse and a shooting star crosses now and then), the continue card on Home, the send button, the thinking stars, empty screens, first run, and the two moments above.</p>
+      <p class="dim">Everywhere else stays plain. If a screen starts to look like a game, art comes out.</p>
+    </div>
+  </div></section>
+
+  <div class="composer" id="composer"><div class="box">
+    <textarea id="msg" rows="1" placeholder="Ask anything, or work it out on the pad" aria-label="Message"></textarea>
+    <div class="bar">
+      <button class="pill" aria-label="Attach a page"><svg class="i" viewBox="0 0 24 24"><path d="M20 11.500 12 19.500a5 5 0 0 1-7-7l8.500-8.500a3.300 3.300 0 0 1 4.700 4.700L9.800 17.100a1.700 1.700 0 0 1-2.400-2.400l7.600-7.600"/></svg></button>
+      <button class="pill"><i></i>Claude</button>
+      <button class="pill" id="padPill">Pad <kbd>P</kbd></button>
+      <button class="send" id="send" title="Send"><svg class="i" viewBox="0 0 24 24" style="stroke-width:2.2"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+    </div>
+  </div></div>
+</main>
+
+<aside class="pad card" id="pad">
+  <header><b>Pad</b>
+    <button class="icon on" id="tPen" title="Pen"><svg class="i" viewBox="0 0 24 24"><path d="M4 20l4-1L19 8a2.100 2.100 0 0 0-3-3L5 16z"/></svg></button>
+    <button class="icon" id="tErase" title="Eraser"><svg class="i" viewBox="0 0 24 24"><path d="M8 19h12M5 15l9-9 5 5-8 8H8z"/></svg></button>
+    <button class="icon" id="tUndo" title="Undo"><svg class="i" viewBox="0 0 24 24"><path d="M8 8H15a5 5 0 0 1 0 10H9M8 8l3-3M8 8l3 3"/></svg></button>
+    <button class="icon" id="clear" title="Clear"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
+  </header>
+  <div class="sheet">
+    <canvas id="ink"></canvas>
+    <div class="empty" id="empty"><svg id="padArt" viewBox="0 0 150 70" aria-hidden="true"></svg>Work it out here with your pen or mouse</div>
+    <div class="hand" id="hand"><div>T² = r³</div><div>T² = 4³ = 12</div><div>T = √12</div><div>T = 3.46 years</div></div>
+    <div class="scan" id="scan"></div>
+  </div>
+  <footer><button class="btn primary" id="check">Check my work</button></footer>
+</aside>
+
+<section class="first" id="v-first">
+  <svg class="bg" id="firstSky" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+  <div class="in">
+    <svg class="con" id="firstCon" viewBox="0 0 480 150" aria-hidden="true"></svg>
+    <div class="wm"><svg class="s" viewBox="0 0 24 24" width="44" height="44"><use href="#star"/></svg>skyra</div>
+    <p class="tag">The sky was never the limit.</p>
+    <div class="card step"><div class="t"><b>Your folder</b><span class="dim small">~/G12, 3 books found</span></div><button class="btn second sm">Change</button></div>
+    <div class="card step"><div class="t"><b>Your agent</b><span class="dim small">Claude is signed in on this computer.</span></div><span class="ok"><i></i>Ready</span></div>
+    <button class="btn primary" data-go="home" style="padding:13px">Open my sky</button>
+    <p class="faint small">Skyra runs on the Claude, Codex or Gemini subscription you already have. Your files stay on your computer.</p>
+  </div>
+</section>
+
+<div class="scrim" id="scrim"></div>
+<div class="pal card" id="pal"><input id="palIn" placeholder="Search your books, or jump anywhere" aria-label="Search"><div class="res" id="palRes"></div></div>
+<nav class="mock" id="mock"><span>Mock screens</span></nav>
+<svg width="0" height="0" style="position:absolute"><symbol id="star" viewBox="0 0 24 24"><path d="M12 1c1 7 4 10 11 11-7 1-10 4-11 11-1-7-4-10-11-11 7-1 10-4 11-11z"/></symbol></svg>
+
+<script>
+const $ = id => document.getElementById(id)
+const STAR = '<svg class="s" viewBox="0 0 24 24"><use href="#star"/></svg>'
+const SCREENS = {
+  first: { label: "First run", bare: true },
+  home: { label: "Home", crumb: ["~/G12", ""], ph: "What do you want to learn tonight?" },
+  lesson: { label: "Lesson", crumb: ["Physics", "Gravitation"], pad: true, step: 0 },
+  exercise: { label: "Exercise", crumb: ["Physics", "Gravitation"], pad: true, step: 3 },
+  check: { label: "Check my work", crumb: ["Physics", "Gravitation"], pad: true, step: 3 },
+  settings: { label: "Settings", crumb: ["", "Settings"], noComposer: true },
+  language: { label: "Design language", crumb: ["", "Design language"], noComposer: true },
+}
+const pad = $("pad"), ink = $("ink"), ctx = ink.getContext("2d")
+let view = "", runId = 0, strokes = [], tool = "pen"
+
+function setStep(n) { [...$("steps").children].forEach((s, i) => s.className = i < n ? "done" : i === n ? "now" : "") }
+function go(v) {
+  if (!SCREENS[v]) v = "language"
+  view = v; runId++
+  const s = SCREENS[v]
+  document.querySelectorAll(".view, .first").forEach(e => e.classList.toggle("show", e.id === "v-" + v))
+  $("side").style.display = $("main").style.display = s.bare ? "none" : ""
+  pad.style.display = s.pad ? "" : "none"
+  $("padToggle").style.display = $("padPill").style.display = s.pad ? "" : "none"
+  $("steps").style.display = s.step === undefined ? "none" : ""
+  if (s.step !== undefined) setStep(v === "lesson" && $("chips").dataset.done ? 2 : s.step)
+  $("composer").style.display = s.noComposer || s.bare ? "none" : ""
+  $("msg").placeholder = s.ph || "Ask anything, or work it out on the pad"
+  if (s.crumb) { $("c1").textContent = s.crumb[0]; $("c2").textContent = s.crumb[1]; $("cs").style.display = s.crumb[0] && s.crumb[1] ? "" : "none" }
+  const chk = v === "check"
+  $("hand").style.display = chk ? "block" : "none"
+  ink.style.display = $("empty").style.display = chk ? "none" : ""
+  document.querySelectorAll("#mock button").forEach(b => b.classList.toggle("on", b.dataset.go === v))
+  history.replaceState(null, "", "#" + v)
+  if (s.pad) requestAnimationFrame(fit)
+  if (chk) runCheck()
+  if (v === "first") firstIntro()
+}
+for (const [k, s] of Object.entries(SCREENS)) { const b = document.createElement("button"); b.textContent = s.label; b.dataset.go = k; $("mock").appendChild(b) }
+document.addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) { closePal(); go(b.dataset.go) } const t = e.target.closest(".tog"); if (t) t.classList.toggle("on") })
+document.addEventListener("pointermove", e => { const c = e.target.closest && e.target.closest(".glow"); if (c) { const r = c.getBoundingClientRect(); c.style.setProperty("--mx", e.clientX - r.left + "px"); c.style.setProperty("--my", e.clientY - r.top + "px") } })
+
+let stars = 9
+const SK0 = [[90,470,1],[150,390,2],[235,430,1],[210,300,2],[300,330,1],[330,220,2],[405,265,3],[480,340,1],[455,170,2],[370,110,1],[520,100,1],[545,210,2],[505,440,1],[410,490,2]]
+const SE = [[0,1],[1,2],[1,3],[2,4],[3,4],[4,5],[5,6],[6,7],[6,8],[8,9],[8,10],[8,11],[7,12],[12,13]]
+const fitPts = (w, h, m, top = m) => SK0.map(([x, y, k]) => [+(m + (x - 90) / 455 * (w - 2 * m)).toFixed(1), +(top + (y - 100) / 390 * (h - top - m)).toFixed(1), k])
+const SIDE = fitPts(300, 134, 22, 18)
+const spark = (x, y, k) => `M${x} ${y - k}Q${x} ${y} ${x + k} ${y}Q${x} ${y} ${x} ${y + k}Q${x} ${y} ${x - k} ${y}Q${x} ${y} ${x} ${y - k}z`
+function rnd(seed) { let a = seed; return () => (a = a * 16807 % 2147483647) / 2147483647 }
+function dust(w, h, n, seed) { const r = rnd(seed); return Array.from({ length: n }, (_, i) => `<circle cx="${(r() * w).toFixed(1)}" cy="${(r() * h).toFixed(1)}" r="${(.35 + r() * .75).toFixed(2)}" fill="#fff" opacity="${(.12 + r() * .55).toFixed(2)}" class="${i % 5 ? "" : "tw"}" style="animation-delay:${i * 90}ms"/>`).join("") }
+function constellation(pts, { fresh = false, lineOp = .4, count = stars, intro = false } = {}) {
+  let h = ""
+  SE.forEach(([p, q], n) => { if (p < count && q < count) h += `<line x1="${pts[p][0]}" y1="${pts[p][1]}" x2="${pts[q][0]}" y2="${pts[q][1]}" stroke="#b9c8ff" stroke-opacity="${lineOp}" stroke-width=".8" pathLength="1" class="${intro || (fresh && Math.max(p, q) === count - 1) ? "draw" : ""}" style="${intro ? `animation-delay:${200 + n * 110}ms` : ""}"/>` })
+  pts.forEach(([x, y, m], i) => {
+    if (i >= count) { h += `<circle cx="${x}" cy="${y}" r=".9" fill="#fff" opacity=".25"/>`; return }
+    const isNew = fresh && i === count - 1
+    h += `<g class="${isNew || intro ? "pop" : ""}" style="${intro ? `animation-delay:${i * 110}ms` : ""}">${m === 3 || isNew ? `<path d="${spark(x, y, isNew ? 7.500 : 6)}" fill="${isNew ? "#ffd479" : "#fff"}"/>` : `<circle cx="${x}" cy="${y}" r="${.8 + m * .6}" fill="#fff"/>`}</g>`
+  })
+  return h
+}
+function sky(fresh) {
+  $("skyNear").innerHTML = constellation(SIDE, { fresh })
+  $("mini").innerHTML = dust(300, 190, 40, 23) + constellation(fitPts(300, 190, 34), { fresh, lineOp: .55 })
+  $("count").textContent = stars + " ★"; $("miniCount").textContent = `${stars} of ${SK0.length} stars`; $("total").textContent = 29 + stars
+}
+$("skyFar").innerHTML = dust(300, 190, 54, 11) + `<g class="shoot"><line x1="262" y1="34" x2="286" y2="23" stroke="#fff" stroke-width="1.1" stroke-linecap="round" opacity=".9"/></g>`
+sky()
+addEventListener("pointermove", e => { const dx = e.clientX / innerWidth - .5, dy = e.clientY / innerHeight - .5; $("skyFar").style.transform = `translate(${dx * -5}px, ${dy * -4}px)`; $("skyNear").style.transform = `translate(${dx * -11}px, ${dy * -7}px)` })
+$("firstSky").innerHTML = dust(1200, 700, 260, 3)
+function firstIntro() { $("firstCon").innerHTML = constellation(fitPts(480, 150, 30).map(([x, y, m]) => [x, y, m]), { count: SK0.length, intro: true, lineOp: .5 }) }
+$("padArt").innerHTML = `<g fill="none" stroke="#fff" stroke-opacity=".3" stroke-width=".8"><path d="M18 52 52 30 84 44 118 16"/></g>` + [[18, 52, 2], [52, 30, 2.600], [84, 44, 2], [118, 16, 0]].map(([x, y, r]) => r ? `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff"/>` : `<path d="${spark(x, y, 8)}" fill="#fff"/>`).join("")
+const h = new Date().getHours()
+$("hi").textContent = h >= 19 || h < 5 ? "Clear skies tonight" : h < 12 ? "Good morning" : "Good afternoon"
+
+function stream(el) {
+  let n = 0
+  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), nodes = []
+  while (w.nextNode()) nodes.push(w.currentNode)
+  for (const t of nodes) { const f = document.createDocumentFragment(); for (const part of t.textContent.split(/(\s+)/)) { if (!part.trim()) { f.append(part); continue } const s = document.createElement("span"); s.className = "w"; s.style.animationDelay = n++ * 26 + "ms"; s.textContent = part; f.append(s) } t.replaceWith(f) }
+  return n * 26
+}
+function add(where, html, cls) { const d = document.createElement("div"); d.className = cls + " new"; d.innerHTML = html; where.appendChild(d); d.scrollIntoView({ block: "nearest", behavior: "smooth" }); return d }
+function reply(where, html, wait = 700, thinking = "Skyra is thinking") {
+  const id = runId
+  const t = add(where, `${STAR}<div><span class="think">${STAR}${STAR}${STAR}<span class="small">${thinking}</span></span></div>`, "ai")
+  return new Promise(res => setTimeout(() => { if (id !== runId) { t.remove(); return } t.lastElementChild.innerHTML = html; const ms = stream(t.lastElementChild); t.scrollIntoView({ block: "nearest", behavior: "smooth" }); setTimeout(res, ms + 150) }, wait))
+}
+function light(fromEl, done) {
+  if (stars >= SK0.length) return done && done()
+  const land = () => { stars++; sky(true); done && done() }
+  if (!$("side").offsetParent || matchMedia("(prefers-reduced-motion: reduce)").matches) return land()
+  const r = fromEl.getBoundingClientRect(), p = new DOMPoint(SIDE[stars][0], SIDE[stars][1]).matrixTransform($("sky").getScreenCTM())
+  const x0 = r.left + r.width / 2, y0 = r.top + r.height / 2, mx = (x0 + p.x) / 2, my = Math.min(y0, p.y) - 140
+  const f = document.createElement("div"); f.className = "fly"; f.innerHTML = STAR; document.body.appendChild(f)
+  let landed = false
+  const end = () => { if (landed) return; landed = true; f.remove(); const g = document.createElement("div"); g.className = "ring"; g.style.left = p.x + "px"; g.style.top = p.y + "px"; document.body.appendChild(g); setTimeout(() => g.remove(), 850); land() }
+  setTimeout(end, 1150)
+  f.animate([
+    { transform: `translate(${x0}px, ${y0}px) scale(.3) rotate(0deg)`, opacity: 0 },
+    { transform: `translate(${x0}px, ${y0 - 18}px) scale(1.3) rotate(40deg)`, opacity: 1, offset: .14 },
+    { transform: `translate(${mx}px, ${my}px) scale(1.7) rotate(180deg)`, opacity: 1, offset: .55 },
+    { transform: `translate(${p.x}px, ${p.y}px) scale(.45) rotate(360deg)`, opacity: 1 },
+  ], { duration: 1050, easing: "cubic-bezier(.45, 0, .25, 1)" }).onfinish = end
+}
+$("demoStar").addEventListener("click", e => light(e.currentTarget))
+
+$("chips").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b || $("chips").dataset.done) return
+  document.querySelectorAll("#chips .chip").forEach(c => c.classList.toggle("on", c === b))
+  if (!("ok" in b.dataset)) return reply($("lesson"), "<p>Not quite. Drag the planet to 2 AU, read the year, then guess again.</p>", 500)
+  $("chips").dataset.done = 1; b.classList.remove("on"); b.classList.add("right")
+  light(b, () => { setStep(2); add($("lesson"), STAR + "Kepler's third law is now in your sky", "lit ind"); reply($("lesson"), "<p>Right. At twice the distance the year is about <b>2.8 times</b> as long, because the square of the year grows like the cube of the distance.</p>", 600) })
+})
+let tries = 0
+$("exCheck").addEventListener("click", e => {
+  const v = parseFloat($("ans").value.replace(",", ".")), out = $("exOut"), dots = $("tries").children
+  if (out.dataset.done) return
+  if (Math.abs(v - 8) < 0.05) { out.dataset.done = 1; if (dots[tries]) dots[tries].className = "won"; light(e.currentTarget, () => { out.innerHTML = `<span class="lit new">${STAR}Right, 8 years. That one is yours now</span>` }) }
+  else { if (!isNaN(v) && dots[tries]) dots[tries++].className = "used"; out.innerHTML = `<div class="note bad new">${isNaN(v) ? "Write a number first." : "Not yet. T² = r³, so what is 4³ before you take the root?"}</div>` }
+})
+$("exHint").addEventListener("click", () => { if (!$("exOut").dataset.done) $("exOut").innerHTML = `<div class="note new">Two steps: cube the distance, then take the square root.</div>` })
+$("ans").addEventListener("keydown", e => { if (e.key === "Enter") $("exCheck").click() })
+
+async function runCheck() {
+  const id = runId, col = $("checkCol"), lines = [...$("hand").children], scan = $("scan")
+  col.innerHTML = ""; lines.forEach(l => l.className = ""); scan.className = "scan"; scan.style.top = "12px"
+  add(col, "I got 3.46 years but the book says 8?", "me")
+  const done = reply(col, "<p>I read your working on the pad. The first line is right.</p>", 1500, "Reading your working")
+  await new Promise(r => setTimeout(r, 120)); if (id !== runId) return
+  scan.classList.add("run"); scan.style.top = lines[1].offsetTop + lines[1].offsetHeight + "px"
+  setTimeout(() => id === runId && lines[0].classList.add("good"), 520)
+  setTimeout(() => { if (id !== runId) return; lines[1].classList.add("wrong"); lines[2].classList.add("after"); lines[3].classList.add("after"); scan.style.opacity = 0 }, 1300)
+  await done; if (id !== runId) return
+  const ref = add(col, "<i></i>Line 2 on your pad", "ref ind")
+  ref.addEventListener("mouseenter", () => lines[1].classList.add("pulse")); ref.addEventListener("mouseleave", () => lines[1].classList.remove("pulse"))
+  await reply(col, `<p>This is the first step that goes off. You wrote <b>4³ = 12</b>. What is 4 × 4 × 4?</p><p class="dim">Fix that line and the rest follows. I'm not giving you the final answer.</p>`, 500)
+}
+
+const X = r => 60 + r * 170, Y = t => 250 - t * 35, T = r => Math.pow(r, 1.5)
+let d = ""; for (let r = 0; r <= 3.42; r += 0.05) d += (d ? "L" : "M") + X(r).toFixed(1) + " " + Y(T(r)).toFixed(1)
+$("curve").setAttribute("d", d); $("curveGlow").setAttribute("d", d)
+let R = 1
+function place() { const x = X(R), y = Y(T(R)); for (const id of ["pt", "halo", "hit"]) { $(id).setAttribute("cx", x); $(id).setAttribute("cy", y) } $("guide").setAttribute("d", `M${x} 270V${y}H60`); $("read").textContent = `${R.toFixed(2)} AU · ${T(R).toFixed(2)} years` }
+place()
+$("hit").addEventListener("pointerdown", e => {
+  $("hit").setPointerCapture(e.pointerId); $("halo").setAttribute("r", 24)
+  if (view === "lesson" && !$("chips").dataset.done) setStep(1)
+  const move = ev => { const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform($("plot").getScreenCTM().inverse()); R = Math.min(3.3, Math.max(0.2, (p.x - 60) / 170)); place() }
+  const up = () => { $("halo").setAttribute("r", 18); $("hit").removeEventListener("pointermove", move); $("hit").removeEventListener("pointerup", up) }
+  $("hit").addEventListener("pointermove", move); $("hit").addEventListener("pointerup", up)
+})
+$("resetScene").addEventListener("click", () => { R = 1; place() })
+
+function seg(a, b, erase) { ctx.globalCompositeOperation = erase ? "destination-out" : "source-over"; ctx.lineWidth = erase ? 22 : b[2]; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke() }
+function redraw() { ctx.clearRect(0, 0, ink.width, ink.height); for (const s of strokes) for (let i = 1; i < s.pts.length; i++) seg(s.pts[i - 1], s.pts[i], s.erase); $("empty").style.opacity = strokes.length ? 0 : 1 }
+function fit() { const b = ink.getBoundingClientRect(), k = devicePixelRatio || 1; if (!b.width) return; ink.width = b.width * k; ink.height = b.height * k; ctx.setTransform(k, 0, 0, k, 0, 0); ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#f2f4fb"; redraw() }
+addEventListener("resize", fit)
+let cur = null
+ink.addEventListener("pointerdown", e => { ink.setPointerCapture(e.pointerId); cur = { erase: tool === "erase", pts: [[e.offsetX, e.offsetY, 2]] }; strokes.push(cur); $("empty").style.opacity = 0 })
+ink.addEventListener("pointermove", e => { if (!cur) return; const p = [e.offsetX, e.offsetY, 1.2 + (e.pressure && e.pointerType === "pen" ? e.pressure : 0.45) * 3.4]; seg(cur.pts[cur.pts.length - 1], p, cur.erase); cur.pts.push(p) })
+ink.addEventListener("pointerup", () => cur = null)
+function setTool(t) { tool = t; $("tPen").classList.toggle("on", t === "pen"); $("tErase").classList.toggle("on", t === "erase") }
+$("tPen").addEventListener("click", () => setTool("pen")); $("tErase").addEventListener("click", () => setTool("erase"))
+$("tUndo").addEventListener("click", () => { strokes.pop(); redraw() })
+$("clear").addEventListener("click", () => { strokes = []; redraw() })
+$("check").addEventListener("click", () => go("check"))
+function toggle() { if (!SCREENS[view].pad) return; pad.classList.toggle("off"); $("padToggle").classList.toggle("on"); setTimeout(fit, 340) }
+$("padToggle").addEventListener("click", toggle); $("padPill").addEventListener("click", toggle)
+
+function send() {
+  const t = $("msg").value.trim(); if (!t) return
+  $("msg").value = ""
+  if (view === "home") go("lesson")
+  const col = document.querySelector(".view.show .col")
+  const m = add(col, "", "me"); m.textContent = t
+  reply(col, "<p>This is a mock, so I can't really answer yet. In the app this is where I'd reply, one step at a time, and ask you to guess first.</p>")
+}
+$("send").addEventListener("click", send)
+$("msg").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send() } })
+
+const PAL = [["Gravitation, Kepler's laws", "Physics, page 84", "lesson"], ["Practice: Kepler's third law", "Exercise", "exercise"], ["Check my work", "Pad", "check"], ["Home", "Jump", "home"], ["Settings", "Jump", "settings"], ["Design language", "Jump", "language"], ["Limits, one-sided limits", "Maths, page 31", "lesson"], ["Range of a projectile", "Review", "exercise"]]
+function drawPal() { const q = $("palIn").value.toLowerCase(); $("palRes").innerHTML = PAL.filter(p => (p[0] + p[1]).toLowerCase().includes(q)).map((p, i) => `<button data-go="${p[2]}" class="${i ? "" : "sel"}">${STAR.replace('class="s"', 'class="s" width="12" height="12"')}${p[0]}<span>${p[1]}</span></button>`).join("") || `<p class="faint small" style="padding:14px 12px">Nothing by that name in your sky yet.</p>` }
+function openPal() { $("pal").classList.add("show"); $("scrim").classList.add("show"); $("palIn").value = ""; drawPal(); $("palIn").focus() }
+function closePal() { $("pal").classList.remove("show"); $("scrim").classList.remove("show") }
+$("searchBtn").addEventListener("click", openPal); $("scrim").addEventListener("click", closePal); $("palIn").addEventListener("input", drawPal)
+$("palIn").addEventListener("keydown", e => { if (e.key === "Enter") { const b = $("palRes").querySelector("button"); if (b) b.click() } })
+addEventListener("keydown", e => {
+  const typing = /INPUT|TEXTAREA/.test(e.target.tagName)
+  if (e.key === "Escape") return closePal()
+  if (typing || e.ctrlKey || e.metaKey) return
+  if (e.key === "/") { e.preventDefault(); openPal() }
+  if (e.key.toLowerCase() === "p") toggle()
+})
+
+go(location.hash.slice(1) || "language")
+</script>
+</body>
+</html>
