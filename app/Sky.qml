@@ -128,14 +128,16 @@ QtObject {
     }
 
     function layout(constellation) {
+        return shape(stars.filter(star => lessonOf(star) === constellation).map(star => star.skill))
+    }
+
+    function shape(skills) {
         const placed = []
-        for (const star of stars) {
-            if (lessonOf(star) !== constellation)
-                continue
-            const next = random(hash(key(star.skill)))
+        for (const skill of skills) {
+            const next = random(hash(key(skill)))
             const kindRoll = next()
             const at = spot(next, placed)
-            placed.push({ skill: star.skill, x: at.x, y: at.y, kind: kindRoll < 0.12 ? 3 : kindRoll < 0.5 ? 2 : 1 })
+            placed.push({ skill, x: at.x, y: at.y, kind: kindRoll < 0.12 ? 3 : kindRoll < 0.5 ? 2 : 1 })
         }
         return placed.map(p => ({ skill: p.skill, u: p.x / areaWidth, v: p.y / areaHeight, kind: p.kind }))
     }
