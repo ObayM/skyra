@@ -186,6 +186,13 @@ void Agent::stop(const QString &chat)
     write({{"type", "stop"}, {"chat", chat}});
 }
 
+void Agent::title(const QString &chat, const QString &text, const QVariantMap &choice)
+{
+    start();
+    write({{"type", "title"}, {"chat", chat}, {"text", text}, {"provider", choice["provider"].toString()},
+           {"model", choice["model"].toString()}, {"effort", choice["effort"].toString()}});
+}
+
 void Agent::check(const QString &provider)
 {
     for (const QString &id : agentIds) {
@@ -280,6 +287,8 @@ void Agent::handle(const QJsonObject &message)
         emit done(chat, session);
     } else if (type == QLatin1String("error")) {
         emit failed(chat, message["kind"].toString(), message["resetsAt"].toString());
+    } else if (type == QLatin1String("title")) {
+        emit titled(chat, message["title"].toString());
     }
 }
 

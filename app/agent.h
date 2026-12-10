@@ -30,6 +30,7 @@ public:
     Q_INVOKABLE void checkWork(const QString &chat, const QString &text, const QString &image, int lines);
     Q_INVOKABLE void checkTyped(const QString &chat, const QString &text, const QString &typed, int lines);
     Q_INVOKABLE void stop(const QString &chat);
+    Q_INVOKABLE void title(const QString &chat, const QString &text, const QVariantMap &choice);
     Q_INVOKABLE void check(const QString &provider = {});
     Q_INVOKABLE void signIn(const QString &provider);
 
@@ -47,6 +48,7 @@ signals:
     void padMarked(const QString &chat, int wrong);
     void done(const QString &chat, const QString &session);
     void failed(const QString &chat, const QString &kind, const QString &resetsAt);
+    void titled(const QString &chat, const QString &title);
 
 private:
     struct Session

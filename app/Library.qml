@@ -17,6 +17,8 @@ QtObject {
     property var latest: null
     property var bookChats: ({})
     property var live: ({})
+    property var naming: ({})
+    property var unnamed: []
     property ListModel recent: ListModel {}
     readonly property string constellation: current ? current.constellation : latest ? Sky.constellationOf(latest.book, latest.chatId) : ""
     readonly property var agentIds: ["claude", "codex", "agy"]
@@ -65,6 +67,7 @@ QtObject {
         }
         function onDone(chat, session) {
             library.live[chat]?.finish(session)
+            library.nameChat(chat)
         }
         function onFailed(chat, kind, resetsAt) {
             library.live[chat]?.fail(kind, resetsAt)
@@ -77,6 +80,12 @@ QtObject {
         }
         function onAgentsChanged() {
             library.followDefault()
+        }
+        function onTitled(chat, title) {
+            delete library.naming[chat]
+            if (title)
+                library.rename(chat, title)
+            library.nameNext()
         }
     }
 
@@ -144,6 +153,8 @@ QtObject {
 
     function start() {
         refresh()
+        unnamed = ChatStore.list().map(chat => chat.chatId)
+        nameNext()
         if (lastChat && updateRow(lastChat, {}))
             openChat(lastChat)
         else
@@ -212,6 +223,49 @@ QtObject {
             return recent.get(i)
         }
         return null
+    }
+
+    function excerptOf(messages) {
+        const said = { learner: "Learner", check: "Learner", agent: "Teacher" }
+        const lines = []
+        let room = 1500
+        for (const message of messages) {
+            if (room <= 0)
+                break
+            if (!said[message.role] || !message.text)
+                continue
+            lines.push(`${said[message.role]}: ${message.text.slice(0, room)}`)
+            room -= message.text.length
+        }
+        return lines.some(line => line.startsWith("Learner")) ? lines.join("\n\n") : ""
+    }
+
+    function nameChat(id) {
+        const data = ChatStore.load(id)
+        const text = excerptOf(data.messages ?? [])
+        if (data.named || naming[id] || !text)
+            return false
+        naming[id] = true
+        Agent.title(id, text, choiceFor(data.provider ?? "claude", data.model, "none"))
+        return true
+    }
+
+    function nameNext() {
+        while (!Object.keys(naming).length && unnamed.length && !nameChat(unnamed.shift())) {}
+    }
+
+    function rename(id, title) {
+        if (live[id]) {
+            live[id].rename(title)
+        } else {
+            const data = ChatStore.load(id)
+            data.title = title
+            data.named = true
+            ChatStore.save(data)
+        }
+        const row = updateRow(id, { title })
+        if (row && latest?.chatId === id)
+            latest = row
     }
 
     function chat(id) {
