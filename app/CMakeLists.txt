@@ -18,6 +18,7 @@ qt_add_qml_module(skyra
         SkyStrip.qml
         Constellation.qml
         TopBar.qml
+        EdgeLight.qml
         Home.qml
         ContinueCard.qml
         ChatView.qml

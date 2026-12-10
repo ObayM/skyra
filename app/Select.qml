@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Controls.Basic as Controls
 
 Pressable {
@@ -67,10 +68,26 @@ Pressable {
         closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
         transformOrigin: Controls.Popup.TopRight
 
-        background: Rectangle {
-            radius: Theme.radiusButton
-            color: Theme.raised
-            border.color: Theme.surfaceInputLine
+        background: Item {
+            RectangularShadow {
+                anchors.fill: parent
+                offset.y: 16
+                blur: 40
+                spread: -12
+                radius: Theme.radiusButton
+                color: Qt.rgba(0, 0, 0, 0.95)
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                radius: Theme.radiusButton
+                color: Theme.raised
+                border.color: Theme.surfaceInputLine
+
+                EdgeLight {
+                    inset: Theme.radiusButton
+                }
+            }
         }
 
         enter: Transition {

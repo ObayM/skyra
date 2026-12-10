@@ -18,6 +18,7 @@ QtObject {
     readonly property color surfaceLine: "#1f1f1f"
     readonly property color surfaceInputLine: "#262626"
     readonly property color surfaceInputLineHover: "#3d3d3d"
+    readonly property color edgeLight: Qt.rgba(1, 1, 1, 0.05)
     readonly property color hover: Qt.rgba(1, 1, 1, 0.04)
     readonly property color selected: Qt.rgba(1, 1, 1, 0.06)
     readonly property color blue: "#346bf1"

@@ -15,6 +15,11 @@ Item {
         height: words.height + 20
         radius: Theme.radiusBubble
         color: Theme.raised
+        border.color: Theme.surfaceLine
+
+        EdgeLight {
+            inset: bubble.radius
+        }
 
         TextEdit {
             id: words

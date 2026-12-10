@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic as Controls
+import QtQuick.Effects
 
 Item {
     id: composer
@@ -36,6 +37,15 @@ Item {
         submitted(take())
     }
 
+    RectangularShadow {
+        anchors.fill: box
+        offset.y: 2
+        blur: 44
+        spread: 4
+        radius: box.radius
+        color: Qt.rgba(0, 0, 0, 0.95)
+    }
+
     Rectangle {
         id: box
 
@@ -50,6 +60,10 @@ Item {
             ColorAnimation {
                 duration: Theme.hoverDuration
             }
+        }
+
+        EdgeLight {
+            inset: box.radius
         }
 
         MouseArea {
