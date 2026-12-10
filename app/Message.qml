@@ -99,6 +99,7 @@ Item {
         visible: markdown !== ""
         color: Theme.text
         font.pixelSize: Theme.sizeBody
+        font.letterSpacing: Theme.tracking
         lineHeight: Theme.bodyLineHeight
         paragraphGap: Theme.paragraphGap
     }

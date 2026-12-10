@@ -104,6 +104,7 @@ Item {
                 textFormat: TextEdit.PlainText
                 color: Theme.text
                 font.pixelSize: Theme.sizeBody
+                font.letterSpacing: Theme.tracking
                 selectionColor: Theme.selection
                 selectedTextColor: Theme.text
                 onCursorRectangleChanged: field.reveal(cursorRectangle)

@@ -47,6 +47,7 @@ QtObject {
     readonly property int sizeSmall: 13
     readonly property int sizeHint: 12
     readonly property real bodyLineHeight: sizeBody * 1.55
+    readonly property real tracking: -0.011 * sizeBody
     readonly property real trackingTitle: -0.02 * sizeTitle
     readonly property real trackingWordmark: -0.04 * sizeWordmarkFirstRun
 
