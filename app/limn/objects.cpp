@@ -837,7 +837,9 @@ void highlight(const Object &o, const Context &c, Item &it)
     QPainterPath path;
     path.addRoundedRect(box, r, r);
     it.fill = path.toFillPolygon();
-    it.fillOpacity = o.opacity >= 0 ? o.opacity : 0.16;
+    if (o.color.isEmpty())
+        it.color = paletteColor("neutral");
+    it.fillOpacity = o.opacity >= 0 ? o.opacity : 0.1;
 }
 
 void callout(const Object &o, const Context &c, Item &it)
