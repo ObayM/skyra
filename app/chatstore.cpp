@@ -55,7 +55,7 @@ static QVariantMap header(const QVariantMap &chat)
             {"subject", chat["subject"].toString()}, {"page", chat["page"].toInt()}, {"topic", chat["topic"].toString()},
             {"provider", chat.value("provider", QStringLiteral("claude")).toString()},
             {"unseen", chat["unseen"].toBool()}, {"pinned", chat["pinned"].toBool()}, {"archived", chat["archived"].toBool()},
-            {"named", chat["named"].toBool()}};
+            {"named", chat["named"].toBool()}, {"plan", chat["plan"]}};
 }
 
 QVariantList ChatStore::list()

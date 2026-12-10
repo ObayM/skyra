@@ -21,6 +21,7 @@ QtObject {
     readonly property string folder: subjectEntry?.folder ?? ""
     readonly property string subjectName: subjectEntry?.name ?? ""
     property var oldBook: ({})
+    property var plan: null
     property int page
     property string topic
     property int reading
@@ -67,6 +68,7 @@ QtObject {
         subject = data.subject ?? ""
         const { book, bookTitle, pages } = data
         oldBook = book ? { book, bookTitle, pages } : {}
+        plan = data.plan ?? null
         page = data.page ?? 0
         topic = data.topic ?? ""
         created = data.created
@@ -91,6 +93,12 @@ QtObject {
 
     function open() {
         Agent.open(chatId, cwd, session, { folder, name: subjectName, memory: ChatStore.notesFile(folder) }, { provider, model, effort })
+        tellPlan()
+    }
+
+    function tellPlan() {
+        if (plan)
+            Agent.plan(chatId, { title: plan.title, concepts: plan.concepts.map(concept => Object.assign({}, concept, Sky.earned(chatId, concept.name) ? { earned: true } : {})) })
     }
 
     function useSubject(id) {
@@ -287,6 +295,20 @@ QtObject {
         messages.append(entry("pad", "", "", "", "", "", wrong))
     }
 
+    function planned(newPlan) {
+        flush()
+        reading = 0
+        checking = false
+        const first = !plan
+        plan = newPlan
+        tellPlan()
+        if (first) {
+            messages.append(entry("plan"))
+            waiting = busy
+        }
+        save()
+    }
+
     function record(index, progress) {
         messages.setProperty(index, "progress", JSON.stringify(progress))
         save()
@@ -301,6 +323,7 @@ QtObject {
             owed = result
             return
         }
+        tellPlan()
         messages.append(entry("result", result))
         ask(result)
         save()
@@ -398,7 +421,7 @@ QtObject {
             return
         if (!quietly)
             touch()
-        ChatStore.save(Object.assign({ id: chatId, provider, model, effort, title, named, unseen, pinned, archived, session, cwd, subject, page, topic, created, updated, messages: saved }, oldBook))
+        ChatStore.save(Object.assign({ id: chatId, provider, model, effort, title, named, unseen, pinned, archived, session, cwd, subject, page, topic, created, updated, messages: saved }, plan ? { plan } : {}, oldBook))
     }
 
     function titleFrom(text) {

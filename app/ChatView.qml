@@ -104,6 +104,7 @@ ListView {
         live: !!view.chat?.streaming && message.index === view.count - 1
         chatId: view.chat?.chatId ?? ""
         subject: view.chat?.subject ?? ""
+        plan: view.chat?.plan ?? null
         onRose: view.chat.settled = Math.max(view.chat.settled, message.index + 1)
         onRetry: view.chat.retry()
         onPadWanted: view.padWanted()

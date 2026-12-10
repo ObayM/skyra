@@ -43,6 +43,7 @@ qt_add_qml_module(skyra
         SetupRow.qml
         Sky.qml
         Exercise.qml
+        PlanCard.qml
         Chip.qml
         StarFlight.qml
         PadPanel.qml

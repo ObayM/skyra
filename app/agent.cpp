@@ -120,7 +120,7 @@ void Agent::open(const QString &chat, const QString &cwd, const QString &resume,
     if (m_sessions.contains(chat) && !m_closed.contains(chat))
         return;
     m_closed.remove(chat);
-    m_sessions.insert(chat, {cwd, resume, subject, choice});
+    m_sessions.insert(chat, {cwd, resume, subject, choice, {}});
     if (!start())
         writeOpen(chat);
 }
@@ -137,6 +137,16 @@ void Agent::choose(const QString &chat, const QVariantMap &choice)
         m_stale.insert(chat);
     else
         writeOpen(chat);
+}
+
+void Agent::plan(const QString &chat, const QVariantMap &plan)
+{
+    const auto it = m_sessions.find(chat);
+    if (it == m_sessions.end() || it->plan == plan)
+        return;
+    it->plan = plan;
+    if (!m_closed.contains(chat))
+        write({{"type", "plan"}, {"chat", chat}, {"plan", QJsonObject::fromVariantMap(plan)}});
 }
 
 void Agent::close(const QString &chat)
@@ -287,6 +297,8 @@ void Agent::handle(const QJsonObject &message)
         emit exercisePosed(chat, QString::fromUtf8(QJsonDocument(pose).toJson(QJsonDocument::Compact)));
     } else if (type == QLatin1String("pad")) {
         emit padMarked(chat, message["wrong"].toInt());
+    } else if (type == QLatin1String("planned")) {
+        emit planned(chat, message["plan"].toObject().toVariantMap());
     } else if (type == QLatin1String("done")) {
         remember(chat, session);
         m_replying.remove(chat);
@@ -320,6 +332,8 @@ void Agent::writeOpen(const QString &chat)
     }
     if (!session.resume.isEmpty())
         message["resume"] = session.resume;
+    if (!session.plan.isEmpty())
+        message["plan"] = QJsonObject::fromVariantMap(session.plan);
     write(message);
 }
 

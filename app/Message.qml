@@ -19,6 +19,7 @@ Item {
     property bool live
     property string chatId
     property string subject
+    property var plan: null
     property real gap
     property real inset
 
@@ -57,6 +58,8 @@ Item {
                 return scene
             case "exercise":
                 return exercise
+            case "plan":
+                return planCard
             case "result":
                 return null
             case "added":
@@ -183,6 +186,15 @@ Item {
             subject: message.subject
             onRecorded: progress => message.recorded(progress)
             onFinished: result => message.finished(result)
+        }
+    }
+
+    Component {
+        id: planCard
+
+        PlanCard {
+            plan: message.plan
+            chatId: message.chatId
         }
     }
 

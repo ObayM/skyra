@@ -25,6 +25,7 @@ public:
 
     Q_INVOKABLE void open(const QString &chat, const QString &cwd, const QString &resume, const QVariantMap &subject, const QVariantMap &choice);
     Q_INVOKABLE void choose(const QString &chat, const QVariantMap &choice);
+    Q_INVOKABLE void plan(const QString &chat, const QVariantMap &plan);
     Q_INVOKABLE void close(const QString &chat);
     Q_INVOKABLE void send(const QString &chat, const QString &text);
     Q_INVOKABLE void steer(const QString &chat, const QString &id, const QString &text);
@@ -48,6 +49,7 @@ signals:
     void sceneShown(const QString &chat, const QString &scene, const QString &title);
     void exercisePosed(const QString &chat, const QString &pose);
     void padMarked(const QString &chat, int wrong);
+    void planned(const QString &chat, const QVariantMap &plan);
     void done(const QString &chat, const QString &session);
     void failed(const QString &chat, const QString &kind, const QString &resetsAt);
     void titled(const QString &chat, const QString &title);
@@ -59,6 +61,7 @@ private:
         QString resume;
         QVariantMap subject;
         QVariantMap choice;
+        QVariantMap plan;
     };
 
     bool start();

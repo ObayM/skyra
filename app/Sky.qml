@@ -24,6 +24,35 @@ QtObject {
         return stars.some(star => key(star.skill) === wanted)
     }
 
+    function earned(chat, skill) {
+        const wanted = key(skill)
+        return stars.some(star => lessonOf(star) === chat && key(star.skill) === wanted)
+    }
+
+    function lit(chat, skill) {
+        return key(skill) !== key(landing) && earned(chat, skill)
+    }
+
+    function concepts(plan) {
+        return plan ? plan.concepts.filter(concept => !concept.dropped).map(concept => concept.name) : []
+    }
+
+    function inPlan(plan, skill) {
+        const wanted = key(skill)
+        return concepts(plan).find(name => key(name) === wanted) ?? ""
+    }
+
+    function complete(chat, plan) {
+        return concepts(plan).every(name => earned(chat, name))
+    }
+
+    function progress(chat, plan) {
+        const names = concepts(plan)
+        if (!names.length)
+            return { lit: count(star => lessonOf(star) === chat), total: 0 }
+        return { lit: names.filter(name => lit(chat, name)).length, total: names.length }
+    }
+
     function constellationOf(chat) {
         return chat
     }
@@ -127,8 +156,14 @@ QtObject {
         return best ?? { x: next() * areaWidth, y: 40 + next() * (areaHeight - 40) }
     }
 
-    function layout(constellation) {
-        return shape(stars.filter(star => lessonOf(star) === constellation).map(star => star.skill))
+    function layout(constellation, plan) {
+        if (!plan)
+            return shape(stars.filter(star => lessonOf(star) === constellation).map(star => star.skill)).map(star => Object.assign(star, { planned: false }))
+        return planShape(plan).map(star => Object.assign(star, { planned: !lit(constellation, star.skill) }))
+    }
+
+    function planShape(plan) {
+        return shape(plan.concepts.map(concept => concept.name)).filter((_, i) => !plan.concepts[i].dropped)
     }
 
     function shape(skills) {

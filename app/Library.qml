@@ -17,6 +17,7 @@ QtObject {
     property var subjectOrder: []
     property string lastSubject
     property var live: ({})
+    property var plans: ({})
     property var naming: ({})
     property var unnamed: []
     property ListModel recent: ListModel {}
@@ -58,6 +59,15 @@ QtObject {
         }
         function onPadMarked(chat, wrong) {
             library.live[chat]?.mark(wrong)
+        }
+        function onPlanned(chat, plan) {
+            const target = library.live[chat]
+            if (!target)
+                return
+            if (!target.plan)
+                library.rename(chat, plan.title)
+            target.planned(plan)
+            library.plans = Object.assign({}, library.plans, { [chat]: plan })
         }
         function onReading(chat, page) {
             library.live[chat]?.read(page)
@@ -218,6 +228,7 @@ QtObject {
         subjectOrder = subjects.slice().sort((a, b) => usedAt(b, chats).localeCompare(usedAt(a, chats)))
         const shown = chats.filter(matches)
         const open = shown.filter(chat => !chat.archived)
+        plans = chats.reduce((found, chat) => chat.plan ? Object.assign(found, { [chat.chatId]: chat.plan }) : found, {})
         recent.clear()
         archived.clear()
         addGroup("Pinned", "", open.filter(chat => chat.pinned))
@@ -225,7 +236,7 @@ QtObject {
             addGroup(subject.name, subject.id, open.filter(chat => !chat.pinned && chat.subject === subject.id), !query.trim())
         addGroup("Free study", "", open.filter(chat => !chat.pinned && !subjectOf(chat.subject)))
         for (const chat of shown.filter(chat => chat.archived))
-            archived.append(chat)
+            archived.append(rowOf(chat))
         latest = newest ? updateRow(newest.chatId, {}) ?? newest : null
     }
 
@@ -234,7 +245,13 @@ QtObject {
             return
         recent.append({ kind: "group", group: label, subject })
         for (const chat of chats)
-            recent.append(Object.assign({ kind: "chat" }, chat))
+            recent.append(Object.assign({ kind: "chat" }, rowOf(chat)))
+    }
+
+    function rowOf(chat) {
+        const row = Object.assign({}, chat)
+        delete row.plan
+        return row
     }
 
     function addSubject(name, folder) {
