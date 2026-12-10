@@ -401,7 +401,7 @@ Rectangle {
         readonly property var actions: [
             { label: "Rename", act: () => rowMenu.renaming = true },
             ...(archived ? [] : [{ label: pinned ? "Unpin" : "Pin", act: () => sidebar.library.pin(rowMenu.chatId, !rowMenu.pinned) }]),
-            { label: archived ? "Restore" : "Archive", act: () => sidebar.library.archive(rowMenu.chatId, !rowMenu.archived) }
+            { label: archived ? "Unarchive" : "Archive", act: () => sidebar.library.archive(rowMenu.chatId, !rowMenu.archived) }
         ]
 
         padding: 6

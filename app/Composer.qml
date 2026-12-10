@@ -153,7 +153,7 @@ Item {
                         anchors.right: unqueue.visible ? unqueue.left : parent.right
                         anchors.rightMargin: unqueue.visible ? 4 : 8
                         anchors.verticalCenter: parent.verticalCenter
-                        text: heldRow.modelData.steer ? "Steering" : "Queued"
+                        text: heldRow.modelData.steer ? "Not read yet" : "Queued"
                         color: Theme.faintText
                         font.pixelSize: Theme.sizeSmall
                     }

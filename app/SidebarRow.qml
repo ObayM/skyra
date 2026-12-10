@@ -191,9 +191,9 @@ Pressable {
         RowAction {
             id: stow
 
-            label: row.archived ? "Restore" : "Archive"
+            label: row.archived ? "Unarchive" : "Archive"
             path: row.archived ? "M3 3h18a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM4 8v11a2 2 0 0 0 2 2h2M20 8v11a2 2 0 0 1-2 2h-2M9 15l3-3 3 3M12 12v9" : "M3 3h18a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"
-            Accessible.name: row.archived ? "Restore chat" : "Archive chat"
+            Accessible.name: row.archived ? "Unarchive chat" : "Archive chat"
             onClicked: row.archiveToggled()
         }
     }
