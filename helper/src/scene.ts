@@ -5,7 +5,7 @@ const draws = {
   spaces: ["plane", "numberline", "space3"],
   objects: [
     "curve", "area", "line", "circle", "polygon", "rect", "vector", "arc", "point", "label", "atom",
-    "angle", "dimension", "brace", "callout", "slope", "highlight",
+    "angle", "dimension", "brace", "callout", "slope", "highlight", "tube",
     "point3", "segment3", "polygon3", "plane3", "label3", "arc3",
   ],
   controls: ["slider", "stepper", "toggle", "button"],
