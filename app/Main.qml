@@ -10,7 +10,6 @@ Window {
 
     property alias library: library
     property string autoSend
-    property string autoBook
     property bool stylus
     property string padSide
     property bool introduced
@@ -68,12 +67,6 @@ Window {
     }
 
     Binding {
-        target: Books
-        property: "folder"
-        value: library.folder
-    }
-
-    Binding {
         target: Agent
         property: "profile"
         value: ({ language: window.language, guess: window.guessFirst })
@@ -104,7 +97,6 @@ Window {
         property alias width: window.width
         property alias height: window.height
         property alias lastChat: library.lastChat
-        property alias folder: library.folder
         property alias introduced: window.introduced
         property alias padOpen: window.padOpen
         property alias padSide: window.padSide
@@ -408,8 +400,6 @@ Window {
     Component.onCompleted: {
         library.start()
         composer.focusInput()
-        if (autoBook)
-            library.openBook(Books.book(autoBook))
         if (autoSend)
             library.send(autoSend)
         settled = true

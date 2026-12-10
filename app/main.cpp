@@ -115,7 +115,6 @@ int main(int argc, char *argv[])
 
     QQmlApplicationEngine engine;
     engine.setInitialProperties({{QStringLiteral("autoSend"), qEnvironmentVariable("SKYRA_SHOT_SEND")},
-                                 {QStringLiteral("autoBook"), qEnvironmentVariable("SKYRA_SHOT_BOOK")},
                                  {QStringLiteral("stylus"), hasStylus()}});
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     engine.loadFromModule("Skyra", "Main");

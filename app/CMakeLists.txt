@@ -1,6 +1,4 @@
-find_package(Qt6 REQUIRED COMPONENTS Concurrent GuiPrivate)
-find_package(PkgConfig REQUIRED)
-pkg_check_modules(Poppler REQUIRED IMPORTED_TARGET poppler-qt6)
+find_package(Qt6 REQUIRED COMPONENTS GuiPrivate)
 
 qt_add_executable(skyra main.cpp)
 
@@ -40,7 +38,6 @@ qt_add_qml_module(skyra
         StarField.qml
         FirstRun.qml
         SetupRow.qml
-        BookRow.qml
         Sky.qml
         Exercise.qml
         Chip.qml
@@ -60,7 +57,6 @@ qt_add_qml_module(skyra
     SOURCES
         agent.h agent.cpp
         app.h app.cpp
-        books.h books.cpp
         chatstore.h chatstore.cpp
         prose.h prose.cpp
     RESOURCES
@@ -80,4 +76,4 @@ qt_add_qml_module(skyra
 target_compile_definitions(skyra PRIVATE SKYRA_HELPER_DIR="${PROJECT_SOURCE_DIR}/helper")
 target_compile_options(skyra PRIVATE -Wall -Wextra -Wpedantic)
 target_include_directories(skyra PRIVATE limn)
-target_link_libraries(skyra PRIVATE Qt6::Quick Qt6::GuiPrivate Qt6::Concurrent PkgConfig::Poppler limn limnplugin padplugin padprobe mathboxplugin)
+target_link_libraries(skyra PRIVATE Qt6::Quick Qt6::GuiPrivate limn limnplugin padplugin padprobe mathboxplugin)

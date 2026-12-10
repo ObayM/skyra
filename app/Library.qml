@@ -6,9 +6,7 @@ QtObject {
     property Chat current: null
     property Chat next: null
     property string lastChat
-    property string folder
     property string query
-    property string failedBook
     property bool settingsOpen
     property string settingsTab: "general"
     property string defaultProvider: "claude"
@@ -18,7 +16,6 @@ QtObject {
     property var subjects: ChatStore.loadSubjects()
     property var subjectOrder: []
     property string lastSubject
-    property var bookChats: ({})
     property var live: ({})
     property var naming: ({})
     property var unnamed: []
@@ -377,28 +374,6 @@ QtObject {
         current = target
         lastChat = id
         latest = updateRow(id, { updated: target.updated }) ?? latest
-    }
-
-    function openBook(book) {
-        settingsOpen = false
-        if (!Books.book(book.path).pages) {
-            failedBook = book.path
-            return
-        }
-        failedBook = ""
-        let target = Object.values(live).find(chat => chat.book === book.path && !chat.started)
-        if (!target)
-            target = fresh({ book: book.path, bookTitle: book.title, pages: book.pages })
-        current = target
-        lastChat = target.chatId
-    }
-
-    function startBook(book) {
-        openBook(book)
-        if (current?.book !== book.path || current.started)
-            return
-        current.report("<open_book>The learner pressed Open book to start this book.</open_book>")
-        refresh()
     }
 
     function goHome() {
