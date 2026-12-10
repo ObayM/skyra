@@ -9,3 +9,4 @@ qt_standard_project_setup(REQUIRES 6.11)
 
 add_subdirectory(app)
 add_subdirectory(app/limn)
+add_subdirectory(app/pad)
