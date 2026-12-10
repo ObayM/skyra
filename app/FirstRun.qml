@@ -60,7 +60,7 @@ Rectangle {
             width: parent.width
             bottomPadding: 10
             wrapMode: Text.Wrap
-            text: "Learn anything, with or without your own books. Two things and you're in."
+            text: "Learn anything, with or without your own books.\nTwo things and you're in."
             color: Theme.secondText
             font.pixelSize: Theme.sizeBody
             lineHeightMode: Text.FixedHeight
@@ -169,7 +169,7 @@ Rectangle {
             wrapMode: Text.Wrap
             text: "Skyra runs on the Claude, Codex or Gemini subscription you already have."
             color: Theme.faintText
-            font.pixelSize: Theme.sizeSecond
+            font.pixelSize: Theme.sizeSmall
             lineHeightMode: Text.FixedHeight
             lineHeight: 21
         }
