@@ -157,6 +157,7 @@ QtObject {
         const target = chat(id)
         target.settled = target.messages.count
         target.touch()
+        ChatStore.touch(id, target.updated)
         current = target
         lastChat = id
         latest = updateRow(id, { updated: target.updated }) ?? latest

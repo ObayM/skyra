@@ -23,6 +23,7 @@ public:
     Q_INVOKABLE QVariantList list();
     Q_INVOKABLE QVariantMap load(const QString &id) const;
     Q_INVOKABLE void save(const QVariantMap &chat);
+    Q_INVOKABLE void touch(const QString &id, const QString &updated);
     Q_INVOKABLE QString loadPad(const QString &id) const;
     Q_INVOKABLE void savePad(const QString &id, const QString &json) const;
     Q_INVOKABLE QString loadTyped(const QString &id) const;

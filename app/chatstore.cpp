@@ -99,6 +99,12 @@ void ChatStore::save(const QVariantMap &chat)
         m_headers.insert(chat["id"].toString(), header(chat));
 }
 
+void ChatStore::touch(const QString &id, const QString &updated)
+{
+    if (const auto it = m_headers.find(id); it != m_headers.end())
+        (*it)[QStringLiteral("updated")] = updated;
+}
+
 QString ChatStore::readSidecar(const QString &name) const
 {
     QFile file(m_chats.filePath(name));
