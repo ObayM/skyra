@@ -52,6 +52,7 @@ test("starts with the lock config, an empty cwd and Skyra's MCP server", async (
     tool_timeout_sec: 120,
     default_tools_approval_mode: "approve",
     enabled_tools: ["read_pages", "show_scene"],
+    omit_tools_from: ["code_mode", "deferred"],
   })
 })
 

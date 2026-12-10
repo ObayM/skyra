@@ -185,7 +185,7 @@ export class CodexSession {
       developerInstructions: this.opts.instructions,
       ...(this.opts.model ? { model: this.opts.model } : {}),
       config: {
-        "mcp_servers.skyra": { url, http_headers: { Authorization: `Bearer ${token}` }, tool_timeout_sec: 120, default_tools_approval_mode: "approve", enabled_tools: tools },
+        "mcp_servers.skyra": { url, http_headers: { Authorization: `Bearer ${token}` }, tool_timeout_sec: 120, default_tools_approval_mode: "approve", enabled_tools: tools, omit_tools_from: ["code_mode", "deferred"] },
       },
     }
     if (this.thread) {
