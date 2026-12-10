@@ -72,7 +72,7 @@ Flickable {
                 bottomPadding: 4
                 text: "In this folder"
                 color: Theme.faintText
-                font.pixelSize: Theme.sizeSecond
+                font.pixelSize: Theme.sizeSmall
             }
 
             Repeater {

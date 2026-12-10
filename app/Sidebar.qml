@@ -482,7 +482,7 @@ Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
                         text: action.modelData.label
                         color: Theme.text
-                        font.pixelSize: Theme.sizeBody
+                        font.pixelSize: Theme.sizeSecond
                     }
                 }
             }

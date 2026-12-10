@@ -28,7 +28,6 @@ Flickable {
             text: group.label
             color: Theme.secondText
             font.pixelSize: Theme.sizeSmall
-            font.weight: Font.Medium
         }
 
         Rectangle {

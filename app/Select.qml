@@ -147,7 +147,7 @@ Pressable {
                         anchors.verticalCenter: parent.verticalCenter
                         text: choice.modelData.label
                         color: Theme.text
-                        font.pixelSize: Theme.sizeBody
+                        font.pixelSize: Theme.sizeSecond
                     }
 
                     Icon {
