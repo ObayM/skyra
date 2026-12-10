@@ -24,6 +24,7 @@ qt_add_qml_module(skyra
         SkyLesson.qml
         OpenSky.qml
         BandSky.qml
+        RouteSky.qml
         ChatView.qml
         Message.qml
         Bubble.qml
