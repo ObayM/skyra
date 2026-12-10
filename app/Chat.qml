@@ -20,9 +20,7 @@ QtObject {
     readonly property var subjectEntry: subjects.find(entry => entry.id === subject) ?? null
     readonly property string folder: subjectEntry?.folder ?? ""
     readonly property string subjectName: subjectEntry?.name ?? ""
-    property string book
-    property string bookTitle
-    property int pages
+    property var oldBook: ({})
     property int page
     property string topic
     property int reading
@@ -66,9 +64,8 @@ QtObject {
         session = data.session ?? ""
         cwd = data.cwd
         subject = data.subject ?? ""
-        book = data.book ?? ""
-        bookTitle = data.bookTitle ?? ""
-        pages = data.pages ?? 0
+        const { book, bookTitle, pages } = data
+        oldBook = book ? { book, bookTitle, pages } : {}
         page = data.page ?? 0
         topic = data.topic ?? ""
         created = data.created
@@ -390,7 +387,7 @@ QtObject {
             return
         if (!quietly)
             touch()
-        ChatStore.save({ id: chatId, provider, model, effort, title, named, unseen, pinned, archived, session, cwd, subject, book, bookTitle, pages, page, topic, created, updated, messages: saved })
+        ChatStore.save(Object.assign({ id: chatId, provider, model, effort, title, named, unseen, pinned, archived, session, cwd, subject, page, topic, created, updated, messages: saved }, oldBook))
     }
 
     function titleFrom(text) {
