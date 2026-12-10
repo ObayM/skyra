@@ -249,9 +249,9 @@ QtObject {
         for (let i = 0; i < messages.count; i++) {
             const message = messages.get(i)
             if (message.role === "scene")
-                saved.push({ role: "scene", scene: JSON.parse(message.text), title: message.title })
+                saved.push({ role: "scene", scene: message.text, title: message.title })
             else if (message.role === "exercise")
-                saved.push({ role: "exercise", pose: JSON.parse(message.text), progress: JSON.parse(message.progress) })
+                saved.push({ role: "exercise", pose: message.text, progress: message.progress })
             else if (message.role === "check")
                 saved.push(Object.assign({ role: "check", text: message.text, lines: message.number }, message.typed ? { typed: message.typed } : {}))
             else if (message.role === "pad")

@@ -70,11 +70,11 @@ QtObject {
     }
 
     function start() {
-        if (lastChat && ChatStore.load(lastChat).id)
+        refresh()
+        if (lastChat && updateRow(lastChat, {}))
             openChat(lastChat)
         else
             goHome()
-        refresh()
     }
 
     onQueryChanged: refresh()
@@ -142,7 +142,7 @@ QtObject {
         settingsOpen = false
         const target = chat(id)
         target.settled = target.messages.count
-        target.save()
+        target.touch()
         current = target
         lastChat = id
         latest = updateRow(id, { updated: target.updated }) ?? latest

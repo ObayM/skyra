@@ -20,9 +20,9 @@ public:
     QUrl settingsFile() const;
 
     Q_INVOKABLE QString newId() const;
-    Q_INVOKABLE QVariantList list() const;
+    Q_INVOKABLE QVariantList list();
     Q_INVOKABLE QVariantMap load(const QString &id) const;
-    Q_INVOKABLE void save(const QVariantMap &chat) const;
+    Q_INVOKABLE void save(const QVariantMap &chat);
     Q_INVOKABLE QString loadPad(const QString &id) const;
     Q_INVOKABLE void savePad(const QString &id, const QString &json) const;
     Q_INVOKABLE QString loadTyped(const QString &id) const;
@@ -39,4 +39,6 @@ private:
 
     QDir m_root;
     QDir m_chats;
+    QHash<QString, QVariantMap> m_headers;
+    bool m_scanned = false;
 };

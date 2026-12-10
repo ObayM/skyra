@@ -37,18 +37,26 @@ QString ChatStore::newId() const
     return QUuid::createUuid().toString(QUuid::Id128);
 }
 
-QVariantList ChatStore::list() const
+static QVariantMap header(const QVariantMap &chat)
 {
-    QVariantList chats;
-    for (const QString &name : m_chats.entryList({QStringLiteral("*.json")}, QDir::Files)) {
-        if (name.chopped(5).contains(u'.'))
-            continue;
-        const QVariantMap chat = load(name.chopped(5));
-        if (!chat.isEmpty())
-            chats.append(QVariantMap{{"chatId", chat["id"]}, {"title", chat["title"]}, {"updated", chat["updated"]},
-                                     {"book", chat["book"].toString()}, {"bookTitle", chat["bookTitle"].toString()},
-                                     {"page", chat["page"].toInt()}, {"topic", chat["topic"].toString()}});
+    return {{"chatId", chat["id"]}, {"title", chat["title"]}, {"updated", chat["updated"]},
+            {"book", chat["book"].toString()}, {"bookTitle", chat["bookTitle"].toString()},
+            {"page", chat["page"].toInt()}, {"topic", chat["topic"].toString()}};
+}
+
+QVariantList ChatStore::list()
+{
+    if (!m_scanned) {
+        m_scanned = true;
+        for (const QString &name : m_chats.entryList({QStringLiteral("*.json")}, QDir::Files)) {
+            if (name.chopped(5).contains(u'.'))
+                continue;
+            const QVariantMap chat = load(name.chopped(5));
+            if (!chat.isEmpty())
+                m_headers.insert(chat["id"].toString(), header(chat));
+        }
     }
+    QVariantList chats(m_headers.cbegin(), m_headers.cend());
     std::sort(chats.begin(), chats.end(), [](const QVariant &a, const QVariant &b) {
         return a.toMap()["updated"].toString() > b.toMap()["updated"].toString();
     });
@@ -63,13 +71,32 @@ QVariantMap ChatStore::load(const QString &id) const
     return QJsonDocument::fromJson(file.readAll()).object().toVariantMap();
 }
 
-void ChatStore::save(const QVariantMap &chat) const
+static QJsonArray stored(const QVariantList &messages)
+{
+    QJsonArray out;
+    for (const QVariant &message : messages) {
+        QJsonObject json = QJsonObject::fromVariantMap(message.toMap());
+        for (const QString &key : {QStringLiteral("scene"), QStringLiteral("pose"), QStringLiteral("progress")}) {
+            if (const QJsonValue raw = json.value(key); raw.isString())
+                json[key] = QJsonDocument::fromJson(raw.toString().toUtf8()).object();
+        }
+        out.append(json);
+    }
+    return out;
+}
+
+void ChatStore::save(const QVariantMap &chat)
 {
     QSaveFile file(m_chats.filePath(chat["id"].toString() + ".json"));
     if (!file.open(QIODevice::WriteOnly))
         return;
-    file.write(QJsonDocument(QJsonObject::fromVariantMap(chat)).toJson());
-    file.commit();
+    QVariantMap fields = chat;
+    const QVariantList messages = fields.take(QStringLiteral("messages")).toList();
+    QJsonObject json = QJsonObject::fromVariantMap(fields);
+    json[u"messages"] = stored(messages);
+    file.write(QJsonDocument(json).toJson(QJsonDocument::Compact));
+    if (file.commit())
+        m_headers.insert(chat["id"].toString(), header(chat));
 }
 
 QString ChatStore::readSidecar(const QString &name) const
