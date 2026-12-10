@@ -16,3 +16,13 @@ export function firstLanguage(messages) {
     const first = messages.find(message => ["learner", "check"].includes(message.role) && message.text)
     return first ? languageOf("follow", first.text, "") : ""
 }
+
+const LATIN_SUBJECTS = /chem|phys|كيمي|فيزي/i
+
+export function subjectNotation(subject) {
+    return subject?.notation ?? (LATIN_SUBJECTS.test(subject?.name ?? "") ? "latin" : "book")
+}
+
+export function mathNotation(language, subject) {
+    return language === "ar" && (!subject || subjectNotation(subject) === "book") ? "ar" : "latin"
+}

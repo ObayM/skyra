@@ -133,8 +133,9 @@ Window {
         x: (window.width - width) / 2
         y: (window.height - height) / 2
         library: library
-        onFolderWanted: name => {
+        onFolderWanted: (name, notation) => {
             folderDialog.name = name
+            folderDialog.notation = notation
             folderDialog.open()
         }
     }
@@ -143,15 +144,16 @@ Window {
         id: folderDialog
 
         property string name
+        property string notation
 
         title: qsTr("Choose folder")
         currentFolder: StandardPaths.writableLocation(StandardPaths.HomeLocation)
         onAccepted: {
             const folder = ChatStore.localPath(selectedFolder)
             if (ChatStore.holdsHome(folder))
-                subjectDialog.ask(name, true)
+                subjectDialog.ask(name, true, notation)
             else
-                library.addSubject(name, folder)
+                library.addSubject(name, folder, notation)
         }
     }
 

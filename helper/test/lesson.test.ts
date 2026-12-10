@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { firstLanguage, languageOf } from "../../app/lesson.mjs"
+import { firstLanguage, languageOf, mathNotation, subjectNotation } from "../../app/lesson.mjs"
 
 test("a set teaching language wins over the message", () => {
   expect(languageOf("ar", "How do I differentiate sin x?", "en")).toBe("ar")
@@ -22,4 +22,20 @@ test("old chats get the language of their first learner message", () => {
   expect(firstLanguage([{ role: "agent", text: "Hello" }, { role: "learner", text: "يب اشرح" }, { role: "learner", text: "explain" }])).toBe("ar")
   expect(firstLanguage([{ role: "check", text: "" }, { role: "learner", text: "why does soap clean grease" }])).toBe("en")
   expect(firstLanguage([{ role: "agent", text: "مرحبا" }])).toBe("")
+})
+
+test("arabic lessons use book letters unless the subject is chemistry or physics", () => {
+  expect(mathNotation("ar", null)).toBe("ar")
+  expect(mathNotation("ar", { name: "Solid geometry" })).toBe("ar")
+  expect(mathNotation("ar", { name: "chem" })).toBe("latin")
+  expect(mathNotation("ar", { name: "الكيمياء" })).toBe("latin")
+  expect(mathNotation("ar", { name: "Physics 2" })).toBe("latin")
+  expect(mathNotation("en", { name: "Solid geometry" })).toBe("latin")
+  expect(mathNotation("", null)).toBe("latin")
+})
+
+test("a subject's own notation choice wins over its name", () => {
+  expect(subjectNotation({ name: "Chemistry", notation: "book" })).toBe("book")
+  expect(mathNotation("ar", { name: "Calculus", notation: "latin" })).toBe("latin")
+  expect(subjectNotation({ name: "Calculus" })).toBe("book")
 })

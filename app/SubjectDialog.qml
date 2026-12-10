@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Controls.Basic as Controls
+import "lesson.mjs" as Lesson
 
 Controls.Popup {
     id: dialog
@@ -8,16 +9,19 @@ Controls.Popup {
     required property Library library
     property bool failed
     property bool tooBig
+    property string picked
 
     readonly property string name: field.text.trim()
     readonly property string folder: ChatStore.subjectFolder(name)
+    readonly property string notation: picked || Lesson.subjectNotation({ name })
 
-    signal folderWanted(string name)
+    signal folderWanted(string name, string notation)
 
-    function ask(name, big) {
+    function ask(name, big, notation) {
         field.text = name
         failed = false
         tooBig = big
+        picked = notation ?? ""
         open()
     }
 
@@ -29,7 +33,7 @@ Controls.Popup {
             return
         }
         close()
-        library.addSubject(name, folder)
+        library.addSubject(name, folder, picked)
     }
 
     width: 440
@@ -153,6 +157,34 @@ Controls.Popup {
         }
 
         Item {
+            visible: dialog.library.teaching !== "en" || Language.rightToLeft
+            width: parent.width
+            height: letters.height
+
+            Text {
+                anchors.left: parent.left
+                anchors.right: letters.left
+                anchors.rightMargin: 12
+                anchors.verticalCenter: parent.verticalCenter
+                horizontalAlignment: Text.AlignLeft
+                elide: Text.ElideRight
+                text: qsTr("Math in Arabic lessons")
+                color: Theme.secondText
+                font.pixelSize: Theme.sizeSecond
+            }
+
+            Select {
+                id: letters
+
+                anchors.right: parent.right
+                name: qsTr("Math in Arabic lessons")
+                value: dialog.notation
+                options: [{ value: "book", label: qsTr("Book letters (س، ص، جا)") }, { value: "latin", label: qsTr("Latin letters (x, y, sin)") }]
+                onPicked: value => dialog.picked = value
+            }
+        }
+
+        Item {
             width: parent.width
             height: create.implicitHeight
 
@@ -163,7 +195,7 @@ Controls.Popup {
                 label: qsTr("Use a folder I have")
                 onClicked: {
                     dialog.close()
-                    dialog.folderWanted(dialog.name)
+                    dialog.folderWanted(dialog.name, dialog.picked)
                 }
             }
 

@@ -267,10 +267,10 @@ QtObject {
         return row
     }
 
-    function addSubject(name, folder) {
+    function addSubject(name, folder, notation) {
         let subject = subjects.find(known => known.folder === folder)
         if (!subject) {
-            subject = { id: ChatStore.newId(), name: name || folder.split("/").filter(Boolean).pop() || folder, folder, created: new Date().toISOString() }
+            subject = Object.assign({ id: ChatStore.newId(), name: name || folder.split("/").filter(Boolean).pop() || folder, folder, created: new Date().toISOString() }, notation ? { notation } : {})
             subjects = subjects.concat([subject])
             ChatStore.saveSubjects(subjects)
         }
