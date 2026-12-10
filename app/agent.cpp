@@ -1,22 +1,43 @@
 #include "agent.h"
 
+#include <QCoreApplication>
 #include <QDir>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QSaveFile>
 #include <QStandardPaths>
+#include <QUrl>
 
 static const QStringList agentIds = {QStringLiteral("claude"), QStringLiteral("codex"), QStringLiteral("agy")};
 
 static QString bunPath()
 {
+    const QString bundled = QStandardPaths::findExecutable(QStringLiteral("bun"), {QCoreApplication::applicationDirPath()});
+    if (!bundled.isEmpty())
+        return bundled;
     const QString bun = QStandardPaths::findExecutable(QStringLiteral("bun"));
     return bun.isEmpty() ? QStandardPaths::findExecutable(QStringLiteral("bun"), {QDir::homePath() + "/.bun/bin"}) : bun;
+}
+
+static QString helperDir()
+{
+    const QString bundled = QCoreApplication::applicationDirPath() + QStringLiteral("/helper");
+    return QFileInfo::exists(bundled + QStringLiteral("/src/main.ts")) ? bundled : QStringLiteral(SKYRA_HELPER_DIR);
 }
 
 static QString helperScript()
 {
     const bool fake = qEnvironmentVariable("SKYRA_FAKE") == QLatin1String("1");
-    return QStringLiteral(SKYRA_HELPER_DIR "/src/") + (fake ? "fake.ts" : "main.ts");
+    return helperDir() + QStringLiteral("/src/") + (fake ? "fake.ts" : "main.ts");
+}
+
+static QProcessEnvironment helperEnvironment()
+{
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    const QString limn = QCoreApplication::applicationDirPath() + QStringLiteral("/limn/index.js");
+    if (QFileInfo::exists(limn))
+        env.insert(QStringLiteral("LIMN"), QUrl::fromLocalFile(limn).toString());
+    return env;
 }
 
 static QString displayName(const QString &provider)
@@ -43,7 +64,8 @@ Agent::Agent(QObject *parent)
         m_agents.insert(id, QVariantMap{{"id", id}, {"name", displayName(id)}, {"status", "checking"}, {"version", ""}, {"models", cached[id].toArray().toVariantList()}});
 
     m_process.setProcessChannelMode(QProcess::ForwardedErrorChannel);
-    m_process.setWorkingDirectory(QStringLiteral(SKYRA_HELPER_DIR));
+    m_process.setWorkingDirectory(helperDir());
+    m_process.setProcessEnvironment(helperEnvironment());
     connect(&m_process, &QProcess::readyReadStandardOutput, this, &Agent::readLines);
     connect(&m_process, &QProcess::finished, this, &Agent::exited);
     connect(&m_process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
