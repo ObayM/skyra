@@ -23,6 +23,7 @@ public:
     void setProfile(const QVariantMap &profile);
 
     Q_INVOKABLE void open(const QString &chat, const QString &cwd, const QString &resume, const QVariantMap &book);
+    Q_INVOKABLE void close(const QString &chat);
     Q_INVOKABLE void send(const QString &chat, const QString &text);
     Q_INVOKABLE void checkWork(const QString &chat, const QString &text, const QString &image, int lines);
     Q_INVOKABLE void checkTyped(const QString &chat, const QString &text, const QString &typed, int lines);
@@ -59,8 +60,9 @@ private:
     void handle(const QJsonObject &message);
     void remember(const QString &chat, const QString &session);
     void writeOpen(const QString &chat);
+    void shut(const QString &chat);
     void reopenAll();
-    void reopenLater(const QString &chat);
+    void settle(const QString &chat);
     void write(const QJsonObject &message);
     void setStatus(const QString &status);
 
@@ -69,6 +71,8 @@ private:
     QHash<QString, Session> m_sessions;
     QSet<QString> m_replying;
     QSet<QString> m_stale;
+    QSet<QString> m_closed;
+    QSet<QString> m_closing;
     QVariantMap m_profile;
     QString m_greeted;
     bool m_restarted = false;

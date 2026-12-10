@@ -62,6 +62,8 @@ void Agent::setProfile(const QVariantMap &profile)
 void Agent::reopenAll()
 {
     for (auto it = m_sessions.cbegin(); it != m_sessions.cend(); ++it) {
+        if (m_closed.contains(it.key()))
+            continue;
         if (m_replying.contains(it.key()))
             m_stale.insert(it.key());
         else
@@ -69,16 +71,39 @@ void Agent::reopenAll()
     }
 }
 
-void Agent::reopenLater(const QString &chat)
+void Agent::settle(const QString &chat)
 {
-    if (m_stale.remove(chat))
+    if (m_closing.remove(chat))
+        shut(chat);
+    else if (m_stale.remove(chat))
         writeOpen(chat);
 }
 
 void Agent::open(const QString &chat, const QString &cwd, const QString &resume, const QVariantMap &book)
 {
+    m_closing.remove(chat);
+    if (m_sessions.contains(chat) && !m_closed.contains(chat))
+        return;
+    m_closed.remove(chat);
     m_sessions.insert(chat, {cwd, resume, book});
     writeOpen(chat);
+}
+
+void Agent::close(const QString &chat)
+{
+    if (!m_sessions.contains(chat) || m_closed.contains(chat))
+        return;
+    if (m_replying.contains(chat))
+        m_closing.insert(chat);
+    else
+        shut(chat);
+}
+
+void Agent::shut(const QString &chat)
+{
+    m_closed.insert(chat);
+    m_stale.remove(chat);
+    write({{"type", "close"}, {"chat", chat}});
 }
 
 void Agent::send(const QString &chat, const QString &text)
@@ -99,8 +124,11 @@ void Agent::checkTyped(const QString &chat, const QString &text, const QString &
 void Agent::ask(const QString &chat, const QJsonObject &message)
 {
     m_replying.insert(chat);
+    m_closing.remove(chat);
     if (m_process.state() == QProcess::NotRunning)
         start();
+    if (m_closed.remove(chat))
+        writeOpen(chat);
     write(message);
 }
 
@@ -124,14 +152,17 @@ void Agent::signIn()
 void Agent::start()
 {
     m_process.start(bunPath(), {helperScript()});
-    for (auto it = m_sessions.cbegin(); it != m_sessions.cend(); ++it)
-        writeOpen(it.key());
+    for (auto it = m_sessions.cbegin(); it != m_sessions.cend(); ++it) {
+        if (!m_closed.contains(it.key()))
+            writeOpen(it.key());
+    }
 }
 
 void Agent::exited()
 {
     for (const QString &chat : std::exchange(m_replying, {}))
         emit failed(chat, QStringLiteral("unknown"), {});
+    m_closed.unite(std::exchange(m_closing, {}));
     if (m_restarted)
         return;
     m_restarted = true;
@@ -179,11 +210,11 @@ void Agent::handle(const QJsonObject &message)
     } else if (type == QLatin1String("done")) {
         remember(chat, session);
         m_replying.remove(chat);
-        reopenLater(chat);
+        settle(chat);
         emit done(chat, session);
     } else if (type == QLatin1String("error")) {
         m_replying.remove(chat);
-        reopenLater(chat);
+        settle(chat);
         emit failed(chat, message["kind"].toString(), message["resetsAt"].toString());
     }
 }

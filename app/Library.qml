@@ -78,6 +78,18 @@ QtObject {
     }
 
     onQueryChanged: refresh()
+    onCurrentChanged: {
+        current?.open()
+        rest()
+    }
+    onNextChanged: rest()
+
+    function rest() {
+        for (const id in live) {
+            if (live[id] !== current && live[id] !== next)
+                Agent.close(id)
+        }
+    }
 
     function chooseFolder() {
         folderWanted()
