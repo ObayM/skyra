@@ -71,7 +71,7 @@ Axes axes3(const Frame &f, bool numbered)
     Axes out;
     const double lo[] = {f.xMin, f.yMin, f.zMin}, hi[] = {f.xMax, f.yMax, f.zMax};
     const double head = 9, spread = std::numbers::pi / 8;
-    QPointF from[3], to[3], along[3];
+    QPointF from[3], to[3], along[3], letter[3];
     for (int k = 0; k < 3; k++) {
         Vec3 a{}, b{};
         a[k] = lo[k];
@@ -81,11 +81,13 @@ Axes axes3(const Frame &f, bool numbered)
         const QPointF d = to[k] - from[k];
         const double len = std::hypot(d.x(), d.y());
         along[k] = len > 0 ? d / len : QPointF(1, 0);
-        out.ticks.push_back({to[k] + 12 * along[k] + QPointF(0, 4), QString(QChar(u'x' + k)), 1, true});
+        const QPointF past = to[k] + 12 * along[k] + QPointF(0, 4);
+        letter[k] = {std::clamp(past.x(), 8.0, f.W - 8), std::clamp(past.y(), 14.0, f.H - 5)};
+        out.ticks.push_back({letter[k], QString(QChar(u'x' + k)), 1, true});
     }
     auto nearLetter = [&](QPointF p) {
         for (int j = 0; j < 3; j++)
-            if (QLineF(to[j] + 12 * along[j], p).length() < 18)
+            if (QLineF(letter[j], p + QPointF(0, 4)).length() < 18)
                 return true;
         return false;
     };
