@@ -1,4 +1,5 @@
 import { compileScene } from "./scene.ts"
+import { compileExercise } from "./exercise.ts"
 
 const out = (msg: object) => process.stdout.write(JSON.stringify(msg) + "\n")
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -32,6 +33,53 @@ const kepler = await compileScene(`scene plane {
   point planet = (r, r^1.5) { drag: x -> r, label: "\${fixed(r, 2)} AU, \${fixed(r^1.5, 2)} years" }
 }`)
 
+const guess = await compileExercise(`quiz {
+  ask "If a planet sits **twice as far** from the sun as Earth, is its year twice as long, more, or less?"
+  - "Twice as long"
+  * "More than twice"
+  - "Less than twice"
+}`, true)
+
+const quiz = await compileExercise(`quiz {
+  ask "Which law ties a planet's year to its distance from the sun?"
+  - "Newton's first law" { why: "That one is about motion without a force. Which law talks about orbits?" }
+  * "Kepler's third law"
+  - "Hooke's law" { why: "That one is about springs. Which law talks about orbits?" }
+  hint "Look for the law that names $T^2$ and $r^3$."
+  skill: "Kepler's third law"
+}`, false)
+
+const numeric = await compileExercise(`numeric {
+  ask "A probe orbits the sun at **4 AU**. How long is its year?"
+  answer: 8
+  expect: 4^1.5
+  tolerance: 0.05
+  unit: "years"
+  wrong 64 "You cubed 4. What is left to do?"
+  hint "Try it in two steps: cube the distance, then take the square root."
+  skill: "Kepler's third law"
+}`, false)
+
+const arabicNumeric = await compileExercise(`numeric {
+  ask "يدور مسبار حول الشمس على بعد $4$ وحدات فلكية. كم طول سنته؟"
+  answer: 8
+  expect: 4^1.5
+  tolerance: 0.05
+  unit: "سنوات"
+  wrong 64 "رفعت 4 إلى القوة الثالثة. ما الخطوة التالية؟"
+  hint "ارفع البعد إلى القوة الثالثة، ثم خذ الجذر التربيعي."
+  skill: "قانون كبلر الثالث"
+}`, false)
+
+type Pose = { guess?: boolean; number?: number; total?: number }
+
+const exercises: [RegExp, typeof guess, Pose][] = [
+  [/guess|خمن/i, guess, { guess: true }],
+  [/quiz/i, quiz, { number: 1, total: 2 }],
+  [/تمرين/, arabicNumeric, {}],
+  [/exercise|number/i, numeric, { number: 2, total: 2 }],
+]
+
 async function stream(chat: string, turn: { stopped: boolean }, body: string) {
   for (const word of body.split(/(?<=\s)/)) {
     if (turn.stopped) break
@@ -49,17 +97,37 @@ async function reply(chat: string, text: string) {
     await sleep(1500)
   }
   const inArabic = /[؀-ۿ]/.test(text)
-  await stream(chat, turn, inArabic ? arabic : english)
-  if (!turn.stopped && "scene" in kepler) {
-    out({ type: "drawing", chat })
-    await sleep(700)
-    out({ type: "scene", chat, scene: kepler.scene, title: inArabic ? "البعد عن الشمس وطول السنة" : "Distance from the sun and length of the year" })
-    await sleep(300)
-    await stream(chat, turn, inArabic ? arabicAfter : englishAfter)
-  }
+  const picked = exercises.find(([pattern]) => pattern.test(text))
+  if (text.includes("<exercise_result>")) await react(chat, turn, text)
+  else if (picked) await pose(chat, turn, inArabic, picked[1], picked[2])
+  else await lesson(chat, turn, inArabic)
   if (books.has(chat)) out({ type: "place", chat, page: 2, topic: "Kepler's laws" })
   running.delete(chat)
   out({ type: "done", chat, session: `fake-${chat}` })
+}
+
+async function lesson(chat: string, turn: { stopped: boolean }, inArabic: boolean) {
+  await stream(chat, turn, inArabic ? arabic : english)
+  if (turn.stopped || !("scene" in kepler)) return
+  out({ type: "drawing", chat })
+  await sleep(700)
+  out({ type: "scene", chat, scene: kepler.scene, title: inArabic ? "البعد عن الشمس وطول السنة" : "Distance from the sun and length of the year" })
+  await sleep(300)
+  await stream(chat, turn, inArabic ? arabicAfter : englishAfter)
+}
+
+function react(chat: string, turn: { stopped: boolean }, text: string) {
+  const right = /"result":"right"|"matches_your_answer":true/.test(text)
+  return stream(chat, turn, right ? "Right. At twice the distance the year is about **2.8 times** as long, because $T^2 = r^3$." : "Not quite. Drag the planet to 2 AU, read the year, then guess again.")
+}
+
+async function pose(chat: string, turn: { stopped: boolean }, inArabic: boolean, compiled: any, extra: Pose) {
+  if (extra.guess) await stream(chat, turn, "Before I show you, make a guess.")
+  else await stream(chat, turn, inArabic ? "دورك. استخدم القانون الذي وجدته للتو." : "Your turn. Use the law you just found.")
+  if (turn.stopped || "error" in compiled) return
+  out({ type: "drawing", chat })
+  await sleep(500)
+  out({ type: "exercise", chat, exercise: compiled.exercise, ...extra })
 }
 
 function hello() {
