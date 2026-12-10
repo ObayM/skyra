@@ -4,7 +4,7 @@ import { compileExercise } from "./exercise.ts"
 const out = (msg: object) => process.stdout.write(JSON.stringify(msg) + "\n")
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const running = new Map<string, { stopped: boolean; steers?: { id: string; text: string }[] }>()
-const books = new Map<string, string>()
+const folders = new Map<string, string>()
 
 const english = `Before I show you, make a guess. If a planet sits **twice as far** from the sun as Earth, is its year twice as long, more, or less?
 
@@ -98,7 +98,7 @@ async function reply(chat: string, text: string) {
     out({ type: "error", chat, kind: failing, message: "fake", ...(failing === "limit" ? { resetsAt: new Date(Date.now() + 2 * 3600_000).toISOString() } : {}) })
     return out({ type: "done", chat, session: `fake-${chat}` })
   }
-  if (books.has(chat)) {
+  if (folders.has(chat)) {
     out({ type: "reading", chat, page: 2 })
     await sleep(1500)
   }
@@ -107,7 +107,7 @@ async function reply(chat: string, text: string) {
   if (text.includes("<exercise_result>")) await react(chat, turn, text)
   else if (picked) await pose(chat, turn, inArabic, picked[1], picked[2])
   else await lesson(chat, turn, inArabic)
-  if (books.has(chat)) out({ type: "place", chat, page: 2, topic: "Kepler's laws" })
+  if (folders.has(chat)) out({ type: "place", chat, page: 2, topic: "Kepler's laws" })
   for (let steer; !turn.stopped && (steer = turn.steers.shift()); ) {
     out({ type: "steered", chat, id: steer.id })
     await sleep(700)
@@ -212,7 +212,8 @@ for await (const line of console) {
   if (msg.type === "check_pad") checkReply(msg.chat, msg.lines)
   if (msg.type === "open") {
     console.error("[fake] open", JSON.stringify(msg))
-    if (msg.book) books.set(msg.chat, msg.book)
+    if (msg.folder) folders.set(msg.chat, msg.folder)
+    else folders.delete(msg.chat)
     out({ type: "ready", chat: msg.chat, session: msg.resume ?? `fake-${msg.chat}`, model: "fake" })
   }
   if (msg.type === "send") reply(msg.chat, msg.text)
