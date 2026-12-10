@@ -356,6 +356,15 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     expect(toolResults(h).at(-1).result).toEqual({ content: [{ type: "text", text: "There is no pad to mark. Only call mark_pad in your reply to Check my work." }], isError: true })
   })
 
+  test("every turn names the chat's language to the agent", async () => {
+    const h = startHelper(name)
+    await open(h)
+    await turn(h, { ...say("stream"), language: "ar" })
+    expect(prompts(h).at(-1)).toEqual([{ type: "text", text: "<lesson_language>Arabic</lesson_language>\n\nstream" }])
+    await turn(h, { type: "check_pad", text: "", typed: "1. x = 2", lines: 1, language: "ar" })
+    expect(prompts(h).at(-1)[0].text).toStartWith("<lesson_language>Arabic</lesson_language>\n\n<pad_check>")
+  })
+
   test("stop ends the turn without an error and the next turn works", async () => {
     const h = startHelper(name)
     await open(h)

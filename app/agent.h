@@ -26,6 +26,7 @@ public:
     Q_INVOKABLE void open(const QString &chat, const QString &cwd, const QString &resume, const QVariantMap &subject, const QVariantMap &choice);
     Q_INVOKABLE void choose(const QString &chat, const QVariantMap &choice);
     Q_INVOKABLE void plan(const QString &chat, const QVariantMap &plan);
+    Q_INVOKABLE void lesson(const QString &chat, const QVariantMap &lesson);
     Q_INVOKABLE void close(const QString &chat);
     Q_INVOKABLE void send(const QString &chat, const QString &text);
     Q_INVOKABLE void steer(const QString &chat, const QString &id, const QString &text);
@@ -63,10 +64,11 @@ private:
         QVariantMap subject;
         QVariantMap choice;
         QVariantMap plan;
+        QVariantMap lesson;
     };
 
     bool start();
-    void ask(const QString &chat, const QJsonObject &message);
+    void ask(const QString &chat, QJsonObject message);
     void exited();
     void readLines();
     void handle(const QJsonObject &message);

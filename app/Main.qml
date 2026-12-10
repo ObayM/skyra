@@ -65,13 +65,14 @@ Window {
     Library {
         id: library
 
+        teaching: window.language
         onSubjectWanted: subjectDialog.ask("", false)
     }
 
     Binding {
         target: Agent
         property: "profile"
-        value: ({ language: window.language, guess: window.guessFirst })
+        value: ({ guess: window.guessFirst })
     }
 
     Binding {

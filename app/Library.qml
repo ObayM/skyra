@@ -16,6 +16,7 @@ QtObject {
     property var subjects: ChatStore.loadSubjects()
     property var subjectOrder: []
     property string lastSubject
+    property string teaching
     property var live: ({})
     property var plans: ({})
     property var naming: ({})
@@ -31,6 +32,7 @@ QtObject {
     readonly property Component chatComponent: Component {
         Chat {
             subjects: library.subjects
+            teaching: library.teaching
         }
     }
 
@@ -416,7 +418,7 @@ QtObject {
         const card = from.messages.get(index)
         if (card.text && ChatStore.load(card.text).id)
             return openChat(card.text)
-        const lesson = fresh({ subject: from.subject, cwd: from.cwd, title: card.title, named: true, picked: true, provider: from.provider, model: from.model, effort: from.effort })
+        const lesson = fresh({ subject: from.subject, cwd: from.cwd, title: card.title, named: true, picked: true, provider: from.provider, model: from.model, effort: from.effort, language: from.language })
         from.messages.setProperty(index, "text", lesson.chatId)
         from.save(true)
         current = lesson

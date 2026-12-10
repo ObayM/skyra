@@ -310,7 +310,7 @@ function skyraTools(chat: Chat) {
     "Save where the lesson is, so the learner can pick up there next time. Call it when the lesson moves to a new topic, or to a new page once you have read it.",
     {
       page: z.number().int().positive().optional().describe("The page of the file the lesson is on, if you are teaching from one"),
-      topic: z.string().describe("The concept being taught, in a few words and in the learner's language, like \"Quantum numbers\". Never just the page number."),
+      topic: z.string().describe("The concept being taught, in a few words and in the lesson's language, like \"Quantum numbers\". Never just the page number."),
     },
     async ({ page, topic }) => {
       out({ type: "place", chat: chat.id, ...(page ? { page } : {}), topic })
@@ -395,8 +395,8 @@ function skyraTools(chat: Chat) {
     "plan_lesson",
     "Plan a lesson you teach from the subject's files, after reading what it covers and before teaching it. The learner sees the concepts as an outline and as faint stars that light one by one. Call it again to add or drop concepts the learner hasn't earned yet.",
     {
-      title: z.string().describe("The lesson's title, a few words in the learner's language"),
-      concepts: z.array(z.string()).describe("3 to 12 concepts in the order you will teach them, a few words each, in the learner's language"),
+      title: z.string().describe("The lesson's title, a few words in the lesson's language"),
+      concepts: z.array(z.string()).describe("3 to 12 concepts in the order you will teach them, a few words each, in the lesson's language"),
     },
     async ({ title, concepts }) => {
       if (chat.posed) return turnOver
@@ -414,7 +414,7 @@ function skyraTools(chat: Chat) {
     "next_lesson",
     "After you wrap up a finished lesson, suggest the next one. The learner sees its title under your text with a Start button that opens it as a new chat. Call it last, it ends your turn.",
     {
-      title: z.string().describe("The next lesson's title, a few words in the learner's language"),
+      title: z.string().describe("The next lesson's title, a few words in the lesson's language"),
     },
     async ({ title }) => {
       if (chat.posed) return turnOver
@@ -434,7 +434,7 @@ function planFrom(value: any): Plan | null {
 }
 
 async function systemPrompt(chat: Chat) {
-  const parts = [teacher({ language: chat.language, guess: chat.guess })]
+  const parts = [teacher({ guess: chat.guess })]
   if (chat.folder) {
     const listing = await folderFiles(chat.folder)
     parts.push(chat.provider === "claude" ? subjectContext(chat.name, chat.folder, listing) : pagesSubjectContext(chat.name, listing))
@@ -509,7 +509,7 @@ function open(msg: any) {
     name: typeof msg.name === "string" && msg.name ? msg.name : typeof msg.folder === "string" ? basename(msg.folder) : "",
     memory: typeof msg.memory === "string" && msg.memory ? msg.memory : null,
     plan: planFrom(msg.plan),
-    language: typeof msg.language === "string" ? msg.language : "follow",
+    language: typeof msg.language === "string" ? msg.language : "",
     guess: msg.guess !== false,
     wrote: false,
     posed: false,
@@ -579,7 +579,17 @@ function asBlocks(content: string | any[]): Block[] {
   return content.map(b => (b.type === "image" ? { type: "image", data: b.source.data, mimeType: b.source.media_type } : b))
 }
 
+const languageNames = new Intl.DisplayNames(["en"], { type: "language" })
+
+function withLanguage(chat: Chat, content: string | object[]) {
+  if (!/^[a-z]{2,3}$/.test(chat.language)) return content
+  const tag = `<lesson_language>${languageNames.of(chat.language)}</lesson_language>\n\n`
+  if (typeof content === "string") return tag + content
+  return content.map((block: any, i) => (i === 0 && block.type === "text" ? { ...block, text: tag + block.text } : block))
+}
+
 function send(chat: Chat, content: string | object[], claude: string) {
+  content = withLanguage(chat, content)
   if (chat.dead) {
     chat.dead = false
     chat.inbox = createInbox()
@@ -675,6 +685,7 @@ function pass(chat: Chat, msg: any) {
 }
 
 function route(chat: Chat, msg: any) {
+  if (typeof msg.language === "string" && msg.language) chat.language = msg.language
   if (msg.type === "send" && typeof msg.text === "string") send(chat, msg.text, claude!)
   else if (msg.type === "steer" && typeof msg.id === "string" && typeof msg.text === "string") steer(chat, msg.id, msg.text)
   else if (msg.type === "check_pad") checkWork(chat, msg, claude!)

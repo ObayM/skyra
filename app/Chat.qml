@@ -1,4 +1,5 @@
 import QtQuick
+import "lesson.mjs" as Lesson
 
 QtObject {
     id: chat
@@ -16,6 +17,8 @@ QtObject {
     property string session
     property string cwd
     property string subject
+    property string language
+    property string teaching
     property var subjects: []
     readonly property var subjectEntry: subjects.find(entry => entry.id === subject) ?? null
     readonly property string folder: subjectEntry?.folder ?? ""
@@ -66,6 +69,7 @@ QtObject {
         session = data.session ?? ""
         cwd = data.cwd
         subject = data.subject ?? ""
+        language = data.language ?? Lesson.firstLanguage(data.messages ?? [])
         const { book, bookTitle, pages } = data
         oldBook = book ? { book, bookTitle, pages } : {}
         plan = data.plan ?? null
@@ -95,7 +99,20 @@ QtObject {
 
     function open() {
         Agent.open(chatId, cwd, session, { folder, name: subjectName, memory: ChatStore.notesFile(folder) }, { provider, model, effort })
+        tellLesson()
         tellPlan()
+    }
+
+    function tellLesson() {
+        if (language)
+            Agent.lesson(chatId, { language })
+    }
+
+    function fixLanguage(text) {
+        if (language)
+            return
+        language = Lesson.languageOf(teaching, text, Language.current)
+        tellLesson()
     }
 
     function tellPlan() {
@@ -127,6 +144,7 @@ QtObject {
     function send(text) {
         if (!title)
             title = titleFrom(text)
+        fixLanguage(text)
         dropNote()
         messages.append(entry("learner", text))
         ask(text)
@@ -190,6 +208,7 @@ QtObject {
     function check(text, lines, typed) {
         if (!title)
             title = text ? titleFrom(text) : qsTr("Check my work")
+        fixLanguage(text)
         dropNote()
         messages.append(entry("check", text, "", "", "", "", lines, typed))
         askToCheck(text, lines, typed)
@@ -433,7 +452,7 @@ QtObject {
             return
         if (!quietly)
             touch()
-        ChatStore.save(Object.assign({ id: chatId, provider, model, effort, title, named, unseen, pinned, archived, session, cwd, subject, page, topic, created, updated, messages: saved }, plan ? { plan } : {}, oldBook))
+        ChatStore.save(Object.assign({ id: chatId, provider, model, effort, title, named, unseen, pinned, archived, session, cwd, subject, page, topic, created, updated, messages: saved }, language ? { language } : {}, plan ? { plan } : {}, oldBook))
     }
 
     function titleFrom(text) {

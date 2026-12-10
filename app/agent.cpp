@@ -120,7 +120,7 @@ void Agent::open(const QString &chat, const QString &cwd, const QString &resume,
     if (m_sessions.contains(chat) && !m_closed.contains(chat))
         return;
     m_closed.remove(chat);
-    m_sessions.insert(chat, {cwd, resume, subject, choice, {}});
+    m_sessions.insert(chat, {cwd, resume, subject, choice, {}, {}});
     if (!start())
         writeOpen(chat);
 }
@@ -147,6 +147,12 @@ void Agent::plan(const QString &chat, const QVariantMap &plan)
     it->plan = plan;
     if (!m_closed.contains(chat))
         write({{"type", "plan"}, {"chat", chat}, {"plan", QJsonObject::fromVariantMap(plan)}});
+}
+
+void Agent::lesson(const QString &chat, const QVariantMap &lesson)
+{
+    if (const auto it = m_sessions.find(chat); it != m_sessions.end())
+        it->lesson = lesson;
 }
 
 void Agent::close(const QString &chat)
@@ -186,13 +192,16 @@ void Agent::checkTyped(const QString &chat, const QString &text, const QString &
     ask(chat, {{"type", "check_pad"}, {"chat", chat}, {"text", text}, {"typed", typed}, {"lines", lines}});
 }
 
-void Agent::ask(const QString &chat, const QJsonObject &message)
+void Agent::ask(const QString &chat, QJsonObject message)
 {
     m_replying.insert(chat);
     m_closing.remove(chat);
     start();
     if (m_closed.remove(chat))
         writeOpen(chat);
+    const QVariantMap lesson = m_sessions.value(chat).lesson;
+    for (auto it = lesson.cbegin(); it != lesson.cend(); ++it)
+        message.insert(it.key(), it.value().toString());
     write(message);
 }
 
@@ -326,7 +335,7 @@ void Agent::writeOpen(const QString &chat)
     message.insert(QStringLiteral("type"), QStringLiteral("open"));
     message.insert(QStringLiteral("chat"), chat);
     message.insert(QStringLiteral("cwd"), session.cwd);
-    for (const QVariantMap &fields : {session.subject, session.choice}) {
+    for (const QVariantMap &fields : {session.subject, session.choice, session.lesson}) {
         for (auto it = fields.cbegin(); it != fields.cend(); ++it) {
             if (!it.value().toString().isEmpty())
                 message.insert(it.key(), it.value().toString());
