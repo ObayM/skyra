@@ -1,13 +1,18 @@
 import { existsSync, readFileSync } from "node:fs"
 import { homedir } from "node:os"
-import { join, resolve } from "node:path"
+import { basename, join, resolve } from "node:path"
 import { query, getSessionInfo, createSdkMcpServer, tool, z, USAGE_LIMIT_ERROR_PREFIXES } from "../vendor/agent.js"
-import { teacher, bookContext, memoryContext } from "./teacher.ts"
+import { teacher, bookContext, pagesBookContext, memoryContext } from "./teacher.ts"
 import { readNotes, writeNotes } from "./memory.ts"
 import { compileScene } from "./scene.ts"
 import { compileExercise } from "./exercise.ts"
+import type { AgySession } from "./providers/agy.ts"
+import type { CodexSession } from "./providers/codex.ts"
+import type { Found } from "./providers/find.ts"
+import type { McpHttp } from "./providers/mcp-http.ts"
+import type { Block } from "./providers/types.ts"
 
-type Kind = "no_claude" | "signed_out" | "limit" | "offline" | "unknown"
+type Kind = "no_claude" | "no_codex" | "no_agy" | "signed_out" | "limit" | "offline" | "unknown"
 
 type Inbox = ReturnType<typeof createInbox>
 
@@ -34,6 +39,9 @@ type Chat = {
   errorText: string
   resetsAt: string | null
   lostConnection: boolean
+  agent: CodexSession | AgySession | null
+  closeTools: (() => void) | null
+  waiting: object[]
 }
 
 const out = (msg: object) => process.stdout.write(JSON.stringify(msg) + "\n")
@@ -311,7 +319,7 @@ function skyraTools(chat: Chat) {
 
 function systemPrompt(chat: Chat) {
   const parts = [teacher({ language: chat.language, guess: chat.guess })]
-  if (chat.book) parts.push(bookContext(chat.book, chat.pages))
+  if (chat.book) parts.push(provider ? pagesBookContext(basename(chat.book), chat.pages) : bookContext(chat.book, chat.pages))
   if (chat.memory) {
     const notes = readNotes(chat.memory)
     log("memory", chat.id, notes.length, "chars")
@@ -352,7 +360,8 @@ async function start(chat: Chat, claude: string, resume?: string) {
 }
 
 function open(msg: any, claude: string | null) {
-  if (!claude) return report(msg.chat, "no_claude", "claude not found")
+  if (!provider && !claude) return report(msg.chat, "no_claude", "claude not found")
+  if (provider && !agents?.[provider.name]) return report(msg.chat, `no_${provider.name}`, `${provider.name} not found`)
   const old = chats.get(msg.chat)
   if (old) close(old)
   const chat: Chat = {
@@ -378,9 +387,47 @@ function open(msg: any, claude: string | null) {
     errorText: "",
     resetsAt: null,
     lostConnection: false,
+    agent: null,
+    closeTools: null,
+    waiting: [],
   }
   chats.set(msg.chat, chat)
-  start(chat, claude, msg.resume)
+  if (provider) openAgent(chat, provider, agents![provider.name]!, msg.resume)
+  else start(chat, claude!, msg.resume)
+}
+
+function openAgent(chat: Chat, provider: Provider, found: Found, resume?: string) {
+  mcp ??= provider.startMcpServer(log)
+  const book = chat.book
+  const tools = [...skyraTools(chat), ...(book ? [provider.readPagesTool(() => ({ path: book, pages: chat.pages }), page => out({ type: "reading", chat: chat.id, page }))] : [])]
+  const served = mcp.open(tools)
+  chat.closeTools = served.close
+  chat.agent = new provider.Session({
+    chat: chat.id,
+    command: [found.path],
+    home: provider.providerHome(provider.name),
+    instructions: systemPrompt(chat),
+    mcp: { url: served.url, token: served.token, tools: tools.map(t => t.name) },
+    shows: ["show_scene", "ask_exercise"],
+    resume,
+    turn: chat,
+    emit: message => fromAgent(chat, message),
+    log,
+  })
+  chat.agent.start()
+}
+
+function fromAgent(chat: Chat, message: any) {
+  if (chat.closed) return
+  if (message.type !== "done") return out(message)
+  resetTurn(chat)
+  out(message)
+  while (!chat.busy && chat.waiting.length) route(chat, chat.waiting.shift())
+}
+
+function asBlocks(content: string | any[]): Block[] {
+  if (typeof content === "string") return [{ type: "text", text: content }]
+  return content.map(b => (b.type === "image" ? { type: "image", data: b.source.data, mimeType: b.source.media_type } : b))
 }
 
 function send(chat: Chat, content: string | object[], claude: string) {
@@ -391,7 +438,8 @@ function send(chat: Chat, content: string | object[], claude: string) {
   }
   resetTurn(chat)
   chat.busy = true
-  chat.inbox.push(content)
+  if (chat.agent) chat.agent.send(asBlocks(content))
+  else chat.inbox.push(content)
 }
 
 function checkWork(chat: Chat, msg: any, claude: string) {
@@ -414,6 +462,7 @@ function checkWork(chat: Chat, msg: any, claude: string) {
 }
 
 function stop(chat: Chat) {
+  if (chat.agent) return chat.agent.stop()
   if (!chat.busy || chat.stopping) return
   chat.stopping = true
   chat.query?.interrupt().catch(error => log("interrupt failed", chat.id, error))
@@ -424,6 +473,8 @@ function close(chat: Chat) {
   chat.closed = true
   chat.inbox.end()
   chat.query?.close()
+  chat.agent?.close()
+  chat.closeTools?.()
 }
 
 function dispatch(line: string) {
@@ -438,17 +489,28 @@ function dispatch(line: string) {
   if (msg?.type === "signin") return signIn()
   const chat = chats.get(msg?.chat)
   if (!chat) return report(msg?.chat, "unknown", `no open chat for ${line.slice(0, 200)}`)
+  if (chat.agent && chat.busy && (msg.type === "send" || msg.type === "check_pad")) return void chat.waiting.push(msg)
+  route(chat, msg)
+}
+
+function route(chat: Chat, msg: any) {
   if (msg.type === "send" && typeof msg.text === "string") send(chat, msg.text, claude!)
   else if (msg.type === "check_pad") checkWork(chat, msg, claude!)
   else if (msg.type === "stop") stop(chat)
   else if (msg.type === "close") close(chat)
-  else log("unknown message", line.slice(0, 200))
+  else log("unknown message", JSON.stringify(msg).slice(0, 200))
 }
 
 async function hello() {
+  const found = provider ? findAgents(provider) : null
   const [version, signedIn] = claude ? await Promise.all([claudeVersion(claude), isSignedIn(claude)]) : [null, false]
-  out({ type: "hello", claude, version, signedIn })
+  out({ type: "hello", claude, version, signedIn, ...(provider ? { provider: provider.name, agents: await found } : {}) })
   return signedIn
+}
+
+async function findAgents(provider: Provider) {
+  const [codex, agy] = await Promise.all([provider.findCodex({ setting: process.env.SKYRA_CODEX }), provider.findAgy({ setting: process.env.SKYRA_AGY })])
+  return (agents = { codex, agy })
 }
 
 async function check() {
@@ -457,16 +519,38 @@ async function check() {
 }
 
 async function signIn() {
-  if (claude) await run([claude, "auth", "login", "--claudeai"], 300_000)
+  if (claude && !provider) await run([claude, "auth", "login", "--claudeai"], 300_000)
   await check()
 }
 
+type AgentName = "codex" | "agy"
+type Provider = Awaited<ReturnType<typeof loadProvider>>
+
+async function loadProvider(name: AgentName) {
+  const [Session, { findCodex, findAgy, providerHome }, { startMcpServer }, { readPagesTool }] = await Promise.all([
+    name === "codex" ? import("./providers/codex.ts").then(m => m.CodexSession) : import("./providers/agy.ts").then(m => m.AgySession),
+    import("./providers/find.ts"),
+    import("./providers/mcp-http.ts"),
+    import("./providers/pages.ts"),
+  ])
+  return { name, Session, findCodex, findAgy, providerHome, startMcpServer, readPagesTool }
+}
+
+const wanted = process.env.SKYRA_PROVIDER
+const provider = wanted === "codex" || wanted === "agy" ? await loadProvider(wanted) : null
+let agents: Record<AgentName, Found | null> | null = null
+let mcp: McpHttp | null = null
 let claude = findClaude()
-hello().then((signedIn) => {
-  if (signedIn) return
-  if (claude) report(undefined, "signed_out", "claude auth status says not logged in")
-  else report(undefined, "no_claude", "claude not found on PATH or in ~/.local/bin")
-})
+if (provider) {
+  await hello()
+  if (!agents?.[provider.name]) report(undefined, `no_${provider.name}`, `${provider.name} not found`)
+} else {
+  hello().then((signedIn) => {
+    if (signedIn) return
+    if (claude) report(undefined, "signed_out", "claude auth status says not logged in")
+    else report(undefined, "no_claude", "claude not found on PATH or in ~/.local/bin")
+  })
+}
 for await (const line of console) {
   if (line.trim()) dispatch(line)
 }
