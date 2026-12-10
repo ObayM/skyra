@@ -9,6 +9,11 @@ ListView {
     property Chat chat
     property bool stick: true
     property bool pinning
+    property Item anchor
+    readonly property real anchorGap: 24
+    readonly property real anchorEnd: anchor ? anchor.y - anchorGap + height - bottomMargin : 0
+    readonly property real endY: Math.max(originY - topMargin, originY + contentHeight + bottomMargin - height)
+    readonly property bool atEnd: contentY >= endY - 48
     readonly property real columnWidth: Math.min(Theme.columnWidth, width - 2 * Theme.sideGutter)
 
     signal exerciseFinished
@@ -27,22 +32,55 @@ ListView {
     function pin() {
         pinning = true
         positionViewAtEnd()
-        contentY = Math.max(originY - topMargin, originY + contentHeight + bottomMargin - height)
+        contentY = endY
         pinning = false
     }
 
+    function toEnd() {
+        anchor = null
+        rise.to = endY
+        rise.restart()
+    }
+
     function follow() {
+        anchor = null
         stick = true
         Qt.callLater(pin)
     }
 
+    function raise(index) {
+        stick = false
+        forceLayout()
+        anchor = itemAtIndex(index)
+        if (!anchor)
+            return follow()
+        rise.to = anchor.y - anchorGap
+        rise.restart()
+    }
+
     onChatChanged: follow()
-    onCountChanged: if (count && ["learner", "check"].includes(chat.messages.get(count - 1).role)) follow()
-    onContentYChanged: if (!pinning) stick = contentY + height >= originY + contentHeight - 2
+    onCountChanged: {
+        const role = count ? chat.messages.get(count - 1).role : ""
+        if (["learner", "check"].includes(role))
+            Qt.callLater(raise, count - 1)
+        else if (role === "result")
+            follow()
+    }
+    onContentYChanged: if (!pinning && !anchor) stick = contentY + height >= originY + contentHeight - 2
     onContentHeightChanged: if (stick) pin()
     onHeightChanged: if (stick) pin()
 
     ScrollBar.vertical: ScrollThumb {}
+
+    NumberAnimation {
+        id: rise
+
+        target: view
+        property: "contentY"
+        duration: Theme.motion ? 450 : 0
+        easing.type: Easing.Bezier
+        easing.bezierCurve: Theme.ease
+    }
 
     delegate: Message {
         id: message
@@ -73,9 +111,10 @@ ListView {
 
         property bool long
         readonly property bool shown: !!view.chat && (view.chat.waiting || view.chat.reading > 0)
+        readonly property real base: (shown ? thinking.height + Theme.messageGap : 0) + 16 - Theme.messageGap
 
         width: view.width
-        height: (shown ? thinking.height + Theme.messageGap : 0) + 16 - Theme.messageGap
+        height: view.anchor ? Math.max(base, view.anchorEnd - y) : base
 
         Timer {
             interval: 15000
