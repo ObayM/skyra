@@ -85,7 +85,7 @@ Item {
 
             required property var modelData
             readonly property bool fresh: modelData.skill === Sky.fresh
-            readonly property bool sparkle: fresh || modelData.kind === 3
+            readonly property bool sparkle: fresh || modelData.kind === 3 || root.shown.length < 3
             readonly property real radius: 0.8 + modelData.kind * 0.55
             readonly property real sparkleSize: fresh ? 14 : 12
 
