@@ -45,6 +45,11 @@ const GREEK_LETTERS = {
     "Δ": "Delta", "Θ": "Theta", "Λ": "Lambda", "Ξ": "Xi", "Π": "Pi", "Σ": "Sigma", "Υ": "Upsilon", "Φ": "Phi",
     "Ψ": "Psi", "Ω": "Omega",
 }
+const BOOK_FUNCTIONS = { "لوهـ": "ln", "لوه": "ln", "جتا": "cos", "ظتا": "cot", "قتا": "csc", "نها": "lim", "جا": "sin", "ظا": "tan", "قا": "sec", "لو": "log" }
+const BOOK_LETTERS = {
+    "س": "x", "ص": "y", "ع": "z", "ن": "n", "د": "f", "ر": "g", "ك": "k", "أ": "a", "ا": "a", "ب": "b", "جـ": "c", "ج": "c",
+    "ء": "d", "هـ": "e", "ه": "e", "ل": "l", "م": "m", "نق": "r", "ط": "pi",
+}
 const SUPERSCRIPTS = { "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9", "⁺": "+", "⁻": "-", "ⁿ": "n" }
 const SUBSCRIPTS = { "₀": "0", "₁": "1", "₂": "2", "₃": "3", "₄": "4", "₅": "5", "₆": "6", "₇": "7", "₈": "8", "₉": "9" }
 const DELIMITERS = { "(": "(", "[": "[", "\\{": "\\{", ")": ")", "]": "]", "\\}": "\\}" }
@@ -62,6 +67,18 @@ function western(text) {
 
 const foreign = ch => ch > "\u007f" && !/\s/.test(ch) && !(ch in SYMBOLS) && !(ch in GREEK_LETTERS) && !(ch in SUPERSCRIPTS) && !(ch in SUBSCRIPTS)
 const last = nodes => nodes[nodes.length - 1]
+
+function bookLatin(text) {
+    let latin = ""
+    let rest = text
+    for (let name; (name = Object.keys(BOOK_FUNCTIONS).find(name => rest.startsWith(name)));) {
+        latin += BOOK_FUNCTIONS[name]
+        rest = rest.slice(name.length)
+    }
+    if (rest && !(rest in BOOK_LETTERS))
+        return ""
+    return latin + (BOOK_LETTERS[rest] ?? "")
+}
 
 function tokenize(text) {
     const tokens = []
@@ -99,7 +116,9 @@ function tokenize(text) {
             const [kind, tex] = SYMBOLS[ch]
             tokens.push(kind === "name" ? { kind, name: tex } : { kind, tex })
         } else if (foreign(ch)) {
-            tokens.push({ kind: "text", text: run(foreign) })
+            const text = run(foreign)
+            const latin = bookLatin(text)
+            tokens.push(latin ? { kind: "word", text: latin } : { kind: "text", text })
         } else {
             i++
         }
