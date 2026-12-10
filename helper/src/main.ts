@@ -526,15 +526,20 @@ function route(chat: Chat, msg: any) {
 }
 
 async function hello() {
-  if (provider) return helloAgent(provider)
+  const asked = ++hellos
+  if (provider) return helloAgent(provider, asked)
   const [version, signedIn] = claude ? await Promise.all([claudeVersion(claude), isSignedIn(claude)]) : [null, false]
+  if (asked !== hellos) return null
   out({ type: "hello", claude, version, signedIn })
   return signedIn
 }
 
-async function helloAgent(provider: Provider) {
-  found = await provider.find()
-  signedIn = !!found && (await provider.isSignedIn([found.path], provider.home, log))
+async function helloAgent(provider: Provider, asked: number) {
+  const where = await provider.find()
+  const ok = !!where && (await provider.isSignedIn([where.path], provider.home, log))
+  if (asked !== hellos) return null
+  found = where
+  signedIn = ok
   out({ type: "hello", provider: provider.name, path: found?.path ?? null, version: found?.version ?? null, signedIn })
   return signedIn
 }
@@ -572,6 +577,7 @@ const wanted = process.env.SKYRA_PROVIDER
 const provider = wanted === "codex" || wanted === "agy" ? await loadProvider(wanted) : null
 let found: Found | null = null
 let signedIn = false
+let hellos = 0
 let mcp: McpHttp | null = null
 let claude = findClaude()
 if (provider) {
@@ -581,7 +587,7 @@ if (provider) {
   }
 } else {
   hello().then((signedIn) => {
-    if (signedIn) return
+    if (signedIn !== false) return
     if (claude) report(undefined, "signed_out", "claude auth status says not logged in")
     else report(undefined, "no_claude", "claude not found on PATH or in ~/.local/bin")
   })

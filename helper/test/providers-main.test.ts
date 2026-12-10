@@ -400,3 +400,21 @@ exit 0
   expect(h.of("error")).toEqual([])
   expect(existsSync(`${h.codex}.lookups`) || existsSync(`${h.agy}.lookups`)).toBe(false)
 })
+
+test("only the newest hello goes out, so a slow older check can't undo a newer one", async () => {
+  const bin = tempDir("skyra-main-claude-")
+  const claude = join(bin, "claude")
+  writeFileSync(claude, `#!/bin/sh
+if [ "$1" = "--version" ]; then echo "2.1.99 (Claude Code)"; fi
+if [ "$1" = "auth" ] && [ "$2" = "status" ]; then
+  if [ -f "$0.asked" ]; then echo '{"loggedIn":true}'; else touch "$0.asked"; sleep 1; echo '{"loggedIn":false}'; fi
+fi
+exit 0
+`)
+  chmodSync(claude, 0o755)
+  const h = startHelper(null, {}, { PATH: `${bin}:/usr/bin:/bin` })
+  while (!existsSync(`${claude}.asked`)) await Bun.sleep(20)
+  h.write({ type: "check" })
+  await Bun.sleep(1500)
+  expect(h.events).toEqual([{ type: "hello", claude, version: "2.1.99", signedIn: true }])
+})
