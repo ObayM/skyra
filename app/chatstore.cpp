@@ -51,7 +51,7 @@ QString ChatStore::newId() const
 
 static QVariantMap header(const QVariantMap &chat)
 {
-    return {{"chatId", chat["id"]}, {"title", chat["title"]}, {"updated", chat["updated"]},
+    return {{"chatId", chat["id"]}, {"title", chat["title"]}, {"created", chat["created"]}, {"updated", chat["updated"]},
             {"subject", chat["subject"].toString()}, {"page", chat["page"].toInt()}, {"topic", chat["topic"].toString()},
             {"provider", chat.value("provider", QStringLiteral("claude")).toString()},
             {"unseen", chat["unseen"].toBool()}, {"pinned", chat["pinned"].toBool()}, {"archived", chat["archived"].toBool()},
