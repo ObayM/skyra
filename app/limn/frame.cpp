@@ -100,8 +100,8 @@ Axes drawAxes(const Frame &f, bool grid, bool axes, const QString &xTitle, const
     const double top = f.top, bottom = f.bottom, left = f.left, right = f.right;
     const double ax = f.axisX(), ay = f.axisY();
     if (grid) {
-        const double sx = niceStep(f.xMin, f.xMax, f.W < 420 ? 4 : 5);
-        const double sy = niceStep(f.yMin, f.yMax, f.H < 260 ? 4 : 5);
+        const double sx = niceStep(f.xMin, f.xMax, f.W < 420 ? 4 : 6);
+        const double sy = niceStep(f.yMin, f.yMax, f.H < 260 ? 4 : 6);
         const bool xBelow = ay <= f.H - 22;
         const bool yRight = ax < 30;
         for (double t : stops(f.xMin, f.xMax, sx)) {
