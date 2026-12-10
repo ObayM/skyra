@@ -99,6 +99,7 @@ const writingPrompts = [
   "What's the SI unit of force?",
   "Why is the path of a thrown ball a parabola? I think gravity pulls it down at a steady rate.",
   "كيف تتغير سرعة التفاعل الكيميائي مع درجة الحرارة؟ أعتقد أنها تزيد.",
+  "Explain the difference between a quadratic equation and a linear one, and draw the graph.",
 ]
 
 const followUp = "I'm not sure, my guess is that it grows. Can you show me?"
