@@ -87,7 +87,10 @@ ListView {
 
         width: view.width
         inset: (view.width - view.columnWidth) / 2
-        gap: Theme.messageGap
+        gap: {
+            const next = message.index + 1 < view.count ? view.chat.messages.get(message.index + 1).role : ""
+            return [message.role, next].some(role => role === "learner" || role === "check") ? Theme.turnGap : Theme.messageGap
+        }
         rises: message.index >= (view.chat?.settled ?? 0)
         freeStudy: !view.chat?.book
         agent: view.chat?.provider ?? "claude"
