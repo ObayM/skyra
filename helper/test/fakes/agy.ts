@@ -1,6 +1,7 @@
 import { Database } from "bun:sqlite"
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
+import { callTool, toolSteps, type Server, type Step } from "./mcp.ts"
 
 const argv = process.argv.slice(2)
 const home = argv[argv.indexOf("--gemini-dir") + 1]
@@ -11,6 +12,7 @@ record({ argv, cwd: process.cwd(), geminiHome: process.env.GEMINI_HOME, settings
 let nextId = 1000
 let sessionId = "s-1"
 let cancelled: (() => void) | null = null
+let skyra: Server | null = null
 const replies = new Map<number, (message: any) => void>()
 
 const send = (message: object) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\n")
@@ -27,14 +29,16 @@ const options = [
   { optionId: "always", name: "Always allow", kind: "allow_always" },
   { optionId: "reject", name: "Reject", kind: "reject_once" },
 ]
-const permission = async (toolCallId: string, title: string, rawInput: object) => {
+const permission = async (toolCallId: string, title: string, rawInput: object, run = async () => {}) => {
   update({ sessionUpdate: "tool_call", toolCallId, title, status: "pending", rawInput })
   const answer = await ask("session/request_permission", { sessionId, toolCall: { toolCallId, title, rawInput }, options })
   record({ permission: { title, answer: answer.result } })
   const allowed = answer.result?.outcome?.optionId === "allow"
   update({ sessionUpdate: "tool_call_update", toolCallId, status: allowed ? "in_progress" : "failed" })
-  if (allowed) update({ sessionUpdate: "tool_call_update", toolCallId, status: "completed" })
-  return allowed
+  if (!allowed) return false
+  await run()
+  update({ sessionUpdate: "tool_call_update", toolCallId, status: "completed" })
+  return true
 }
 const waitCancel = () => new Promise<void>(resolve => (cancelled = resolve))
 
@@ -48,7 +52,18 @@ function writeErrorStep(text: string) {
   db.close()
 }
 
+async function playSteps(steps: Step[]) {
+  for (const [n, step] of steps.entries()) {
+    if (step.say) chunk(step.say)
+    if (step.wait) await Bun.sleep(step.wait)
+    if (step.call) await permission(`c${n}`, `Run mcp_skyra_${step.call}`, step.args ?? {}, async () => record({ tool: step.call, result: await callTool(skyra!, step.call!, step.args) }))
+  }
+  return { stopReason: "end_turn" }
+}
+
 async function play(script: string): Promise<object> {
+  const steps = toolSteps(script)
+  if (steps) return playSteps(steps)
   if (script === "stream") {
     chunk("Hel")
     chunk("lo")
@@ -119,6 +134,8 @@ async function handle(message: any) {
     if (setup.signedOut) return fail(-32000, "Authentication required")
     if (method === "session/resume" && params.sessionId === "missing") return fail(-32602, "session not found")
     sessionId = method === "session/resume" ? params.sessionId : "s-1"
+    const server = params.mcpServers?.find((s: any) => s.name === "skyra")
+    if (server) skyra = { url: server.url, auth: server.headers.find((h: any) => h.name === "Authorization").value }
     return reply(session())
   }
   if (method === "session/set_mode" || method === "session/set_config_option") return reply({})

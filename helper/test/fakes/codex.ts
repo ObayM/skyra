@@ -1,5 +1,6 @@
 import { appendFileSync, existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
+import { callTool, toolSteps, type Server, type Step } from "./mcp.ts"
 
 const home = process.env.CODEX_HOME!
 const setup = existsSync(join(home, "fake.json")) ? JSON.parse(readFileSync(join(home, "fake.json"), "utf8")) : {}
@@ -10,6 +11,7 @@ let nextId = 1000
 let threadId = "thread-1"
 let turnCount = 0
 let active: { id: string; interrupted: () => void } | null = null
+let skyra: Server | null = null
 const replies = new Map<number, (result: any) => void>()
 
 const send = (message: object) => process.stdout.write(JSON.stringify(message) + "\n")
@@ -29,8 +31,24 @@ const complete = (turnId: string, status: string, error: object | null = null) =
 }
 const interrupted = (turnId: string) => new Promise<void>(resolve => (active = { id: turnId, interrupted: resolve }))
 
+async function playSteps(steps: Step[], turnId: string) {
+  for (const [n, step] of steps.entries()) {
+    if (step.say) delta(turnId, `s${n}`, step.say)
+    if (step.wait) await Bun.sleep(step.wait)
+    if (!step.call) continue
+    const call = { type: "mcpToolCall", id: `m${n}`, server: "skyra", tool: step.call }
+    item("started", turnId, { ...call, status: "inProgress" })
+    await Bun.sleep(20)
+    record({ tool: step.call, result: await callTool(skyra!, step.call, step.args) })
+    item("completed", turnId, { ...call, status: "completed" })
+  }
+  return complete(turnId, "completed")
+}
+
 async function play(script: string, turnId: string) {
   notify("turn/started", { threadId, turn: { id: turnId, status: "inProgress" } })
+  const steps = toolSteps(script)
+  if (steps) return playSteps(steps, turnId)
   if (script === "stream") {
     delta(turnId, "a1", "Hel")
     delta(turnId, "a1", "lo")
@@ -95,6 +113,8 @@ function handle(message: any) {
     if (setup.warning) notify("configWarning", { summary: setup.warning })
     if (method === "thread/resume" && params.threadId === "missing") return fail(-32600, "no rollout found for thread id missing")
     threadId = method === "thread/resume" ? params.threadId : "thread-1"
+    const server = params.config?.["mcp_servers.skyra"]
+    if (server) skyra = { url: server.url, auth: server.http_headers.Authorization }
     return reply({ thread: { id: threadId, environments: [] }, model: "gpt-fake", activePermissionProfile: { id: setup.profile ?? params.permissions } })
   }
   if (method === "turn/start") {
