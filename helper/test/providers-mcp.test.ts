@@ -57,6 +57,7 @@ test("initialize, list and call a tool", async () => {
   expect((await post(auth(a.token), { jsonrpc: "2.0", method: "notifications/initialized" })).status).toBe(202)
   const list = await rpc(a.token, "tools/list")
   expect(list.body.result.tools.map((t: any) => t.name)).toEqual(["echo"])
+  expect(list.body.result.tools[0]._meta).toEqual({ "antigravity/alwaysLoad": true })
   const call = await rpc(a.token, "tools/call", { name: "echo", arguments: { text: "hi" } })
   expect(call.body.result.content).toEqual([{ type: "text", text: "echo hi" }])
 })

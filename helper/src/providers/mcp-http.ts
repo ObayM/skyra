@@ -28,7 +28,7 @@ function rpcError(id: unknown, code: number, message: string) {
 }
 
 async function answer(tools: Tool[], message: Message) {
-  const { instance } = createSdkMcpServer({ name: "skyra", version: "1.0.0", tools })
+  const { instance } = createSdkMcpServer({ name: "skyra", version: "1.0.0", tools: tools.map(t => ({ ...t, _meta: { "antigravity/alwaysLoad": true } })) })
   const reply = Promise.withResolvers<object>()
   const transport = {
     onmessage: undefined as ((m: Message) => void) | undefined,
