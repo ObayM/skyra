@@ -8,6 +8,7 @@
 #include <core/parser.h>
 #include <graphic_qt.h>
 #include <microtex.h>
+#include <unimath/math_type.h>
 
 namespace limn {
 
@@ -26,6 +27,7 @@ void ensureMicroTeX()
         microtex::MicroTeX::init(font);
         microtex::PlatformFactory::registerFactory("qt", std::make_unique<microtex::PlatformFactory_qt>());
         microtex::PlatformFactory::activate("qt");
+        microtex::MathVersion::setMathStyle(microtex::MathStyle::upright);
         return true;
     }();
     Q_UNUSED(ready);
