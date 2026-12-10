@@ -73,7 +73,7 @@ struct Object {
     double opacity = -1;
     int dash = 0;
     Expr visibleIf, alpha;
-    Expr x, y, x1, y1, x2, y2, r, w, h, start, end, slope, rotate;
+    Expr x, y, x1, y1, x2, y2, r, w, h, start, end, slope, rotate, unit;
     Expr expr, lower, from, to, where, xExpr, yExpr;
     std::vector<std::pair<Expr, Expr>> points;
     QString through;

@@ -3,6 +3,7 @@
 #include "palette.h"
 
 #include <QJsonArray>
+#include <QRegularExpression>
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -19,7 +20,7 @@ QString kindOf(const QString &type)
     static const QHash<QString, QString> kinds = {
         {"curve", "shape"}, {"area", "shape"}, {"line", "shape"}, {"circle", "shape"},
         {"polygon", "shape"}, {"rect", "shape"}, {"vector", "shape"}, {"arc", "shape"},
-        {"point", "dot"}, {"label", "text"},
+        {"point", "dot"}, {"label", "text"}, {"atom", "text"},
     };
     return kinds.value(type);
 }
@@ -327,6 +328,56 @@ void label(const Object &o, const Context &c, Item &it)
         it.color = o.tex ? QColor("#f5f5f5") : paletteColor("neutral");
 }
 
+double glyphWidth(QChar ch)
+{
+    if (QStringLiteral("ilIjtf1").contains(ch))
+        return 0.34;
+    if (ch == '+' || ch == '-')
+        return 0.5;
+    if (ch.isDigit())
+        return 0.58;
+    if (ch.isLower())
+        return 0.55;
+    return ch == 'M' || ch == 'W' ? 0.88 : 0.68;
+}
+
+QString atomText(const QString &text)
+{
+    static const QRegularExpression parts(QStringLiteral("^(\\*|[A-Z][a-z]?)(H)?(\\d+)?(\\d*[+-])?$"));
+    const auto m = parts.match(text);
+    if (!m.hasMatch() || (m.hasCaptured(3) && !m.hasCaptured(2)))
+        return text;
+    static const QString lower = QStringLiteral("₀₁₂₃₄₅₆₇₈₉");
+    static const QString upper = QStringLiteral("⁰¹²³⁴⁵⁶⁷⁸⁹");
+    QString out = m.captured(1) + m.captured(2);
+    for (QChar d : m.captured(3))
+        out += lower[d.digitValue()];
+    for (QChar ch : m.captured(4))
+        out += ch == '+' ? QChar(u'⁺') : ch == '-' ? QChar(u'⁻') : upper[ch.digitValue()];
+    return out;
+}
+
+void atom(const Object &o, const Context &c, Item &it)
+{
+    const Frame &f = c.frame;
+    const double x = o.x.number(c.scope), y = o.y.number(c.scope);
+    const QPointF at(f.toX(x), f.toY(y));
+    const double size = 0.4 * std::abs(f.toX(x + o.unit.number(c.scope)) - at.x());
+    if (!finite(at) || !(size > 0)) {
+        it.visible = false;
+        return;
+    }
+    const QString text = o.text.eval(c.scope);
+    static const QRegularExpression symbol(QStringLiteral("^(\\*|[A-Z][a-z]?)"));
+    const auto m = symbol.match(text);
+    double first = 0;
+    for (QChar ch : m.hasMatch() ? m.captured(1) : text.left(1))
+        first += glyphWidth(ch);
+    it.at = {at.x() - first / 2 * size, at.y() + 0.36 * size};
+    it.text = atomText(text);
+    it.size = size;
+}
+
 void readSnap(const QJsonValue &snap, Drag &d)
 {
     if (snap.isDouble()) {
@@ -367,6 +418,7 @@ Object Object::parse(const QJsonObject &json, Names &names)
     o.end = compile("end");
     o.slope = compile("slope");
     o.rotate = compile("rotate");
+    o.unit = compile("unit");
     o.expr = compile("expr");
     o.lower = compile("lower");
     o.from = compile("from");
@@ -430,6 +482,7 @@ Item buildItem(const Object &o, const Context &c)
     static const QHash<QString, void (*)(const Object &, const Context &, Item &)> builders = {
         {"curve", curve}, {"area", area}, {"line", line}, {"circle", circle}, {"polygon", polygon},
         {"rect", rect}, {"vector", vector}, {"arc", arc}, {"point", point}, {"label", label},
+        {"atom", atom},
     };
     builders.value(o.type)(o, c, it);
     return it;
