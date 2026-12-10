@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>skyra · design language</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Caveat:wght@500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #000;
+  --card: #111111;
+  --raised: #171717;
+  --fg: #f5f5f5;
+  --dim: #a1a1a1;
+  --faint: #6b6b6b;
+  --line: rgb(255 255 255 / 8%);
+  --input: rgb(255 255 255 / 11%);
+  --hover: rgb(255 255 255 / 4%);
+  --primary: oklch(0.571 0.21 264);
+  --primary-hi: oklch(0.68 0.19 264);
+  --star: #ffd479;
+  --bad: #ff8f8f;
+  --spring: cubic-bezier(.2, 1.3, .4, 1);
+  --ease: cubic-bezier(.3, .9, .3, 1);
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font: 16px/1.55 "Inter", system-ui, sans-serif; -webkit-font-smoothing: antialiased; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; overflow: hidden; }
+button, input { font: inherit; color: inherit; background: none; border: 0; }
+button { cursor: pointer; }
+svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+svg.s { fill: currentColor; flex: none; }
+h1 { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; }
+h2 { font-size: 17px; font-weight: 600; }
+.dim { color: var(--dim); } .faint { color: var(--faint); } .small { font-size: 14px; }
+kbd { font: 12px "Inter", sans-serif; color: var(--faint); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 18px; border-radius: 12px; font-weight: 600; white-space: nowrap; transition: filter .12s, background .12s, border-color .12s, transform .1s; }
+.btn:active { transform: scale(.97); }
+.btn.primary { background: var(--primary); color: #fff; }
+.btn.primary:hover { filter: brightness(1.15); }
+.btn.second { border: 1px solid var(--input); }
+.btn.second:hover { background: var(--hover); border-color: rgb(255 255 255 / 22%); }
+.btn.ghost { color: var(--dim); font-weight: 500; padding: 10px 12px; }
+.btn.ghost:hover { color: var(--fg); background: var(--hover); }
+.icon { width: 36px; height: 36px; border-radius: 9px; display: inline-grid; place-items: center; color: var(--dim); transition: background .12s, color .12s; }
+.icon:hover, .icon.on { background: var(--hover); color: var(--fg); }
+.chip { border: 1px solid var(--input); border-radius: 999px; padding: 8px 16px; transition: background .12s, border-color .12s, transform .1s; }
+.chip:hover { background: var(--hover); border-color: rgb(255 255 255 / 22%); }
+.chip:active { transform: scale(.97); }
+.chip.on { background: var(--fg); color: #000; border-color: var(--fg); }
+.tog { width: 42px; height: 24px; border-radius: 999px; background: rgb(255 255 255 / 14%); position: relative; transition: background .2s; flex: none; }
+.tog::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .25s var(--spring); }
+.tog.on { background: var(--primary); }
+.tog.on::after { transform: translateX(18px); }
+.field { border: 1px solid var(--input); border-radius: 12px; padding: 10px 14px; background: var(--card); outline: 0; transition: border-color .12s; }
+.field:focus { border-color: var(--primary-hi); }
+.lit { display: inline-flex; align-items: center; gap: 8px; color: var(--star); font-size: 14px; }
+.lit svg { width: 16px; height: 16px; }
+.think { display: inline-flex; gap: 6px; color: var(--dim); align-items: center; }
+.think svg { width: 12px; height: 12px; animation: think 1.4s ease-in-out infinite; }
+.think svg:nth-child(2) { animation-delay: .18s; } .think svg:nth-child(3) { animation-delay: .36s; }
+@keyframes think { 0%, 100% { opacity: .2; transform: scale(.7); } 40% { opacity: 1; transform: scale(1.15); } }
+.new { animation: in .4s var(--spring) both; }
+@keyframes in { from { opacity: 0; transform: translateY(10px); } }
+@keyframes pop { from { transform: scale(5); opacity: 0; } }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes tw { 50% { opacity: .25; } }
+
+.side { width: 296px; background: var(--card); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 14px 10px; gap: 4px; min-height: 0; position: relative; }
+.side > * { position: relative; }
+.side > .sky { position: absolute; inset: 0 0 auto 0; width: 100%; height: 190px; pointer-events: none; background: radial-gradient(120% 95% at 72% 0%, #111c52 0%, #070b22 46%, transparent 76%); -webkit-mask-image: linear-gradient(#000 45%, transparent); mask-image: linear-gradient(#000 45%, transparent); }
+.sky .pop { animation: pop .8s var(--spring) both; transform-box: fill-box; transform-origin: center; }
+.sky .draw { stroke-dasharray: 1; animation: draw .8s .1s ease-out both; }
+.sky .tw { animation: tw 5s ease-in-out infinite; }
+.brand { display: flex; align-items: center; gap: 9px; padding: 6px 10px 14px; font-weight: 600; font-size: 18px; letter-spacing: -0.02em; }
+.search { display: flex; align-items: center; gap: 10px; color: var(--dim); padding: 9px 10px; border-radius: 10px; text-align: left; }
+.search:hover { background: var(--hover); }
+.search kbd { margin-left: auto; }
+.group { color: var(--faint); font-size: 13px; padding: 18px 10px 6px; }
+.row { display: block; width: 100%; text-align: left; padding: 10px; border-radius: 10px; transition: background .12s; }
+.row:hover { background: var(--hover); }
+.row.on { background: rgb(255 255 255 / 6%); }
+.row b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row small { display: flex; justify-content: space-between; color: var(--dim); font-size: 13px; margin-top: 2px; }
+.stars { color: var(--star); }
+.side .foot { margin-top: auto; display: flex; justify-content: space-between; align-items: center; color: var(--dim); font-size: 14px; padding: 6px 4px 0 10px; }
+
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.top { height: 56px; display: flex; align-items: center; gap: 10px; padding: 0 24px; font-size: 17px; flex: none; }
+.top b { font-weight: 600; }
+.top .sp { margin-left: auto; display: flex; gap: 6px; }
+.view { display: none; flex: 1; overflow-y: auto; padding: 8px 24px 28px; scroll-behavior: smooth; min-height: 0; }
+.view.show { display: block; }
+.col { max-width: 780px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+.me { align-self: flex-end; background: var(--raised); padding: 10px 16px; border-radius: 18px; max-width: 80%; }
+.ai p + p { margin-top: 10px; }
+.ai b { font-weight: 600; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+.scene header, .ex header { display: flex; justify-content: space-between; padding: 12px 16px; color: var(--dim); font-size: 14px; }
+.scene header b { color: var(--fg); font-weight: 500; font-variant-numeric: tabular-nums; }
+.scene svg { display: block; width: 100%; touch-action: none; }
+.scene text { font: 12px "Inter", sans-serif; fill: var(--faint); }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.ex .body { padding: 4px 16px 16px; display: flex; flex-direction: column; gap: 14px; }
+.ex .ans { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ex .field { width: 110px; text-align: right; font-variant-numeric: tabular-nums; }
+.note { font-size: 15px; padding: 10px 14px; border-radius: 12px; background: var(--raised); }
+.note.bad { color: var(--bad); background: rgb(255 143 143 / 8%); }
+.ref { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--bad); border: 1px solid rgb(255 143 143 / 28%); border-radius: 999px; padding: 4px 12px; align-self: flex-start; }
+.ref i { width: 7px; height: 7px; border-radius: 50%; background: var(--bad); }
+
+.composer { max-width: 828px; width: 100%; margin: 0 auto; padding: 0 24px 76px; flex: none; }
+.composer .box { background: var(--card); border: 1px solid var(--input); border-radius: 22px; padding: 14px 14px 10px 18px; }
+.composer .ph { color: var(--faint); padding: 2px 0 14px; }
+.composer .bar { display: flex; align-items: center; gap: 6px; color: var(--dim); font-size: 14px; }
+.pill { display: flex; align-items: center; gap: 8px; padding: 7px 11px; border-radius: 10px; }
+.pill:hover { background: var(--hover); color: var(--fg); }
+.send { margin-left: auto; width: 38px; height: 38px; border-radius: 50%; background: radial-gradient(circle at 26% 82%, #7785ff 0%, #2c319e 36%, #0c0d33 74%); color: #fff; display: grid; place-items: center; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 14%); transition: filter .12s, transform .1s; }
+.send:hover { filter: brightness(1.2); }
+.send:active { transform: scale(.94); }
+
+.pad { width: 400px; margin: 12px 12px 68px 0; background: var(--card); border: 1px solid var(--line); border-radius: 18px; display: flex; flex-direction: column; overflow: hidden; transition: width .28s var(--ease), margin .28s, opacity .2s; }
+.pad.off { width: 0; margin-right: 0; opacity: 0; border-width: 0; }
+.pad header { display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 8px 18px; font-weight: 600; white-space: nowrap; }
+.sheet { flex: 1; position: relative; min-height: 0; background-image: radial-gradient(rgb(255 255 255 / 9%) 1px, transparent 1px); background-size: 22px 22px; background-position: 11px 11px; }
+.sheet canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.sheet .empty { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 14px; align-items: center; justify-content: center; color: var(--faint); pointer-events: none; text-align: center; padding: 0 40px; transition: opacity .2s; }
+.sheet .empty svg { width: 150px; opacity: .8; }
+.hand { position: absolute; inset: 0; padding: 22px 26px; font: 500 34px/1.9 "Caveat", cursive; display: none; white-space: nowrap; }
+.hand div { position: relative; padding-left: 8px; }
+.hand .wrong { background: rgb(255 143 143 / 10%); border-radius: 8px; box-shadow: inset 3px 0 0 var(--bad); }
+.hand .after { opacity: .45; }
+.pad footer { padding: 12px; }
+.pad footer .btn { width: 100%; }
+
+.home h1 { margin-top: 28px; }
+.cont { display: grid; grid-template-columns: 1fr auto; gap: 18px; align-items: center; padding: 20px 22px; }
+.cont svg { width: 150px; height: 84px; }
+.cont .btn { margin-top: 14px; }
+.list { display: flex; flex-direction: column; }
+.item { display: flex; align-items: center; gap: 14px; padding: 13px 14px; border-radius: 12px; transition: background .12s; text-align: left; width: 100%; }
+.item:hover { background: var(--hover); }
+.item .t { flex: 1; min-width: 0; }
+.item .t b { font-weight: 600; display: block; }
+.sec { color: var(--faint); font-size: 14px; padding: 10px 14px 4px; }
+
+.first { display: none; grid-column: 1 / -1; place-items: center; overflow-y: auto; padding: 24px 24px 90px; position: relative; }
+.first.show { display: grid; }
+.first > svg.bg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; -webkit-mask-image: radial-gradient(70% 70% at 50% 30%, #000, transparent); mask-image: radial-gradient(70% 70% at 50% 30%, #000, transparent); }
+.first .in { position: relative; width: min(480px, 100%); display: flex; flex-direction: column; gap: 14px; }
+.first .wm { display: flex; align-items: center; gap: 12px; font-size: 44px; font-weight: 700; letter-spacing: -0.04em; margin-bottom: 4px; }
+.step { display: flex; align-items: center; gap: 14px; padding: 16px 18px; }
+.step .t { flex: 1; }
+.step .t b { font-weight: 600; display: block; }
+.ok { color: var(--star); font-size: 14px; white-space: nowrap; }
+
+.set .line { display: flex; align-items: center; gap: 16px; padding: 16px 18px; }
+.set .line + .line { border-top: 1px solid var(--line); }
+.set .line .t { flex: 1; }
+.set .line .t b { font-weight: 600; display: block; }
+.sel { border: 1px solid var(--input); border-radius: 10px; padding: 7px 12px; display: inline-flex; gap: 10px; align-items: center; }
+
+.lang .col { max-width: 940px; gap: 14px; }
+.lang h2 { margin-top: 26px; }
+.sw { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.sw div { border-radius: 14px; border: 1px solid var(--line); height: 96px; padding: 12px; display: flex; flex-direction: column; justify-content: flex-end; font-size: 13px; }
+.sw span { opacity: .65; }
+.spec { padding: 20px 22px; display: flex; gap: 14px 18px; flex-wrap: wrap; align-items: center; }
+.type div { display: flex; align-items: baseline; gap: 18px; padding: 8px 0; }
+.type div span { width: 150px; flex: none; }
+.type { padding: 14px 22px; }
+.shape { display: flex; gap: 14px; flex-wrap: wrap; }
+.shape div { width: 120px; height: 84px; background: var(--card); border: 1px solid var(--line); display: grid; place-items: center; font-size: 13px; color: var(--dim); }
+.rules { padding: 18px 22px; display: grid; gap: 8px; }
+.rules p { max-width: 70ch; }
+
+.mock { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 9; display: flex; align-items: center; gap: 2px; background: #1c1c1c; border: 1px dashed rgb(255 255 255 / 26%); border-radius: 999px; padding: 5px 6px 5px 14px; font-size: 14px; white-space: nowrap; max-width: calc(100vw - 24px); overflow-x: auto; }
+.mock span { color: var(--faint); margin-right: 8px; }
+.mock button { padding: 6px 12px; border-radius: 999px; color: var(--dim); }
+.mock button:hover { color: var(--fg); }
+.mock button.on { background: var(--fg); color: #000; font-weight: 600; }
+@media (max-width: 1100px) { .side { display: none; } }
+@media (max-width: 760px) { .pad { display: none; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+
+<aside class="side" id="side">
+  <svg class="sky" id="sky" viewBox="0 0 296 190" preserveAspectRatio="xMidYMin slice" aria-hidden="true"></svg>
+  <div class="brand"><svg class="s" viewBox="0 0 24 24" width="22" height="22"><use href="#star"/></svg>skyra</div>
+  <button class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.500-3.500"/></svg>Search <kbd>/</kbd></button>
+  <div class="group">~/G12/Physics</div>
+  <button class="row"><b>3 · Motion in a plane</b><small><span>Finished</span><span class="stars">12 ★</span></small></button>
+  <button class="row on"><b>4 · Gravitation</b><small><span>Page 84, Kepler's laws</span><span class="stars" id="count">9 ★</span></small></button>
+  <button class="row"><b>5 · Work and energy</b><small><span>Not started</span><span>0 of 11</span></small></button>
+  <div class="group">~/G12/Maths</div>
+  <button class="row"><b>2 · Limits</b><small><span>Page 31, one-sided limits</span><span class="stars">5 ★</span></small></button>
+  <button class="row"><b>3 · Derivatives</b><small><span>Not started</span><span>0 of 16</span></small></button>
+  <div class="foot"><span>4 reviews due</span><button class="icon" data-go="settings" title="Settings"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.900 4.900 7 7M17 17l2.100 2.100M4.900 19.100 7 17M17 7l2.100-2.100"/></svg></button></div>
+</aside>
+
+<main class="main" id="main">
+  <div class="top"><span class="dim" id="c1"></span><span class="dim" id="cs">/</span><b id="c2"></b>
+    <div class="sp"><button class="icon on" id="padToggle" title="Pad (P)"><svg class="i" viewBox="0 0 24 24"><path d="M4 20l4-1L19 8a2.100 2.100 0 0 0-3-3L5 16z"/></svg></button></div>
+  </div>
+
+  <section class="view home" id="v-home"><div class="col">
+    <h1>Pick up where you stopped</h1>
+    <div class="card cont">
+      <div><h2>Gravitation</h2><div class="dim">Physics, page 84. You were on Kepler's laws.</div><button class="btn primary" data-go="lesson">Continue</button></div>
+      <svg id="mini" viewBox="0 0 296 150" aria-hidden="true"></svg>
+    </div>
+    <div class="list">
+      <div class="sec">In this folder</div>
+      <button class="item"><svg class="i" viewBox="0 0 24 24"><path d="M5 4h10l4 4v12H5zM15 4v4h4"/></svg><div class="t"><b>Physics, grade 12.pdf</b><span class="dim small">312 pages, 2 chapters started</span></div><span class="stars small">21 ★</span></button>
+      <button class="item"><svg class="i" viewBox="0 0 24 24"><path d="M5 4h10l4 4v12H5zM15 4v4h4"/></svg><div class="t"><b>Maths, grade 12.pdf</b><span class="dim small">268 pages, 1 chapter started</span></div><span class="stars small">5 ★</span></button>
+      <button class="item"><svg class="i" viewBox="0 0 24 24"><path d="M5 4h10l4 4v12H5zM15 4v4h4"/></svg><div class="t"><b>Chemistry, grade 12.pdf</b><span class="dim small">290 pages, not started</span></div><span class="faint small">0 ★</span></button>
+      <div class="sec">Due for review</div>
+      <button class="item"><svg class="i" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.200M4 4v4h4"/></svg><div class="t"><b>Range of a projectile</b><span class="dim small">Learned 6 days ago</span></div><span class="btn second small" style="padding:6px 14px">Review</span></button>
+      <button class="item"><svg class="i" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.200M4 4v4h4"/></svg><div class="t"><b>Centripetal force</b><span class="dim small">Learned 3 days ago</span></div><span class="btn second small" style="padding:6px 14px">Review</span></button>
+    </div>
+  </div></section>
+
+  <section class="view" id="v-lesson"><div class="col" id="lesson">
+    <div class="me">why does mars take longer to go round the sun?</div>
+    <div class="ai"><p>Before I show you, make a guess. If a planet sits <b>twice as far</b> from the sun as Earth, is its year twice as long, more, or less?</p></div>
+    <div class="chips" id="chips"><button class="chip">Twice as long</button><button class="chip" data-ok>More than twice</button><button class="chip">Less than twice</button></div>
+    <div class="ai"><p>Then check it. Drag the planet outward and watch its year.</p></div>
+    <div class="card scene">
+      <header><span>Distance from the sun and length of the year</span><b id="read"></b></header>
+      <svg id="plot" viewBox="0 0 780 320">
+        <g stroke="rgb(255 255 255 / 7%)"><path d="M60 40H750M60 110H750M60 180H750M60 250H750"/></g>
+        <path d="M60 20V270H750" fill="none" stroke="rgb(255 255 255 / 22%)"/>
+        <text x="60" y="292">0</text><text x="228" y="292">1 AU</text><text x="398" y="292">2 AU</text><text x="568" y="292">3 AU</text><text x="700" y="292">distance</text>
+        <text x="14" y="254">0</text><text x="14" y="184">2 yr</text><text x="14" y="114">4 yr</text><text x="14" y="44">6 yr</text>
+        <path id="curve" fill="none" stroke="oklch(0.68 0.19 264)" stroke-width="2.5"/>
+        <path id="guide" fill="none" stroke="rgb(255 255 255 / 28%)" stroke-dasharray="3 6"/>
+        <circle id="halo" r="16" fill="oklch(0.571 0.21 264 / 25%)"/>
+        <circle id="pt" r="7" fill="#fff"/>
+        <circle id="hit" r="26" fill="transparent" style="cursor:grab"/>
+      </svg>
+    </div>
+  </div></section>
+
+  <section class="view" id="v-exercise"><div class="col">
+    <div class="ai"><p>Your turn. Use the law you just found.</p></div>
+    <div class="card ex">
+      <header><span>Exercise 2 of 3</span><span>Kepler's third law</span></header>
+      <div class="body">
+        <p>A probe orbits the sun at <b>4 AU</b>. How long is its year?</p>
+        <div class="ans"><input class="field" id="ans" inputmode="decimal" placeholder="0" aria-label="Your answer in years"><span class="dim">years</span><button class="btn primary" id="exCheck">Check</button><button class="btn ghost" id="exHint">Hint</button></div>
+        <div id="exOut"></div>
+      </div>
+    </div>
+    <div class="ai"><div class="think"><svg class="s" viewBox="0 0 24 24"><use href="#star"/></svg><svg class="s" viewBox="0 0 24 24"><use href="#star"/></svg><svg class="s" viewBox="0 0 24 24"><use href="#star"/></svg><span class="small">Skyra is thinking</span></div></div>
+  </div></section>
+
+  <section class="view" id="v-check"><div class="col">
+    <div class="me">I got 3.46 years but the book says 8?</div>
+    <div class="ai"><p>I read your working on the pad. The first line is right.</p></div>
+    <span class="ref"><i></i>Line 2 on your pad</span>
+    <div class="ai"><p>This is the first step that goes off. You wrote <b>4³ = 12</b>. What is 4 × 4 × 4?</p><p class="dim">Fix that line and the rest follows. I'm not giving you the final answer.</p></div>
+  </div></section>
+
+  <section class="view set" id="v-settings"><div class="col">
+    <h1 style="margin-top:28px">Settings</h1>
+    <div class="card">
+      <div class="line"><div class="t"><b>Agent</b><span class="dim small">Skyra uses the subscription you already have.</span></div><span class="sel">Claude <svg class="i" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></span></div>
+      <div class="line"><div class="t"><b>Language</b><span class="dim small">The agent answers in the language you write in.</span></div><span class="sel">Follow me <svg class="i" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></span></div>
+      <div class="line"><div class="t"><b>Guess before the answer</b><span class="dim small">Ask me to predict before explaining.</span></div><button class="tog on" aria-label="Guess before the answer"></button></div>
+      <div class="line"><div class="t"><b>Notes in my folder</b><span class="dim small">Keep what Skyra remembers as plain files next to my books.</span></div><button class="tog on" aria-label="Notes in my folder"></button></div>
+      <div class="line"><div class="t"><b>Motion</b><span class="dim small">Springy movement and the star animation.</span></div><button class="tog on" aria-label="Motion"></button></div>
+      <div class="line"><div class="t"><b>Open the pad</b></div><kbd>P</kbd></div>
+    </div>
+  </div></section>
+
+  <section class="view lang" id="v-language"><div class="col">
+    <h1 style="margin-top:28px">The design language</h1>
+    <p class="dim" style="max-width:66ch">Plain and quiet, so the lesson is the loudest thing on screen. One blue for the thing you should press. Gold only when you learn something. The sky shows up in a few small places and nowhere else.</p>
+
+    <h2>Colour</h2>
+    <div class="sw">
+      <div style="background:#000">Night<span>#000, the window</span></div>
+      <div style="background:#111">Surface<span>#111, panels</span></div>
+      <div style="background:#171717">Raised<span>#171717, your messages</span></div>
+      <div style="background:#f5f5f5;color:#000">Text<span>#f5f5f5</span></div>
+      <div style="background:#a1a1a1;color:#000">Second text<span>#a1a1a1</span></div>
+      <div style="background:var(--primary)">Blue<span>the one main action</span></div>
+      <div style="background:#ffd479;color:#000">Star gold<span>you learned something</span></div>
+      <div style="background:#ff8f8f;color:#000">Soft red<span>the step that went wrong</span></div>
+    </div>
+
+    <h2>Type</h2>
+    <div class="card type">
+      <div><span class="faint small">Title, 28 semibold</span><span style="font-size:28px;font-weight:600;letter-spacing:-.02em">Pick up where you stopped</span></div>
+      <div><span class="faint small">Heading, 17 semibold</span><span style="font-size:17px;font-weight:600">Gravitation</span></div>
+      <div><span class="faint small">Body, 16</span><span>If a planet sits twice as far from the sun, is its year twice as long?</span></div>
+      <div><span class="faint small">Second, 14</span><span class="dim small">Physics, page 84. You were on Kepler's laws.</span></div>
+      <div><span class="faint small">Your handwriting</span><span style="font:500 30px/1 Caveat,cursive">T² = r³</span></div>
+    </div>
+    <p class="dim small">Inter everywhere. No uppercase labels, no monospace. Numbers that change use fixed-width digits so they don't jiggle.</p>
+
+    <h2>Shape</h2>
+    <div class="shape">
+      <div style="border-radius:10px">10, rows</div><div style="border-radius:12px">12, buttons</div><div style="border-radius:16px">16, cards</div><div style="border-radius:22px">22, composer</div><div style="border-radius:999px">pill, chips</div>
+    </div>
+    <p class="dim small">Panels are a slightly lighter black with a faint edge. Nothing has a shadow or a glow at rest.</p>
+
+    <h2>Controls</h2>
+    <div class="card spec">
+      <button class="btn primary">Check my work</button><button class="btn second">Review</button><button class="btn ghost">Hint</button>
+      <button class="chip">More than twice</button><button class="chip on">Chosen</button>
+      <button class="tog on" aria-label="Example switch"></button><button class="tog" aria-label="Example switch"></button>
+      <input class="field" style="width:120px" placeholder="0" aria-label="Example field"><kbd>P</kbd>
+      <button class="send" aria-label="Send"><svg class="i" viewBox="0 0 24 24" style="stroke-width:2.2"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+    </div>
+
+    <h2>Feedback</h2>
+    <div class="card spec">
+      <span class="lit"><svg class="s" viewBox="0 0 24 24"><use href="#star"/></svg>Kepler's third law is now in your sky</span>
+      <span class="note bad">Not yet. Look at the cube again.</span>
+      <span class="ref"><i></i>Line 2 on your pad</span>
+      <span class="think"><svg class="s" viewBox="0 0 24 24"><use href="#star"/></svg><svg class="s" viewBox="0 0 24 24"><use href="#star"/></svg><svg class="s" viewBox="0 0 24 24"><use href="#star"/></svg><span class="small">Skyra is thinking</span></span>
+    </div>
+    <p class="dim small">Right answers are gold and quiet. Wrong ones are a soft red note that asks a question, never a big red X.</p>
+
+    <h2>Motion</h2>
+    <div class="card rules">
+      <p><b>Press:</b> everything you can press shrinks a hair and springs back. Try any button on this page.</p>
+      <p><b>Arrive:</b> new messages rise a few pixels with a small spring. Panels like the pad slide, they never pop.</p>
+      <p><b>Star:</b> the one big moment. A star lands in the sky strip and its line draws. Answer "More than twice" in the lesson to see it.</p>
+    </div>
+
+    <h2>Where the art lives</h2>
+    <div class="card rules">
+      <p>Only here: the sky strip behind the sidebar top (it's your real constellation for the open chapter), the send button, the thinking stars, empty screens like the empty pad and first run, and the moment a star is lit.</p>
+      <p class="dim">Everywhere else stays plain. If a screen starts to look like a game, art comes out.</p>
+    </div>
+  </div></section>
+
+  <div class="composer" id="composer"><div class="box">
+    <div class="ph" id="ph">Ask anything, or work it out on the pad</div>
+    <div class="bar">
+      <button class="pill" aria-label="Attach"><svg class="i" viewBox="0 0 24 24"><path d="M20 11.500 12 19.500a5 5 0 0 1-7-7l8.500-8.500a3.300 3.300 0 0 1 4.700 4.700L9.800 17.100a1.700 1.700 0 0 1-2.400-2.400l7.600-7.600"/></svg></button>
+      <button class="pill">Claude</button>
+      <button class="pill" id="padPill">Pad <kbd>P</kbd></button>
+      <button class="send" title="Send"><svg class="i" viewBox="0 0 24 24" style="stroke-width:2.2"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+    </div>
+  </div></div>
+</main>
+
+<aside class="pad" id="pad">
+  <header><span>Pad</span><button class="icon" id="clear" title="Clear"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></header>
+  <div class="sheet">
+    <canvas id="ink"></canvas>
+    <div class="empty" id="empty"><svg id="padArt" viewBox="0 0 150 70" aria-hidden="true"></svg>Work it out here with your pen or mouse</div>
+    <div class="hand" id="hand"><div>T² = r³</div><div class="wrong">T² = 4³ = 12</div><div class="after">T = √12</div><div class="after">T = 3.46 years</div></div>
+  </div>
+  <footer><button class="btn primary" id="check">Check my work</button></footer>
+</aside>
+
+<section class="first" id="v-first">
+  <svg class="bg" id="firstSky" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+  <div class="in">
+    <div class="wm"><svg class="s" viewBox="0 0 24 24" width="40" height="40"><use href="#star"/></svg>skyra</div>
+    <p class="dim" style="margin-bottom:10px">Learn anything from your own books. Two things and you're in.</p>
+    <div class="card step"><div class="t"><b>Your folder</b><span class="dim small">~/G12, 3 books found</span></div><button class="btn second">Change</button></div>
+    <div class="card step"><div class="t"><b>Your agent</b><span class="dim small">Claude is signed in on this computer.</span></div><span class="ok">Ready</span></div>
+    <button class="btn primary" data-go="home" style="padding:13px">Open my folder</button>
+    <p class="faint small">Skyra runs on the Claude, Codex or Gemini subscription you already have. Your files stay on your computer.</p>
+  </div>
+</section>
+
+<nav class="mock" id="mock"><span>Mock screens</span></nav>
+
+<svg width="0" height="0" style="position:absolute"><symbol id="star" viewBox="0 0 24 24"><path d="M12 1c1 7 4 10 11 11-7 1-10 4-11 11-1-7-4-10-11-11 7-1 10-4 11-11z"/></symbol></svg>
+
+<script>
+const $ = id => document.getElementById(id)
+const SCREENS = {
+  first: { label: "First run", bare: true },
+  home: { label: "Home", crumb: ["~/G12", ""], ph: "What do you want to learn today?" },
+  lesson: { label: "Lesson", crumb: ["Physics", "Gravitation"], pad: true },
+  exercise: { label: "Exercise", crumb: ["Physics", "Gravitation"], pad: true },
+  check: { label: "Check my work", crumb: ["Physics", "Gravitation"], pad: true },
+  settings: { label: "Settings", crumb: ["", "Settings"], noComposer: true },
+  language: { label: "Design language", crumb: ["", "Design language"], noComposer: true },
+}
+const pad = $("pad"), ink = $("ink"), ctx = ink.getContext("2d")
+let drawn = false, view = ""
+
+function go(v) {
+  if (!SCREENS[v]) v = "language"
+  view = v
+  const s = SCREENS[v]
+  document.querySelectorAll(".view, .first").forEach(e => e.classList.toggle("show", e.id === "v-" + v))
+  $("side").style.display = $("main").style.display = s.bare ? "none" : ""
+  pad.style.display = s.pad ? "" : "none"
+  $("padToggle").style.visibility = s.pad ? "" : "hidden"
+  $("padPill").style.display = s.pad ? "" : "none"
+  $("composer").style.display = s.noComposer || s.bare ? "none" : ""
+  $("ph").textContent = s.ph || "Ask anything, or work it out on the pad"
+  if (s.crumb) { $("c1").textContent = s.crumb[0]; $("c2").textContent = s.crumb[1]; $("cs").style.display = s.crumb[0] && s.crumb[1] ? "" : "none" }
+  $("hand").style.display = v === "check" ? "block" : "none"
+  ink.style.display = v === "check" ? "none" : ""
+  $("empty").style.display = v === "check" ? "none" : ""
+  document.querySelectorAll("#mock button").forEach(b => b.classList.toggle("on", b.dataset.go === v))
+  history.replaceState(null, "", "#" + v)
+  if (s.pad) requestAnimationFrame(() => { if (!drawn) fit() })
+}
+for (const [k, s] of Object.entries(SCREENS)) { const b = document.createElement("button"); b.textContent = s.label; b.dataset.go = k; $("mock").appendChild(b) }
+document.addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go) })
+document.addEventListener("click", e => { const t = e.target.closest(".tog"); if (t) t.classList.toggle("on") })
+
+let stars = 9
+const SK0 = [[90,470,1],[150,390,2],[235,430,1],[210,300,2],[300,330,1],[330,220,2],[405,265,3],[480,340,1],[455,170,2],[370,110,1],[520,100,1],[545,210,2],[505,440,1],[410,490,2]]
+const SE = [[0,1],[1,2],[1,3],[2,4],[3,4],[4,5],[5,6],[6,7],[6,8],[8,9],[8,10],[8,11],[7,12],[12,13]]
+const fitPts = (w, h, m) => SK0.map(([x, y, k]) => [m + (x - 90) / 455 * (w - 2 * m), m + (y - 100) / 390 * (h - 2 * m), k])
+const spark = (x, y, k) => `M${x} ${y - k}Q${x} ${y} ${x + k} ${y}Q${x} ${y} ${x} ${y + k}Q${x} ${y} ${x - k} ${y}Q${x} ${y} ${x} ${y - k}z`
+function rnd(seed) { let a = seed; return () => (a = a * 16807 % 2147483647) / 2147483647 }
+function dust(w, h, n, seed) { const r = rnd(seed); return Array.from({ length: n }, (_, i) => `<circle cx="${(r() * w).toFixed(1)}" cy="${(r() * h).toFixed(1)}" r="${(.35 + r() * .7).toFixed(2)}" fill="#fff" opacity="${(.12 + r() * .5).toFixed(2)}" class="${i % 6 ? "" : "tw"}" style="animation-delay:${i * 90}ms"/>`).join("") }
+function constellation(pts, fresh, lineOp = .38) {
+  let h = ""
+  for (const [p, q] of SE) if (p < stars && q < stars) h += `<line x1="${pts[p][0]}" y1="${pts[p][1]}" x2="${pts[q][0]}" y2="${pts[q][1]}" stroke="#b9c8ff" stroke-opacity="${lineOp}" stroke-width=".8" pathLength="1" class="${fresh && Math.max(p, q) === stars - 1 ? "draw" : ""}"/>`
+  pts.forEach(([x, y, m], i) => {
+    if (i >= stars) { h += `<circle cx="${x}" cy="${y}" r=".9" fill="#fff" opacity=".22"/>`; return }
+    const isNew = fresh && i === stars - 1
+    h += `<g class="${isNew ? "pop" : ""}">${m === 3 || isNew ? `<path d="${spark(x, y, isNew ? 7 : 6)}" fill="${isNew ? "#ffd479" : "#fff"}"/>` : `<circle cx="${x}" cy="${y}" r="${.8 + m * .55}" fill="#fff"/>`}</g>`
+  })
+  return h
+}
+function sky(fresh) {
+  $("sky").innerHTML = dust(296, 170, 46, 11) + constellation(fitPts(296, 150, 22), fresh)
+  $("mini").innerHTML = constellation(fitPts(296, 150, 16), fresh, .5)
+  $("count").textContent = stars + " ★"
+}
+sky()
+$("firstSky").innerHTML = dust(1200, 700, 220, 3)
+$("padArt").innerHTML = `<g fill="none" stroke="#fff" stroke-opacity=".3" stroke-width=".8"><path d="M18 52 52 30 84 44 118 16"/></g>` + [[18, 52, 2], [52, 30, 2.6], [84, 44, 2], [118, 16, 0]].map(([x, y, r]) => r ? `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff"/>` : `<path d="${spark(x, y, 8)}" fill="#fff"/>`).join("")
+
+function say(where, html, cls = "ai") { const d = document.createElement("div"); d.className = cls + " new"; d.innerHTML = html; where.appendChild(d); d.scrollIntoView({ block: "nearest", behavior: "smooth" }); return d }
+const litLine = t => `<svg class="s" viewBox="0 0 24 24"><use href="#star"/></svg>${t}`
+function light(where, what) { if (stars >= SK0.length) return; stars++; sky(true); say(where, litLine(what + " is now in your sky"), "lit") }
+
+$("chips").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return
+  document.querySelectorAll("#chips .chip").forEach(c => c.classList.toggle("on", c === b))
+  if (!("ok" in b.dataset)) return say($("lesson"), "<p>Not quite. Drag the planet to 2 AU, read the year, then guess again.</p>")
+  if ($("chips").dataset.done) return
+  $("chips").dataset.done = 1
+  light($("lesson"), "Kepler's third law")
+  say($("lesson"), "<p>Right. At twice the distance the year is about <b>2.8 times</b> as long, because the square of the year grows like the cube of the distance.</p>")
+})
+$("exCheck").addEventListener("click", () => {
+  const v = parseFloat($("ans").value.replace(",", "."))
+  const out = $("exOut")
+  if (Math.abs(v - 8) < 0.05) { out.innerHTML = `<span class="lit new">${litLine("Right, 8 years. That one is yours now")}</span>`; if (!out.dataset.done) { out.dataset.done = 1; if (stars < SK0.length) { stars++; sky(true) } } }
+  else out.innerHTML = `<div class="note bad new">${isNaN(v) ? "Write a number first." : "Not yet. T² = r³, so what is 4³ before you take the root?"}</div>`
+})
+$("exHint").addEventListener("click", () => $("exOut").innerHTML = `<div class="note new">Try it in two steps: cube the distance, then take the square root.</div>`)
+$("ans").addEventListener("keydown", e => { if (e.key === "Enter") $("exCheck").click() })
+
+const X = r => 60 + r * 170, Y = t => 250 - t * 35, T = r => Math.pow(r, 1.5)
+let d = ""; for (let r = 0; r <= 4.02; r += 0.05) d += (d ? "L" : "M") + X(r).toFixed(1) + " " + Y(T(r)).toFixed(1)
+$("curve").setAttribute("d", d)
+let R = 1
+function place() { const x = X(R), y = Y(T(R)); for (const id of ["pt", "halo", "hit"]) { $(id).setAttribute("cx", x); $(id).setAttribute("cy", y) } $("guide").setAttribute("d", `M${x} 270V${y}H60`); $("read").textContent = `${R.toFixed(2)} AU   ${T(R).toFixed(2)} years` }
+place()
+$("hit").addEventListener("pointerdown", e => {
+  $("hit").setPointerCapture(e.pointerId)
+  const move = ev => { const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform($("plot").getScreenCTM().inverse()); R = Math.min(3.3, Math.max(0.2, (p.x - 60) / 170)); place() }
+  const up = () => { $("hit").removeEventListener("pointermove", move); $("hit").removeEventListener("pointerup", up) }
+  $("hit").addEventListener("pointermove", move); $("hit").addEventListener("pointerup", up)
+})
+
+function fit() { const b = ink.getBoundingClientRect(), k = devicePixelRatio || 1; if (!b.width) return; ink.width = b.width * k; ink.height = b.height * k; ctx.scale(k, k); ctx.lineCap = "round"; ctx.strokeStyle = "#f5f5f5"; drawn = false; $("empty").style.opacity = 1 }
+addEventListener("resize", () => { if (!drawn) fit() })
+let last = null
+ink.addEventListener("pointerdown", e => { ink.setPointerCapture(e.pointerId); last = [e.offsetX, e.offsetY]; drawn = true; $("empty").style.opacity = 0 })
+ink.addEventListener("pointermove", e => { if (!last) return; ctx.lineWidth = 1.2 + (e.pressure && e.pointerType === "pen" ? e.pressure : 0.45) * 3.4; ctx.beginPath(); ctx.moveTo(last[0], last[1]); ctx.lineTo(e.offsetX, e.offsetY); ctx.stroke(); last = [e.offsetX, e.offsetY] })
+ink.addEventListener("pointerup", () => last = null)
+$("clear").addEventListener("click", fit)
+$("check").addEventListener("click", () => go("check"))
+function toggle() { if (!SCREENS[view].pad) return; pad.classList.toggle("off"); $("padToggle").classList.toggle("on"); setTimeout(() => { if (!pad.classList.contains("off") && !drawn) fit() }, 320) }
+$("padToggle").addEventListener("click", toggle); $("padPill").addEventListener("click", toggle)
+addEventListener("keydown", e => { if (e.key.toLowerCase() === "p" && !e.ctrlKey && !e.metaKey && e.target.tagName !== "INPUT") toggle() })
+
+go(location.hash.slice(1) || "language")
+</script>
+</body>
+</html>
