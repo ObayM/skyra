@@ -27,7 +27,8 @@ Item {
     }
 
     function realSky() {
-        const chats = ChatStore.list().filter(chat => !chat.archived)
+        const lit = new Set(Sky.stars.map(star => Sky.lessonOf(star)))
+        const chats = ChatStore.list().filter(chat => !chat.archived || lit.has(chat.chatId))
         const byStart = (a, b) => a.started.localeCompare(b.started)
         const groups = library.subjectOrder.map(subject => ({
             id: subject.id,
