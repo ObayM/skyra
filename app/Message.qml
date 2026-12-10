@@ -19,7 +19,10 @@ Item {
     property bool live
     property string constellation
     property string chatId
+    property real gap
+    property real inset
 
+    signal rose
     signal retry
     signal recorded(var progress)
     signal finished(string result)
@@ -27,7 +30,7 @@ Item {
     signal settingsWanted
 
     visible: role !== "result"
-    implicitHeight: body.implicitHeight
+    implicitHeight: visible ? body.implicitHeight + gap : 0
     transform: Translate {
         id: shift
     }
@@ -35,7 +38,8 @@ Item {
     Loader {
         id: body
 
-        width: parent.width
+        x: message.inset
+        width: parent.width - 2 * message.inset
         sourceComponent: {
             switch (message.role) {
             case "learner":
@@ -190,5 +194,10 @@ Item {
         }
     }
 
-    Component.onCompleted: if (rises) arrive.start()
+    Component.onCompleted: {
+        if (!rises)
+            return
+        arrive.start()
+        rose()
+    }
 }
