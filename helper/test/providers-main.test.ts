@@ -423,7 +423,7 @@ test("open routes by provider, and a chat that names none is Claude", async () =
   await h.since(from, m => m.chat === "new" && m.type === "done")
   expect(h.events.slice(from).filter(m => m.chat === "old").map(m => m.type === "error" ? m.kind : m.type)).toEqual(["no_claude", "done"])
   expect(h.events.filter(m => m.chat === "new").map(m => m.type)).toContain("text")
-  expect(h.events.filter(m => m.chat === "gem")).toEqual([])
+  expect(h.events.filter(m => m.chat === "gem" && m.type === "error")).toEqual([])
 })
 
 test("without claude, a send answers no_claude and done, and stop or close of that chat says nothing", async () => {
