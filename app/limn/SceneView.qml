@@ -36,6 +36,7 @@ Rectangle {
                 anchors.rightMargin: 12
                 anchors.verticalCenter: parent.verticalCenter
                 text: card.title
+                horizontalAlignment: Text.AlignLeft
                 elide: Text.ElideRight
                 color: SceneTheme.secondText
                 font.family: SceneTheme.font

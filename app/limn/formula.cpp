@@ -4,6 +4,8 @@
 
 #include <QFile>
 #include <QPainter>
+#include <core/formula.h>
+#include <core/parser.h>
 #include <graphic_qt.h>
 #include <microtex.h>
 
@@ -45,6 +47,19 @@ Formula::Formula(const QString &tex, qreal pixelSize, QColor ink)
 }
 
 Formula::~Formula() = default;
+
+bool Formula::parsesStrictly(const QString &tex)
+{
+    ensureMicroTeX();
+    try {
+        microtex::Formula base;
+        const microtex::Parser strict(false, "", &base);
+        const microtex::Formula probe(strict, texWithColors(tex).toStdString(), true, true);
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
 
 qreal Formula::width() const
 {

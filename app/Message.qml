@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Limn
 
 Item {
     id: message
@@ -10,8 +11,10 @@ Item {
     required property string text
     required property string kind
     required property string resetsAt
+    required property string title
     property bool rises
     property bool freeStudy
+    property bool live
 
     signal retry
 
@@ -24,7 +27,18 @@ Item {
         id: body
 
         width: parent.width
-        sourceComponent: message.role === "learner" ? bubble : message.role === "agent" ? reply : note
+        sourceComponent: {
+            switch (message.role) {
+            case "learner":
+                return bubble
+            case "agent":
+                return message.text.includes("$") ? mathReply : reply
+            case "scene":
+                return scene
+            default:
+                return note
+            }
+        }
     }
 
     Component {
@@ -40,6 +54,28 @@ Item {
 
         Reply {
             markdown: message.text
+        }
+    }
+
+    Component {
+        id: mathReply
+
+        ProseText {
+            markdown: message.text
+            live: message.live
+            color: Theme.text
+            font.pixelSize: Theme.sizeBody
+            lineHeight: Theme.bodyLineHeight
+            paragraphGap: Theme.paragraphGap
+        }
+    }
+
+    Component {
+        id: scene
+
+        SceneView {
+            json: message.text
+            title: message.title
         }
     }
 

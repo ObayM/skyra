@@ -56,4 +56,5 @@ qt_add_qml_module(skyra
 
 target_compile_definitions(skyra PRIVATE SKYRA_HELPER_DIR="${PROJECT_SOURCE_DIR}/helper")
 target_compile_options(skyra PRIVATE -Wall -Wextra -Wpedantic)
-target_link_libraries(skyra PRIVATE Qt6::Quick Qt6::Concurrent PkgConfig::Poppler)
+target_include_directories(skyra PRIVATE limn)
+target_link_libraries(skyra PRIVATE Qt6::Quick Qt6::Concurrent PkgConfig::Poppler limn limnplugin)

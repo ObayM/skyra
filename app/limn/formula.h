@@ -18,6 +18,8 @@ public:
     Formula(const QString &tex, qreal pixelSize, QColor ink);
     ~Formula();
 
+    static bool parsesStrictly(const QString &tex);
+
     bool valid() const { return render != nullptr; }
     qreal width() const;
     qreal height() const;

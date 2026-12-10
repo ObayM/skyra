@@ -29,6 +29,12 @@ QtObject {
         function onDelta(chat, text) {
             library.live[chat]?.receive(text)
         }
+        function onDrawing(chat) {
+            library.live[chat]?.draw()
+        }
+        function onSceneShown(chat, scene, title) {
+            library.live[chat]?.show(scene, title)
+        }
         function onReading(chat, page) {
             library.live[chat]?.read(page)
         }

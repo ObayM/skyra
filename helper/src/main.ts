@@ -3,6 +3,7 @@ import { homedir } from "node:os"
 import { join, resolve } from "node:path"
 import { query, getSessionInfo, createSdkMcpServer, tool, z, USAGE_LIMIT_ERROR_PREFIXES } from "../vendor/agent.js"
 import { teacher, bookContext } from "./teacher.ts"
+import { compileScene } from "./scene.ts"
 
 type Kind = "no_claude" | "signed_out" | "limit" | "offline" | "unknown"
 
@@ -128,7 +129,8 @@ function finish(chat: Chat, m: any) {
     report(chat.id, kind, text || m.subtype, kind === "limit" ? chat.resetsAt : null)
   }
   chat.session = m.session_id || chat.session
-  log("turn", chat.id, `$${m.total_cost_usd?.toFixed(4)}`, `${m.duration_ms}ms`)
+  const u = m.usage ?? {}
+  log("turn", chat.id, `$${m.total_cost_usd?.toFixed(4)}`, `${m.duration_ms}ms`, `in ${u.input_tokens} cache read ${u.cache_read_input_tokens} write ${u.cache_creation_input_tokens} out ${u.output_tokens}`)
   resetTurn(chat)
   out({ type: "done", chat: chat.id, session: chat.session })
 }
@@ -139,6 +141,8 @@ function handle(chat: Chat, m: any) {
     if (chat.stopping || m.parent_tool_use_id !== null) return
     if (e.type === "content_block_start" && e.content_block.type === "text" && chat.wrote)
       out({ type: "text", chat: chat.id, delta: "\n\n" })
+    if (e.type === "content_block_start" && e.content_block.type === "tool_use" && e.content_block.name === "mcp__skyra__show_scene")
+      out({ type: "drawing", chat: chat.id })
     if (e.type === "content_block_delta" && e.delta.type === "text_delta") {
       chat.wrote = true
       out({ type: "text", chat: chat.id, delta: e.delta.text })
@@ -192,7 +196,7 @@ function firstPage(pages: unknown) {
 }
 
 async function permit(chat: Chat, name: string, input: Record<string, unknown>) {
-  if (name === "mcp__skyra__note_place") return { behavior: "allow" as const, updatedInput: input }
+  if (name === "mcp__skyra__note_place" || name === "mcp__skyra__show_scene") return { behavior: "allow" as const, updatedInput: input }
   if (name === "Read" && isBook(chat, input.file_path)) {
     out({ type: "reading", chat: chat.id, page: firstPage(input.pages) })
     return { behavior: "allow" as const, updatedInput: input }
@@ -214,7 +218,26 @@ function skyraServer(chat: Chat) {
       return { content: [{ type: "text", text: "Saved." }] }
     },
   )
-  return createSdkMcpServer({ name: "skyra", alwaysLoad: true, tools: [notePlace] })
+  const showScene = tool(
+    "show_scene",
+    "Show the learner one interactive Limn scene in the chat, right after what you have written so far. If the scene doesn't compile, you get the error back and the learner sees nothing, so fix it and call again.",
+    {
+      limn: z.string().describe("Limn source for exactly one scene block, scene plane { ... } or scene numberline { ... }"),
+      title: z.string().optional().describe("A short caption above the scene, in the language of your reply"),
+    },
+    async ({ limn, title }) => {
+      const compiled = await compileScene(limn)
+      if ("error" in compiled) {
+        log("scene refused", chat.id, compiled.error.replaceAll("\n", " / "))
+        return { content: [{ type: "text", text: compiled.error }], isError: true }
+      }
+      if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
+      out({ type: "scene", chat: chat.id, scene: compiled.scene, ...(title ? { title } : {}) })
+      chat.wrote = false
+      return { content: [{ type: "text", text: "Shown." }] }
+    },
+  )
+  return createSdkMcpServer({ name: "skyra", alwaysLoad: true, tools: [notePlace, showScene] })
 }
 
 async function start(chat: Chat, claude: string, resume?: string) {

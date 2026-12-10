@@ -1,5 +1,10 @@
 #include "prose.h"
 
+#include "formula.h"
+#include "mathlayout.h"
+
+#include <algorithm>
+#include <QPainter>
 #include <QRegularExpression>
 #include <QTextBlock>
 #include <QTextCursor>
@@ -8,6 +13,7 @@
 
 static constexpr char16_t leftToRightIsolate = 0x2066;
 static constexpr char16_t popIsolate = 0x2069;
+static constexpr char16_t firstPlaceholder = 0xE000;
 
 static QString isolate(const QString &math)
 {
@@ -122,4 +128,101 @@ void Prose::renderPlain(QQuickTextDocument *target, const QString &text, qreal l
     document->setUndoRedoEnabled(false);
     document->setPlainText(text);
     shape(document, lineHeight, 0);
+}
+
+struct MathCut
+{
+    QString text;
+    QStringList math;
+};
+
+static MathCut cutMath(const QString &markdown, bool live)
+{
+    static const QRegularExpression math(QStringLiteral(R"(\$\$([^$]+)\$\$|\$([^$\n]+)\$)"));
+    static const QRegularExpression unclosed(QStringLiteral(R"(\$\$?[^$]*$)"));
+    MathCut cut;
+    qsizetype from = 0;
+    for (const QRegularExpressionMatch &match : math.globalMatch(markdown)) {
+        cut.text += markdown.mid(from, match.capturedStart() - from) + QChar(char16_t(firstPlaceholder + cut.math.size()));
+        cut.math.append(match.hasCaptured(1) ? QStringLiteral("\\displaystyle ") + match.captured(1) : match.captured(2));
+        from = match.capturedEnd();
+    }
+    QString rest = markdown.mid(from);
+    if (live)
+        rest.remove(unclosed);
+    cut.text += rest;
+    return cut;
+}
+
+static bool typesettable(const QString &tex)
+{
+    const bool arabic = std::ranges::any_of(tex, [](QChar c) { return c.script() == QChar::Script_Arabic; });
+    return !arabic && limn::Formula::parsesStrictly(tex);
+}
+
+ProseText::ProseText(QQuickItem *parent)
+    : QQuickPaintedItem(parent)
+{
+    setAntialiasing(true);
+    connect(this, &ProseText::changed, this, [this] {
+        if (isComponentComplete())
+            rebuild();
+    });
+}
+
+ProseText::~ProseText() = default;
+
+void ProseText::componentComplete()
+{
+    QQuickPaintedItem::componentComplete();
+    rebuild();
+}
+
+void ProseText::rebuild()
+{
+    const MathCut cut = cutMath(closeBold(m_markdown), m_live);
+    m_document = std::make_unique<QTextDocument>();
+    m_document->setUndoRedoEnabled(false);
+    m_document->setDocumentMargin(0);
+    m_document->setDefaultFont(m_font);
+    m_document->setMarkdown(cut.text);
+    m_layout = new limn::MathLayout(m_document.get());
+    m_layout->setWrapWidth(width());
+    typeset(cut.math);
+    shape(m_document.get(), m_lineHeight, m_paragraphGap);
+    m_document->setDocumentLayout(m_layout);
+    setImplicitHeight(m_layout->documentSize().height());
+    update();
+}
+
+void ProseText::typeset(const QStringList &math)
+{
+    static const QRegularExpression placeholder(QStringLiteral("[\\x{E000}-\\x{F8FF}]"));
+    for (QTextCursor hit = m_document->find(placeholder); !hit.isNull(); hit = m_document->find(placeholder, hit)) {
+        const QString tex = math.value(hit.selectedText().front().unicode() - firstPlaceholder);
+        if (typesettable(tex))
+            m_layout->insertFormula(hit, std::make_unique<limn::Formula>(tex, m_font.pixelSize(), m_color));
+        else
+            hit.insertText(tex);
+    }
+}
+
+void ProseText::geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry)
+{
+    QQuickPaintedItem::geometryChange(newGeometry, oldGeometry);
+    if (!m_layout || newGeometry.width() == oldGeometry.width())
+        return;
+    m_layout->setWrapWidth(width());
+    m_layout->layoutAll();
+    setImplicitHeight(m_layout->documentSize().height());
+    update();
+}
+
+void ProseText::paint(QPainter *painter)
+{
+    if (!m_layout)
+        return;
+    QAbstractTextDocumentLayout::PaintContext context;
+    context.palette.setColor(QPalette::Text, m_color);
+    m_layout->draw(painter, context);
 }

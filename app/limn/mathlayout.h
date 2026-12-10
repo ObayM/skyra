@@ -38,8 +38,16 @@ protected:
     void resizeInlineObject(QTextInlineObject item, int, const QTextFormat &format) override;
 
 private:
+    struct Reach {
+        qreal ascent = 0;
+        qreal depth = 0;
+    };
+
     Formula *formulaFor(const QTextFormat &format) const;
     qreal arrange(qreal width);
+    Reach formulaReach(const QTextBlock &block, const QTextLine &line) const;
+    qreal indent(const QTextBlock &block) const;
+    void drawMarker(QPainter *painter, const QTextBlock &block) const;
 
     std::vector<std::unique_ptr<Formula>> formulas;
     qreal wrapWidth = 0;

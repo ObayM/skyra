@@ -116,6 +116,10 @@ void Agent::handle(const QJsonObject &message)
         emit placed(chat, message["page"].toInt(), message["topic"].toString());
     } else if (type == QLatin1String("text")) {
         emit delta(chat, message["delta"].toString());
+    } else if (type == QLatin1String("drawing")) {
+        emit drawing(chat);
+    } else if (type == QLatin1String("scene")) {
+        emit sceneShown(chat, QString::fromUtf8(QJsonDocument(message["scene"].toObject()).toJson(QJsonDocument::Compact)), message["title"].toString());
     } else if (type == QLatin1String("done")) {
         remember(chat, session);
         m_replying.remove(chat);

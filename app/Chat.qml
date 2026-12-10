@@ -18,6 +18,7 @@ QtObject {
     property bool waiting
     property bool streaming
     property int settled
+    property int turnStart
     property string pending
     readonly property bool busy: waiting || streaming
     readonly property bool started: messages.count > 0
@@ -40,12 +41,16 @@ QtObject {
         topic = data.topic ?? ""
         created = data.created
         updated = data.updated
-        for (const message of data.messages ?? [])
-            messages.append(entry(message.role, message.text))
+        for (const message of data.messages ?? []) {
+            if (message.role === "scene")
+                messages.append(entry("scene", JSON.stringify(message.scene), "", "", message.title))
+            else
+                messages.append(entry(message.role, message.text))
+        }
     }
 
-    function entry(role, text, kind, resetsAt) {
-        return { role, text: text ?? "", kind: kind ?? "", resetsAt: resetsAt ?? "" }
+    function entry(role, text, kind, resetsAt, title) {
+        return { role, text: text ?? "", kind: kind ?? "", resetsAt: resetsAt ?? "", title: title ?? "" }
     }
 
     function open() {
@@ -62,6 +67,7 @@ QtObject {
 
     function ask(text) {
         waiting = true
+        turnStart = messages.count
         Agent.send(chatId, text)
     }
 
@@ -94,14 +100,28 @@ QtObject {
 
     function receive(delta) {
         reading = 0
-        if (waiting) {
-            waiting = false
-            streaming = true
+        waiting = false
+        streaming = true
+        const last = messages.count - 1
+        if (last < turnStart || messages.get(last).role !== "agent")
             messages.append(entry("agent", ""))
-        }
         pending += delta
         if (!flusher.running)
             flusher.start()
+    }
+
+    function draw() {
+        flush()
+        if (busy)
+            waiting = true
+    }
+
+    function show(scene, sceneTitle) {
+        flush()
+        reading = 0
+        waiting = false
+        streaming = true
+        messages.append(entry("scene", scene, "", "", sceneTitle))
     }
 
     function flush() {
@@ -142,7 +162,9 @@ QtObject {
         const saved = []
         for (let i = 0; i < messages.count; i++) {
             const message = messages.get(i)
-            if (message.role !== "error")
+            if (message.role === "scene")
+                saved.push({ role: "scene", scene: JSON.parse(message.text), title: message.title })
+            else if (message.role !== "error")
                 saved.push({ role: message.role, text: message.text })
         }
         ChatStore.save({ id: chatId, title, session, cwd, book, bookTitle, pages, page, topic, created, updated, messages: saved })

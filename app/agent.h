@@ -31,6 +31,8 @@ signals:
     void reading(const QString &chat, int page);
     void placed(const QString &chat, int page, const QString &topic);
     void delta(const QString &chat, const QString &text);
+    void drawing(const QString &chat);
+    void sceneShown(const QString &chat, const QString &scene, const QString &title);
     void done(const QString &chat, const QString &session);
     void failed(const QString &chat, const QString &kind, const QString &resetsAt);
 

@@ -9,6 +9,7 @@ Flickable {
     property Chat chat
     property bool stick: true
     property bool pinning
+    property real knownHeight
 
     contentHeight: column.height + 36
     clip: true
@@ -27,8 +28,12 @@ Flickable {
     }
 
     onChatChanged: follow()
-    onContentYChanged: if (!pinning) stick = contentY >= contentHeight - height - 2
-    onContentHeightChanged: if (stick) pin()
+    onContentYChanged: if (!pinning) stick = contentY >= knownHeight - height - 2
+    onContentHeightChanged: {
+        if (stick)
+            pin()
+        knownHeight = contentHeight
+    }
     onHeightChanged: if (stick) pin()
 
     ScrollBar.vertical: ScrollThumb {}
@@ -50,6 +55,7 @@ Flickable {
                 width: column.width
                 rises: message.index >= view.chat.settled
                 freeStudy: !view.chat.book
+                live: view.chat.streaming && message.index === view.chat.messages.count - 1
                 onRetry: view.chat.retry()
             }
         }

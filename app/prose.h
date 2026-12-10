@@ -1,7 +1,14 @@
 #pragma once
 
+#include <QFont>
 #include <QQmlEngine>
+#include <QQuickPaintedItem>
 #include <QQuickTextDocument>
+#include <memory>
+
+namespace limn {
+class MathLayout;
+}
 
 class Prose : public QObject
 {
@@ -14,4 +21,42 @@ public:
 
     Q_INVOKABLE void render(QQuickTextDocument *target, const QString &markdown, qreal lineHeight, qreal paragraphGap) const;
     Q_INVOKABLE void renderPlain(QQuickTextDocument *target, const QString &text, qreal lineHeight) const;
+};
+
+class ProseText : public QQuickPaintedItem
+{
+    Q_OBJECT
+    QML_ELEMENT
+    Q_PROPERTY(QString markdown MEMBER m_markdown NOTIFY changed)
+    Q_PROPERTY(bool live MEMBER m_live NOTIFY changed)
+    Q_PROPERTY(QFont font MEMBER m_font NOTIFY changed)
+    Q_PROPERTY(QColor color MEMBER m_color NOTIFY changed)
+    Q_PROPERTY(qreal lineHeight MEMBER m_lineHeight NOTIFY changed)
+    Q_PROPERTY(qreal paragraphGap MEMBER m_paragraphGap NOTIFY changed)
+
+public:
+    explicit ProseText(QQuickItem *parent = nullptr);
+    ~ProseText() override;
+
+    void paint(QPainter *painter) override;
+
+signals:
+    void changed();
+
+protected:
+    void componentComplete() override;
+    void geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry) override;
+
+private:
+    void rebuild();
+    void typeset(const QStringList &math);
+
+    QString m_markdown;
+    bool m_live = false;
+    QFont m_font;
+    QColor m_color;
+    qreal m_lineHeight = 0;
+    qreal m_paragraphGap = 0;
+    std::unique_ptr<QTextDocument> m_document;
+    limn::MathLayout *m_layout = nullptr;
 };
