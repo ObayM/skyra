@@ -10,11 +10,17 @@ QtObject {
     property string query
     property string failedBook
     property bool settingsOpen
+    property string settingsTab: "general"
+    property string defaultProvider: "claude"
+    property string defaultModel: "sonnet"
+    property string defaultEffort: "low"
     property var latest: null
     property var bookChats: ({})
     property var live: ({})
     property ListModel recent: ListModel {}
     readonly property string constellation: current ? current.constellation : latest ? Sky.constellationOf(latest.book, latest.chatId) : ""
+    readonly property var agentIds: ["claude", "codex", "agy"]
+    readonly property var efforts: ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
 
     signal folderWanted
 
@@ -63,12 +69,77 @@ QtObject {
         function onFailed(chat, kind, resetsAt) {
             library.live[chat]?.fail(kind, resetsAt)
         }
-        function onStatusChanged() {
-            if (Agent.status !== "ready")
-                return
-            library.current?.resumeAfterSignIn()
-            library.next?.resumeAfterSignIn()
+        function onAgentReady(provider) {
+            for (const chat of [library.current, library.next]) {
+                if (chat?.provider === provider)
+                    chat.resumeAfterSignIn()
+            }
         }
+        function onAgentsChanged() {
+            library.followDefault()
+        }
+    }
+
+    onDefaultProviderChanged: followDefault()
+    onDefaultModelChanged: followDefault()
+    onDefaultEffortChanged: followDefault()
+
+    function statusOf(id) {
+        return Agent.agents[id]?.status ?? "checking"
+    }
+
+    function nameOf(id) {
+        return Agent.agents[id]?.name ?? ""
+    }
+
+    function modelsOf(id) {
+        return Agent.agents[id]?.models ?? []
+    }
+
+    function modelName(id, model) {
+        const known = modelsOf(id).find(m => m.id === model)
+        if (known)
+            return known.name
+        return model ? model.charAt(0).toUpperCase() + model.slice(1) : nameOf(id)
+    }
+
+    function effortFor(levels, wanted) {
+        if (!levels.length)
+            return ""
+        if (levels.includes(wanted))
+            return wanted
+        const at = efforts.indexOf(wanted || "low")
+        const distance = level => Math.abs(efforts.indexOf(level) - at)
+        return levels.reduce((best, level) => distance(level) < distance(best) ? level : best)
+    }
+
+    function choiceFor(provider, model, effort) {
+        const models = modelsOf(provider)
+        const known = models.find(m => m.id === model) ?? (provider === "claude" ? models.find(m => m.id === "sonnet") : null) ?? models[0]
+        if (!known)
+            return { provider, model: model ?? "", effort: effort || "low" }
+        return { provider, model: known.id, effort: effortFor(known.efforts, effort) }
+    }
+
+    function starting() {
+        const ready = agentIds.filter(id => statusOf(id) === "ready")
+        if (ready.includes(defaultProvider) || !ready.length)
+            return choiceFor(defaultProvider, defaultModel, defaultEffort)
+        return choiceFor(ready[0], "", "low")
+    }
+
+    function followDefault() {
+        if (!next || next.started || next.picked)
+            return
+        const choice = starting()
+        if (choice.provider !== next.provider || choice.model !== next.model || choice.effort !== next.effort)
+            next.choose(choice, false)
+    }
+
+    function setDefault(choice) {
+        defaultProvider = choice.provider
+        defaultModel = choice.model
+        defaultEffort = choice.effort
     }
 
     function start() {
@@ -97,7 +168,8 @@ QtObject {
         folderWanted()
     }
 
-    function openSettings() {
+    function openSettings(tab) {
+        settingsTab = tab ?? "general"
         settingsOpen = true
     }
 
@@ -200,7 +272,7 @@ QtObject {
             cwd: ChatStore.freeDir,
             created: now,
             updated: now
-        }, extra)) as Chat
+        }, starting(), extra)) as Chat
         created.open()
         live[created.chatId] = created
         return created

@@ -4,6 +4,10 @@ QtObject {
     id: chat
 
     property string chatId
+    property string provider: "claude"
+    property string model: "sonnet"
+    property string effort: "low"
+    property bool picked
     property string title
     property string session
     property string cwd
@@ -35,6 +39,9 @@ QtObject {
 
     function load(data) {
         chatId = data.id
+        provider = data.provider ?? "claude"
+        model = data.model ?? (provider === "claude" ? "sonnet" : "")
+        effort = data.effort ?? "low"
         title = data.title ?? ""
         session = data.session ?? ""
         cwd = data.cwd
@@ -64,7 +71,18 @@ QtObject {
     }
 
     function open() {
-        Agent.open(chatId, cwd, session, book ? { path: book, pages } : {})
+        Agent.open(chatId, cwd, session, book ? { path: book, pages } : {}, { provider, model, effort })
+    }
+
+    function choose(choice, byLearner) {
+        if (started && choice.provider !== provider)
+            return
+        provider = choice.provider
+        model = choice.model
+        effort = choice.effort
+        picked = picked || byLearner
+        Agent.choose(chatId, { provider, model, effort })
+        save()
     }
 
     function send(text) {
@@ -275,7 +293,7 @@ QtObject {
         if (!saved.length && !title)
             return
         touch()
-        ChatStore.save({ id: chatId, title, session, cwd, book, bookTitle, pages, page, topic, created, updated, messages: saved })
+        ChatStore.save({ id: chatId, provider, model, effort, title, session, cwd, book, bookTitle, pages, page, topic, created, updated, messages: saved })
     }
 
     function titleFrom(text) {
