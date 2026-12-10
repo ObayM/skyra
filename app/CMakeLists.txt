@@ -1,3 +1,7 @@
+find_package(Qt6 REQUIRED COMPONENTS Concurrent)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(Poppler REQUIRED IMPORTED_TARGET poppler-qt6)
+
 qt_add_executable(skyra main.cpp)
 
 set_source_files_properties(Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
@@ -30,8 +34,13 @@ qt_add_qml_module(skyra
         KeyHint.qml
         Icon.qml
         Star.qml
+        StarField.qml
+        FirstRun.qml
+        SetupRow.qml
+        BookRow.qml
     SOURCES
         agent.h agent.cpp
+        books.h books.cpp
         chatstore.h chatstore.cpp
         prose.h prose.cpp
     RESOURCES
@@ -43,4 +52,4 @@ qt_add_qml_module(skyra
 
 target_compile_definitions(skyra PRIVATE SKYRA_HELPER_DIR="${PROJECT_SOURCE_DIR}/helper")
 target_compile_options(skyra PRIVATE -Wall -Wextra -Wpedantic)
-target_link_libraries(skyra PRIVATE Qt6::Quick)
+target_link_libraries(skyra PRIVATE Qt6::Quick Qt6::Concurrent PkgConfig::Poppler)

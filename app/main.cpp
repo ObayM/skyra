@@ -16,12 +16,16 @@ static void shootWhenSet(QQmlApplicationEngine &engine)
     const QString path = qEnvironmentVariable("SKYRA_SHOT");
     if (path.isEmpty())
         return;
-    const int delay = qEnvironmentVariableIsSet("SKYRA_SHOT_DELAY") ? qEnvironmentVariableIntValue("SKYRA_SHOT_DELAY") : 2500;
-    QTimer::singleShot(delay, &engine, [&engine, path] {
-        if (auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0)))
-            window->grabWindow().save(path);
-        QCoreApplication::quit();
-    });
+    const QStringList delays = qEnvironmentVariable("SKYRA_SHOT_DELAY", QStringLiteral("2500")).split(u',');
+    for (qsizetype i = 0; i < delays.size(); ++i) {
+        const QString target = delays.size() == 1 ? path : path.left(path.lastIndexOf(u'.')) + QStringLiteral("-%1.png").arg(i + 1);
+        QTimer::singleShot(delays[i].toInt(), &engine, [&engine, target, last = i == delays.size() - 1] {
+            if (auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0)))
+                window->grabWindow().save(target);
+            if (last)
+                QCoreApplication::quit();
+        });
+    }
 }
 
 int main(int argc, char *argv[])
@@ -35,7 +39,8 @@ int main(int argc, char *argv[])
     useInter();
 
     QQmlApplicationEngine engine;
-    engine.setInitialProperties({{QStringLiteral("autoSend"), qEnvironmentVariable("SKYRA_SHOT_SEND")}});
+    engine.setInitialProperties({{QStringLiteral("autoSend"), qEnvironmentVariable("SKYRA_SHOT_SEND")},
+                                 {QStringLiteral("autoBook"), qEnvironmentVariable("SKYRA_SHOT_BOOK")}});
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     engine.loadFromModule("Skyra", "Main");
     shootWhenSet(engine);

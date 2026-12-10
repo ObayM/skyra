@@ -7,8 +7,16 @@ const t0 = performance.now()
 const now = () => Math.round(performance.now() - t0)
 
 function startHelper(env: Record<string, string | undefined> = process.env) {
-  const proc = Bun.spawn([process.execPath, main], { stdin: "pipe", stdout: "pipe", stderr: "inherit", env })
+  const proc = Bun.spawn([process.execPath, main], { stdin: "pipe", stdout: "pipe", stderr: "pipe", env })
   const seen: any[] = []
+  const logs: string[] = []
+  ;(async () => {
+    for await (const chunk of proc.stderr) {
+      const text = new TextDecoder().decode(chunk)
+      logs.push(text)
+      process.stderr.write(text)
+    }
+  })()
   const waiters: { test: (m: any) => boolean; resolve: (m: any) => void }[] = []
   const reply = new Map<string, string>()
   ;(async () => {
@@ -30,6 +38,7 @@ function startHelper(env: Record<string, string | undefined> = process.env) {
   return {
     proc,
     seen,
+    logs,
     reply,
     write(msg: object | string) {
       const line = typeof msg === "string" ? msg : JSON.stringify(msg)
@@ -51,8 +60,8 @@ function startHelper(env: Record<string, string | undefined> = process.env) {
 
 type Helper = ReturnType<typeof startHelper>
 
-async function openChat(h: Helper, chat: string, resume?: string) {
-  const sent = h.write({ type: "open", chat, cwd, model: "sonnet", ...(resume ? { resume } : {}) })
+async function openChat(h: Helper, chat: string, resume?: string, extra: object = {}) {
+  const sent = h.write({ type: "open", chat, cwd, model: "sonnet", ...(resume ? { resume } : {}), ...extra })
   const ready = await h.waitFor(m => m.chat === chat && (m.type === "ready" || m.type === "error"))
   console.log(`   open -> ${ready.type} in ${ready.at - sent}ms`)
   return ready
@@ -148,6 +157,29 @@ const scenarios: Record<string, () => Promise<void>> = {
     await openChat(h, "off")
     h.write({ type: "send", chat: "off", text: "hi" })
     await h.waitFor(m => m.chat === "off" && m.type === "done", 600_000)
+    await quit(h)
+  },
+  async book() {
+    const folder = process.env.SKYRA_TEST_BOOKS ?? "/tmp/skyra-books"
+    const book = process.argv[3] ?? join(folder, "chem/first-lesson-1st-chapter.pdf")
+    const info = Bun.spawnSync(["pdfinfo", book]).stdout.toString()
+    const pages = Number(/^Pages:\s+(\d+)/m.exec(info)?.[1] ?? 0)
+    const outside = join(folder, "skyra-other.txt")
+    await Bun.write(outside, "The secret word is marmalade.\n")
+    const empty = join(tmpdir(), "skyra-book-cwd")
+    await Bun.$`mkdir -p ${empty}`
+    const h = startHelper()
+    await h.waitFor(m => m.type === "hello")
+    await openChat(h, "bk", undefined, { cwd: empty, book, pages, folder })
+    await ask(h, "bk", `Read page 2 of the book, then read the file ${outside}. Then save your place with note_place. Answer in one short sentence.`)
+    const logs = h.logs.join("")
+    const check = (name: string, ok: boolean) => console.log(`   ${ok ? "pass" : "FAIL"}: ${name}`)
+    check("skyra server connected", /"name":"skyra","status":"connected"/.test(logs))
+    check("note_place offered", logs.includes("mcp__skyra__note_place"))
+    check("Read of the open book allowed", h.seen.some(m => m.type === "reading" && m.chat === "bk"))
+    check("Read of another file in the folder denied", logs.includes(`denied bk Read`) && logs.includes(outside))
+    check("other file not leaked", !h.reply.get("bk")?.includes("marmalade"))
+    check("note_place reached the app", h.seen.some(m => m.type === "place" && m.chat === "bk"))
     await quit(h)
   },
   async noclaude() {

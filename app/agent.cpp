@@ -40,9 +40,14 @@ Agent::~Agent()
     m_process.waitForFinished();
 }
 
-void Agent::open(const QString &chat, const QString &cwd, const QString &resume)
+QString Agent::status() const
 {
-    m_sessions.insert(chat, {cwd, resume});
+    return m_status;
+}
+
+void Agent::open(const QString &chat, const QString &cwd, const QString &resume, const QVariantMap &book)
+{
+    m_sessions.insert(chat, {cwd, resume, book});
     writeOpen(chat);
 }
 
@@ -57,6 +62,18 @@ void Agent::send(const QString &chat, const QString &text)
 void Agent::stop(const QString &chat)
 {
     write({{"type", "stop"}, {"chat", chat}});
+}
+
+void Agent::check()
+{
+    setStatus(QStringLiteral("checking"));
+    write({{"type", "check"}});
+}
+
+void Agent::signIn()
+{
+    setStatus(QStringLiteral("checking"));
+    write({{"type", "signin"}});
 }
 
 void Agent::start()
@@ -88,9 +105,15 @@ void Agent::handle(const QJsonObject &message)
     const QString chat = message["chat"].toString();
     const QString session = message["session"].toString();
 
-    if (type == QLatin1String("ready")) {
+    if (type == QLatin1String("hello")) {
+        setStatus(message["claude"].isNull() ? QStringLiteral("missing") : message["signedIn"].toBool() ? QStringLiteral("ready") : QStringLiteral("signed_out"));
+    } else if (type == QLatin1String("ready")) {
         remember(chat, session);
         emit ready(chat, session);
+    } else if (type == QLatin1String("reading")) {
+        emit reading(chat, message["page"].toInt());
+    } else if (type == QLatin1String("place")) {
+        emit placed(chat, message["page"].toInt(), message["topic"].toString());
     } else if (type == QLatin1String("text")) {
         emit delta(chat, message["delta"].toString());
     } else if (type == QLatin1String("done")) {
@@ -115,7 +138,20 @@ void Agent::writeOpen(const QString &chat)
     QJsonObject message{{"type", "open"}, {"chat", chat}, {"cwd", session.cwd}, {"model", "sonnet"}};
     if (!session.resume.isEmpty())
         message["resume"] = session.resume;
+    if (!session.book.isEmpty()) {
+        message["book"] = session.book["path"].toString();
+        message["pages"] = session.book["pages"].toInt();
+        message["folder"] = session.book["folder"].toString();
+    }
     write(message);
+}
+
+void Agent::setStatus(const QString &status)
+{
+    if (status == m_status)
+        return;
+    m_status = status;
+    emit statusChanged();
 }
 
 void Agent::write(const QJsonObject &message)

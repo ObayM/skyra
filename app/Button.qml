@@ -15,7 +15,7 @@ Pressable {
     Rectangle {
         anchors.fill: parent
         radius: Theme.radiusButton
-        color: root.kind === "primary" ? (root.containsMouse ? Qt.lighter(Theme.blue, 1.15) : Theme.blue)
+        color: root.kind === "primary" ? (!root.enabled ? Qt.tint(Theme.night, Qt.rgba(Theme.blue.r, Theme.blue.g, Theme.blue.b, 0.45)) : root.containsMouse ? Qt.lighter(Theme.blue, 1.15) : Theme.blue)
                                        : (root.containsMouse ? Theme.hover : "transparent")
         border.width: root.kind === "second" ? 1 : 0
         border.color: root.containsMouse ? Theme.inputLineHover : Theme.inputLine
@@ -32,7 +32,7 @@ Pressable {
 
         anchors.centerIn: parent
         text: root.label
-        color: root.kind === "primary" ? "white" : root.kind === "ghost" && !root.containsMouse ? Theme.secondText : Theme.text
+        color: root.kind === "primary" ? (root.enabled ? "white" : Qt.rgba(1, 1, 1, 0.55)) : root.kind === "ghost" && !root.containsMouse ? Theme.secondText : Theme.text
         font.pixelSize: root.fontSize
         font.weight: root.kind === "ghost" ? Font.Medium : Font.DemiBold
     }

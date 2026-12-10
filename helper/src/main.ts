@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs"
 import { homedir } from "node:os"
-import { join } from "node:path"
-import { query, getSessionInfo, USAGE_LIMIT_ERROR_PREFIXES } from "../vendor/agent.js"
-import { teacher } from "./teacher.ts"
+import { join, resolve } from "node:path"
+import { query, getSessionInfo, createSdkMcpServer, tool, z, USAGE_LIMIT_ERROR_PREFIXES } from "../vendor/agent.js"
+import { teacher, bookContext } from "./teacher.ts"
 
 type Kind = "no_claude" | "signed_out" | "limit" | "offline" | "unknown"
 
@@ -13,6 +13,10 @@ type Chat = {
   cwd: string
   model: string
   session: string
+  book: string | null
+  pages: number
+  folder: string | null
+  wrote: boolean
   inbox: Inbox
   query: ReturnType<typeof query> | null
   busy: boolean
@@ -34,9 +38,9 @@ function findClaude() {
   return Bun.which("claude") ?? (existsSync(local) ? local : null)
 }
 
-async function run(cmd: string[]) {
+async function run(cmd: string[], timeout = 15_000) {
   try {
-    const proc = Bun.spawn(cmd, { stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: 15_000 })
+    const proc = Bun.spawn(cmd, { stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout })
     const [text, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited])
     return { text, code }
   } catch (error) {
@@ -95,7 +99,7 @@ function report(chat: unknown, kind: Kind, message: string, resetsAt?: string | 
 }
 
 function resetTurn(chat: Chat) {
-  chat.busy = chat.stopping = false
+  chat.busy = chat.stopping = chat.wrote = false
   chat.apiError = chat.resetsAt = null
   chat.errorText = ""
   chat.lostConnection = false
@@ -125,6 +129,7 @@ function finish(chat: Chat, m: any) {
     report(chat.id, kind, text || m.subtype, kind === "limit" ? chat.resetsAt : null)
   }
   chat.session = m.session_id || chat.session
+  log("turn", chat.id, `$${m.total_cost_usd?.toFixed(4)}`, `${m.duration_ms}ms`)
   resetTurn(chat)
   out({ type: "done", chat: chat.id, session: chat.session })
 }
@@ -132,10 +137,16 @@ function finish(chat: Chat, m: any) {
 function handle(chat: Chat, m: any) {
   if (m.type === "stream_event") {
     const e = m.event
-    if (!chat.stopping && m.parent_tool_use_id === null && e.type === "content_block_delta" && e.delta.type === "text_delta")
+    if (chat.stopping || m.parent_tool_use_id !== null) return
+    if (e.type === "content_block_start" && e.content_block.type === "text" && chat.wrote)
+      out({ type: "text", chat: chat.id, delta: "\n\n" })
+    if (e.type === "content_block_delta" && e.delta.type === "text_delta") {
+      chat.wrote = true
       out({ type: "text", chat: chat.id, delta: e.delta.text })
+    }
   } else if (m.type === "system" && m.subtype === "init") {
     chat.session = m.session_id
+    log("init", chat.id, JSON.stringify({ tools: m.tools, mcp: m.mcp_servers }))
   } else if (m.type === "system" && m.subtype === "api_retry") {
     log("retry", chat.id, m.attempt, m.error_status, m.error)
     if (m.error_status === null && !chat.lostConnection && chat.busy) {
@@ -173,6 +184,40 @@ async function pump(chat: Chat, q: ReturnType<typeof query>) {
   }
 }
 
+function isBook(chat: Chat, path: unknown) {
+  return !!chat.book && typeof path === "string" && resolve(path) === resolve(chat.book)
+}
+
+function firstPage(pages: unknown) {
+  return Number.parseInt(String(pages ?? "1"), 10) || 1
+}
+
+async function permit(chat: Chat, name: string, input: Record<string, unknown>) {
+  if (name === "mcp__skyra__note_place") return { behavior: "allow" as const, updatedInput: input }
+  if (name === "Read" && isBook(chat, input.file_path)) {
+    out({ type: "reading", chat: chat.id, page: firstPage(input.pages) })
+    return { behavior: "allow" as const, updatedInput: input }
+  }
+  log("denied", chat.id, name, JSON.stringify(input).slice(0, 200))
+  return { behavior: "deny" as const, message: "Skyra only allows reading the book the learner opened." }
+}
+
+function skyraServer(chat: Chat) {
+  const notePlace = tool(
+    "note_place",
+    "Save where the lesson is, so the learner can pick up there next time. Call it when the lesson moves to a new topic, or to a new page once you have read it.",
+    {
+      page: z.number().int().positive().optional().describe("The book page the lesson is on, if a book is open"),
+      topic: z.string().describe("The concept being taught, in a few words and in the learner's language, like \"Quantum numbers\". Never just the page number."),
+    },
+    async ({ page, topic }) => {
+      out({ type: "place", chat: chat.id, ...(page ? { page } : {}), topic })
+      return { content: [{ type: "text", text: "Saved." }] }
+    },
+  )
+  return createSdkMcpServer({ name: "skyra", alwaysLoad: true, tools: [notePlace] })
+}
+
 async function start(chat: Chat, claude: string, resume?: string) {
   const known = resume ? await getSessionInfo(resume, { dir: chat.cwd }).catch(() => undefined) : undefined
   if (chat.closed) return
@@ -183,11 +228,13 @@ async function start(chat: Chat, claude: string, resume?: string) {
       model: chat.model,
       cwd: chat.cwd,
       includePartialMessages: true,
-      tools: [],
+      tools: chat.book ? ["Read"] : [],
+      mcpServers: { skyra: skyraServer(chat) },
+      canUseTool: (name, input) => permit(chat, name, input),
       settingSources: [],
       strictMcpConfig: true,
       env: { ...process.env, ENABLE_CLAUDEAI_MCP_SERVERS: "false" },
-      systemPrompt: teacher,
+      systemPrompt: chat.book ? `${teacher}\n\n${bookContext(chat.book, chat.pages)}` : teacher,
       stderr: (data: string) => process.stderr.write(data),
       ...(known ? { resume: chat.session } : { sessionId: chat.session }),
     },
@@ -211,6 +258,10 @@ function open(msg: any, claude: string | null) {
     cwd: msg.cwd || homedir(),
     model: msg.model || "sonnet",
     session: msg.resume || crypto.randomUUID(),
+    book: msg.book || null,
+    pages: msg.pages || 0,
+    folder: msg.folder || null,
+    wrote: false,
     inbox: createInbox(),
     query: null,
     busy: false,
@@ -250,7 +301,7 @@ function close(chat: Chat) {
   chat.query?.close()
 }
 
-function dispatch(line: string, claude: string | null) {
+function dispatch(line: string) {
   let msg: any
   try {
     msg = JSON.parse(line)
@@ -258,6 +309,8 @@ function dispatch(line: string, claude: string | null) {
     return log("bad line", line.slice(0, 200))
   }
   if (msg?.type === "open") return open(msg, claude)
+  if (msg?.type === "check") return check()
+  if (msg?.type === "signin") return signIn()
   const chat = chats.get(msg?.chat)
   if (!chat) return report(msg?.chat, "unknown", `no open chat for ${line.slice(0, 200)}`)
   if (msg.type === "send" && typeof msg.text === "string") send(chat, msg.text, claude!)
@@ -266,20 +319,29 @@ function dispatch(line: string, claude: string | null) {
   else log("unknown message", line.slice(0, 200))
 }
 
-async function hello(claude: string | null) {
-  if (!claude) {
-    out({ type: "hello", claude: null, version: null, signedIn: false })
-    return report(undefined, "no_claude", "claude not found on PATH or in ~/.local/bin")
-  }
-  const [version, signedIn] = await Promise.all([claudeVersion(claude), isSignedIn(claude)])
+async function hello() {
+  const [version, signedIn] = claude ? await Promise.all([claudeVersion(claude), isSignedIn(claude)]) : [null, false]
   out({ type: "hello", claude, version, signedIn })
-  if (!signedIn) report(undefined, "signed_out", "claude auth status says not logged in")
+  return signedIn
 }
 
-const claude = findClaude()
-await hello(claude)
+async function check() {
+  claude = findClaude()
+  await hello()
+}
+
+async function signIn() {
+  if (claude) await run([claude, "auth", "login", "--claudeai"], 300_000)
+  await check()
+}
+
+let claude = findClaude()
+if (!(await hello())) {
+  if (claude) report(undefined, "signed_out", "claude auth status says not logged in")
+  else report(undefined, "no_claude", "claude not found on PATH or in ~/.local/bin")
+}
 for await (const line of console) {
-  if (line.trim()) dispatch(line, claude)
+  if (line.trim()) dispatch(line)
 }
 for (const chat of [...chats.values()]) close(chat)
 process.exit(0)

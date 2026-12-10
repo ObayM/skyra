@@ -4,11 +4,14 @@ Item {
     id: bar
 
     property Chat chat
+    property string folder
+
+    readonly property string group: chat ? (chat.book ? chat.bookTitle : "Free study") : folder
 
     height: Theme.topBarHeight
 
     Row {
-        visible: bar.chat !== null
+        visible: bar.group !== ""
         x: Theme.sideGutter
         anchors.verticalCenter: parent.verticalCenter
         spacing: 10
@@ -16,12 +19,16 @@ Item {
         Text {
             id: group
 
-            text: "Free study"
+            width: Math.min(implicitWidth, (bar.width - 2 * Theme.sideGutter) / 2)
+            text: bar.group
+            elide: Text.ElideRight
+            horizontalAlignment: Text.AlignLeft
             color: Theme.secondText
             font.pixelSize: Theme.sizeHeading
         }
 
         Text {
+            visible: !!bar.chat?.title
             anchors.baseline: group.baseline
             text: "/"
             color: Theme.secondText
@@ -29,8 +36,9 @@ Item {
         }
 
         Text {
+            visible: !!bar.chat?.title
             anchors.baseline: group.baseline
-            width: Math.min(implicitWidth, bar.width - 2 * Theme.sideGutter - 140)
+            width: Math.min(implicitWidth, bar.width - 2 * Theme.sideGutter - group.width - 40)
             text: bar.chat?.title ?? ""
             elide: Text.ElideRight
             horizontalAlignment: Text.AlignLeft

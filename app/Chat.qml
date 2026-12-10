@@ -7,6 +7,13 @@ QtObject {
     property string title
     property string session
     property string cwd
+    property string book
+    property string bookTitle
+    property int pages
+    property string folder
+    property int page
+    property string topic
+    property int reading
     property string created
     property string updated
     property bool waiting
@@ -27,6 +34,12 @@ QtObject {
         title = data.title ?? ""
         session = data.session ?? ""
         cwd = data.cwd
+        book = data.book ?? ""
+        bookTitle = data.bookTitle ?? ""
+        pages = data.pages ?? 0
+        folder = data.folder ?? ""
+        page = data.page ?? 0
+        topic = data.topic ?? ""
         created = data.created
         updated = data.updated
         for (const message of data.messages ?? [])
@@ -38,7 +51,7 @@ QtObject {
     }
 
     function open() {
-        Agent.open(chatId, cwd, session)
+        Agent.open(chatId, cwd, session, book ? { path: book, pages, folder } : {})
     }
 
     function send(text) {
@@ -69,7 +82,20 @@ QtObject {
         }
     }
 
+    function read(at) {
+        if (busy)
+            reading = at
+    }
+
+    function place(newPage, newTopic) {
+        if (newPage)
+            page = newPage
+        topic = newTopic
+        save()
+    }
+
     function receive(delta) {
+        reading = 0
         if (waiting) {
             waiting = false
             streaming = true
@@ -90,6 +116,7 @@ QtObject {
 
     function finish(newSession) {
         flush()
+        reading = 0
         waiting = false
         streaming = false
         if (newSession)
@@ -99,6 +126,7 @@ QtObject {
 
     function fail(kind, resetsAt) {
         flush()
+        reading = 0
         waiting = false
         streaming = false
         messages.append(entry("error", "", kind, resetsAt))
@@ -119,7 +147,7 @@ QtObject {
             if (message.role !== "error")
                 saved.push({ role: message.role, text: message.text })
         }
-        ChatStore.save({ id: chatId, title, session, cwd, created, updated, messages: saved })
+        ChatStore.save({ id: chatId, title, session, cwd, book, bookTitle, pages, folder, page, topic, created, updated, messages: saved })
     }
 
     function titleFrom(text) {

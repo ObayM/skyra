@@ -52,6 +52,36 @@ Rectangle {
     }
 
     Pressable {
+        id: folderButton
+
+        x: parent.width - 14 - width
+        y: 18
+        width: 32
+        height: 32
+        cursorShape: Qt.ArrowCursor
+        Accessible.name: "Choose folder"
+        onClicked: sidebar.library.chooseFolder()
+
+        Rectangle {
+            anchors.fill: parent
+            radius: 9
+            color: folderButton.containsMouse ? Theme.hover : "transparent"
+
+            Behavior on color {
+                ColorAnimation {
+                    duration: Theme.hoverDuration
+                }
+            }
+        }
+
+        Icon {
+            anchors.centerIn: parent
+            color: folderButton.containsMouse ? Theme.text : Theme.secondText
+            path: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
+        }
+    }
+
+    Pressable {
         id: search
 
         x: 10
@@ -112,16 +142,22 @@ Rectangle {
         acceptedButtons: Qt.NoButton
         model: sidebar.library.recent
 
-        header: Item {
+        section.property: "group"
+        section.delegate: Item {
+            id: label
+
+            required property string section
+
             width: chats.width
-            height: chats.count > 0 ? 44 : 0
+            height: 44
 
             Text {
-                visible: chats.count > 0
                 x: 10
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 8
-                text: "Free study"
+                width: parent.width - 20
+                text: label.section
+                elide: Text.ElideMiddle
                 color: Theme.faintText
                 font.pixelSize: Theme.sizeSmall
             }
@@ -133,10 +169,14 @@ Rectangle {
             required property string chatId
             required property string title
             required property string updated
+            required property string book
+            required property string bookTitle
+            required property int page
+            required property string topic
 
             width: chats.width
-            heading: row.title
-            detail: sidebar.library.ago(row.updated)
+            heading: row.title || row.bookTitle
+            detail: row.book ? sidebar.library.placeText(row.page, row.topic) : sidebar.library.ago(row.updated)
             selected: sidebar.library.current?.chatId === row.chatId
             onClicked: sidebar.library.openChat(row.chatId)
         }

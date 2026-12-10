@@ -11,17 +11,25 @@ class Agent : public QObject
     Q_OBJECT
     QML_ELEMENT
     QML_SINGLETON
+    Q_PROPERTY(QString status READ status NOTIFY statusChanged)
 
 public:
     explicit Agent(QObject *parent = nullptr);
     ~Agent() override;
 
-    Q_INVOKABLE void open(const QString &chat, const QString &cwd, const QString &resume);
+    QString status() const;
+
+    Q_INVOKABLE void open(const QString &chat, const QString &cwd, const QString &resume, const QVariantMap &book);
     Q_INVOKABLE void send(const QString &chat, const QString &text);
     Q_INVOKABLE void stop(const QString &chat);
+    Q_INVOKABLE void check();
+    Q_INVOKABLE void signIn();
 
 signals:
+    void statusChanged();
     void ready(const QString &chat, const QString &session);
+    void reading(const QString &chat, int page);
+    void placed(const QString &chat, int page, const QString &topic);
     void delta(const QString &chat, const QString &text);
     void done(const QString &chat, const QString &session);
     void failed(const QString &chat, const QString &kind, const QString &resetsAt);
@@ -31,6 +39,7 @@ private:
     {
         QString cwd;
         QString resume;
+        QVariantMap book;
     };
 
     void start();
@@ -40,8 +49,10 @@ private:
     void remember(const QString &chat, const QString &session);
     void writeOpen(const QString &chat);
     void write(const QJsonObject &message);
+    void setStatus(const QString &status);
 
     QProcess m_process;
+    QString m_status = QStringLiteral("checking");
     QHash<QString, Session> m_sessions;
     QSet<QString> m_replying;
     bool m_restarted = false;

@@ -54,12 +54,14 @@ Flickable {
         }
 
         Item {
-            visible: view.chat?.waiting ?? false
+            visible: !!view.chat && (view.chat.waiting || view.chat.reading > 0)
             width: column.width
             height: thinking.height
 
             Thinking {
                 id: thinking
+
+                label: view.chat?.reading ? `Reading page ${view.chat.reading}` : "Skyra is thinking"
 
                 transform: Translate {
                     id: thinkingShift

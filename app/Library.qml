@@ -6,8 +6,13 @@ QtObject {
     property Chat current: null
     property Chat next: null
     property string lastChat
+    property string folder
+    property var latest: null
+    property var bookChats: ({})
     property var live: ({})
     property ListModel recent: ListModel {}
+
+    signal folderWanted
 
     readonly property Component chatComponent: Component {
         Chat {}
@@ -23,6 +28,18 @@ QtObject {
         }
         function onDelta(chat, text) {
             library.live[chat]?.receive(text)
+        }
+        function onReading(chat, page) {
+            library.live[chat]?.read(page)
+        }
+        function onPlaced(chat, page, topic) {
+            const target = library.live[chat]
+            if (!target)
+                return
+            target.place(page, topic)
+            const row = library.updateRow(chat, { page: target.page, topic: target.topic, updated: target.updated })
+            if (row && library.latest?.chatId === chat)
+                library.latest = row
         }
         function onDone(chat, session) {
             library.live[chat]?.finish(session)
@@ -41,10 +58,40 @@ QtObject {
         refresh()
     }
 
+    function chooseFolder() {
+        folderWanted()
+    }
+
+    function groupOf(book) {
+        return book ? Books.label(book.substring(0, book.lastIndexOf("/"))) : "Free study"
+    }
+
     function refresh() {
+        const chats = ChatStore.list()
+        const counts = {}
+        for (const chat of chats) {
+            chat.group = groupOf(chat.book)
+            if (chat.book)
+                counts[chat.book] = (counts[chat.book] ?? 0) + 1
+        }
+        const newest = chats[0]?.chatId
+        chats.sort((a, b) => (a.book ? 0 : 1) - (b.book ? 0 : 1) || a.group.localeCompare(b.group) || (a.updated < b.updated) - (a.updated > b.updated))
         recent.clear()
-        for (const chat of ChatStore.list())
+        for (const chat of chats)
             recent.append(chat)
+        bookChats = counts
+        latest = newest ? updateRow(newest, {}) : null
+    }
+
+    function updateRow(chatId, fields) {
+        for (let i = 0; i < recent.count; i++) {
+            if (recent.get(i).chatId !== chatId)
+                continue
+            for (const key in fields)
+                recent.setProperty(i, key, fields[key])
+            return recent.get(i)
+        }
+        return null
     }
 
     function chat(id) {
@@ -63,27 +110,32 @@ QtObject {
         target.save()
         current = target
         lastChat = id
-        for (let i = 0; i < recent.count; i++) {
-            if (recent.get(i).chatId === id)
-                recent.setProperty(i, "updated", target.updated)
-        }
+        latest = updateRow(id, { updated: target.updated }) ?? latest
+    }
+
+    function openBook(book) {
+        let target = Object.values(live).find(chat => chat.book === book.path && !chat.started)
+        if (!target)
+            target = fresh({ book: book.path, bookTitle: book.title, pages: book.pages, folder: Books.folder })
+        current = target
+        lastChat = target.chatId
     }
 
     function goHome() {
         current = null
         lastChat = ""
         if (!next)
-            next = fresh()
+            next = fresh({})
     }
 
-    function fresh() {
+    function fresh(extra) {
         const now = new Date().toISOString()
-        const created = chatComponent.createObject(library, {
+        const created = chatComponent.createObject(library, Object.assign({
             chatId: ChatStore.newId(),
             cwd: ChatStore.freeDir,
             created: now,
             updated: now
-        }) as Chat
+        }, extra)) as Chat
         created.open()
         live[created.chatId] = created
         return created
@@ -91,12 +143,27 @@ QtObject {
 
     function send(text) {
         if (!current) {
-            current = next ?? fresh()
+            current = next ?? fresh({})
             next = null
             lastChat = current.chatId
         }
         current.send(text)
         refresh()
+    }
+
+    function placeText(page, topic) {
+        if (!page)
+            return "Just started"
+        return topic ? `Page ${page}, ${topic}` : `Page ${page}`
+    }
+
+    function whereText(chat) {
+        if (chat.book) {
+            if (!chat.page)
+                return chat.bookTitle
+            return `${chat.bookTitle}, page ${chat.page}.` + (chat.topic ? ` You were on ${chat.topic}.` : "")
+        }
+        return `${ago(chat.updated)} in Free study.` + (chat.topic ? ` You were on ${chat.topic}.` : "")
     }
 
     function ago(iso) {

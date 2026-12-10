@@ -5,6 +5,7 @@ Rectangle {
 
     property string kind
     property string resetsAt
+    property string folder
 
     signal retry
 
@@ -20,6 +21,8 @@ Rectangle {
             return "Skyra cannot reach Claude without an internet connection. Check your connection and try again."
         case "no_claude":
             return "No supported agent installed. Install Claude, Codex or Gemini, then check again."
+        case "folder_gone":
+            return `Skyra cannot find your books folder at ${folder}. Put the folder back, or choose its new location.`
         default:
             return "Something went wrong on Skyra's side. Try again, or reopen the chapter."
         }
@@ -64,7 +67,7 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         kind: "second"
         small: true
-        label: "Try again"
+        label: note.kind === "folder_gone" ? "Choose folder" : "Try again"
         onClicked: note.retry()
     }
 }

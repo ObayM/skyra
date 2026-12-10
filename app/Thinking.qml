@@ -5,6 +5,8 @@ import QtQuick
 Row {
     id: thinking
 
+    property string label: "Skyra is thinking"
+
     spacing: 6
 
     Repeater {
@@ -41,7 +43,7 @@ Row {
 
     Text {
         anchors.verticalCenter: parent.verticalCenter
-        text: "Skyra is thinking"
+        text: thinking.label
         color: Theme.secondText
         font.pixelSize: Theme.sizeSecond
     }

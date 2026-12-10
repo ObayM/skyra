@@ -1,10 +1,13 @@
 import QtCore
 import QtQuick
+import QtQuick.Dialogs
 
 Window {
     id: window
 
     property string autoSend
+    property string autoBook
+    property bool introduced
 
     width: 1280
     height: 800
@@ -16,6 +19,14 @@ Window {
 
     Library {
         id: library
+
+        onFolderWanted: folderDialog.open()
+    }
+
+    Binding {
+        target: Books
+        property: "folder"
+        value: library.folder
     }
 
     Settings {
@@ -25,16 +36,28 @@ Window {
         property alias width: window.width
         property alias height: window.height
         property alias lastChat: library.lastChat
+        property alias folder: library.folder
+        property alias introduced: window.introduced
+    }
+
+    FolderDialog {
+        id: folderDialog
+
+        title: "Choose folder"
+        currentFolder: library.folder ? "file://" + library.folder : StandardPaths.writableLocation(StandardPaths.HomeLocation)
+        onAccepted: library.folder = Books.localPath(selectedFolder)
     }
 
     Sidebar {
         id: sidebar
 
+        visible: window.introduced
         height: parent.height
         library: library
     }
 
     Item {
+        visible: window.introduced
         anchors.left: sidebar.right
         anchors.right: parent.right
         height: parent.height
@@ -44,6 +67,7 @@ Window {
 
             width: parent.width
             chat: library.current
+            folder: Books.folder ? Books.label(Books.folder) : ""
         }
 
         Home {
@@ -75,6 +99,16 @@ Window {
         }
     }
 
+    FirstRun {
+        visible: !window.introduced
+        anchors.fill: parent
+        library: library
+        onFinished: {
+            window.introduced = true
+            composer.focusInput()
+        }
+    }
+
     Shortcut {
         sequence: "Ctrl+N"
         onActivated: {
@@ -92,6 +126,8 @@ Window {
     Component.onCompleted: {
         library.start()
         composer.focusInput()
+        if (autoBook)
+            library.openBook(Books.book(autoBook))
         if (autoSend)
             library.send(autoSend)
     }

@@ -5,6 +5,7 @@ Rectangle {
 
     property alias heading: title.text
     property alias detail: line.text
+    property bool canContinue: true
 
     signal continued
 
@@ -21,6 +22,7 @@ Rectangle {
         Text {
             id: title
 
+            visible: text !== ""
             width: parent.width
             height: 26
             verticalAlignment: Text.AlignVCenter
@@ -43,11 +45,13 @@ Rectangle {
         }
 
         Item {
+            visible: card.canContinue
             width: 1
             height: 14
         }
 
         Button {
+            visible: card.canContinue
             label: "Continue"
             onClicked: card.continued()
         }

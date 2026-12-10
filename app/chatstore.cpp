@@ -42,7 +42,9 @@ QVariantList ChatStore::list() const
     for (const QString &name : m_chats.entryList({QStringLiteral("*.json")}, QDir::Files)) {
         const QVariantMap chat = load(name.chopped(5));
         if (!chat.isEmpty())
-            chats.append(QVariantMap{{"chatId", chat["id"]}, {"title", chat["title"]}, {"updated", chat["updated"]}});
+            chats.append(QVariantMap{{"chatId", chat["id"]}, {"title", chat["title"]}, {"updated", chat["updated"]},
+                                     {"book", chat["book"].toString()}, {"bookTitle", chat["bookTitle"].toString()},
+                                     {"page", chat["page"].toInt()}, {"topic", chat["topic"].toString()}});
     }
     std::sort(chats.begin(), chats.end(), [](const QVariant &a, const QVariant &b) {
         return a.toMap()["updated"].toString() > b.toMap()["updated"].toString();
