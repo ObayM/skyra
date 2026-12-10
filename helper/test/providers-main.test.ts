@@ -367,12 +367,18 @@ test("with no SKYRA_PROVIDER nothing looks for codex or agy", async () => {
   expect(existsSync(`${h.codex}.lookups`) || existsSync(`${h.agy}.lookups`)).toBe(false)
 })
 
-test("without claude, a send answers no_claude and done", async () => {
+test("without claude, a send answers no_claude and done, and stop or close of that chat says nothing", async () => {
   const h = startHelper(null)
   await h.waitFor(m => m.type === "error")
   expect(await open(h)).toEqual({ type: "error", chat: "c1", kind: "no_claude", message: "claude not found" })
   expect(shape(await turn(h, say("hi")))).toEqual(["error", "done"])
   expect(h.of("error").at(-1)).toMatchObject({ chat: "c1", kind: "no_claude" })
+  const from = h.events.length
+  h.write({ type: "stop", chat: "c1" })
+  h.write({ type: "close", chat: "c1" })
+  h.write({ type: "check" })
+  await h.since(from, m => m.type === "hello")
+  expect(h.events.slice(from).map(m => m.type)).toEqual(["hello"])
 })
 
 test("with Claude, hello and sign in are as before", async () => {

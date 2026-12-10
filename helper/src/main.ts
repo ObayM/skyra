@@ -498,7 +498,7 @@ function dispatch(line: string) {
     report(msg.chat, missing() ?? "unknown", `no open chat for ${line.slice(0, 200)}`)
     return out({ type: "done", chat: msg.chat, session: null })
   }
-  if (!chat) return report(msg?.chat, "unknown", `no open chat for ${line.slice(0, 200)}`)
+  if (!chat) return log("no open chat for", line.slice(0, 200))
   if (chat.agent && chat.busy && (msg.type === "send" || msg.type === "check_pad")) return void chat.waiting.push(msg)
   route(chat, msg)
 }

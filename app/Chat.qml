@@ -246,9 +246,6 @@ QtObject {
     }
 
     function save() {
-        if (!started)
-            return
-        touch()
         const saved = []
         for (let i = 0; i < messages.count; i++) {
             const message = messages.get(i)
@@ -263,6 +260,9 @@ QtObject {
             else if (message.role !== "error")
                 saved.push({ role: message.role, text: message.text })
         }
+        if (!saved.length && !title)
+            return
+        touch()
         ChatStore.save({ id: chatId, title, session, cwd, book, bookTitle, pages, page, topic, created, updated, messages: saved })
     }
 
