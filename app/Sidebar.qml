@@ -361,8 +361,6 @@ Rectangle {
             required property string topic
             required property string provider
             required property bool unseen
-            required property bool pinned
-            required property bool archived
 
             width: chats.width
             heading: Prose.isolated(row.title || row.bookTitle)
@@ -376,6 +374,8 @@ Rectangle {
             editing: sidebar.editing === row.chatId
             onOpened: sidebar.library.openChat(row.chatId)
             onMenuWanted: (x, y) => sidebar.openMenu(row, x, y)
+            onPinToggled: sidebar.library.pin(row.chatId, !row.pinned)
+            onArchiveToggled: sidebar.library.archive(row.chatId, !row.archived)
             onRenamed: text => sidebar.library.rename(row.chatId, text)
             onEditEnded: sidebar.editing = ""
         }

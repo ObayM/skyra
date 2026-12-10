@@ -12,11 +12,53 @@ Pressable {
     property bool working
     property bool unread
     property bool editing
+    required property bool pinned
+    required property bool archived
 
     signal opened
     signal menuWanted(real x, real y)
     signal renamed(string text)
     signal editEnded
+    signal pinToggled
+    signal archiveToggled
+
+    component RowAction: Pressable {
+        id: action
+
+        property string label
+        property string path
+
+        width: (label ? word.x + word.implicitWidth + 8 : 24)
+        height: 24
+        Accessible.role: Accessible.Button
+
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.radiusRow - 2
+            color: action.containsMouse ? Theme.selected : "transparent"
+        }
+
+        Icon {
+            id: glyph
+
+            x: action.label ? 6 : 5
+            anchors.verticalCenter: parent.verticalCenter
+            size: 14
+            color: action.containsMouse ? Theme.text : Theme.secondText
+            path: action.path
+        }
+
+        Text {
+            id: word
+
+            visible: !!action.label
+            x: glyph.x + glyph.width + 5
+            anchors.verticalCenter: parent.verticalCenter
+            text: action.label
+            color: action.containsMouse ? Theme.text : Theme.secondText
+            font.pixelSize: Theme.sizeSmall
+        }
+    }
 
     height: 62
     pressScale: Theme.rowPressScale
@@ -47,7 +89,7 @@ Pressable {
         visible: !row.editing
         x: 10
         y: 10
-        width: parent.width - 20 - (mark.visible || more.visible ? 24 : 0)
+        width: parent.width - 20 - (actions.visible ? actions.width : mark.visible ? 24 : 0)
         text: row.heading
         elide: Text.ElideRight
         horizontalAlignment: Text.AlignLeft
@@ -101,7 +143,7 @@ Pressable {
     Rectangle {
         id: mark
 
-        visible: !more.visible && !row.editing && (row.working || row.unread)
+        visible: !actions.visible && !row.editing && (row.working || row.unread)
         anchors.right: parent.right
         anchors.rightMargin: 14
         y: 19
@@ -128,31 +170,31 @@ Pressable {
         }
     }
 
-    Pressable {
-        id: more
+    Row {
+        id: actions
 
-        visible: (row.containsMouse || containsMouse) && !row.editing
+        visible: (row.containsMouse || pin.containsMouse || stow.containsMouse) && !row.editing
         anchors.right: parent.right
         anchors.rightMargin: 6
         y: 9
-        width: 24
-        height: 24
-        Accessible.role: Accessible.Button
-        Accessible.name: "Chat actions"
-        onClicked: row.menuWanted(x, y + height + 4)
+        spacing: 2
 
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.radiusRow - 2
-            color: more.containsMouse ? Theme.selected : "transparent"
+        RowAction {
+            id: pin
+
+            visible: !row.archived
+            path: row.pinned ? "M12 17v5M15 9.34V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H7.89M2 2l20 20M9 9v1.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h11" : "M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
+            Accessible.name: row.pinned ? "Unpin chat" : "Pin chat"
+            onClicked: row.pinToggled()
         }
 
-        Icon {
-            anchors.centerIn: parent
-            size: 16
-            color: more.containsMouse ? Theme.text : Theme.secondText
-            path: "M6 12h.01M12 12h.01M18 12h.01"
-            stroke: 3
+        RowAction {
+            id: stow
+
+            label: row.archived ? "Restore" : "Archive"
+            path: row.archived ? "M3 3h18a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM4 8v11a2 2 0 0 0 2 2h2M20 8v11a2 2 0 0 1-2 2h-2M9 15l3-3 3 3M12 12v9" : "M3 3h18a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"
+            Accessible.name: row.archived ? "Restore chat" : "Archive chat"
+            onClicked: row.archiveToggled()
         }
     }
 
