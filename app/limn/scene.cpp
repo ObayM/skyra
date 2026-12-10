@@ -291,6 +291,9 @@ void LimnScene::load()
             objects.push_back(std::move(rise));
         }
     }
+    for (size_t i = 0; readoutObject < 0 && i < objects.size(); i++)
+        if (objects[i].type == "label3" && objects[i].fixed)
+            readoutObject = int(i);
     parseControls(root["controls"].toArray());
 
     scope.assign(names.count(), Value::of(std::nan("")));
@@ -366,7 +369,7 @@ void LimnScene::refresh(bool all)
         rebuildFrame();
     const QHash<QString, QPointF> points = pointPositions();
     const QPointF centre = frame.space3 ? frame.project(figureCentre(objects, scope, frame)) : QPointF();
-    const Context context{frame, scope, points, xSlot, tSlot, readoutObject >= 0, centre};
+    const Context context{frame, scope, points, xSlot, tSlot, readoutObject >= 0 ? &objects[readoutObject] : nullptr, centre};
     std::vector<Item> next;
     next.reserve(objects.size());
     for (const Object &o : objects)
@@ -384,7 +387,11 @@ void LimnScene::refresh(bool all)
         items[i] = std::move(next[i]);
         emit dataChanged(index(int(i)), index(int(i)), roles);
     }
-    readoutText = readoutObject >= 0 ? isolated(withMinus(objects[readoutObject].label.eval(scope))) : QString();
+    readoutText.clear();
+    if (readoutObject >= 0) {
+        const Object &o = objects[readoutObject];
+        readoutText = isolated(withMinus((o.label.isEmpty() ? o.text : o.label).eval(scope)));
+    }
     rev++;
     emit valuesChanged();
 }

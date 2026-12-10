@@ -120,7 +120,7 @@ struct Context {
     const QHash<QString, QPointF> &points;
     int xSlot;
     int tSlot;
-    bool readout;
+    const Object *readout;
     QPointF centre;
 };
 

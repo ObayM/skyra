@@ -597,6 +597,10 @@ void plane3(const Object &o, const Context &c, Item &it)
 void label3(const Object &o, const Context &c, Item &it)
 {
     const Frame &f = c.frame;
+    if (&o == c.readout) {
+        it.visible = false;
+        return;
+    }
     if (o.fixed) {
         const double u = o.x.number(c.scope), v = o.y.number(c.scope);
         it.at = {u * f.W, v * f.H};
