@@ -30,6 +30,7 @@ Window {
     readonly property real room: width - sidebar.width
     readonly property real padSpace: PadTheme.padWidth + Theme.padGap
     readonly property bool padOverlays: room - padSpace < Theme.mainMinimum
+    readonly property real padShift: padOverlays || !Theme.motion ? 0 : (padShown ? 1 - pad.slide : -pad.slide) * padSpace / 2
 
     width: 1280
     height: 800
@@ -174,6 +175,10 @@ Window {
             onExerciseFinished: composer.focusInput()
             onPadWanted: window.padOpen = true
             onSettingsWanted: library.openSettings("agents")
+
+            transform: Translate {
+                x: window.padShift
+            }
         }
 
         Loader {
@@ -237,6 +242,10 @@ Window {
                 color: jump.containsMouse ? Theme.text : Theme.secondText
                 path: "M12 5v14M6 13l6 6 6-6"
             }
+
+            transform: Translate {
+                x: window.padShift
+            }
         }
 
         Composer {
@@ -255,6 +264,10 @@ Window {
             onSubmitted: text => library.send(text)
             onStopped: library.current.stop()
             onFixed: window.agentStatus === "missing" ? Agent.check(window.composing.provider) : Agent.signIn(window.composing.provider)
+
+            transform: Translate {
+                x: window.padShift
+            }
         }
     }
 
