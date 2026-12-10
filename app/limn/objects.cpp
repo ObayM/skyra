@@ -962,7 +962,7 @@ Item buildItem(const Object &o, const Context &c)
     it.fillColor = o.fill.isEmpty() ? it.color : paletteColor(o.fill);
     it.labelShift = o.labelOffset;
     if (!it.tex)
-        it.text = withMinus(it.text);
+        it.text = isolated(withMinus(it.text));
     return it;
 }
 

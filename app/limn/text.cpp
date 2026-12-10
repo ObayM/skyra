@@ -3,6 +3,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QRegularExpression>
+#include <algorithm>
 #include <charconv>
 #include <cmath>
 
@@ -57,6 +58,48 @@ QString shellTerm(double count, double index, bool tex, bool apart)
     return apart ? (tex ? QStringLiteral(",\\ ") : QStringLiteral(" ")) + body : body;
 }
 
+const char16_t leftToRightIsolate = 0x2066;
+const char16_t popIsolate = 0x2069;
+
+bool rightToLeft(QChar c)
+{
+    const QChar::Direction direction = c.direction();
+    return direction == QChar::DirR || direction == QChar::DirAL || direction == QChar::DirAN;
+}
+
+bool leftToRight(QChar c)
+{
+    return c.direction() == QChar::DirL || c.direction() == QChar::DirEN;
+}
+
+QString isolateRuns(const QString &line)
+{
+    static const QString loose = QStringLiteral(" .,:;!?\u060C\u061B\u061F");
+    QString out;
+    qsizetype start = 0;
+    while (start < line.size()) {
+        if (rightToLeft(line[start])) {
+            out += line[start++];
+            continue;
+        }
+        qsizetype end = start;
+        while (end < line.size() && !rightToLeft(line[end]))
+            ++end;
+        qsizetype from = start, to = end;
+        while (from < to && line[from].isSpace())
+            ++from;
+        while (to > from && loose.contains(line[to - 1]))
+            --to;
+        const QString run = line.mid(from, to - from);
+        const bool latin = std::any_of(run.begin(), run.end(), leftToRight);
+        out += line.mid(start, from - start);
+        out += latin ? QChar{leftToRightIsolate} + run + QChar{popIsolate} : run;
+        out += line.mid(to, end - to);
+        start = end;
+    }
+    return out;
+}
+
 }
 
 QString shortNum(double n)
@@ -72,6 +115,16 @@ QString withMinus(QString text)
 {
     static const QRegularExpression hyphen(QStringLiteral(R"((^|[\s(\[,=])-(?=[\d.]))"));
     return text.replace(hyphen, QStringLiteral("\\1\u2212"));
+}
+
+QString isolated(const QString &text)
+{
+    QStringList lines = text.split(u'\n');
+    for (QString &line : lines) {
+        if (line.isRightToLeft())
+            line = isolateRuns(line);
+    }
+    return lines.join(u'\n');
 }
 
 QString sciText(double x, double digits)

@@ -381,7 +381,7 @@ void LimnScene::refresh(bool all)
         items[i] = std::move(next[i]);
         emit dataChanged(index(int(i)), index(int(i)), roles);
     }
-    readoutText = readoutObject >= 0 ? withMinus(objects[readoutObject].label.eval(scope)) : QString();
+    readoutText = readoutObject >= 0 ? isolated(withMinus(objects[readoutObject].label.eval(scope))) : QString();
     rev++;
     emit valuesChanged();
 }
