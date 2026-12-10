@@ -1,3 +1,7 @@
+import { mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
 export class RpcError extends Error {
   constructor(readonly code: number, message: string, readonly data?: unknown) {
     super(message)
@@ -100,5 +104,20 @@ export function spawnRpc(command: string[], cwd: string, env: Record<string, str
       alive = false
       proc.kill()
     },
+  }
+}
+
+export async function probe(command: string[], env: Record<string, string | undefined>, ask: (rpc: Rpc, cwd: string) => Promise<boolean>, log: (...parts: unknown[]) => void, timeout = 20_000) {
+  const cwd = mkdtempSync(join(tmpdir(), "skyra-probe-"))
+  let rpc: Rpc | null = null
+  try {
+    rpc = spawnRpc(command, cwd, env, { notification: () => {}, request: method => { throw new RpcError(-32601, `${method} is not supported by Skyra`) } }, log)
+    return await Promise.race([ask(rpc, cwd), Bun.sleep(timeout).then(() => Promise.reject(new Error(`no answer in ${timeout / 1000} s`)))])
+  } catch (error) {
+    log("probe failed", command.join(" "), (error as Error).message)
+    return false
+  } finally {
+    rpc?.kill()
+    rmSync(cwd, { recursive: true, force: true })
   }
 }

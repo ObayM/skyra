@@ -53,9 +53,9 @@ function findClaude() {
   return Bun.which("claude") ?? (existsSync(local) ? local : null)
 }
 
-async function run(cmd: string[], timeout = 15_000) {
+async function run(cmd: string[], timeout = 15_000, env?: Record<string, string | undefined>) {
   try {
-    const proc = Bun.spawn(cmd, { stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout })
+    const proc = Bun.spawn(cmd, { stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout, env })
     const [text, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited])
     return { text, code }
   } catch (error) {
@@ -361,7 +361,7 @@ async function start(chat: Chat, claude: string, resume?: string) {
 
 function open(msg: any, claude: string | null) {
   if (!provider && !claude) return report(msg.chat, "no_claude", "claude not found")
-  if (provider && !agents?.[provider.name]) return report(msg.chat, `no_${provider.name}`, `${provider.name} not found`)
+  if (provider && !found) return report(msg.chat, `no_${provider.name}`, `${provider.name} not found`)
   const old = chats.get(msg.chat)
   if (old) close(old)
   const chat: Chat = {
@@ -392,7 +392,7 @@ function open(msg: any, claude: string | null) {
     waiting: [],
   }
   chats.set(msg.chat, chat)
-  if (provider) openAgent(chat, provider, agents![provider.name]!, msg.resume)
+  if (provider) openAgent(chat, provider, found!, msg.resume)
   else start(chat, claude!, msg.resume)
 }
 
@@ -405,7 +405,7 @@ function openAgent(chat: Chat, provider: Provider, found: Found, resume?: string
   chat.agent = new provider.Session({
     chat: chat.id,
     command: [found.path],
-    home: provider.providerHome(provider.name),
+    home: provider.home,
     instructions: systemPrompt(chat),
     mcp: { url: served.url, token: served.token, tools: tools.map(t => t.name) },
     shows: ["show_scene", "ask_exercise"],
@@ -414,7 +414,7 @@ function openAgent(chat: Chat, provider: Provider, found: Found, resume?: string
     emit: message => fromAgent(chat, message),
     log,
   })
-  chat.agent.start()
+  if (signedIn) chat.agent.start()
 }
 
 function fromAgent(chat: Chat, message: any) {
@@ -502,15 +502,17 @@ function route(chat: Chat, msg: any) {
 }
 
 async function hello() {
-  const found = provider ? findAgents(provider) : null
+  if (provider) return helloAgent(provider)
   const [version, signedIn] = claude ? await Promise.all([claudeVersion(claude), isSignedIn(claude)]) : [null, false]
-  out({ type: "hello", claude, version, signedIn, ...(provider ? { provider: provider.name, agents: await found } : {}) })
+  out({ type: "hello", claude, version, signedIn })
   return signedIn
 }
 
-async function findAgents(provider: Provider) {
-  const [codex, agy] = await Promise.all([provider.findCodex({ setting: process.env.SKYRA_CODEX }), provider.findAgy({ setting: process.env.SKYRA_AGY })])
-  return (agents = { codex, agy })
+async function helloAgent(provider: Provider) {
+  found = await provider.find()
+  signedIn = !!found && (await provider.isSignedIn([found.path], provider.home, log))
+  out({ type: "hello", provider: provider.name, path: found?.path ?? null, version: found?.version ?? null, signedIn })
+  return signedIn
 }
 
 async function check() {
@@ -519,7 +521,10 @@ async function check() {
 }
 
 async function signIn() {
-  if (claude && !provider) await run([claude, "auth", "login", "--claudeai"], 300_000)
+  if (provider && found) {
+    const { cmd, env } = provider.login([found.path], provider.home)
+    await run(cmd, 300_000, env)
+  } else if (claude && !provider) await run([claude, "auth", "login", "--claudeai"], 300_000)
   await check()
 }
 
@@ -527,23 +532,29 @@ type AgentName = "codex" | "agy"
 type Provider = Awaited<ReturnType<typeof loadProvider>>
 
 async function loadProvider(name: AgentName) {
-  const [Session, { findCodex, findAgy, providerHome }, { startMcpServer }, { readPagesTool }] = await Promise.all([
-    name === "codex" ? import("./providers/codex.ts").then(m => m.CodexSession) : import("./providers/agy.ts").then(m => m.AgySession),
+  const [agent, { findCodex, findAgy, providerHome }, { startMcpServer }, { readPagesTool }] = await Promise.all([
+    name === "codex"
+      ? import("./providers/codex.ts").then(m => ({ Session: m.CodexSession, isSignedIn: m.codexSignedIn, login: m.codexLogin }))
+      : import("./providers/agy.ts").then(m => ({ Session: m.AgySession, isSignedIn: m.agySignedIn, login: m.agyLogin })),
     import("./providers/find.ts"),
     import("./providers/mcp-http.ts"),
     import("./providers/pages.ts"),
   ])
-  return { name, Session, findCodex, findAgy, providerHome, startMcpServer, readPagesTool }
+  const find = () => (name === "codex" ? findCodex({ setting: process.env.SKYRA_CODEX }) : findAgy({ setting: process.env.SKYRA_AGY }))
+  return { name, home: providerHome(name), find, ...agent, startMcpServer, readPagesTool }
 }
 
 const wanted = process.env.SKYRA_PROVIDER
 const provider = wanted === "codex" || wanted === "agy" ? await loadProvider(wanted) : null
-let agents: Record<AgentName, Found | null> | null = null
+let found: Found | null = null
+let signedIn = false
 let mcp: McpHttp | null = null
 let claude = findClaude()
 if (provider) {
-  await hello()
-  if (!agents?.[provider.name]) report(undefined, `no_${provider.name}`, `${provider.name} not found`)
+  if (!(await hello())) {
+    if (found) report(undefined, "signed_out", `${provider.name} is not signed in`)
+    else report(undefined, `no_${provider.name}`, `${provider.name} not found`)
+  }
 } else {
   hello().then((signedIn) => {
     if (signedIn) return

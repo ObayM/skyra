@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite"
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs"
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { callTool, toolSteps, type Server, type Step } from "./mcp.ts"
 
@@ -8,6 +8,10 @@ const home = argv[argv.indexOf("--gemini-dir") + 1]
 const setup = existsSync(join(home, "fake.json")) ? JSON.parse(readFileSync(join(home, "fake.json"), "utf8")) : {}
 const record = (entry: object) => appendFileSync(join(home, "fake-log.jsonl"), JSON.stringify(entry) + "\n")
 record({ argv, cwd: process.cwd(), geminiHome: process.env.GEMINI_HOME, settings: JSON.parse(readFileSync(join(home, "antigravity-acp", "settings.json"), "utf8")) })
+if (argv.includes("--login")) {
+  writeFileSync(join(home, "fake.json"), JSON.stringify({ ...setup, signedOut: false }))
+  process.exit(0)
+}
 
 let nextId = 1000
 let sessionId = "s-1"

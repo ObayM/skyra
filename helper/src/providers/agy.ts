@@ -3,12 +3,17 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { agyKind, agyResetsAt, type Kind } from "./errors.ts"
-import { RpcError, spawnRpc, type Rpc } from "./rpc.ts"
+import { probe, RpcError, spawnRpc, type Rpc } from "./rpc.ts"
 import type { Block, SessionOptions } from "./types.ts"
 
 const appData = "antigravity-acp"
 const lockSettings = { toolPermission: "strict", enableTerminalSandbox: true, allowNonWorkspaceAccess: false }
 const errorStep = 17
+const greeting = {
+  protocolVersion: 1,
+  clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
+  clientInfo: { name: "skyra", title: "Skyra", version: "0.1" },
+}
 
 const directTitle = /^Run mcp_skyra_([A-Za-z0-9_]+)\??$/
 const proxiedTitle = /^MCP Tool ([A-Za-z0-9_]+)\??$/
@@ -38,6 +43,28 @@ export function writeProfile(home: string) {
   writeFileSync(file, JSON.stringify({ auth: { type: "oauth-personal" }, ...settings, ...lockSettings }, null, 2) + "\n")
   mkdirSync(join(home, "config"), { recursive: true })
   writeFileSync(join(home, "config", "mcp_config.json"), "")
+}
+
+function prepare(command: string[], home: string) {
+  writeProfile(home)
+  return {
+    cmd: [...command, "acp", "--gemini-dir", home, "--app-data-dir", appData, "--disable-telemetry"],
+    env: { ...process.env, GEMINI_HOME: home, AGY_CLI_DISABLE_AUTO_UPDATE: "true", AGY_ACP_FORCE_FILE_STORAGE: "1", BROWSER: "true" },
+  }
+}
+
+export function agySignedIn(command: string[], home: string, log: (...parts: unknown[]) => void = () => {}) {
+  const { cmd, env } = prepare(command, home)
+  return probe(cmd, env, async (rpc, cwd) => {
+    await rpc.request("initialize", greeting)
+    await rpc.request("session/new", { cwd, mcpServers: [] })
+    return true
+  }, log)
+}
+
+export function agyLogin(command: string[], home: string) {
+  writeProfile(home)
+  return { cmd: [...command, "acp", "--login", "--gemini-dir", home, "--app-data-dir", appData], env: { ...process.env, GEMINI_HOME: home, AGY_CLI_DISABLE_AUTO_UPDATE: "true" } }
 }
 
 function conversationLog(home: string, session: string | null) {
@@ -146,12 +173,10 @@ export class AgySession {
   }
 
   private async boot() {
-    const { home, command } = this.opts
-    writeProfile(home)
+    const { cmd, env } = prepare(this.opts.command, this.opts.home)
     this.cwd ??= mkdtempSync(join(tmpdir(), "skyra-agy-"))
-    const env = { ...process.env, GEMINI_HOME: home, AGY_CLI_DISABLE_AUTO_UPDATE: "true", AGY_ACP_FORCE_FILE_STORAGE: "1", BROWSER: "true" }
     try {
-      this.rpc = spawnRpc([...command, "acp", "--gemini-dir", home, "--app-data-dir", appData, "--disable-telemetry"], this.cwd, env, { notification: (m, p) => this.onNotification(m, p), request: (m, p) => this.onRequest(m, p) }, this.log)
+      this.rpc = spawnRpc(cmd, this.cwd, env, { notification: (m, p) => this.onNotification(m, p), request: (m, p) => this.onRequest(m, p) }, this.log)
     } catch (error) {
       this.report("no_agy", `agy could not start: ${(error as Error).message}`)
       return false
@@ -159,11 +184,7 @@ export class AgySession {
     const rpc = this.rpc
     rpc.exited.then(code => this.onExit(rpc, code))
     try {
-      const init = await rpc.request("initialize", {
-        protocolVersion: 1,
-        clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
-        clientInfo: { name: "skyra", title: "Skyra", version: "0.1" },
-      })
+      const init = await rpc.request("initialize", greeting)
       const caps = init?.agentCapabilities ?? {}
       if (caps.mcpCapabilities?.http !== true) {
         this.report("unknown", "agy did not offer MCP over HTTP, so Skyra's tools can't reach it")

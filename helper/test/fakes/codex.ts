@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, readFileSync } from "node:fs"
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { callTool, toolSteps, type Server, type Step } from "./mcp.ts"
 
@@ -6,6 +6,10 @@ const home = process.env.CODEX_HOME!
 const setup = existsSync(join(home, "fake.json")) ? JSON.parse(readFileSync(join(home, "fake.json"), "utf8")) : {}
 const record = (entry: object) => appendFileSync(join(home, "fake-log.jsonl"), JSON.stringify(entry) + "\n")
 record({ argv: process.argv.slice(2), cwd: process.cwd() })
+if (process.argv[2] === "login") {
+  writeFileSync(join(home, "fake.json"), JSON.stringify({ ...setup, signedOut: false }))
+  process.exit(0)
+}
 
 let nextId = 1000
 let threadId = "thread-1"

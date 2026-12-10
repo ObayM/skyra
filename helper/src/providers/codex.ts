@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { codexKind, codexResetsAt, type Kind } from "./errors.ts"
-import { RpcError, spawnRpc, type Rpc } from "./rpc.ts"
+import { probe, RpcError, spawnRpc, type Rpc } from "./rpc.ts"
 import { lockRefusal, type Block, type SessionOptions } from "./types.ts"
 
 export const codexConfig = `default_permissions = "skyra"
@@ -42,7 +42,29 @@ enabled = false
 `
 
 const lock = { permissions: "skyra", approvalPolicy: "untrusted" }
+const greeting = { clientInfo: { name: "skyra", title: "Skyra", version: "0.1" }, capabilities: { experimentalApi: true } }
 const harmless = new Set(["userMessage", "agentMessage", "reasoning", "plan", "contextCompaction"])
+
+const needsSignIn = (account: any) => !account?.account && !!account?.requiresOpenaiAuth
+
+function prepare(command: string[], home: string) {
+  mkdirSync(home, { recursive: true })
+  writeFileSync(join(home, "config.toml"), codexConfig)
+  return { cmd: [...command, "app-server"], env: { ...process.env, CODEX_HOME: home } }
+}
+
+export function codexSignedIn(command: string[], home: string, log: (...parts: unknown[]) => void = () => {}) {
+  const { cmd, env } = prepare(command, home)
+  return probe(cmd, env, async rpc => {
+    await rpc.request("initialize", greeting)
+    rpc.notify("initialized")
+    return !needsSignIn(await rpc.request("account/read", {}))
+  }, log)
+}
+
+export function codexLogin(command: string[], home: string) {
+  return { cmd: [...command, "login"], env: prepare(command, home).env }
+}
 
 function describe(item: any) {
   const what = item.command ?? item.tool ?? item.query ?? item.path ?? ""
@@ -116,13 +138,11 @@ export class CodexSession {
   }
 
   private async boot() {
-    const { home, command } = this.opts
-    mkdirSync(home, { recursive: true })
-    writeFileSync(join(home, "config.toml"), codexConfig)
+    const { cmd, env } = prepare(this.opts.command, this.opts.home)
     this.cwd ??= mkdtempSync(join(tmpdir(), "skyra-codex-"))
     this.warnings = []
     try {
-      this.rpc = spawnRpc([...command, "app-server"], this.cwd, { ...process.env, CODEX_HOME: home }, { notification: (m, p) => this.onNotification(m, p), request: (m, p) => this.onRequest(m, p) }, this.log)
+      this.rpc = spawnRpc(cmd, this.cwd, env, { notification: (m, p) => this.onNotification(m, p), request: (m, p) => this.onRequest(m, p) }, this.log)
     } catch (error) {
       this.report("no_codex", `codex could not start: ${(error as Error).message}`)
       return false
@@ -130,10 +150,9 @@ export class CodexSession {
     const rpc = this.rpc
     rpc.exited.then(code => this.onExit(rpc, code))
     try {
-      await rpc.request("initialize", { clientInfo: { name: "skyra", title: "Skyra", version: "0.1" }, capabilities: { experimentalApi: true } })
+      await rpc.request("initialize", greeting)
       rpc.notify("initialized")
-      const account = await rpc.request("account/read", {})
-      if (!account?.account && account?.requiresOpenaiAuth) {
+      if (needsSignIn(await rpc.request("account/read", {}))) {
         this.report("signed_out", "codex account/read says not signed in")
         return this.abandon(rpc)
       }
