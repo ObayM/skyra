@@ -62,36 +62,6 @@ Rectangle {
         }
     }
 
-    Pressable {
-        id: folderButton
-
-        x: parent.width - 14 - width
-        y: 18
-        width: 32
-        height: 32
-        cursorShape: Qt.ArrowCursor
-        Accessible.name: "Choose folder"
-        onClicked: sidebar.library.chooseFolder()
-
-        Rectangle {
-            anchors.fill: parent
-            radius: 9
-            color: folderButton.containsMouse ? Theme.hover : "transparent"
-
-            Behavior on color {
-                ColorAnimation {
-                    duration: Theme.hoverDuration
-                }
-            }
-        }
-
-        Icon {
-            anchors.centerIn: parent
-            color: folderButton.containsMouse ? Theme.text : Theme.secondText
-            path: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
-        }
-    }
-
     MouseArea {
         id: search
 
@@ -246,6 +216,37 @@ Rectangle {
         anchors.bottomMargin: 14
         width: parent.width
         height: 36
+
+        Pressable {
+            id: folderButton
+
+            anchors.right: settings.left
+            anchors.rightMargin: 4
+            width: 36
+            height: 36
+            cursorShape: Qt.ArrowCursor
+            Accessible.role: Accessible.Button
+            Accessible.name: "Choose folder"
+            onClicked: sidebar.library.chooseFolder()
+
+            Rectangle {
+                anchors.fill: parent
+                radius: 9
+                color: folderButton.containsMouse ? Theme.hover : "transparent"
+
+                Behavior on color {
+                    ColorAnimation {
+                        duration: Theme.hoverDuration
+                    }
+                }
+            }
+
+            Icon {
+                anchors.centerIn: parent
+                color: folderButton.containsMouse ? Theme.text : Theme.secondText
+                path: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
+            }
+        }
 
         Pressable {
             id: settings
