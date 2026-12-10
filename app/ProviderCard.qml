@@ -32,7 +32,8 @@ Rectangle {
             text: card.name
             color: Theme.text
             font.pixelSize: Theme.sizeBody
-            font.weight: Font.DemiBold
+            font.weight: Font.Medium
+            font.letterSpacing: Theme.tracking
             lineHeightMode: Text.FixedHeight
             lineHeight: Theme.bodyLineHeight
         }

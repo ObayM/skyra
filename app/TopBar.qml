@@ -29,7 +29,7 @@ Item {
             elide: Text.ElideRight
             horizontalAlignment: Text.AlignLeft
             color: Theme.secondText
-            font.pixelSize: Theme.sizeHeading
+            font.pixelSize: Theme.sizeNote
         }
 
         Text {
@@ -37,7 +37,7 @@ Item {
             anchors.baseline: group.baseline
             text: "/"
             color: Theme.secondText
-            font.pixelSize: Theme.sizeHeading
+            font.pixelSize: Theme.sizeNote
         }
 
         Text {
@@ -48,8 +48,9 @@ Item {
             elide: Text.ElideRight
             horizontalAlignment: Text.AlignLeft
             color: Theme.text
-            font.pixelSize: Theme.sizeHeading
-            font.weight: Font.DemiBold
+            font.pixelSize: Theme.sizeNote
+            font.weight: Font.Medium
+            font.letterSpacing: Theme.tracking
         }
     }
 

@@ -53,7 +53,8 @@ Pressable {
         horizontalAlignment: Text.AlignLeft
         color: Theme.text
         font.pixelSize: Theme.sizeBody
-        font.weight: Font.DemiBold
+        font.weight: Font.Medium
+        font.letterSpacing: Theme.tracking
     }
 
     Rectangle {
@@ -79,7 +80,8 @@ Pressable {
             selectionColor: Theme.selection
             selectedTextColor: Theme.text
             font.pixelSize: Theme.sizeBody
-            font.weight: Font.DemiBold
+            font.weight: Font.Medium
+            font.letterSpacing: Theme.tracking
             Keys.onEscapePressed: {
                 cancelled = true
                 focus = false

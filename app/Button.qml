@@ -34,6 +34,7 @@ Pressable {
         text: root.label
         color: root.kind === "primary" ? (root.enabled ? "white" : Theme.secondText) : root.kind === "ghost" && !root.containsMouse ? Theme.secondText : Theme.text
         font.pixelSize: root.fontSize
-        font.weight: root.kind === "ghost" ? Font.Medium : Font.DemiBold
+        font.weight: Font.Medium
+        font.letterSpacing: Theme.tracking
     }
 }

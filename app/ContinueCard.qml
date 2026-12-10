@@ -33,7 +33,8 @@ Rectangle {
             elide: Text.ElideRight
             color: Theme.text
             font.pixelSize: Theme.sizeHeading
-            font.weight: Font.DemiBold
+            font.weight: Font.Medium
+            font.letterSpacing: Theme.tracking
         }
 
         Item {
