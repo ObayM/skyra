@@ -219,7 +219,7 @@ async function permit(chat: Chat, name: string, input: Record<string, unknown>) 
 const refuse = (text: string) => ({ content: [{ type: "text" as const, text }], isError: true })
 const turnOver = refuse("The learner already has an exercise card from this turn. End your turn now.")
 
-function skyraServer(chat: Chat) {
+function skyraTools(chat: Chat) {
   const notePlace = tool(
     "note_place",
     "Save where the lesson is, so the learner can pick up there next time. Call it when the lesson moves to a new topic, or to a new page once you have read it.",
@@ -306,7 +306,7 @@ function skyraServer(chat: Chat) {
       return { content: [{ type: "text", text: "Saved." }] }
     },
   )
-  return createSdkMcpServer({ name: "skyra", alwaysLoad: true, tools: [notePlace, showScene, askExercise, markPad, remember] })
+  return [notePlace, showScene, askExercise, markPad, remember]
 }
 
 function systemPrompt(chat: Chat) {
@@ -331,7 +331,7 @@ async function start(chat: Chat, claude: string, resume?: string) {
       cwd: chat.cwd,
       includePartialMessages: true,
       tools: chat.book ? ["Read"] : [],
-      mcpServers: { skyra: skyraServer(chat) },
+      mcpServers: { skyra: createSdkMcpServer({ name: "skyra", alwaysLoad: true, tools: skyraTools(chat) }) },
       canUseTool: (name, input) => permit(chat, name, input),
       settingSources: [],
       strictMcpConfig: true,
