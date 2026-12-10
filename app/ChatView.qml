@@ -72,7 +72,7 @@ ListView {
         readonly property bool shown: !!view.chat && (view.chat.waiting || view.chat.reading > 0)
 
         width: view.width
-        height: (shown ? thinking.height + Theme.messageGap : 0) + 28 - Theme.messageGap
+        height: (shown ? thinking.height + Theme.messageGap : 0) + 16 - Theme.messageGap
 
         Timer {
             interval: 15000
