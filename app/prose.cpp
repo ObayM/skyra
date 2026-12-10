@@ -14,6 +14,8 @@
 static constexpr char16_t leftToRightIsolate = 0x2066;
 static constexpr char16_t popIsolate = 0x2069;
 static constexpr char16_t firstPlaceholder = 0xE000;
+static constexpr qreal displayScale = 1.12;
+static constexpr qreal displayGap = 14;
 
 static QString isolate(const QString &math)
 {
@@ -101,6 +103,11 @@ static void dropIsolates(QTextCursor &cursor, const QTextBlock &block)
     }
 }
 
+static bool alone(const QTextBlock &block)
+{
+    return block.text().size() == 1 && !block.textList();
+}
+
 static bool sameList(const QTextBlock &block)
 {
     return block.textList() && block.next().isValid() && block.textList() == block.next().textList();
@@ -136,14 +143,17 @@ static void shape(QTextDocument *document, qreal lineHeight, qreal paragraphGap)
 {
     QTextCursor cursor(document);
     cursor.beginEditBlock();
+    bool rtl = document->toPlainText().isRightToLeft();
     for (QTextBlock block = document->begin(); block.isValid(); block = block.next()) {
-        const bool rtl = block.text().isRightToLeft();
+        const bool display = alone(block) && block.text().front() == QChar::ObjectReplacementCharacter;
+        if (!display)
+            rtl = block.text().isRightToLeft();
         QTextBlockFormat format = block.blockFormat();
         format.setLayoutDirection(rtl ? Qt::RightToLeft : Qt::LeftToRight);
         format.setAlignment(Qt::AlignAbsolute | (rtl ? Qt::AlignRight : Qt::AlignLeft));
         format.setLineHeight(lineHeight, QTextBlockFormat::FixedHeight);
-        format.setTopMargin(0);
-        format.setBottomMargin(!block.next().isValid() ? 0 : sameList(block) ? paragraphGap / 2 : paragraphGap);
+        format.setTopMargin(display && block.previous().isValid() ? displayGap : 0);
+        format.setBottomMargin(!block.next().isValid() ? 0 : display ? displayGap : sameList(block) ? paragraphGap / 2 : paragraphGap);
         cursor.setPosition(block.position());
         cursor.setBlockFormat(format);
         if (!rtl)
@@ -261,8 +271,10 @@ void ProseText::typeset(const QStringList &math)
     static const QRegularExpression placeholder(QStringLiteral("[\\x{E000}-\\x{F8FF}]"));
     for (QTextCursor hit = m_document->find(placeholder); !hit.isNull(); hit = m_document->find(placeholder, hit)) {
         const QString tex = math.value(hit.selectedText().front().unicode() - firstPlaceholder);
+        const bool display = alone(hit.block());
         if (typesettable(tex))
-            m_layout->insertFormula(hit, std::make_unique<limn::Formula>(tex, m_font.pixelSize() * limn::mathBesideInter, m_color));
+            m_layout->insertFormula(hit, std::make_unique<limn::Formula>(display ? QStringLiteral("\\displaystyle ") + tex : tex,
+                                                                         m_font.pixelSize() * limn::mathBesideInter * (display ? displayScale : 1), m_color));
         else
             hit.insertText(tex);
     }
