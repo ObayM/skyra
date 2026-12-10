@@ -6,6 +6,7 @@ Item {
 
     required property LimnScene scene
     required property var control
+    required property real labelWidth
     readonly property real value: {
         scene.revision
         return Number(scene.value(control.bind))
@@ -31,7 +32,7 @@ Item {
 
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
-        width: Math.min(implicitWidth, slider.width * 0.35)
+        width: Math.min(slider.labelWidth, slider.width * 0.35)
         text: slider.control.label
         elide: Text.ElideRight
         color: SceneTheme.secondText

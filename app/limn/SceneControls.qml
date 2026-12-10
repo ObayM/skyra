@@ -7,11 +7,19 @@ Flow {
     id: controls
 
     required property LimnScene scene
+    readonly property real labelWidth: Math.ceil(Math.max(0, ...scene.controls.filter(c => c.as === "slider").map(c => labels.advanceWidth(c.label))))
 
     leftPadding: 16
     rightPadding: 16
     bottomPadding: 14
     spacing: 8
+
+    FontMetrics {
+        id: labels
+
+        font.family: SceneTheme.font
+        font.pixelSize: 14
+    }
 
     Repeater {
         model: controls.scene.controls
@@ -30,6 +38,7 @@ Flow {
                 SceneSlider {
                     scene: controls.scene
                     control: entry.modelData
+                    labelWidth: controls.labelWidth
                 }
             }
 
