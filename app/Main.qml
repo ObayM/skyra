@@ -123,7 +123,6 @@ Window {
             width: window.padShown ? Math.min(parent.width, window.room - window.padSpace) : parent.width
             chat: library.settingsOpen ? null : library.current
             folder: library.settingsOpen || !Books.folder ? "" : Books.label(Books.folder)
-            page: library.settingsOpen ? "Settings" : ""
             padOpen: window.padOpen
             onPadToggled: window.padOpen = !window.padOpen
         }
