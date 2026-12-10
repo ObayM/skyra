@@ -16,7 +16,8 @@ export const isPdf = (path: string) => extname(path).toLowerCase() === ".pdf"
 export function canRead(folder: string | null, path: unknown) {
   if (!folder || typeof path !== "string" || !isAbsolute(path)) return false
   try {
-    return realpathSync(path).startsWith(realpathSync(folder) + sep)
+    const inside = relative(realpathSync(folder), realpathSync(path))
+    return inside !== "" && !inside.split(sep).some(part => part.startsWith("."))
   } catch {
     return false
   }

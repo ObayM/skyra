@@ -19,6 +19,10 @@ writeFileSync(join(outside, "grades.pdf"), makePdf(["GRADES SECRET"]))
 writeFileSync(join(outside, "grades.txt"), "GRADES SECRET")
 symlinkSync(join(outside, "grades.txt"), join(folder, "escape.txt"))
 symlinkSync(book, join(folder, "alias.pdf"))
+mkdirSync(join(folder, ".ssh"))
+writeFileSync(join(folder, ".ssh/id_ed25519"), "KEY SECRET")
+writeFileSync(join(folder, ".env"), "TOKEN SECRET")
+symlinkSync(join(folder, ".env"), join(folder, "settings.txt"))
 
 async function render(path: string, page: number) {
   const proc = Bun.spawn(["pdftoppm", "-png", "-scale-to", "1600", "-f", String(page), "-l", String(page), "-singlefile", path], { stdout: "pipe" })
@@ -52,12 +56,20 @@ test("a Read inside the folder is allowed, outside it denied, and a symlink that
   expect(canRead(`${folder}-other`, book)).toBe(false)
 })
 
+test("a dot file or anything in a dot folder inside the folder is denied", () => {
+  expect(canRead(folder, join(folder, ".env"))).toBe(false)
+  expect(canRead(folder, join(folder, ".ssh/id_ed25519"))).toBe(false)
+  expect(canRead(folder, join(folder, ".ssh"))).toBe(false)
+  expect(canRead(folder, join(folder, "settings.txt"))).toBe(false)
+  expect(canRead(folder, join(folder, "notes/../.env"))).toBe(false)
+})
+
 test("the file list has relative paths and page counts, skips dot entries and is capped", async () => {
   mkdirSync(join(folder, ".skyra"), { recursive: true })
   writeFileSync(join(folder, ".skyra/memory.md"), "notes")
   writeFileSync(join(folder, ".hidden.pdf"), makePdf(["x"]))
   const listing = await folderFiles(folder)
-  expect(listing).toEqual({ files: ["alias.pdf (3 pages)", "book.pdf (3 pages)", "data.bin", "diagram.png", "escape.txt", "notes/summary.txt"], cut: false })
+  expect(listing).toEqual({ files: ["alias.pdf (3 pages)", "book.pdf (3 pages)", "data.bin", "diagram.png", "escape.txt", "notes/summary.txt", "settings.txt"], cut: false })
   expect(subjectContext("Physics", folder, listing)).toContain(`subject "Physics". Its folder is ${folder}, and these are the files in it:\n- alias.pdf (3 pages)\n- book.pdf (3 pages)\n`)
   expect(pagesSubjectContext("Physics", listing)).not.toContain(folder)
 
@@ -96,10 +108,10 @@ test("read_pages refuses bad ranges, a PDF without pages, and anything outside t
     expect(result.isError).toBe(true)
     expect(images(result)).toEqual([])
   }
-  for (const file of ["../" + outside.split("/").at(-1) + "/grades.txt", join(outside, "grades.pdf"), "escape.txt", "missing.txt", "notes", "/etc/passwd"]) {
+  for (const file of ["../" + outside.split("/").at(-1) + "/grades.txt", join(outside, "grades.pdf"), "escape.txt", "missing.txt", "notes", "/etc/passwd", ".env", ".ssh/id_ed25519", "settings.txt"]) {
     const result = await read(file, "1")
     expect(result.isError).toBe(true)
-    expect(JSON.stringify(result)).not.toContain("GRADES")
+    expect(JSON.stringify(result)).not.toMatch(/GRADES|SECRET/)
   }
 })
 
