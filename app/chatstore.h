@@ -32,10 +32,13 @@ public:
     Q_INVOKABLE QString padImage(const QString &id) const;
     Q_INVOKABLE QVariantList loadStars() const;
     Q_INVOKABLE void saveStars(const QVariantList &stars) const;
+    Q_INVOKABLE QVariantList loadSubjects() const;
+    Q_INVOKABLE void saveSubjects(const QVariantList &subjects) const;
     Q_INVOKABLE QString notesFile(const QString &folder) const;
     Q_INVOKABLE QUrl ensureFile(const QString &path) const;
 
 private:
+    void adoptBookChats();
     QString readSidecar(const QString &name) const;
     void writeSidecar(const QString &name, const QString &json) const;
 
