@@ -6,6 +6,7 @@ Rectangle {
     id: pad
 
     property string tool: "pen"
+    property string title: "Pad"
     property string checkBlocked
     readonly property alias ink: ink
     readonly property bool empty: ink.empty
@@ -63,7 +64,7 @@ Rectangle {
         Text {
             x: 18
             y: 12 + (36 - height) / 2
-            text: "Pad"
+            text: pad.title
             color: PadTheme.text
             font.pixelSize: PadTheme.sizeBody
             font.weight: Font.DemiBold

@@ -18,6 +18,7 @@ QtObject {
     property bool waiting
     property bool streaming
     property bool checking
+    property bool typedCheck
     property int settled
     property int turnStart
     property string pending
@@ -50,7 +51,7 @@ QtObject {
             else if (message.role === "exercise")
                 messages.append(entry("exercise", JSON.stringify(message.pose), "", "", "", JSON.stringify(message.progress ?? {})))
             else if (message.role === "check")
-                messages.append(entry("check", message.text, "", "", "", "", message.lines))
+                messages.append(entry("check", message.text, "", "", "", "", message.lines, message.typed))
             else if (message.role === "pad")
                 messages.append(entry("pad", "", "", "", "", "", message.wrong))
             else
@@ -58,8 +59,8 @@ QtObject {
         }
     }
 
-    function entry(role, text, kind, resetsAt, title, progress, number) {
-        return { role, text: text ?? "", kind: kind ?? "", resetsAt: resetsAt ?? "", title: title ?? "", progress: progress ?? "", number: number ?? 0 }
+    function entry(role, text, kind, resetsAt, title, progress, number, typed) {
+        return { role, text: text ?? "", kind: kind ?? "", resetsAt: resetsAt ?? "", title: title ?? "", progress: progress ?? "", number: number ?? 0, typed: typed ?? "" }
     }
 
     function open() {
@@ -80,19 +81,23 @@ QtObject {
         Agent.send(chatId, text)
     }
 
-    function check(text, lines) {
+    function check(text, lines, typed) {
         if (!title)
             title = text ? titleFrom(text) : "Check my work"
-        messages.append(entry("check", text, "", "", "", "", lines))
-        askToCheck(text, lines)
+        messages.append(entry("check", text, "", "", "", "", lines, typed))
+        askToCheck(text, lines, typed)
         save()
     }
 
-    function askToCheck(text, lines) {
+    function askToCheck(text, lines, typed) {
         waiting = true
         checking = true
+        typedCheck = typed !== ""
         turnStart = messages.count
-        Agent.checkWork(chatId, text, ChatStore.padImage(chatId), lines)
+        if (typedCheck)
+            Agent.checkTyped(chatId, text, typed, lines)
+        else
+            Agent.checkWork(chatId, text, ChatStore.padImage(chatId), lines)
     }
 
     function stop() {
@@ -107,7 +112,7 @@ QtObject {
             if (messages.get(messages.count - 1).role === "error")
                 messages.remove(messages.count - 1)
             if (message.role === "check")
-                askToCheck(message.text, message.number)
+                askToCheck(message.text, message.number, message.typed)
             else
                 ask(message.text)
             return
@@ -248,7 +253,7 @@ QtObject {
             else if (message.role === "exercise")
                 saved.push({ role: "exercise", pose: JSON.parse(message.text), progress: JSON.parse(message.progress) })
             else if (message.role === "check")
-                saved.push({ role: "check", text: message.text, lines: message.number })
+                saved.push(Object.assign({ role: "check", text: message.text, lines: message.number }, message.typed ? { typed: message.typed } : {}))
             else if (message.role === "pad")
                 saved.push({ role: "pad", wrong: message.number })
             else if (message.role !== "error")

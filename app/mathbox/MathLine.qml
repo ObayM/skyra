@@ -118,6 +118,7 @@ Item {
             horizontalAlignment: TextInput.AlignLeft
             font.pixelSize: PadTheme.sizeBody
             onTextEdited: row.typed(text)
+            Keys.onShortcutOverride: event => event.accepted = true
 
             Keys.onPressed: event => {
                 const moves = [Qt.Key_Up, Qt.Key_Down, Qt.Key_Left, Qt.Key_Right, Qt.Key_Home, Qt.Key_End].includes(event.key)

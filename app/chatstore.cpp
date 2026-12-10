@@ -41,7 +41,7 @@ QVariantList ChatStore::list() const
 {
     QVariantList chats;
     for (const QString &name : m_chats.entryList({QStringLiteral("*.json")}, QDir::Files)) {
-        if (name.endsWith(QLatin1String(".pad.json")))
+        if (name.chopped(5).contains(u'.'))
             continue;
         const QVariantMap chat = load(name.chopped(5));
         if (!chat.isEmpty())
@@ -72,19 +72,39 @@ void ChatStore::save(const QVariantMap &chat) const
     file.commit();
 }
 
-QString ChatStore::loadPad(const QString &id) const
+QString ChatStore::readSidecar(const QString &name) const
 {
-    QFile file(m_chats.filePath(id + ".pad.json"));
+    QFile file(m_chats.filePath(name));
     return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QStringLiteral("{}");
 }
 
-void ChatStore::savePad(const QString &id, const QString &json) const
+void ChatStore::writeSidecar(const QString &name, const QString &json) const
 {
-    QSaveFile file(m_chats.filePath(id + ".pad.json"));
+    QSaveFile file(m_chats.filePath(name));
     if (!file.open(QIODevice::WriteOnly))
         return;
     file.write(json.toUtf8());
     file.commit();
+}
+
+QString ChatStore::loadPad(const QString &id) const
+{
+    return readSidecar(id + ".pad.json");
+}
+
+void ChatStore::savePad(const QString &id, const QString &json) const
+{
+    writeSidecar(id + ".pad.json", json);
+}
+
+QString ChatStore::loadTyped(const QString &id) const
+{
+    return readSidecar(id + ".typed.json");
+}
+
+void ChatStore::saveTyped(const QString &id, const QString &json) const
+{
+    writeSidecar(id + ".typed.json", json);
 }
 
 QString ChatStore::padImage(const QString &id) const

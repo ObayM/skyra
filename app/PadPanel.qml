@@ -1,40 +1,177 @@
 import QtQuick
 import Pad
+import MathBox
 
-Pad {
+FocusScope {
     id: panel
 
     property Chat chat
+    property string side: "pen"
+    property string checkBlocked
     property string loadedId
-    property bool dirty
+    property bool inkDirty
+    property bool typedDirty
+    readonly property bool typing: side === "type"
+
+    signal checked(int lines, string typed)
+    signal sideChosen(string side)
+    signal boxLeft
 
     function store() {
         saver.stop()
-        if (dirty && loadedId)
-            ChatStore.savePad(loadedId, save())
-        dirty = false
+        if (loadedId && inkDirty)
+            ChatStore.savePad(loadedId, pen.save())
+        if (loadedId && typedDirty)
+            ChatStore.saveTyped(loadedId, box.save())
+        inkDirty = false
+        typedDirty = false
     }
 
-    function snapshot() {
-        return exportImage(ChatStore.padImage(loadedId))
+    function undo() {
+        if (!typing)
+            pen.undo()
     }
 
+    function focusBox() {
+        if (typing)
+            box.forceActiveFocus()
+    }
+
+    function choose(picked) {
+        sideChosen(picked)
+        if (picked === "type")
+            box.forceActiveFocus()
+        else if (box.activeFocus)
+            boxLeft()
+    }
+
+    implicitWidth: PadTheme.padWidth
     onChatChanged: {
         store()
         loadedId = chat?.chatId ?? ""
-        load(loadedId ? ChatStore.loadPad(loadedId) : "{}")
+        pen.load(loadedId ? ChatStore.loadPad(loadedId) : "{}")
+        box.load(loadedId ? ChatStore.loadTyped(loadedId) : "{}")
     }
 
-    onEdited: {
-        dirty = true
-        saver.restart()
+    Pad {
+        id: pen
+
+        anchors.fill: parent
+        title: ""
+        checkBlocked: panel.checkBlocked
+        opacity: panel.typing ? 0 : 1
+        visible: opacity > 0
+        onEdited: {
+            panel.inkDirty = true
+            saver.restart()
+        }
+        onCheckRequested: {
+            const shot = pen.exportImage(ChatStore.padImage(panel.loadedId))
+            if (shot.path)
+                panel.checked(shot.lines.length, "")
+        }
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: Theme.fadeDuration
+            }
+        }
+    }
+
+    MathBox {
+        id: box
+
+        anchors.fill: parent
+        z: panel.typing ? 1 : 0
+        title: ""
+        checkBlocked: panel.checkBlocked
+        opacity: panel.typing ? 1 : 0
+        visible: opacity > 0
+        Keys.onEscapePressed: panel.boxLeft()
+        onEdited: {
+            panel.typedDirty = true
+            saver.restart()
+        }
+        onCheckRequested: panel.checked(box.lines[box.lines.length - 1].number, box.working())
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: Theme.fadeDuration
+            }
+        }
+    }
+
+    Rectangle {
+        z: 2
+        x: 12
+        y: 14
+        width: sides.width + 6
+        height: 32
+        radius: Theme.radiusRow
+        color: "transparent"
+        border.color: Theme.inputLine
+
+        Row {
+            id: sides
+
+            x: 3
+            y: 3
+
+            Repeater {
+                model: [{ side: "pen", label: "Pen" }, { side: "type", label: "Type" }]
+
+                delegate: Pressable {
+                    id: option
+
+                    required property var modelData
+                    readonly property bool chosen: panel.side === modelData.side
+
+                    width: name.implicitWidth + 24
+                    height: 26
+                    cursorShape: chosen ? Qt.ArrowCursor : Qt.PointingHandCursor
+                    Accessible.role: Accessible.RadioButton
+                    Accessible.name: modelData.label
+                    Accessible.checkable: true
+                    Accessible.checked: chosen
+                    onClicked: if (!chosen) panel.choose(modelData.side)
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: Theme.radiusRow - 3
+                        color: option.chosen ? Qt.rgba(1, 1, 1, 0.1) : option.containsMouse ? Theme.hover : "transparent"
+
+                        Behavior on color {
+                            ColorAnimation {
+                                duration: Theme.hoverDuration
+                            }
+                        }
+                    }
+
+                    Text {
+                        id: name
+
+                        anchors.centerIn: parent
+                        text: option.modelData.label
+                        color: option.chosen || option.containsMouse ? Theme.text : Theme.secondText
+                        font.pixelSize: Theme.sizeSecond
+                        font.weight: Font.Medium
+
+                        Behavior on color {
+                            ColorAnimation {
+                                duration: Theme.hoverDuration
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     Timer {
         id: saver
 
         interval: 1000
-        onTriggered: panel.drawing ? restart() : panel.store()
+        onTriggered: pen.drawing ? restart() : panel.store()
     }
 
     Connections {
@@ -43,10 +180,11 @@ Pad {
         function onPadMarked(chat, wrong) {
             if (chat !== panel.loadedId)
                 return
+            const target = panel.chat.typedCheck ? box : pen
             if (wrong)
-                panel.markWrong(wrong)
+                target.markWrong(wrong)
             else
-                panel.markRight()
+                target.markRight()
         }
     }
 

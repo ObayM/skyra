@@ -9,6 +9,8 @@ Window {
 
     property string autoSend
     property string autoBook
+    property bool stylus
+    property string padSide
     property bool introduced
     property bool padOpen: true
     property bool settled
@@ -29,6 +31,15 @@ Window {
     visible: true
     color: Theme.night
     title: "Skyra"
+    onPadOpenChanged: {
+        if (!settled)
+            return
+        if (padOpen)
+            pad.focusBox()
+        else
+            composer.focusInput()
+    }
+    onPadShownChanged: if (!padShown && pad.activeFocus) composer.focusInput()
 
     Library {
         id: library
@@ -76,6 +87,7 @@ Window {
         property alias folder: library.folder
         property alias introduced: window.introduced
         property alias padOpen: window.padOpen
+        property alias padSide: window.padSide
         property alias language: window.language
         property alias guessFirst: window.guessFirst
         property alias notesInFolder: window.notesInFolder
@@ -175,12 +187,11 @@ Window {
         opacity: Theme.motion ? 1 : slide
         visible: slide > 0
         chat: library.current
+        side: window.padSide || (window.stylus ? "pen" : "type")
         checkBlocked: library.current?.busy ? "Wait for Skyra to finish" : window.agentBlock
-        onCheckRequested: {
-            const shot = snapshot()
-            if (shot.path)
-                library.check(composer.take(), shot.lines.length)
-        }
+        onChecked: (lines, typed) => library.check(composer.take(), lines, typed)
+        onSideChosen: picked => window.padSide = picked
+        onBoxLeft: composer.focusInput()
 
         Behavior on slide {
             enabled: window.settled

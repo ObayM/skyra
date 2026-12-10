@@ -91,6 +91,11 @@ void Agent::checkWork(const QString &chat, const QString &text, const QString &i
     ask(chat, {{"type", "check_pad"}, {"chat", chat}, {"text", text}, {"image", image}, {"lines", lines}});
 }
 
+void Agent::checkTyped(const QString &chat, const QString &text, const QString &typed, int lines)
+{
+    ask(chat, {{"type", "check_pad"}, {"chat", chat}, {"text", text}, {"typed", typed}, {"lines", lines}});
+}
+
 void Agent::ask(const QString &chat, const QJsonObject &message)
 {
     m_replying.insert(chat);

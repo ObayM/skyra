@@ -396,14 +396,19 @@ function send(chat: Chat, content: string | object[], claude: string) {
 
 function checkWork(chat: Chat, msg: any, claude: string) {
   const lines = Number.isInteger(msg.lines) && msg.lines > 0 ? msg.lines : 0
+  const said = (note: string) => (typeof msg.text === "string" && msg.text ? `${msg.text}\n\n${note}` : note)
+  if (typeof msg.typed === "string") {
+    send(chat, said(`<pad_check>The learner pressed Check my work. They typed their working on the pad, ${lines} ${lines === 1 ? "line" : "lines"}, numbered:\n${msg.typed}</pad_check>`), claude)
+    chat.padLines = lines
+    return
+  }
   let image: string
   try {
     image = readFileSync(msg.image).toString("base64")
   } catch (error) {
     return report(chat.id, "unknown", `cannot read the pad image: ${error}`)
   }
-  const note = `<pad_check>The learner pressed Check my work. Their pad is attached, ${lines} ${lines === 1 ? "line" : "lines"} numbered in grey on the left.</pad_check>`
-  const text = typeof msg.text === "string" && msg.text ? `${msg.text}\n\n${note}` : note
+  const text = said(`<pad_check>The learner pressed Check my work. Their pad is attached, ${lines} ${lines === 1 ? "line" : "lines"} numbered in grey on the left.</pad_check>`)
   send(chat, [{ type: "text", text }, { type: "image", source: { type: "base64", media_type: "image/png", data: image } }], claude)
   chat.padLines = lines
 }

@@ -4,6 +4,7 @@
 
 #include <QFontDatabase>
 #include <QGuiApplication>
+#include <QInputDevice>
 #include <QKeySequence>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
@@ -13,6 +14,7 @@
 
 Q_IMPORT_QML_PLUGIN(LimnPlugin)
 Q_IMPORT_QML_PLUGIN(PadPlugin)
+Q_IMPORT_QML_PLUGIN(MathBoxPlugin)
 
 static void useFonts()
 {
@@ -20,6 +22,14 @@ static void useFonts()
         for (const char *weight : {"Regular", "Medium", "SemiBold", "Bold"})
             QFontDatabase::addApplicationFont(QStringLiteral(":/qt/qml/Skyra/fonts/%1-%2.ttf").arg(QLatin1StringView(family), QLatin1StringView(weight)));
     QGuiApplication::setFont(QFont(QStringList{QStringLiteral("Inter"), QStringLiteral("IBM Plex Sans Arabic")}));
+}
+
+static bool hasStylus()
+{
+    const auto devices = QInputDevice::devices();
+    return std::any_of(devices.begin(), devices.end(), [](const QInputDevice *device) {
+        return device->type() == QInputDevice::DeviceType::Stylus || device->type() == QInputDevice::DeviceType::Airbrush;
+    });
 }
 
 static void shootWhenSet(QQmlApplicationEngine &engine)
@@ -95,7 +105,8 @@ int main(int argc, char *argv[])
 
     QQmlApplicationEngine engine;
     engine.setInitialProperties({{QStringLiteral("autoSend"), qEnvironmentVariable("SKYRA_SHOT_SEND")},
-                                 {QStringLiteral("autoBook"), qEnvironmentVariable("SKYRA_SHOT_BOOK")}});
+                                 {QStringLiteral("autoBook"), qEnvironmentVariable("SKYRA_SHOT_BOOK")},
+                                 {QStringLiteral("stylus"), hasStylus()}});
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     engine.loadFromModule("Skyra", "Main");
     shootWhenSet(engine);

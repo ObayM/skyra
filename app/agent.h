@@ -25,6 +25,7 @@ public:
     Q_INVOKABLE void open(const QString &chat, const QString &cwd, const QString &resume, const QVariantMap &book);
     Q_INVOKABLE void send(const QString &chat, const QString &text);
     Q_INVOKABLE void checkWork(const QString &chat, const QString &text, const QString &image, int lines);
+    Q_INVOKABLE void checkTyped(const QString &chat, const QString &text, const QString &typed, int lines);
     Q_INVOKABLE void stop(const QString &chat);
     Q_INVOKABLE void check();
     Q_INVOKABLE void signIn();

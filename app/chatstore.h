@@ -25,6 +25,8 @@ public:
     Q_INVOKABLE void save(const QVariantMap &chat) const;
     Q_INVOKABLE QString loadPad(const QString &id) const;
     Q_INVOKABLE void savePad(const QString &id, const QString &json) const;
+    Q_INVOKABLE QString loadTyped(const QString &id) const;
+    Q_INVOKABLE void saveTyped(const QString &id, const QString &json) const;
     Q_INVOKABLE QString padImage(const QString &id) const;
     Q_INVOKABLE QVariantList loadStars() const;
     Q_INVOKABLE void saveStars(const QVariantList &stars) const;
@@ -32,6 +34,9 @@ public:
     Q_INVOKABLE QUrl ensureFile(const QString &path) const;
 
 private:
+    QString readSidecar(const QString &name) const;
+    void writeSidecar(const QString &name, const QString &json) const;
+
     QDir m_root;
     QDir m_chats;
 };

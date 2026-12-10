@@ -193,8 +193,8 @@ QtObject {
         refresh()
     }
 
-    function check(text, lines) {
-        current.check(text, lines)
+    function check(text, lines, typed) {
+        current.check(text, lines, typed)
         refresh()
     }
 

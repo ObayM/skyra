@@ -8,6 +8,7 @@ FocusScope {
     id: box
 
     property string checkBlocked
+    property string title: "Pad"
     property int current
     property bool resting
     property bool marked
@@ -15,7 +16,7 @@ FocusScope {
     property var lines: []
     readonly property int count: lines.length
     readonly property bool empty: count === 0
-    readonly property string checkReason: empty ? "Write on the pad first" : checkBlocked
+    readonly property string checkReason: empty ? "Type your working first" : checkBlocked
 
     signal checkRequested
     signal edited
@@ -181,7 +182,7 @@ FocusScope {
     LayoutMirroring.enabled: false
     LayoutMirroring.childrenInherit: true
     onActiveFocusChanged: if (!activeFocus) tidy()
-    Component.onCompleted: fill([])
+    Component.onCompleted: if (entries.count === 0) fill([])
 
     ListModel {
         id: entries
@@ -204,7 +205,7 @@ FocusScope {
         Text {
             x: 18
             y: 12 + (36 - height) / 2
-            text: "Pad"
+            text: box.title
             color: PadTheme.text
             font.pixelSize: PadTheme.sizeBody
             font.weight: Font.DemiBold
@@ -393,7 +394,7 @@ FocusScope {
         border.color: PadTheme.inputLine
         transformOrigin: Item.TopRight
         opacity: shown ? 1 : 0
-        scale: shown ? 1 : 0.96
+        scale: shown || !PadTheme.motion ? 1 : 0.96
         visible: opacity > 0
         Keys.onEscapePressed: shown = false
         onShownChanged: {
