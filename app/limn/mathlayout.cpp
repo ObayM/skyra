@@ -34,6 +34,14 @@ QString markerText(const QTextBlock &block)
     }
 }
 
+bool strandsPunctuation(const QTextBlock &block, const QTextLine &line)
+{
+    static const QString closing = QStringLiteral(".,;:!?)]}\u060C\u061B\u061F");
+    const QString text = block.text();
+    const int end = line.textStart() + line.textLength();
+    return end > 0 && end < text.size() && text[end - 1] == QChar::ObjectReplacementCharacter && closing.contains(text[end]);
+}
+
 }
 
 MathLayout::MathLayout(QTextDocument *document)
@@ -148,6 +156,8 @@ qreal MathLayout::arrange(qreal width)
         text->beginLayout();
         for (QTextLine line = text->createLine(); line.isValid(); line = text->createLine()) {
             line.setLineWidth(width - inset);
+            if (strandsPunctuation(block, line))
+                line.setLineWidth(line.naturalTextWidth() - 1);
             if (format.lineHeightType() == QTextBlockFormat::FixedHeight) {
                 const Reach reach = formulaReach(block, line);
                 const qreal above = std::max(format.lineHeight() * fixedBaseline, reach.ascent);
