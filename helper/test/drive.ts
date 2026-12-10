@@ -110,6 +110,9 @@ const writingPrompts = [
   "What does it mean for a line to be perpendicular to a plane? Show me.",
   "How do you find the angle between two planes, like the two covers of a half-open book?",
   "كيف أحدد موضع نقطة في الفراغ بإحداثياتها (س، ص، ع)؟ وما مساقطها على المحاور الثلاثة؟",
+  "What do you see when silver nitrate is added to sodium chloride solution? I think nothing happens.",
+  "How do you test for carbonate ions? I guess you just add any acid.",
+  "ماذا يحدث عند إضافة محلول هيدروكسيد الصوديوم إلى محلول كبريتات النحاس؟",
 ]
 
 const followUps = {
