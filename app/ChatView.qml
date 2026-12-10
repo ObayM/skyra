@@ -27,6 +27,7 @@ ListView {
     function pin() {
         pinning = true
         positionViewAtEnd()
+        contentY = Math.max(originY - topMargin, originY + contentHeight + bottomMargin - height)
         pinning = false
     }
 

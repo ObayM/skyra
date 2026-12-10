@@ -149,8 +149,9 @@ Window {
 
             visible: library.current !== null && !library.settingsOpen
             anchors.top: topBar.bottom
-            anchors.bottom: composer.top
-            anchors.bottomMargin: 12
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: composer.height - composer.boxHeight
+            bottomMargin: composer.boxHeight + 32
             width: parent.width
             chat: library.current
             onExerciseFinished: composer.focusInput()

@@ -18,6 +18,7 @@ Item {
 
     readonly property real lineHeight: input.implicitHeight / Math.max(1, input.lineCount)
     readonly property bool picking: chip.picking
+    readonly property real boxHeight: box.height
 
     implicitHeight: box.height + 20
 
