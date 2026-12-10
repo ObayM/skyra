@@ -166,6 +166,23 @@ void sliderPhase(const std::shared_ptr<Run> &run)
     });
 }
 
+void turnPhase(const std::shared_ptr<Run> &run)
+{
+    auto *plot = findItem(run->window->contentItem(), "plot");
+    if (!plot || !run->scene->turnable()) {
+        sliderPhase(run);
+        return;
+    }
+    const QPointF from = plot->mapToScene({plot->width() * 0.1, plot->height() * 0.85});
+    const QPointF to = from + QPointF(plot->width() * 0.3, -plot->height() * 0.25);
+    run->report << QStringLiteral("turn: before %1").arg(values(run));
+    drag(run, line(from, to), [run] {
+        record(run, "turn");
+        shoot(run, "turn");
+        sliderPhase(run);
+    });
+}
+
 void pointPhase(const std::shared_ptr<Run> &run)
 {
     auto *plot = findItem(run->window->contentItem(), "plot");
@@ -180,11 +197,11 @@ void pointPhase(const std::shared_ptr<Run> &run)
         drag(run, line(from, to), [run] {
             record(run, "point");
             shoot(run, "point");
-            sliderPhase(run);
+            turnPhase(run);
         });
         return;
     }
-    sliderPhase(run);
+    turnPhase(run);
 }
 
 }

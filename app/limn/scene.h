@@ -21,10 +21,12 @@ class LimnScene : public QAbstractListModel {
     Q_PROPERTY(QVariantList controls READ controls NOTIFY loaded)
     Q_PROPERTY(QVariant grid READ grid NOTIFY frameChanged)
     Q_PROPERTY(QVariant axes READ axes NOTIFY frameChanged)
+    Q_PROPERTY(QVariant heads READ heads NOTIFY frameChanged)
     Q_PROPERTY(QVariantList ticks READ ticks NOTIFY frameChanged)
     Q_PROPERTY(QString readout READ readout NOTIFY valuesChanged)
     Q_PROPERTY(int revision READ revision NOTIFY valuesChanged)
     Q_PROPERTY(int grabbed READ grabbed NOTIFY grabbedChanged)
+    Q_PROPERTY(bool turnable READ turnable NOTIFY loaded)
 
 public:
     explicit LimnScene(QObject *parent = nullptr);
@@ -45,10 +47,12 @@ public:
     QVariantList controls() const { return controlList; }
     QVariant grid() const;
     QVariant axes() const;
+    QVariant heads() const;
     QVariantList ticks() const;
     QString readout() const { return readoutText; }
     int revision() const { return rev; }
     int grabbed() const { return grabbedIndex; }
+    bool turnable() const { return !turnAz.isEmpty() || !turnEl.isEmpty(); }
 
     Q_INVOKABLE qreal heightFor(qreal width) const;
     Q_INVOKABLE QVariant value(const QString &name) const;
@@ -90,6 +94,8 @@ private:
     void parseControls(const QJsonArray &controls);
     void rebuildFrame();
     void refresh(bool all);
+    void turn(QPointF to);
+    void drag3(QPointF to);
     bool assign(const QString &name, const limn::Value &value);
     void recomputeDefs();
     void tick();
@@ -105,12 +111,14 @@ private:
     QStringList skippedTypes;
     QVariantList controlList;
     QJsonArray controlJson;
-    double xMin = -5, xMax = 5, yMin = -5, yMax = 5;
+    double xMin = -5, xMax = 5, yMin = -5, yMax = 5, zMin = -5, zMax = 5;
     bool showGrid = false;
     bool showAxes = true;
     bool equalAspect = false;
     QString xTitle, yTitle;
 
+    limn::Expr cameraAz, cameraEl;
+    QString turnAz, turnEl;
     limn::Names names;
     limn::Scope scope;
     std::vector<StateVar> state;
@@ -126,6 +134,10 @@ private:
     int rev = 0;
     int grabbedIndex = -1;
     QPointF grabOffset;
+    bool turning = false;
+    QPointF pointer;
+    limn::Vec3 grabAt{};
+    double grabStart[2] = {0, 0};
     QHash<QString, Tween> tweens;
     QTimer tweenTimer;
     QElapsedTimer clock;

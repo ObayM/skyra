@@ -6,8 +6,10 @@ Shape {
     id: shape
 
     required property var model
+    property bool plainLabel: true
 
     anchors.fill: parent
+    z: model.layer
     visible: model.shown
     opacity: model.alpha
     preferredRendererType: Shape.CurveRenderer
@@ -36,7 +38,7 @@ Shape {
     }
 
     Text {
-        visible: text !== ""
+        visible: shape.plainLabel && text !== ""
         x: shape.model.at.x
         y: shape.model.at.y - baselineOffset
         text: shape.model.label

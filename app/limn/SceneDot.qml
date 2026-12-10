@@ -13,12 +13,12 @@ Item {
     readonly property real cy: model.at.y
 
     anchors.fill: parent
+    z: model.layer
     visible: model.shown
     opacity: model.alpha
 
     Shape {
         anchors.fill: parent
-        visible: dot.model.draggable
         preferredRendererType: Shape.CurveRenderer
 
         ShapePath {

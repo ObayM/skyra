@@ -8,6 +8,7 @@ Item {
     readonly property bool math: model.tex && formula.status === Loader.Ready && formula.item.valid
 
     anchors.fill: parent
+    z: model.layer
     visible: model.shown
     opacity: model.alpha
 

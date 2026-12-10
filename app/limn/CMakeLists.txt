@@ -12,6 +12,7 @@ qt_add_qml_module(limn
         SceneView.qml
         ScenePlot.qml
         SceneShape.qml
+        SceneMark.qml
         SceneDot.qml
         SceneLabel.qml
         SceneControls.qml

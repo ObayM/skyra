@@ -41,6 +41,15 @@ Item {
                 paths: plot.scene.axes
             }
         }
+
+        ShapePath {
+            strokeColor: "transparent"
+            fillColor: SceneTheme.axis
+
+            PathMultiline {
+                paths: plot.scene.heads
+            }
+        }
     }
 
     Repeater {
@@ -86,6 +95,12 @@ Item {
             }
 
             DelegateChoice {
+                roleValue: "mark"
+
+                SceneMark {}
+            }
+
+            DelegateChoice {
                 Item {}
             }
         }
@@ -97,7 +112,7 @@ Item {
         anchors.fill: parent
         hoverEnabled: true
         preventStealing: true
-        cursorShape: plot.scene.grabbed >= 0 ? Qt.ClosedHandCursor : over ? Qt.OpenHandCursor : Qt.ArrowCursor
+        cursorShape: pressed ? Qt.ClosedHandCursor : over || plot.scene.turnable ? Qt.OpenHandCursor : Qt.ArrowCursor
         onPressed: mouse => mouse.accepted = plot.scene.grab(mouse.x, mouse.y)
         onPositionChanged: mouse => {
             if (pressed)

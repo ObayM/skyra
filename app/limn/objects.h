@@ -31,6 +31,7 @@ enum ItemRole {
     TexRole,
     AnchorRole,
     SizeRole,
+    LayerRole,
 };
 
 struct Item {
@@ -53,6 +54,8 @@ struct Item {
     bool tex = false;
     int anchor = 0;
     double size = 14;
+    int layer = 0;
+    double depth = 0;
 };
 
 struct Drag {
@@ -75,12 +78,20 @@ struct Object {
     Expr visibleIf, alpha;
     Expr x, y, x1, y1, x2, y2, r, w, h, start, end, slope, rotate, unit;
     Expr expr, lower, from, to, where, xExpr, yExpr;
+    Expr z, z1, z2, ax, ay, az, bx, by, bz, nx, ny, nz, tx, ty, size, draw;
     std::vector<std::pair<Expr, Expr>> points;
+    std::vector<std::array<Expr, 3>> points3;
     QString through;
     LiveText label;
     LiveText text;
     bool tex = false;
     bool open = false;
+    bool arrow = false;
+    bool guides = false;
+    bool fixed = false;
+    bool square = false;
+    bool flip = false;
+    double offset = 14;
     double radius = 7;
     double fontSize = -1;
     int anchor = 0;

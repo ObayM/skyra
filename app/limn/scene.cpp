@@ -3,12 +3,14 @@
 #include <QJsonDocument>
 #include <QLineF>
 #include <cmath>
+#include <numeric>
 
 using namespace limn;
 
 namespace {
 
 const double hitRadius = 26;
+const double turnPerPixel = 0.5;
 
 double snapRound(double v, double step)
 {
@@ -25,6 +27,45 @@ double eased(const QString &ease, double t)
     if (ease == "easeOut")
         return 1 - (1 - t) * (1 - t);
     return t < 0.5 ? 2 * t * t : 1 - std::pow(-2 * t + 2, 2) / 2;
+}
+
+double cameraAngle(const Expr &e, const Scope &s, double fallback)
+{
+    const double v = e.number(s);
+    return std::isfinite(v) ? v : fallback;
+}
+
+std::vector<double> worldDelta(const Frame &f, const Vec3 &at, const QString &axis, QPointF move)
+{
+    const QPointF origin = f.project(at);
+    auto image = [&](QChar k) {
+        Vec3 p = at;
+        p[k.unicode() - u'x'] += 1;
+        return f.project(p) - origin;
+    };
+    auto length2 = [](QPointF p) { return p.x() * p.x() + p.y() * p.y(); };
+    const double scale2 = (length2(image('x')) + length2(image('y')) + length2(image('z'))) / 2;
+    const QPointF a = image(axis[0]);
+    if (axis.size() == 1) {
+        if (length2(a) < 0.01 * scale2)
+            return {};
+        return {(move.x() * a.x() + move.y() * a.y()) / length2(a)};
+    }
+    const QPointF b = image(axis[1]);
+    const double det = a.x() * b.y() - a.y() * b.x();
+    if (std::abs(det) < 0.1 * scale2)
+        return {};
+    return {(move.x() * b.y() - move.y() * b.x()) / det, (a.x() * move.y() - a.y() * move.x()) / det};
+}
+
+void stack(std::vector<Item> &items)
+{
+    std::vector<int> order(items.size());
+    std::iota(order.begin(), order.end(), 0);
+    auto depth = [&](int i) { return std::isnan(items[i].depth) ? 0.0 : items[i].depth; };
+    std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return depth(a) < depth(b); });
+    for (size_t rank = 0; rank < order.size(); rank++)
+        items[order[rank]].layer = int(rank);
 }
 
 Value fromVariant(const QVariant &v)
@@ -77,6 +118,7 @@ QVariant LimnScene::data(const QModelIndex &index, int role) const
     case TexRole: return it.tex;
     case AnchorRole: return it.anchor;
     case SizeRole: return it.size;
+    case LayerRole: return it.layer;
     }
     return {};
 }
@@ -88,7 +130,7 @@ QHash<int, QByteArray> LimnScene::roleNames() const
         {WidthRole, "lineWidth"}, {DashRole, "dash"}, {StrokesRole, "strokes"}, {FillRole, "fill"},
         {FillOpacityRole, "fillAlpha"}, {AtRole, "at"}, {RadiusRole, "radius"}, {OpenRole, "open"},
         {DraggableRole, "draggable"}, {HaloRole, "halo"}, {GuidesRole, "guides"}, {TextRole, "label"},
-        {TexRole, "tex"}, {AnchorRole, "anchor"}, {SizeRole, "size"},
+        {TexRole, "tex"}, {AnchorRole, "anchor"}, {SizeRole, "size"}, {LayerRole, "layer"},
     };
 }
 
@@ -128,6 +170,11 @@ QVariant LimnScene::axes() const
     return QVariant::fromValue(frameAxes.lines);
 }
 
+QVariant LimnScene::heads() const
+{
+    return QVariant::fromValue(frameAxes.heads);
+}
+
 QVariantList LimnScene::ticks() const
 {
     QVariantList out;
@@ -153,6 +200,11 @@ void LimnScene::load()
     problem.clear();
     readoutObject = -1;
     grabbedIndex = -1;
+    turning = false;
+    cameraAz = Expr(55.0);
+    cameraEl = Expr(26.0);
+    turnAz.clear();
+    turnEl.clear();
 
     QJsonParseError parseError;
     const QJsonObject root = QJsonDocument::fromJson(source.toUtf8(), &parseError).object();
@@ -160,7 +212,7 @@ void LimnScene::load()
     spaceType = space["type"].toString();
     if (parseError.error != QJsonParseError::NoError)
         problem = parseError.errorString();
-    else if (spaceType != "plane" && spaceType != "numberline")
+    else if (spaceType != "plane" && spaceType != "numberline" && spaceType != "space3")
         problem = QStringLiteral("unsupported space \"%1\"").arg(spaceType);
     if (!problem.isEmpty()) {
         endResetModel();
@@ -190,12 +242,26 @@ void LimnScene::load()
         const int slot = names.slot(it.key());
         defs.emplace_back(slot, Expr::compile(it.value(), names));
     }
+    const QJsonArray camera = space["camera"].toArray();
+    if (camera.size() == 2) {
+        cameraAz = Expr::compile(camera[0], names);
+        cameraEl = Expr::compile(camera[1], names);
+        auto bound = [&](const QJsonValue &v) {
+            const QJsonObject e = v.toObject();
+            const StateVar *s = e["k"].toString() == "id" ? stateVar(e["name"].toString()) : nullptr;
+            return s && !s->boolean ? s->name : QString();
+        };
+        turnAz = bound(camera[0]);
+        turnEl = bound(camera[1]);
+    }
 
-    const QJsonArray xd = space["xDomain"].toArray(), yd = space["yDomain"].toArray();
+    const QJsonArray xd = space["xDomain"].toArray(), yd = space["yDomain"].toArray(), zd = space["zDomain"].toArray();
     xMin = xd.at(0).toDouble(-5);
     xMax = xd.at(1).toDouble(5);
     yMin = yd.at(0).toDouble(-5);
     yMax = yd.at(1).toDouble(5);
+    zMin = zd.at(0).toDouble(-5);
+    zMax = zd.at(1).toDouble(5);
     showGrid = space["grid"].toBool();
     showAxes = space["axes"].toBool(true);
     equalAspect = space["aspect"].toString() == "equal";
@@ -212,7 +278,7 @@ void LimnScene::load()
         const Object &added = objects.back();
         if (!added.supported() && !skippedTypes.contains(added.type))
             skippedTypes.append(added.type);
-        if (readoutObject < 0 && added.type == "point" && added.drag.on && !added.label.isEmpty())
+        if (readoutObject < 0 && (added.type == "point" || added.type == "point3") && added.drag.on && !added.label.isEmpty())
             readoutObject = int(objects.size()) - 1;
     }
     parseControls(root["controls"].toArray());
@@ -262,8 +328,11 @@ void LimnScene::parseControls(const QJsonArray &controls)
 
 void LimnScene::rebuildFrame()
 {
-    frame = spaceType == "numberline" ? Frame::line(w, h, xMin, xMax)
-                                      : Frame::plane(w, h, xMin, xMax, yMin, yMax, equalAspect, showGrid);
+    if (spaceType == "space3")
+        frame = Frame::space(w, h, {xMin, yMin, zMin}, {xMax, yMax, zMax}, cameraAngle(cameraAz, scope, 55), cameraAngle(cameraEl, scope, 26));
+    else
+        frame = spaceType == "numberline" ? Frame::line(w, h, xMin, xMax)
+                                          : Frame::plane(w, h, xMin, xMax, yMin, yMax, equalAspect, showGrid);
     frameAxes = drawAxes(frame, showGrid, showAxes, xTitle, yTitle);
     emit frameChanged();
 }
@@ -283,18 +352,25 @@ void LimnScene::refresh(bool all)
         return;
     if (!problem.isEmpty())
         return;
+    if (frame.space3 && (cameraAngle(cameraAz, scope, 55) != frame.azimuth || cameraAngle(cameraEl, scope, 26) != frame.elevation))
+        rebuildFrame();
     const QHash<QString, QPointF> points = pointPositions();
     const Context context{frame, scope, points, xSlot, tSlot, readoutObject >= 0};
+    std::vector<Item> next;
+    next.reserve(objects.size());
+    for (const Object &o : objects)
+        next.push_back(buildItem(o, context));
+    if (frame.space3)
+        stack(next);
     for (size_t i = 0; i < objects.size(); i++) {
-        Item next = buildItem(objects[i], context);
         if (all) {
-            items[i] = std::move(next);
+            items[i] = std::move(next[i]);
             continue;
         }
-        const QList<int> roles = changedRoles(items[i], next);
+        const QList<int> roles = changedRoles(items[i], next[i]);
         if (roles.isEmpty())
             continue;
-        items[i] = std::move(next);
+        items[i] = std::move(next[i]);
         emit dataChanged(index(int(i)), index(int(i)), roles);
     }
     readoutText = readoutObject >= 0 ? withMinus(objects[readoutObject].label.eval(scope)) : QString();
@@ -338,6 +414,8 @@ qreal LimnScene::heightFor(qreal width) const
 {
     if (spaceType == "numberline")
         return 112;
+    if (spaceType == "space3")
+        return std::clamp(std::round(width * 0.55), 240.0, 400.0);
     if (equalAspect)
         return std::clamp(std::round(width * (yMax - yMin) / (xMax - xMin)), 220.0, 460.0);
     return std::clamp(std::round(width * 0.42), 200.0, 330.0);
@@ -405,19 +483,73 @@ int LimnScene::hit(qreal x, qreal y) const
 
 bool LimnScene::grab(qreal x, qreal y)
 {
+    pointer = {x, y};
     const int i = hit(x, y);
-    if (i < 0)
-        return false;
+    if (i < 0) {
+        turning = turnable();
+        return turning;
+    }
     grabbedIndex = i;
     grabOffset = QPointF(x, y) - items[i].at;
+    const Object &o = objects[i];
+    grabAt = {o.x.number(scope), o.y.number(scope), o.z.number(scope)};
+    grabStart[0] = value(o.drag.bind).toDouble();
+    grabStart[1] = value(o.drag.bindY).toDouble();
     emit grabbedChanged();
     return true;
 }
 
+void LimnScene::turn(QPointF to)
+{
+    const QPointF move = to - pointer;
+    pointer = to;
+    bool moved = false;
+    if (!turnAz.isEmpty()) {
+        tweens.remove(turnAz);
+        moved |= assign(turnAz, Value::of(value(turnAz).toDouble() - move.x() * turnPerPixel));
+    }
+    if (!turnEl.isEmpty()) {
+        tweens.remove(turnEl);
+        moved |= assign(turnEl, Value::of(std::clamp(value(turnEl).toDouble() + move.y() * turnPerPixel, -90.0, 90.0)));
+    }
+    if (!moved)
+        return;
+    recomputeDefs();
+    refresh(false);
+}
+
+void LimnScene::drag3(QPointF to)
+{
+    const Drag &d = objects[grabbedIndex].drag;
+    const std::vector<double> delta = worldDelta(frame, grabAt, d.axis, to - pointer);
+    const QString binds[] = {d.bind, d.bindY};
+    const double snaps[] = {d.snapX, d.snapY};
+    bool moved = false;
+    for (size_t k = 0; k < delta.size(); k++) {
+        if (binds[k].isEmpty())
+            continue;
+        tweens.remove(binds[k]);
+        const double v = grabStart[k] + delta[k];
+        moved |= assign(binds[k], Value::of(snaps[k] > 0 ? snapRound(v, snaps[k]) : v));
+    }
+    if (!moved)
+        return;
+    recomputeDefs();
+    refresh(false);
+}
+
 void LimnScene::drag(qreal x, qreal y)
 {
+    if (turning) {
+        turn({x, y});
+        return;
+    }
     if (grabbedIndex < 0)
         return;
+    if (frame.space3) {
+        drag3({x, y});
+        return;
+    }
     const Drag &d = objects[grabbedIndex].drag;
     const QPointF p = QPointF(x, y) - grabOffset;
     double dataX = frame.fromX(p.x()), dataY = frame.fromY(p.y());
@@ -459,6 +591,7 @@ void LimnScene::drag(qreal x, qreal y)
 
 void LimnScene::release()
 {
+    turning = false;
     if (grabbedIndex < 0)
         return;
     grabbedIndex = -1;
