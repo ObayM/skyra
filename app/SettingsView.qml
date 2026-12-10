@@ -70,7 +70,7 @@ Flickable {
                             anchors.verticalCenter: parent.verticalCenter
                             text: "Claude"
                             color: Theme.text
-                            font.pixelSize: Theme.sizeBody
+                            font.pixelSize: Theme.sizeSecond
                         }
 
                         Rectangle {

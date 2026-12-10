@@ -14,8 +14,8 @@ Pressable {
 
     signal picked(string value)
 
-    width: row.width + 24
-    height: Math.round(Theme.sizeBody * 1.55 + 14)
+    width: Math.ceil(row.width) + 24
+    height: Math.round(Theme.sizeSecond * 1.55 + 12)
     activeFocusOnTab: true
     Accessible.role: Accessible.ComboBox
     Accessible.name: name
@@ -48,7 +48,7 @@ Pressable {
             anchors.verticalCenter: parent.verticalCenter
             text: select.current
             color: Theme.text
-            font.pixelSize: Theme.sizeBody
+            font.pixelSize: Theme.sizeSecond
         }
 
         Icon {
