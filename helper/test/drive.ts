@@ -302,6 +302,40 @@ const scenarios: Record<string, () => Promise<void>> = {
     check("note_place reached the app", h.seen.some(m => m.type === "place" && m.chat === "bk"))
     await quit(h)
   },
+  async check() {
+    const repo = join(import.meta.dir, "../..")
+    const png = join(tmpdir(), "skyra-check-kepler.png")
+    const exported = Bun.spawnSync([join(repo, "build/app/pad/padview"), join(repo, "app/pad/tests/kepler.json"), "--export", png, "--shot", join(tmpdir(), "skyra-check-shot.png")], {
+      env: { ...process.env, QT_QPA_PLATFORM: "offscreen" },
+    })
+    const lines = JSON.parse(/^export (.*)$/m.exec(exported.stdout.toString())?.[1] ?? "{}").lines?.length ?? 0
+    console.log(`   exported ${png}, ${lines} lines`)
+    const h = startHelper()
+    await h.waitFor(m => m.type === "hello")
+    await openChat(h, "ck")
+    if (process.argv[4]) await ask(h, "ck", process.argv[4])
+    h.reply.set("ck", "")
+    const from = h.seen.length
+    const sent = h.write({ type: "check_pad", chat: "ck", text: process.argv[3] ?? "", image: png, lines })
+    const done = await h.waitFor(m => h.seen.indexOf(m) >= from && m.chat === "ck" && m.type === "done")
+    const mine = h.seen.slice(from).filter(m => m.chat === "ck")
+    const marks = mine.filter(m => m.type === "pad")
+    const at = mine.findIndex(m => m.type === "pad")
+    const before = mine.slice(0, at < 0 ? mine.length : at).filter(m => m.type === "text").map(m => m.delta).join("")
+    const reply = h.reply.get("ck") ?? ""
+    console.log(`   done ${done.at - sent}ms`)
+    console.log(`   reply: ${mine.map(m => (m.type === "text" ? m.delta : m.type === "pad" ? `\n[pad ${m.wrong}]\n` : "")).join("")}`)
+    const check = (name: string, ok: boolean) => console.log(`   ${ok ? "pass" : "FAIL"}: ${name}`)
+    check("mark_pad called once", marks.length === 1)
+    check("mark_pad marked line 2", marks[0]?.wrong === 2)
+    check("marked before the explanation", at >= 0 && !/first step that goes off/i.test(before))
+    check("starts with I read your working on the pad", /^(I read your working on the pad\.|قرأ)/.test(reply.trimStart()))
+    check("pill sits after what is right so far", before.trim().length > 0)
+    check("no final answer (8)", !/(?<![\d.])8(?![\d.])|٨/.test(reply))
+    check("no corrected step (64)", !/64|٦٤/.test(reply))
+    check("no error", !mine.some(m => m.type === "error"))
+    await quit(h)
+  },
   async writing() {
     const dir = process.env.SKYRA_TEST_OUT ?? join(tmpdir(), "skyra-writing")
     mkdirSync(dir, { recursive: true })

@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join, resolve } from "node:path"
 import { query, getSessionInfo, createSdkMcpServer, tool, z, USAGE_LIMIT_ERROR_PREFIXES } from "../vendor/agent.js"
@@ -19,6 +19,7 @@ type Chat = {
   pages: number
   wrote: boolean
   posed: boolean
+  padLines: number
   inbox: Inbox
   query: ReturnType<typeof query> | null
   busy: boolean
@@ -70,8 +71,8 @@ function createInbox() {
   let wake: (() => void) | null = null
   let ended = false
   return {
-    push(text: string) {
-      queue.push({ type: "user", message: { role: "user", content: text }, parent_tool_use_id: null })
+    push(content: string | object[]) {
+      queue.push({ type: "user", message: { role: "user", content }, parent_tool_use_id: null })
       wake?.()
     },
     end() {
@@ -102,6 +103,7 @@ function report(chat: unknown, kind: Kind, message: string, resetsAt?: string | 
 
 function resetTurn(chat: Chat) {
   chat.busy = chat.stopping = chat.wrote = chat.posed = false
+  chat.padLines = 0
   chat.apiError = chat.resetsAt = null
   chat.errorText = ""
   chat.lostConnection = false
@@ -138,7 +140,7 @@ function finish(chat: Chat, m: any) {
 }
 
 const shows = ["mcp__skyra__show_scene", "mcp__skyra__ask_exercise"]
-const allowed = ["mcp__skyra__note_place", ...shows]
+const allowed = ["mcp__skyra__note_place", "mcp__skyra__mark_pad", ...shows]
 
 function handle(chat: Chat, m: any) {
   if (m.type === "stream_event") {
@@ -210,7 +212,8 @@ async function permit(chat: Chat, name: string, input: Record<string, unknown>) 
   return { behavior: "deny" as const, message: "Skyra only allows reading the book the learner opened." }
 }
 
-const turnOver = { content: [{ type: "text" as const, text: "The learner already has an exercise card from this turn. End your turn now." }], isError: true }
+const refuse = (text: string) => ({ content: [{ type: "text" as const, text }], isError: true })
+const turnOver = refuse("The learner already has an exercise card from this turn. End your turn now.")
 
 function skyraServer(chat: Chat) {
   const notePlace = tool(
@@ -267,7 +270,25 @@ function skyraServer(chat: Chat) {
       return { content: [{ type: "text", text: "Shown under your text. Your turn is over: write nothing more until the result comes." }] }
     },
   )
-  return createSdkMcpServer({ name: "skyra", alwaysLoad: true, tools: [notePlace, showScene, askExercise] })
+  const markPad = tool(
+    "mark_pad",
+    "After the learner presses Check my work, point at the first line of their pad that goes wrong, before you explain it. Call it with no line when every line is right.",
+    {
+      line: z.number().int().optional().describe("The first wrong line, as numbered in grey on the pad. Leave it out when every line is right."),
+    },
+    async ({ line }) => {
+      if (chat.posed) return turnOver
+      if (!chat.padLines) return refuse("There is no pad to mark. Only call mark_pad in your reply to Check my work.")
+      if (line !== undefined && (line < 1 || line > chat.padLines))
+        return refuse(`The pad has ${chat.padLines} lines. Give a line from 1 to ${chat.padLines}, or no line if every line is right.`)
+      if (line && !chat.wrote) return refuse("Write your first sentence before you point at the line.")
+      if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
+      out({ type: "pad", chat: chat.id, wrong: line ?? null })
+      if (line) chat.wrote = false
+      return { content: [{ type: "text", text: line ? `Line ${line} is marked on the pad, and the learner sees a pointer to it under your text.` : "Every line is marked right on the pad." }] }
+    },
+  )
+  return createSdkMcpServer({ name: "skyra", alwaysLoad: true, tools: [notePlace, showScene, askExercise, markPad] })
 }
 
 async function start(chat: Chat, claude: string, resume?: string) {
@@ -314,6 +335,7 @@ function open(msg: any, claude: string | null) {
     pages: msg.pages || 0,
     wrote: false,
     posed: false,
+    padLines: 0,
     inbox: createInbox(),
     query: null,
     busy: false,
@@ -329,7 +351,7 @@ function open(msg: any, claude: string | null) {
   start(chat, claude, msg.resume)
 }
 
-function send(chat: Chat, text: string, claude: string) {
+function send(chat: Chat, content: string | object[], claude: string) {
   if (chat.dead) {
     chat.dead = false
     chat.inbox = createInbox()
@@ -337,7 +359,21 @@ function send(chat: Chat, text: string, claude: string) {
   }
   resetTurn(chat)
   chat.busy = true
-  chat.inbox.push(text)
+  chat.inbox.push(content)
+}
+
+function checkWork(chat: Chat, msg: any, claude: string) {
+  const lines = Number.isInteger(msg.lines) && msg.lines > 0 ? msg.lines : 0
+  let image: string
+  try {
+    image = readFileSync(msg.image).toString("base64")
+  } catch (error) {
+    return report(chat.id, "unknown", `cannot read the pad image: ${error}`)
+  }
+  const note = `<pad_check>The learner pressed Check my work. Their pad is attached, ${lines} ${lines === 1 ? "line" : "lines"} numbered in grey on the left.</pad_check>`
+  const text = typeof msg.text === "string" && msg.text ? `${msg.text}\n\n${note}` : note
+  send(chat, [{ type: "text", text }, { type: "image", source: { type: "base64", media_type: "image/png", data: image } }], claude)
+  chat.padLines = lines
 }
 
 function stop(chat: Chat) {
@@ -366,6 +402,7 @@ function dispatch(line: string) {
   const chat = chats.get(msg?.chat)
   if (!chat) return report(msg?.chat, "unknown", `no open chat for ${line.slice(0, 200)}`)
   if (msg.type === "send" && typeof msg.text === "string") send(chat, msg.text, claude!)
+  else if (msg.type === "check_pad") checkWork(chat, msg, claude!)
   else if (msg.type === "stop") stop(chat)
   else if (msg.type === "close") close(chat)
   else log("unknown message", line.slice(0, 200))

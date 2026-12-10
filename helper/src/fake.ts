@@ -130,6 +130,21 @@ async function pose(chat: string, turn: { stopped: boolean }, inArabic: boolean,
   out({ type: "exercise", chat, exercise: compiled.exercise, ...extra })
 }
 
+async function checkReply(chat: string, lines: number) {
+  const turn = { stopped: false }
+  running.set(chat, turn)
+  await sleep(2500)
+  const wrong = lines >= 2 ? 2 : null
+  await stream(chat, turn, wrong ? "I read your working on the pad. The first line is right." : "I read your working on the pad. Every line is right.")
+  if (!turn.stopped) out({ type: "pad", chat, wrong })
+  if (wrong && !turn.stopped) {
+    await sleep(600)
+    await stream(chat, turn, "This is the first step that goes off. You wrote $4^3 = 12$. What is $4 \\times 4 \\times 4$?\n\nFix that line and the rest follows. I'm not giving you the final answer.")
+  }
+  running.delete(chat)
+  out({ type: "done", chat, session: `fake-${chat}` })
+}
+
 function hello() {
   const agent = process.env.SKYRA_FAKE_AGENT
   out({ type: "hello", claude: agent === "missing" ? null : "fake", version: "fake", signedIn: !agent })
@@ -141,6 +156,7 @@ for await (const line of console) {
   if (!line.trim()) continue
   const msg = JSON.parse(line)
   if (msg.type === "check" || msg.type === "signin") hello()
+  if (msg.type === "check_pad") checkReply(msg.chat, msg.lines)
   if (msg.type === "open") {
     if (msg.book) books.set(msg.chat, msg.book)
     out({ type: "ready", chat: msg.chat, session: msg.resume ?? `fake-${msg.chat}`, model: "fake" })
