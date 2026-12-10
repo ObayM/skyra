@@ -1,6 +1,7 @@
 #include "objects.h"
 
 #include "palette.h"
+#include "tube.h"
 
 #include <QJsonArray>
 #include <QLineF>
@@ -26,7 +27,7 @@ QString kindOf(const QString &type)
         {"point3", "dot"}, {"segment3", "mark"}, {"polygon3", "shape"}, {"plane3", "mark"},
         {"label3", "text"}, {"arc3", "mark"},
         {"angle", "mark"}, {"dimension", "mark"}, {"brace", "mark"}, {"callout", "mark"},
-        {"slope", "mark"}, {"rise", "mark"}, {"highlight", "shape"},
+        {"slope", "mark"}, {"rise", "mark"}, {"highlight", "shape"}, {"tube", "tube"},
     };
     return kinds.value(type);
 }
@@ -931,6 +932,23 @@ Object Object::parse(const QJsonObject &json, Names &names)
     o.ty = compile("ty");
     o.size = compile("size");
     o.draw = compile("draw");
+    if (o.type == "tube") {
+        o.piece = json["piece"].toString();
+        o.shade = json[o.piece].toString();
+        o.turnShade = json[o.piece == "strip" ? "stripTurn" : "turn"].toString();
+        o.level = compile("level");
+        o.mix = compile(o.piece == "strip" ? "stripMix" : "mix");
+        o.bubbles = compile("bubbles");
+        o.amount = compile("amount");
+        o.settled = compile("settled");
+        o.fumes = compile("fumes");
+        o.ringed = compile("ringed");
+        o.heat = compile("heat");
+        o.falls = compile("falls");
+        const QJsonObject into = json["to"].toObject();
+        o.into = {into["x"].toDouble(), into["y"].toDouble()};
+        o.intoSize = into["size"].toDouble();
+    }
     const bool space3 = o.type.endsWith('3');
     for (const QJsonValue &p : json["points"].toArray()) {
         auto at = [&](int i) { return Expr::compile(p.toArray().at(i), names); };
@@ -1045,7 +1063,7 @@ Item buildItem(const Object &o, const Context &c)
         {"atom", atom}, {"point3", point3}, {"segment3", segment3}, {"polygon3", polygon3},
         {"plane3", plane3}, {"label3", label3}, {"arc3", arc3}, {"angle", angle},
         {"dimension", dimension}, {"brace", brace}, {"callout", callout},
-        {"slope", slope}, {"rise", rise}, {"highlight", highlight},
+        {"slope", slope}, {"rise", rise}, {"highlight", highlight}, {"tube", tube},
     };
     builders.value(o.type)(o, c, it);
     if (!it.visible) {
@@ -1090,6 +1108,7 @@ QList<int> changedRoles(const Item &a, const Item &b)
     check(a.fillColor != b.fillColor, FillColorRole);
     check(a.labelShift != b.labelShift, LabelShiftRole);
     check(a.labelAt != b.labelAt, LabelAtRole);
+    check(a.parts != b.parts, PartsRole);
     return roles;
 }
 

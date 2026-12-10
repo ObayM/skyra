@@ -15,6 +15,7 @@ qt_add_qml_module(limn
         SceneMark.qml
         SceneDot.qml
         SceneLabel.qml
+        SceneTube.qml
         SceneControls.qml
         SceneSlider.qml
         SceneToggle.qml
@@ -26,6 +27,7 @@ qt_add_qml_module(limn
         palette.h palette.cpp
         frame.h frame.cpp
         objects.h objects.cpp
+        tube.h tube.cpp
         scene.h scene.cpp
         formula.h formula.cpp
         mathitem.h mathitem.cpp

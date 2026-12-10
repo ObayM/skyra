@@ -101,6 +101,12 @@ Item {
             }
 
             DelegateChoice {
+                roleValue: "tube"
+
+                SceneTube {}
+            }
+
+            DelegateChoice {
                 Item {}
             }
         }

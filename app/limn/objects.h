@@ -35,6 +35,7 @@ enum ItemRole {
     FillColorRole,
     LabelShiftRole,
     LabelAtRole,
+    PartsRole,
 };
 
 struct Item {
@@ -60,6 +61,7 @@ struct Item {
     double size = 14;
     QPointF labelShift;
     QPointF labelAt;
+    QVariantList parts;
     int layer = 0;
     double depth = 0;
 };
@@ -86,6 +88,10 @@ struct Object {
     Expr x, y, x1, y1, x2, y2, r, w, h, start, end, slope, rotate, unit;
     Expr expr, lower, from, to, where, xExpr, yExpr;
     Expr z, z1, z2, ax, ay, az, bx, by, bz, nx, ny, nz, tx, ty, size, draw;
+    QString piece, shade, turnShade;
+    Expr level, mix, bubbles, amount, settled, fumes, ringed, heat, falls;
+    QPointF into;
+    double intoSize = 0;
     std::vector<std::pair<Expr, Expr>> points;
     std::vector<std::array<Expr, 3>> points3;
     QString through;
