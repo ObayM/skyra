@@ -99,16 +99,37 @@ ListView {
                 thinkingArrive.start()
         }
 
-        NumberAnimation {
+        SequentialAnimation {
             id: thinkingArrive
 
-            target: thinkingShift
-            property: "y"
-            from: Theme.motion ? Theme.arriveRise : 0
-            to: 0
-            duration: Theme.arriveDuration
-            easing.type: Easing.Bezier
-            easing.bezierCurve: Theme.spring
+            PropertyAction {
+                target: thinking
+                property: "opacity"
+                value: 0
+            }
+            PauseAnimation {
+                duration: 300
+            }
+            ParallelAnimation {
+                NumberAnimation {
+                    target: thinkingShift
+                    property: "y"
+                    from: Theme.motion ? Theme.arriveRise : 0
+                    to: 0
+                    duration: Theme.arriveDuration
+                    easing.type: Easing.Bezier
+                    easing.bezierCurve: Theme.spring
+                }
+                NumberAnimation {
+                    target: thinking
+                    property: "opacity"
+                    from: 0
+                    to: 1
+                    duration: Theme.fadeDuration
+                    easing.type: Easing.Bezier
+                    easing.bezierCurve: Theme.ease
+                }
+            }
         }
     }
 }
