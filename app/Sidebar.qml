@@ -10,6 +10,45 @@ Rectangle {
 
     signal searchLeft
 
+    component NavRow: Pressable {
+        id: nav
+
+        property string label
+        property string icon
+        property bool selected
+
+        width: parent.width
+        height: 40
+
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.radiusRow
+            color: nav.selected ? Theme.selected : nav.containsMouse ? Theme.hover : "transparent"
+
+            Behavior on color {
+                ColorAnimation {
+                    duration: Theme.hoverDuration
+                }
+            }
+        }
+
+        Icon {
+            x: 10
+            anchors.verticalCenter: parent.verticalCenter
+            color: nav.selected || nav.containsMouse ? Theme.text : Theme.secondText
+            path: nav.icon
+        }
+
+        Text {
+            x: 38
+            anchors.verticalCenter: parent.verticalCenter
+            text: nav.label
+            color: nav.selected || nav.containsMouse ? Theme.text : Theme.secondText
+            font.pixelSize: Theme.sizeBody
+            font.weight: nav.selected ? Font.Medium : Font.Normal
+        }
+    }
+
     function focusSearch() {
         searchInput.forceActiveFocus()
         searchInput.selectAll()
@@ -62,10 +101,60 @@ Rectangle {
         }
     }
 
+    Column {
+        visible: sidebar.library.settingsOpen
+        x: 10
+        y: 138
+        width: parent.width - 20
+        spacing: 2
+
+        NavRow {
+            label: "Back to chats"
+            icon: "M19 12H5M12 19l-7-7 7-7"
+            onClicked: sidebar.library.closeSettings()
+
+            KeyHint {
+                anchors.right: parent.right
+                anchors.rightMargin: 10
+                anchors.verticalCenter: parent.verticalCenter
+                key: "Esc"
+            }
+        }
+
+        Text {
+            x: 10
+            topPadding: 20
+            bottomPadding: 8
+            text: "Settings"
+            color: Theme.faintText
+            font.pixelSize: Theme.sizeSmall
+        }
+
+        Repeater {
+            model: [
+                { id: "general", label: "General", icon: "M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4" },
+                { id: "appearance", label: "Appearance", icon: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6z" },
+                { id: "agents", label: "Agents", icon: "M12 8V4H8M6 8h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zM2 14h2M20 14h2M15 13v2M9 13v2" },
+                { id: "keyboard", label: "Keyboard", icon: "M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8" }
+            ]
+
+            NavRow {
+                required property var modelData
+
+                label: modelData.label
+                icon: modelData.icon
+                selected: sidebar.library.settingsTab === modelData.id
+                onClicked: sidebar.library.settingsTab = modelData.id
+            }
+        }
+    }
+
     MouseArea {
         id: search
 
         readonly property bool active: searchInput.activeFocus || searchInput.text !== ""
+
+        visible: !sidebar.library.settingsOpen
 
         x: 10
         y: 138
@@ -139,6 +228,7 @@ Rectangle {
     ListView {
         id: chats
 
+        visible: !sidebar.library.settingsOpen
         anchors {
             top: search.bottom
             bottom: foot.top

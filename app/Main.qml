@@ -172,7 +172,7 @@ Window {
             chat: library.current
             onExerciseFinished: composer.focusInput()
             onPadWanted: window.padOpen = true
-            onSettingsWanted: library.openSettings("providers")
+            onSettingsWanted: library.openSettings("agents")
         }
 
         Loader {

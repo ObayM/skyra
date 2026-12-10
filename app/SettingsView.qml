@@ -11,6 +11,56 @@ Flickable {
     readonly property bool menuOpen: language.open || zoom.open || defaultChip.picking
     readonly property int count: Books.books.length
     readonly property string folderLabel: Books.label(Books.folder)
+    readonly property string section: library.settingsTab
+
+    component Group: Column {
+        id: group
+
+        property string label
+        default property alias rows: list.data
+
+        width: column.width
+        spacing: 10
+
+        Text {
+            visible: group.label !== ""
+            leftPadding: 2
+            text: group.label
+            color: Theme.secondText
+            font.pixelSize: Theme.sizeSmall
+            font.weight: Font.Medium
+        }
+
+        Rectangle {
+            width: parent.width
+            height: list.height
+            radius: Theme.radiusCard
+            color: Theme.surface
+            border.color: Theme.surfaceLine
+
+            Column {
+                id: list
+
+                width: parent.width
+            }
+        }
+    }
+
+    component KeyCombo: Row {
+        property var keys: []
+
+        spacing: 4
+
+        Repeater {
+            model: parent.keys
+
+            KeyHint {
+                required property string modelData
+
+                key: modelData
+            }
+        }
+    }
 
     contentHeight: column.height + 96
     clip: true
@@ -25,93 +75,193 @@ Flickable {
         x: (view.width - width) / 2
         y: 8
         width: Math.min(Theme.columnWidth, view.width - 2 * Theme.sideGutter)
-        spacing: Theme.messageGap
+        spacing: 28
 
         Text {
             topPadding: 28
-            text: "Settings"
+            text: ({ general: "General", appearance: "Appearance", agents: "Agents", keyboard: "Keyboard" })[view.section] ?? ""
             color: Theme.text
             font.pixelSize: Theme.sizeTitle
             font.weight: Font.DemiBold
             font.letterSpacing: Theme.trackingTitle
         }
 
-        Row {
-            spacing: 6
+        Group {
+            visible: view.section === "general"
+            label: "Your books"
 
-            Repeater {
-                model: [{ id: "general", label: "General" }, { id: "providers", label: "Providers" }]
+            SettingsRow {
+                width: parent.width
+                first: true
+                label: "Your folder"
+                loading: Books.folder !== "" && !Books.scanned
+                detail: {
+                    if (!Books.folder)
+                        return "Choose a folder of books"
+                    if (Books.missing || Books.unreadable)
+                        return ""
+                    if (!view.count)
+                        return `No PDF books in ${view.folderLabel}`
+                    return `${view.folderLabel}, ${view.count} ${view.count === 1 ? "book" : "books"} found`
+                }
+                problem: Books.missing ? `Skyra cannot find your books folder at ${view.folderLabel}. Put the folder back, or choose its new location.`
+                       : Books.unreadable ? `Skyra cannot open your books folder at ${view.folderLabel}. Check the folder on your computer, or choose another folder.`
+                       : ""
 
-                delegate: Pressable {
-                    id: tab
+                Button {
+                    kind: "second"
+                    small: true
+                    label: view.count ? "Change" : "Choose folder"
+                    onClicked: view.library.chooseFolder()
+                }
+            }
 
-                    required property var modelData
-                    readonly property bool chosen: view.library.settingsTab === modelData.id
+            SettingsRow {
+                width: parent.width
+                label: "Notes in my folder"
+                detail: "Keep what Skyra remembers as plain files next to my books."
 
-                    width: tabLabel.width + 28
-                    height: Theme.minPressable
-                    Accessible.role: Accessible.PageTab
-                    Accessible.name: modelData.label
-                    Accessible.checked: chosen
-                    onClicked: view.library.settingsTab = modelData.id
+                Switch {
+                    name: "Notes in my folder"
+                    on: view.prefs.notesInFolder
+                    onToggled: view.prefs.notesInFolder = !view.prefs.notesInFolder
+                }
+            }
 
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: Theme.radiusChip
-                        color: tab.chosen ? Theme.selected : tab.containsMouse ? Theme.hover : "transparent"
+            SettingsRow {
+                id: notes
 
-                        Behavior on color {
-                            ColorAnimation {
-                                duration: Theme.hoverDuration
-                            }
-                        }
+                property bool failed
+
+                width: parent.width
+                label: "What Skyra remembers"
+                detail: Books.label(view.prefs.notesFile)
+                problem: failed ? "Skyra could not open this file." : ""
+
+                Button {
+                    kind: "second"
+                    small: true
+                    label: "Open file"
+                    onClicked: {
+                        const url = ChatStore.ensureFile(view.prefs.notesFile)
+                        notes.failed = !url.toString() || !Qt.openUrlExternally(url)
                     }
+                }
 
-                    Text {
-                        id: tabLabel
+                Connections {
+                    target: view.prefs
 
-                        anchors.centerIn: parent
-                        text: tab.modelData.label
-                        color: tab.chosen || tab.containsMouse ? Theme.text : Theme.secondText
-                        font.pixelSize: Theme.sizeSecond
-                        font.weight: Font.Medium
+                    function onNotesFileChanged() {
+                        notes.failed = false
                     }
                 }
             }
         }
 
-        Column {
-            visible: view.library.settingsTab === "providers"
-            width: parent.width
-            spacing: 12
+        Group {
+            visible: view.section === "general"
+            label: "Teaching"
 
-            Rectangle {
+            SettingsRow {
                 width: parent.width
-                height: defaultRow.height
-                radius: Theme.radiusCard
-                color: Theme.surface
-                border.color: Theme.surfaceLine
+                first: true
+                label: "Language"
+                detail: "The agent answers in the language you write in."
 
-                SettingsRow {
-                    id: defaultRow
+                Select {
+                    id: language
 
-                    width: parent.width
-                    first: true
-                    label: "Default for new chats"
-                    detail: "A chat keeps its agent after the first message."
-
-                    AgentChip {
-                        id: defaultChip
-
-                        library: view.library
-                        provider: view.library.defaultProvider
-                        model: view.library.defaultModel
-                        effort: view.library.defaultEffort
-                        outlined: true
-                        below: true
-                        onChosen: choice => view.library.setDefault(choice)
-                    }
+                    name: "Language"
+                    value: view.prefs.language
+                    options: [
+                        { value: "follow", label: "Follow me" },
+                        { value: "en", label: "English" },
+                        { value: "ar", label: "العربية" }
+                    ]
+                    onPicked: value => view.prefs.language = value
                 }
+            }
+
+            SettingsRow {
+                width: parent.width
+                label: "Guess before the answer"
+                detail: "Ask me to predict before explaining."
+
+                Switch {
+                    name: "Guess before the answer"
+                    on: view.prefs.guessFirst
+                    onToggled: view.prefs.guessFirst = !view.prefs.guessFirst
+                }
+            }
+        }
+
+        Group {
+            visible: view.section === "appearance"
+
+            SettingsRow {
+                width: parent.width
+                first: true
+                label: "Zoom"
+                detail: "Make everything bigger or smaller."
+
+                Select {
+                    id: zoom
+
+                    name: "Zoom"
+                    value: view.prefs.zoom
+                    options: view.prefs.zoomSteps.map(step => ({ value: String(step), label: step + "%" }))
+                    onPicked: value => view.prefs.setZoom(Number(value))
+                }
+            }
+
+            SettingsRow {
+                width: parent.width
+                label: "Motion"
+                detail: "Springy movement and the star animation."
+
+                Switch {
+                    name: "Motion"
+                    on: view.prefs.motion
+                    onToggled: view.prefs.motion = !view.prefs.motion
+                }
+            }
+        }
+
+        Group {
+            visible: view.section === "agents"
+            label: "New chats"
+
+            SettingsRow {
+                width: parent.width
+                first: true
+                label: "Default for new chats"
+                detail: "A chat keeps its agent after the first message."
+
+                AgentChip {
+                    id: defaultChip
+
+                    library: view.library
+                    provider: view.library.defaultProvider
+                    model: view.library.defaultModel
+                    effort: view.library.defaultEffort
+                    outlined: true
+                    below: true
+                    onChosen: choice => view.library.setDefault(choice)
+                }
+            }
+        }
+
+        Column {
+            visible: view.section === "agents"
+            width: parent.width
+            spacing: 10
+
+            Text {
+                leftPadding: 2
+                text: "Your agents"
+                color: Theme.secondText
+                font.pixelSize: Theme.sizeSmall
+                font.weight: Font.Medium
             }
 
             Repeater {
@@ -127,150 +277,35 @@ Flickable {
             }
         }
 
-        Rectangle {
-            visible: view.library.settingsTab === "general"
-            width: parent.width
-            height: rows.height
-            radius: Theme.radiusCard
-            color: Theme.surface
-            border.color: Theme.surfaceLine
+        Group {
+            visible: view.section === "keyboard"
 
-            Column {
-                id: rows
-
-                width: parent.width
-
-                SettingsRow {
-                    width: parent.width
-                    first: true
-                    label: "Your folder"
-                    loading: Books.folder !== "" && !Books.scanned
-                    detail: {
-                        if (!Books.folder)
-                            return "Choose a folder of books"
-                        if (Books.missing || Books.unreadable)
-                            return ""
-                        if (!view.count)
-                            return `No PDF books in ${view.folderLabel}`
-                        return `${view.folderLabel}, ${view.count} ${view.count === 1 ? "book" : "books"} found`
-                    }
-                    problem: Books.missing ? `Skyra cannot find your books folder at ${view.folderLabel}. Put the folder back, or choose its new location.`
-                           : Books.unreadable ? `Skyra cannot open your books folder at ${view.folderLabel}. Check the folder on your computer, or choose another folder.`
-                           : ""
-
-                    Button {
-                        kind: "second"
-                        small: true
-                        label: view.count ? "Change" : "Choose folder"
-                        onClicked: view.library.chooseFolder()
-                    }
-                }
+            Repeater {
+                model: [
+                    { label: "New chat", keys: ["Ctrl", "N"] },
+                    { label: "Search chats", keys: ["/"] },
+                    { label: "Send", keys: ["Enter"] },
+                    { label: "New line", keys: ["Shift", "Enter"] },
+                    { label: "Stop the reply", keys: ["Esc"] },
+                    { label: "Open the pad", keys: ["P"] },
+                    { label: "Undo on the pad", keys: ["Ctrl", "Z"] },
+                    { label: "Zoom in", keys: ["Ctrl", "="] },
+                    { label: "Zoom out", keys: ["Ctrl", "-"] },
+                    { label: "Close settings", keys: ["Esc"] }
+                ]
 
                 SettingsRow {
-                    width: parent.width
-                    label: "Language"
-                    detail: "The agent answers in the language you write in."
+                    id: shortcut
 
-                    Select {
-                        id: language
-
-                        name: "Language"
-                        value: view.prefs.language
-                        options: [
-                            { value: "follow", label: "Follow me" },
-                            { value: "en", label: "English" },
-                            { value: "ar", label: "العربية" }
-                        ]
-                        onPicked: value => view.prefs.language = value
-                    }
-                }
-
-                SettingsRow {
-                    width: parent.width
-                    label: "Guess before the answer"
-                    detail: "Ask me to predict before explaining."
-
-                    Switch {
-                        name: "Guess before the answer"
-                        on: view.prefs.guessFirst
-                        onToggled: view.prefs.guessFirst = !view.prefs.guessFirst
-                    }
-                }
-
-                SettingsRow {
-                    width: parent.width
-                    label: "Notes in my folder"
-                    detail: "Keep what Skyra remembers as plain files next to my books."
-
-                    Switch {
-                        name: "Notes in my folder"
-                        on: view.prefs.notesInFolder
-                        onToggled: view.prefs.notesInFolder = !view.prefs.notesInFolder
-                    }
-                }
-
-                SettingsRow {
-                    id: notes
-
-                    property bool failed
+                    required property var modelData
+                    required property int index
 
                     width: parent.width
-                    label: "What Skyra remembers"
-                    detail: Books.label(view.prefs.notesFile)
-                    problem: failed ? "Skyra could not open this file." : ""
+                    first: index === 0
+                    label: modelData.label
 
-                    Button {
-                        kind: "second"
-                        small: true
-                        label: "Open file"
-                        onClicked: {
-                            const url = ChatStore.ensureFile(view.prefs.notesFile)
-                            notes.failed = !url.toString() || !Qt.openUrlExternally(url)
-                        }
-                    }
-
-                    Connections {
-                        target: view.prefs
-
-                        function onNotesFileChanged() {
-                            notes.failed = false
-                        }
-                    }
-                }
-
-                SettingsRow {
-                    width: parent.width
-                    label: "Motion"
-                    detail: "Springy movement and the star animation."
-
-                    Switch {
-                        name: "Motion"
-                        on: view.prefs.motion
-                        onToggled: view.prefs.motion = !view.prefs.motion
-                    }
-                }
-
-                SettingsRow {
-                    width: parent.width
-                    label: "Zoom"
-                    detail: "Make everything bigger or smaller. Ctrl+= and Ctrl+- work too."
-
-                    Select {
-                        id: zoom
-
-                        name: "Zoom"
-                        value: view.prefs.zoom
-                        options: view.prefs.zoomSteps.map(step => ({ value: String(step), label: step + "%" }))
-                        onPicked: value => view.prefs.setZoom(Number(value))
-                    }
-                }
-
-                SettingsRow {
-                    width: parent.width
-                    label: "Open the pad"
-
-                    KeyHint {
-                        key: "P"
+                    KeyCombo {
+                        keys: shortcut.modelData.keys
                     }
                 }
             }
