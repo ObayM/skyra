@@ -115,8 +115,8 @@ kbd { font: 12px "Inter", sans-serif; color: var(--faint); border: 1px solid var
 .ex .field { width: 110px; text-align: right; font-variant-numeric: tabular-nums; }
 .note { font-size: 15px; padding: 10px 14px; border-radius: 12px; background: var(--raised); }
 .note.bad { color: var(--bad); background: rgb(255 143 143 / 8%); }
-.ref { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--bad); border: 1px solid rgb(255 143 143 / 28%); border-radius: 999px; padding: 4px 12px; align-self: flex-start; }
-.ref i { width: 7px; height: 7px; border-radius: 50%; background: var(--bad); }
+.ref { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; color: var(--bad); border: 1px solid rgb(255 143 143 / 28%); border-radius: 999px; padding: 4px 12px 4px 10px; align-self: flex-start; }
+.ref svg { width: 14px; height: 14px; }
 
 .composer { max-width: 828px; width: 100%; margin: 0 auto; padding: 0 24px 76px; flex: none; }
 .composer .box { background: var(--card); border: 1px solid var(--input); border-radius: 22px; padding: 14px 14px 10px 18px; transition: border-color .12s; }
@@ -269,7 +269,7 @@ kbd { font: 12px "Inter", sans-serif; color: var(--faint); border: 1px solid var
   <section class="view" id="v-check"><div class="col">
     <div class="me">I got 3.46 years but the book says 8?</div>
     <div class="ai"><p>I read your working on the pad. The first line is right.</p></div>
-    <span class="ref"><i></i>Line 2 on your pad</span>
+    <span class="ref"><svg class="i" viewBox="0 0 24 24"><path d="M4 20l4-1L19 8a2.100 2.100 0 0 0-3-3L5 16z"/></svg>Line 2 on your pad</span>
     <div class="ai"><p>This is the first step that goes off. You wrote <b>4³ = 12</b>. What is 4 × 4 × 4?</p><p class="dim">Fix that line and the rest follows. I'm not giving you the final answer.</p></div>
   </div></section>
 
@@ -330,7 +330,7 @@ kbd { font: 12px "Inter", sans-serif; color: var(--faint); border: 1px solid var
     <div class="card spec">
       <span class="lit"><svg class="s" viewBox="0 0 24 24"><use href="#star"/></svg>Kepler's third law is now in your sky</span>
       <span class="note bad">Not yet. Look at the cube again.</span>
-      <span class="ref"><i></i>Line 2 on your pad</span>
+      <span class="ref"><svg class="i" viewBox="0 0 24 24"><path d="M4 20l4-1L19 8a2.100 2.100 0 0 0-3-3L5 16z"/></svg>Line 2 on your pad</span>
       <span class="think"><svg class="s" viewBox="0 0 24 24"><use href="#star"/></svg><svg class="s" viewBox="0 0 24 24"><use href="#star"/></svg><svg class="s" viewBox="0 0 24 24"><use href="#star"/></svg><span class="small">Skyra is thinking</span></span>
     </div>
     <p class="dim small">Right answers are gold and quiet. Wrong ones are a soft red note that asks a question, never a big red X.</p>
