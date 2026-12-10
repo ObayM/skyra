@@ -21,6 +21,7 @@ qt_add_qml_module(skyra
         EdgeLight.qml
         Home.qml
         ContinueCard.qml
+        SkyHome.qml
         SkyLesson.qml
         OpenSky.qml
         BandSky.qml
