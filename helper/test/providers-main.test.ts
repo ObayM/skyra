@@ -384,6 +384,25 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     expect(h.events.filter(m => m.chat && (m.type === "error" || m.type === "done")).map(m => m.type)).toEqual(["error", "done"])
   })
 
+  test("without Claude, the chat's own agent names the chat in a session of its own", async () => {
+    const h = startHelper(name)
+    await stateOf(h, name)
+    h.write({ type: "title", chat: "c9", provider: name, text: tools({ say: "“Adding fractions.”" }) })
+    expect(await h.waitFor(m => m.type === "title")).toEqual({ type: "title", chat: "c9", title: "Adding fractions" })
+    expect(h.events.filter(m => m.chat === "c9").map(m => m.type)).toEqual(["title"])
+    expect(JSON.stringify(name === "codex" ? firstStart(h) : sent(h.home, "session/new"))).toContain("Reply with only its name")
+  })
+
+  test("the namer can't run a tool", async () => {
+    const h = startHelper(name)
+    await stateOf(h, name)
+    h.write({ type: "title", chat: "c9", provider: name, text: "stream" })
+    while (!/lock breach|denied/.test(h.logs.join(""))) await Bun.sleep(20)
+    await Bun.sleep(300)
+    expect(toolResults(h)).toEqual([])
+    expect(h.events.filter(m => m.chat === "c9" && m.type !== "title")).toEqual([])
+  })
+
   test(`no_${name} on open when it isn't installed`, async () => {
     const h = startHelper(name, {}, { [name === "codex" ? "SKYRA_CODEX" : "SKYRA_AGY"]: "/nonexistent" })
     expect(await stateOf(h, name)).toEqual({ id: name, path: null, version: null, signedIn: false })
@@ -473,6 +492,22 @@ if [ "$1" = "auth" ] && [ "$2" = "status" ]; then echo '{"loggedIn":true}'; fi`)
   const calls = readFileSync(`${claude}.calls`, "utf8").split("\n").find(line => line.includes("--model=haiku"))
   expect(calls).toContain("--effort=low")
   expect(h.logs.join("")).toContain("start c1 haiku effort low")
+})
+
+test("with Claude signed in, Haiku names every chat, whatever agent the chat uses", async () => {
+  const { claude, env } = fakeClaude(`if [ "$1" = "--version" ]; then echo "2.1.99 (Claude Code)"; fi
+if [ "$1" = "auth" ] && [ "$2" = "status" ]; then echo '{"loggedIn":true}'; fi`)
+  const h = startHelper("codex", {}, env)
+  h.write({ type: "title", chat: "c9", provider: "codex", text: "Learner: what is a derivative" })
+  expect(await h.waitFor(m => m.type === "title")).toEqual({ type: "title", chat: "c9", title: "" })
+  expect(readFileSync(`${claude}.calls`, "utf8")).toContain("--model=haiku")
+  expect(sent(h.home, "thread/start")).toEqual([])
+})
+
+test("a Claude chat gets an empty title when Claude isn't there", async () => {
+  const h = startHelper(null)
+  h.write({ type: "title", chat: "c9", provider: "claude", text: "Learner: what is a derivative" })
+  expect(await h.waitFor(m => m.type === "title")).toEqual({ type: "title", chat: "c9", title: "" })
 })
 
 test("only the newest hello goes out, so a slow older check can't undo a newer one", async () => {

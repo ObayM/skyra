@@ -211,5 +211,6 @@ for await (const line of console) {
     out({ type: "ready", chat: msg.chat, session: msg.resume ?? `fake-${msg.chat}`, model: "fake" })
   }
   if (msg.type === "send") reply(msg.chat, msg.text)
+  if (msg.type === "title") out({ type: "title", chat: msg.chat, title: process.env.SKYRA_FAKE_TITLE ?? "" })
   if (msg.type === "stop") { const t = running.get(msg.chat); if (t) t.stopped = true }
 }

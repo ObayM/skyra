@@ -535,6 +535,10 @@ function dispatch(line: string) {
   if (msg?.type === "open") return open(msg)
   if (msg?.type === "check") return check(msg.provider)
   if (msg?.type === "signin") return signIn(providerOf(msg.provider))
+  if (msg?.type === "title")
+    return void nameChat(msg)
+      .catch(error => log("title failed", msg.chat, error))
+      .then(title => out({ type: "title", chat: msg.chat, title: title || "" }))
   deliver(msg, line)
 }
 
@@ -625,6 +629,66 @@ async function signIn(id: Id) {
   return check(id)
 }
 
+const namingRule =
+  "You name chats for a list of chats in a learning app. A chat between a learner and their teacher comes next. Don't answer it or continue it. Reply with only its name: 2 to 6 words about what's being learned, in the language the learner writes in, sentence case, no quotes and no full stop. If nothing to learn has come up yet, reply with only: none"
+
+async function nameChat(msg: any) {
+  if (typeof msg.text !== "string" || !msg.text.trim()) return ""
+  await firstCheck
+  const provider = providerOf(msg.provider)
+  let said: string | null = null
+  if (claude && states.get("claude")?.signedIn) said = await claudeName(claude, msg.text)
+  else if (provider !== "claude" && (await checking[provider])) said = await agentName(provider, msg.text, msg.model, msg.effort)
+  const title = said?.replace(/\s+/g, " ").replace(/^["'“”«»]+|["'“”«»]+$/g, "").replace(/[\s.。]+$/, "").trim() ?? ""
+  return title.length <= 80 && !/^none$/i.test(title) ? title : ""
+}
+
+async function claudeName(path: string, text: string) {
+  const q = query({
+    prompt: text,
+    options: { pathToClaudeCodeExecutable: path, model: "haiku", cwd: tmpdir(), tools: [], settingSources: [], strictMcpConfig: true, persistSession: false, maxTurns: 1, systemPrompt: namingRule, env: { ...process.env, ENABLE_CLAUDEAI_MCP_SERVERS: "false" } },
+  })
+  try {
+    for await (const m of q) if (m.type === "result") return m.subtype === "success" ? m.result : null
+    return null
+  } finally {
+    q.close()
+  }
+}
+
+async function agentName(id: AgentId, text: string, model: unknown, effort: unknown) {
+  const [provider, found] = await Promise.all([load(id), find(id)])
+  if (!found) return null
+  mcp ??= provider.startMcpServer(log)
+  const served = mcp.open([])
+  let said = ""
+  let resolve!: (text: string | null) => void
+  const answer = new Promise<string | null>(done => (resolve = done))
+  const agent = new provider.Session({
+    chat: null,
+    command: [found.path],
+    home: provider.home,
+    instructions: namingRule,
+    mcp: { url: served.url, token: served.token, tools: [] },
+    ...(typeof model === "string" && model ? { model } : {}),
+    ...(typeof effort === "string" && effort ? { effort } : {}),
+    turn: { wrote: false, posed: false, stopping: false },
+    emit: (m: any) => {
+      if (m.type === "text") said += m.delta
+      else if (m.type === "error") resolve(null)
+      else if (m.type === "done") resolve(said)
+    },
+    log,
+  })
+  agent.send([{ type: "text", text }])
+  try {
+    return await answer
+  } finally {
+    agent.close()
+    served.close()
+  }
+}
+
 type Provider = Awaited<ReturnType<typeof loadProvider>>
 
 async function loadProvider(name: AgentId) {
@@ -651,7 +715,7 @@ const load = (id: AgentId) => (loaded[id] ??= loadProvider(id))
 const find = (id: AgentId) => (finding[id] ??= load(id).then(provider => provider.find()))
 let mcp: McpHttp | null = null
 let claude = findClaude()
-checkClaude().then(signedIn => {
+const firstCheck = checkClaude().then(signedIn => {
   if (signedIn === false) {
     if (claude) report(undefined, "signed_out", "claude auth status says not logged in")
     else report(undefined, "no_claude", "claude not found on PATH or in ~/.local/bin")
