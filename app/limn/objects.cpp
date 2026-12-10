@@ -362,7 +362,9 @@ void atom(const Object &o, const Context &c, Item &it)
     const Frame &f = c.frame;
     const double x = o.x.number(c.scope), y = o.y.number(c.scope);
     const QPointF at(f.toX(x), f.toY(y));
-    const double size = 0.4 * std::abs(f.toX(x + o.unit.number(c.scope)) - at.x());
+    const double font = 0.4 * std::abs(f.toX(x + o.unit.number(c.scope)) - at.x());
+    // Limn's compiler gaps each bond by its own glyph width table, which Inter overruns by about 8%.
+    const double size = 0.92 * font;
     if (!finite(at) || !(size > 0)) {
         it.visible = false;
         return;
@@ -373,7 +375,7 @@ void atom(const Object &o, const Context &c, Item &it)
     double first = 0;
     for (QChar ch : m.hasMatch() ? m.captured(1) : text.left(1))
         first += glyphWidth(ch);
-    it.at = {at.x() - first / 2 * size, at.y() + 0.36 * size};
+    it.at = {at.x() - first / 2 * font, at.y() + 0.36 * size};
     it.text = atomText(text);
     it.size = size;
 }
