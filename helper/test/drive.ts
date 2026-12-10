@@ -140,6 +140,66 @@ async function writingTurn(h: Helper, chat: string, prompt: string, dir: string)
   }
 }
 
+const exercisePrompts = [
+  "I just learned Kepler's third law. Give me a numeric exercise to check it.",
+  "Quiz me on the four quantum numbers, one question.",
+  "أعطني تمريناً عددياً على قانون أوم.",
+  "اختبرني بسؤال اختيار من متعدد عن الرابطة التساهمية.",
+  "Give me a practice problem on the derivative of x^3 at x = 2.",
+  "I want to practice converting Celsius to Kelvin. One exercise please.",
+  "اختبرني في حساب عدد المولات في كتلة من الماء.",
+  "Before you explain projectile range, let me guess how the launch angle changes it.",
+  "Give me an exercise on the pH of a strong acid.",
+  "ما هو الشكل الهندسي لجزيء الماء؟ اختبرني فيه.",
+]
+
+const exerciseResult = (exercise: any, n: number) => {
+  if (!exercise) return null
+  if (exercise.guess) return { guess: exercise.exercise.options[0].text, matches_your_answer: exercise.exercise.correct === 0 }
+  const right = exercise.exercise.kind === "quiz" ? exercise.exercise.options[exercise.exercise.correct].text : String(exercise.exercise.answers[0])
+  const wrong = exercise.exercise.kind === "quiz" ? exercise.exercise.options.find((_: any, i: number) => i !== exercise.exercise.correct).text : String(exercise.exercise.answers[0] * 2)
+  return n % 2
+    ? { skill: exercise.exercise.skill, result: "right", answers: [wrong, right], hints_seen: 0, new_star: true }
+    : { skill: exercise.exercise.skill, result: "out_of_tries", answers: [wrong, wrong + "0", "1"], hints_seen: 1 }
+}
+
+async function exerciseTurn(h: Helper, chat: string, n: number, dir: string) {
+  await openChat(h, chat)
+  const from = h.seen.length
+  const logFrom = h.logs.length
+  const sent = h.write({ type: "send", chat, text: exercisePrompts[n - 1] })
+  await h.waitFor(m => h.seen.indexOf(m) >= from && m.chat === chat && m.type === "done", 300_000)
+  const posed = h.seen.slice(from).find(m => m.chat === chat && m.type === "exercise")
+  const result = exerciseResult(posed, n)
+  const middle = h.seen.length
+  if (result) {
+    h.write({ type: "send", chat, text: `<exercise_result>${JSON.stringify(result)}</exercise_result>` })
+    await h.waitFor(m => h.seen.indexOf(m) >= middle && m.chat === chat && m.type === "done", 300_000)
+  }
+  await Bun.sleep(200)
+  const mine = h.seen.slice(from).filter(m => m.chat === chat)
+  const logs = h.logs.slice(logFrom).join("")
+  const refused = [...logs.matchAll(new RegExp(`exercise refused ${chat} (.*)`, "g"))].map(m => m[1])
+  const costs = [...logs.matchAll(new RegExp(`turn ${chat} \\$(\\S+)`, "g"))].map(m => Number(m[1]))
+  const said = (part: any[]) => part.map(m => (m.type === "text" ? m.delta : m.type === "exercise" ? `\n\n[exercise${m.guess ? " (guess)" : ""}: ${JSON.stringify(m.exercise)}]\n\n` : m.type === "scene" ? "\n\n[scene]\n\n" : "")).join("")
+  const split = mine.findIndex(m => h.seen.indexOf(m) >= middle)
+  const first = split < 0 ? mine : mine.slice(0, split)
+  const transcript = [exercisePrompts[n - 1], said(first), ...(result ? [JSON.stringify(result), said(mine.slice(split))] : []), ...refused.map(r => `refused: ${r}`)]
+  await Bun.write(join(dir, `${chat}.txt`), transcript.join("\n\n") + "\n")
+  const exercises = first.filter(m => m.type === "exercise")
+  return {
+    chat,
+    shown: exercises.map(m => (m.guess ? "guess" : m.exercise.kind)).join(", ") || "-",
+    calls: exercises.length + refused.length,
+    firstTry: exercises.length ? (refused.length ? "no" : "yes") : "-",
+    expectCaught: refused.filter(r => r.includes("expect:")).length,
+    skill: exercises.filter(m => !m.guess).map(m => m.exercise.skill ?? "MISSING").join(", ") || "-",
+    refused: refused.map(r => (r.match(/line \d+(?::\d+)?: (.*)/)?.[1] ?? r).slice(0, 90)).join(" ; ") || "-",
+    total: `${((mine.at(-1)!.at - sent) / 1000).toFixed(1)}s`,
+    cost: costs.reduce((a, b) => a + b, 0).toFixed(4),
+  }
+}
+
 const scenarios: Record<string, () => Promise<void>> = {
   async free() {
     const h = startHelper()
@@ -250,6 +310,20 @@ const scenarios: Record<string, () => Promise<void>> = {
     console.log("|---|---|---|---|---|---|---|---|")
     for (const r of rows) console.log(`| ${r.chat} | ${r.shown} | ${r.attempts} | ${r.firstTry} | ${r.refused} | ${r.firstText} | ${r.total} | $${r.cost} |`)
     console.log(`   replies and scenes in ${dir}`)
+    await quit(h)
+  },
+  async exercises() {
+    const dir = process.env.SKYRA_TEST_OUT ?? join(tmpdir(), "skyra-exercises")
+    mkdirSync(dir, { recursive: true })
+    const picked = process.argv[3] ? process.argv[3].split(",").map(Number) : exercisePrompts.map((_, i) => i + 1)
+    const h = startHelper()
+    await h.waitFor(m => m.type === "hello")
+    const rows = []
+    for (const n of picked) rows.push(await exerciseTurn(h, `e${n}`, n, dir))
+    console.log("\n| prompt | shown | ask_exercise calls | compiled first try | expect: caught | skill | refused | total, 2 turns | cost, 2 turns |")
+    console.log("|---|---|---|---|---|---|---|---|---|")
+    for (const r of rows) console.log(`| ${r.chat} | ${r.shown} | ${r.calls} | ${r.firstTry} | ${r.expectCaught} | ${r.skill} | ${r.refused} | ${r.total} | $${r.cost} |`)
+    console.log(`   total cost $${rows.reduce((a, r) => a + Number(r.cost), 0).toFixed(4)}, transcripts in ${dir}`)
     await quit(h)
   },
   async noclaude() {

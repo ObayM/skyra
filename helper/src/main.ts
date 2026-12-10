@@ -4,6 +4,7 @@ import { join, resolve } from "node:path"
 import { query, getSessionInfo, createSdkMcpServer, tool, z, USAGE_LIMIT_ERROR_PREFIXES } from "../vendor/agent.js"
 import { teacher, bookContext } from "./teacher.ts"
 import { compileScene } from "./scene.ts"
+import { compileExercise } from "./exercise.ts"
 
 type Kind = "no_claude" | "signed_out" | "limit" | "offline" | "unknown"
 
@@ -17,6 +18,7 @@ type Chat = {
   book: string | null
   pages: number
   wrote: boolean
+  posed: boolean
   inbox: Inbox
   query: ReturnType<typeof query> | null
   busy: boolean
@@ -99,7 +101,7 @@ function report(chat: unknown, kind: Kind, message: string, resetsAt?: string | 
 }
 
 function resetTurn(chat: Chat) {
-  chat.busy = chat.stopping = chat.wrote = false
+  chat.busy = chat.stopping = chat.wrote = chat.posed = false
   chat.apiError = chat.resetsAt = null
   chat.errorText = ""
   chat.lostConnection = false
@@ -135,13 +137,16 @@ function finish(chat: Chat, m: any) {
   out({ type: "done", chat: chat.id, session: chat.session })
 }
 
+const shows = ["mcp__skyra__show_scene", "mcp__skyra__ask_exercise"]
+const allowed = ["mcp__skyra__note_place", ...shows]
+
 function handle(chat: Chat, m: any) {
   if (m.type === "stream_event") {
     const e = m.event
-    if (chat.stopping || m.parent_tool_use_id !== null) return
+    if (chat.stopping || chat.posed || m.parent_tool_use_id !== null) return
     if (e.type === "content_block_start" && e.content_block.type === "text" && chat.wrote)
       out({ type: "text", chat: chat.id, delta: "\n\n" })
-    if (e.type === "content_block_start" && e.content_block.type === "tool_use" && e.content_block.name === "mcp__skyra__show_scene")
+    if (e.type === "content_block_start" && e.content_block.type === "tool_use" && shows.includes(e.content_block.name))
       out({ type: "drawing", chat: chat.id })
     if (e.type === "content_block_delta" && e.delta.type === "text_delta") {
       chat.wrote = true
@@ -196,7 +201,7 @@ function firstPage(pages: unknown) {
 }
 
 async function permit(chat: Chat, name: string, input: Record<string, unknown>) {
-  if (name === "mcp__skyra__note_place" || name === "mcp__skyra__show_scene") return { behavior: "allow" as const, updatedInput: input }
+  if (allowed.includes(name)) return { behavior: "allow" as const, updatedInput: input }
   if (name === "Read" && isBook(chat, input.file_path)) {
     out({ type: "reading", chat: chat.id, page: firstPage(input.pages) })
     return { behavior: "allow" as const, updatedInput: input }
@@ -204,6 +209,8 @@ async function permit(chat: Chat, name: string, input: Record<string, unknown>) 
   log("denied", chat.id, name, JSON.stringify(input).slice(0, 200))
   return { behavior: "deny" as const, message: "Skyra only allows reading the book the learner opened." }
 }
+
+const turnOver = { content: [{ type: "text" as const, text: "The learner already has an exercise card from this turn. End your turn now." }], isError: true }
 
 function skyraServer(chat: Chat) {
   const notePlace = tool(
@@ -226,6 +233,7 @@ function skyraServer(chat: Chat) {
       title: z.string().optional().describe("A short caption above the scene, in the language of your reply"),
     },
     async ({ limn, title }) => {
+      if (chat.posed) return turnOver
       const compiled = await compileScene(limn)
       if ("error" in compiled) {
         log("scene refused", chat.id, compiled.error.replaceAll("\n", " / "))
@@ -237,7 +245,29 @@ function skyraServer(chat: Chat) {
       return { content: [{ type: "text", text: "Shown." }] }
     },
   )
-  return createSdkMcpServer({ name: "skyra", alwaysLoad: true, tools: [notePlace, showScene] })
+  const askExercise = tool(
+    "ask_exercise",
+    "Show the learner one exercise card in the chat. The app checks the answer itself. It returns at once, then end your turn: the result comes back as the next message. If it doesn't compile, you get the error and the learner sees nothing.",
+    {
+      limn: z.string().describe("Limn source for exactly one quiz { ... } or numeric { ... } block"),
+      guess: z.boolean().optional().describe("true for a guess before you explain. Mark the real answer with * as usual. The learner sees no right or wrong and earns no star"),
+      number: z.number().int().positive().optional().describe("Its place in a set of exercises, like 2 in 2 of 3"),
+      total: z.number().int().positive().optional().describe("How many exercises the set has"),
+    },
+    async ({ limn, guess, number, total }) => {
+      if (chat.posed) return turnOver
+      const compiled = await compileExercise(limn, !!guess)
+      if ("error" in compiled) {
+        log("exercise refused", chat.id, compiled.error.replaceAll("\n", " / "))
+        return { content: [{ type: "text", text: compiled.error }], isError: true }
+      }
+      if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
+      out({ type: "exercise", chat: chat.id, exercise: compiled.exercise, ...(guess ? { guess } : {}), ...(number && total ? { number, total } : {}) })
+      chat.posed = true
+      return { content: [{ type: "text", text: "Shown under your text. Your turn is over: write nothing more until the result comes." }] }
+    },
+  )
+  return createSdkMcpServer({ name: "skyra", alwaysLoad: true, tools: [notePlace, showScene, askExercise] })
 }
 
 async function start(chat: Chat, claude: string, resume?: string) {
@@ -283,6 +313,7 @@ function open(msg: any, claude: string | null) {
     book: msg.book || null,
     pages: msg.pages || 0,
     wrote: false,
+    posed: false,
     inbox: createInbox(),
     query: null,
     busy: false,
