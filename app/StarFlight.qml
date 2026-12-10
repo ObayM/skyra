@@ -6,6 +6,7 @@ Item {
     required property SkyStrip strip
 
     property string skill
+    property Item source
     property point start
     property point end
     property real progress
@@ -20,6 +21,7 @@ Item {
             return
         }
         skill = newSkill
+        source = from
         start = from.mapToItem(flight, from.width / 2, from.height / 2)
         end = strip.mapToItem(flight, target.x, target.y)
         fly.restart()
@@ -42,6 +44,8 @@ Item {
             return 1.2 + 0.1 * (t - 0.15) / 0.4
         return 1.3 - 0.7 * (t - 0.55) / 0.45
     }
+
+    onProgressChanged: if (progress < 0.15) start = source.mapToItem(flight, source.width / 2, source.height / 2)
 
     Connections {
         target: Sky

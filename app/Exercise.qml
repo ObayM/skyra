@@ -28,7 +28,7 @@ Item {
     readonly property int hintsSeen: progress.hints ?? 0
     readonly property bool rtl: /^[^A-Za-z؀-ۿ]*[؀-ۿ]/.test(exercise.prompt)
     readonly property var note: outcome === "right" ? null : progress.note ?? null
-    readonly property string feedback: outcome === "right" && !flying ? "right" : note ? note.text : ""
+    readonly property string feedback: outcome === "right" ? "right" : note ? note.text : ""
     readonly property string heading: pose.number && pose.total ? `Exercise ${pose.number} of ${pose.total}` : "Exercise"
     readonly property string rightLine: {
         const given = tries[tries.length - 1] ?? ""
@@ -66,7 +66,7 @@ Item {
         return reason ? `${opening} ${reason}` : opening
     }
 
-    function answer(given, from) {
+    function answer(given) {
         if (done)
             return
         const next = Object.assign({}, progress, { tries: tries.concat([given]) })
@@ -83,18 +83,19 @@ Item {
         record(next)
         if (next.star) {
             flying = true
-            Sky.light(exercise.skill, constellation, chatId, from)
+            column.forceLayout()
+            Sky.light(exercise.skill, constellation, chatId, learnedStar)
         }
         if (next.outcome)
             report(next)
     }
 
-    function check(from) {
+    function check() {
         const typed = field.text.trim()
         if (Answers.checkNumber(typed, exercise).verdict === "unreadable")
             record(Object.assign({}, progress, { note: { tone: "plain", text: "Write a number first." } }))
         else
-            answer(typed, from)
+            answer(typed)
     }
 
     function hint() {
@@ -192,8 +193,6 @@ Item {
                 model: card.quiz ? card.exercise.options : []
 
                 delegate: Chip {
-                    id: chip
-
                     required property var modelData
                     required property int index
 
@@ -202,7 +201,7 @@ Item {
                     maxWidth: column.width
                     enabled: !card.done && tone === ""
                     opacity: card.done && tone === "" ? 0.55 : 1
-                    onClicked: card.answer(modelData.text, chip)
+                    onClicked: card.answer(modelData.text)
                 }
             }
         }
@@ -243,7 +242,7 @@ Item {
                     font.pixelSize: Theme.sizeBody
                     font.features: Theme.numbers
                     Accessible.name: card.exercise.unit ? `Your answer in ${card.exercise.unit}` : "Your answer"
-                    onAccepted: card.check(check)
+                    onAccepted: card.check()
 
                     Text {
                         visible: !field.text && !field.preeditText
@@ -271,7 +270,7 @@ Item {
 
                 visible: !card.done
                 label: "Check"
-                onClicked: card.check(check)
+                onClicked: card.check()
             }
 
             Button {
@@ -348,7 +347,10 @@ Item {
                 spacing: 8
 
                 Star {
+                    id: learnedStar
+
                     visible: !!card.progress.star
+                    opacity: card.flying ? 0 : 1
                     anchors.verticalCenter: parent.verticalCenter
                     size: 16
                     color: Theme.gold
