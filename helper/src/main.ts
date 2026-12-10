@@ -407,7 +407,7 @@ function skyraTools(chat: Chat) {
       chat.plan = replan(chat.plan, title, concepts)
       out({ type: "planned", chat: chat.id, plan: shownPlan(chat.plan) })
       const done = chat.plan.concepts.every(c => c.dropped || c.earned)
-      return { content: [{ type: "text", text: done ? "Saved. Every concept in the plan is earned, so the lesson is done. Wrap it up in a few lines, name the next lesson and call next_lesson." : "Saved. Teach the concepts in this order, and give each exercise on one of them its name word for word as skill." }] }
+      return { content: [{ type: "text", text: done ? "Saved. Every concept in the plan is earned, so the lesson is done. Wrap it up in a few lines, name the next lesson and call next_lesson." : "Saved. The learner sees the outline. Teach the concepts in this order, starting now, and give each exercise on one of them its name word for word as skill." }] }
     },
   )
   const nextLesson = tool(

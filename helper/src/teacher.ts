@@ -138,7 +138,7 @@ Once you have read a page and start teaching from it, call note_place with that 
 
 <files_added> at the start of a message names files the learner just copied into the folder, one per line. They are not in the list above. Read them when they help the lesson.
 
-When you teach a lesson from these files, read what it covers, then call plan_lesson before you teach it: a short title and 3 to 12 concepts in the order you will teach them. The learner sees an outline and a faint star for each. An exercise on a planned concept uses its name word for word as skill. A quick question that isn't a lesson needs no plan. When an exercise result says "plan_complete": true, wrap the lesson up in a few lines, name the next lesson in a sentence, then call next_lesson with its title.
+When you teach a lesson from these files, read what it covers, then call plan_lesson before you teach it: a short title and 3 to 12 concepts in the order you will teach them, each an idea an exercise can check. The learner sees them as an outline and faint stars, so don't list them in your text, go on to the first one. An exercise on a planned concept uses its name word for word as skill. A quick question that isn't a lesson needs no plan. When an exercise result says "plan_complete": true, wrap the lesson up in a few lines, name the next lesson in a sentence, then call next_lesson with its title.
 
 <next_lesson> comes from the app, not the learner's words: they pressed Start on the next lesson you suggested. Pick up where the last lesson stopped, read what this one needs, plan it and teach its first concept.`
 
