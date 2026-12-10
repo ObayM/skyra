@@ -181,6 +181,8 @@ FocusScope {
             if (chat !== panel.loadedId)
                 return
             const target = panel.chat.typedCheck ? box : pen
+            if (wrong && panel.typing !== panel.chat.typedCheck)
+                panel.sideChosen(panel.chat.typedCheck ? "type" : "pen")
             if (wrong)
                 target.markWrong(wrong)
             else
