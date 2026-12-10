@@ -369,6 +369,31 @@ const scenarios: Record<string, () => Promise<void>> = {
     check("note_place reached the app", h.seen.some(m => m.type === "place" && m.chat === "sj"))
     await quit(h)
   },
+  async plan() {
+    const subject = join(mkdtempSync(join(tmpdir(), "skyra-plan-")), "Astronomy")
+    mkdirSync(subject)
+    await Bun.write(
+      join(subject, "kepler.pdf"),
+      makePdf(["Chapter 3: Kepler's laws", "First law: orbits are ellipses", "The sun sits at one focus", "Second law: equal areas, equal times", "A planet is fastest at perihelion", "Third law: T^2 = r^3 (years, AU)", "r = 4 AU gives T = 8 years"]),
+    )
+    const h = startHelper()
+    await h.waitFor(m => m.type === "hello")
+    await openChat(h, "pl", undefined, { cwd: subject, folder: subject, name: "Astronomy", memory: join(subject, ".skyra/memory.md"), model: process.argv[3] ?? "haiku" })
+    const exercise = () => h.seen.find(m => m.chat === "pl" && m.type === "exercise" && !m.guess)
+    const learner = ["Teach me the chapter in kepler.pdf.", "I think I get it. Give me an exercise on what you just taught.", "Not sure. Can you give me an exercise to check it?"]
+    for (const text of learner) {
+      if (exercise()) break
+      await ask(h, "pl", text)
+    }
+    const planned = h.seen.filter(m => m.chat === "pl" && m.type === "planned").at(-1)?.plan
+    const skill = exercise()?.exercise.skill
+    const key = (name: string) => name.trim().toLowerCase().replace(/\s+/g, " ")
+    const cost = [...h.logs.join("").matchAll(/turn pl \$(\S+)/g)].at(-1)?.[1] ?? "0"
+    console.log(`   plan: ${planned ? `${planned.title}: ${planned.concepts.map((c: any) => c.name).join(" | ")}` : "none"}`)
+    console.log(`   first exercise skill: ${skill ?? "none"}, in the plan: ${!!skill && !!planned?.concepts.some((c: any) => key(c.name) === key(skill))}`)
+    console.log(`   cost $${cost} for the session`)
+    await quit(h)
+  },
   async check() {
     const repo = join(import.meta.dir, "../..")
     const png = join(tmpdir(), "skyra-check-kepler.png")
