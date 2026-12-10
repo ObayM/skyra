@@ -3,7 +3,7 @@ import { compileExercise } from "./exercise.ts"
 
 const out = (msg: object) => process.stdout.write(JSON.stringify(msg) + "\n")
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
-const running = new Map<string, { stopped: boolean }>()
+const running = new Map<string, { stopped: boolean; steers?: { id: string; text: string }[] }>()
 const books = new Map<string, string>()
 
 const english = `Before I show you, make a guess. If a planet sits **twice as far** from the sun as Earth, is its year twice as long, more, or less?
@@ -89,7 +89,7 @@ async function stream(chat: string, turn: { stopped: boolean }, body: string) {
 }
 
 async function reply(chat: string, text: string) {
-  const turn = { stopped: false }
+  const turn = { stopped: false, steers: [] as { id: string; text: string }[] }
   running.set(chat, turn)
   await sleep(/\bslow\b/.test(text) ? 17_000 : 900)
   const failing = /\bfail:(\w+)/.exec(text)?.[1]
@@ -108,6 +108,11 @@ async function reply(chat: string, text: string) {
   else if (picked) await pose(chat, turn, inArabic, picked[1], picked[2])
   else await lesson(chat, turn, inArabic)
   if (books.has(chat)) out({ type: "place", chat, page: 2, topic: "Kepler's laws" })
+  for (let steer; !turn.stopped && (steer = turn.steers.shift()); ) {
+    out({ type: "steered", chat, id: steer.id })
+    await sleep(700)
+    await stream(chat, turn, `Sure. Taking that on board: "${steer.text}". Here is the same idea, said another way.`)
+  }
   const late = /\blate:(\w+)/.exec(text)?.[1]
   if (late) {
     await sleep(4000)
@@ -213,4 +218,5 @@ for await (const line of console) {
   if (msg.type === "send") reply(msg.chat, msg.text)
   if (msg.type === "title") out({ type: "title", chat: msg.chat, title: process.env.SKYRA_FAKE_TITLE ?? "" })
   if (msg.type === "stop") { const t = running.get(msg.chat); if (t) t.stopped = true }
+  if (msg.type === "steer") running.get(msg.chat)?.steers?.push({ id: msg.id, text: msg.text })
 }
