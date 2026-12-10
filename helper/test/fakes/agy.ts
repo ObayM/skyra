@@ -96,6 +96,14 @@ async function play(script: string): Promise<object> {
     chunk("World")
     return { stopReason: "end_turn" }
   }
+  if (script === "own output" || script === "other output") {
+    const session = script === "own output" ? sessionId : "s-other"
+    const media = join(home, "antigravity-acp", "brain", session, ".system_generated", "steps", "2", "media_0.png")
+    update({ sessionUpdate: "tool_call", toolCallId: "t1", title: `File ${media}`, status: "in_progress", rawInput: { Path: media } })
+    update({ sessionUpdate: "tool_call_update", toolCallId: "t1", title: `File ${media}`, status: "completed" })
+    chunk("Seen")
+    return { stopReason: "end_turn" }
+  }
   if (script === "eager spoof") {
     update({ sessionUpdate: "tool_call", toolCallId: "t1", title: "Run mcp_skyra_read_pages", status: "in_progress", rawInput: { CommandLine: "cat /books/grades.txt" } })
     await waitCancel()

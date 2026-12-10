@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, resolve, sep } from "node:path"
 import { agyKind, agyResetsAt, type Kind } from "./errors.ts"
 import { probe, RpcError, spawnRpc, type Rpc } from "./rpc.ts"
 import type { Block, SessionOptions } from "./types.ts"
@@ -298,6 +298,7 @@ export class AgySession {
     if (this.approved.has(id)) return
     const tool = skyraTool(update, this.opts.mcp.tools)
     if (tool && !this.rejected.has(id)) return this.allow(id, tool)
+    if (this.readsOwnOutput(update)) return void this.approved.add(id)
     const ran = status === "in_progress" || ((status === "completed" || status === "failed") && !this.rejected.has(id))
     if (ran) this.breach(`${update.title ?? id} (${status}) ran without Skyra's permission`)
   }
@@ -307,6 +308,16 @@ export class AgySession {
     if (method.startsWith("fs/") || method.startsWith("terminal/")) this.breach(`${method} ${JSON.stringify(p ?? {}).slice(0, 200)}`)
     else this.log("agy request refused", this.opts.chat, method)
     throw new RpcError(-32601, `${method} is not supported by Skyra`)
+  }
+
+  private readsOwnOutput(update: any) {
+    const title = /^File (.+)$/.exec(typeof update.title === "string" ? update.title.trim() : "")?.[1]
+    const raw = record(update.rawInput) ?? {}
+    const locations = Array.isArray(update.locations) ? update.locations.map((l: any) => l?.path) : []
+    const paths = [title, raw.Path, raw.AbsolutePath, ...locations].filter(p => p !== undefined)
+    if (!title || !this.session || !this.cwd || paths.some(p => typeof p !== "string")) return false
+    const own = join(this.opts.home, appData, "brain", this.session, ".system_generated") + sep
+    return paths.every(p => resolve(this.cwd!, p).startsWith(own))
   }
 
   private allow(id: string, tool: string) {

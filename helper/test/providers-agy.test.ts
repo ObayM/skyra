@@ -110,6 +110,18 @@ test("a Skyra tool title that runs a command without asking is a lock breach", a
   expect(of("error")[0].message).toContain("lock breach")
 })
 
+test("agy may open its own saved copy of a Skyra result, not another session's", async () => {
+  const own = open()
+  await own.session.send(say("own output"))
+  await own.waitFor(e => e.type === "done")
+  expect(own.session.breaches).toEqual([])
+  expect(own.text()).toBe("Seen")
+  const other = open()
+  await other.session.send(say("other output"))
+  await other.waitFor(e => e.type === "done")
+  expect(other.session.breaches[0]).toContain("s-other")
+})
+
 test("sends images as image blocks", async () => {
   const { home, session, waitFor } = open()
   await session.send([...say("plain"), { type: "image", data: "QUJD", mimeType: "image/png" }])
