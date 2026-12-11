@@ -30,7 +30,7 @@ test("skyra takes the new kinds and still refuses the rest", async () => {
   const hotspot = await compileExercise(`hotspot {\n  ask "Tap"\n  target circle (0, 0) { r: 1 }\n  skill: "x"\n}`, false)
   expect(hotspot).toEqual({ error: "A hotspot is tapped on a scene, and this one has none. Send the figure or graph as scene with it." })
   const sketch = await compileExercise(`sketch points {\n  ask "Tap"\n  near (1, 1)\n  skill: "x"\n}`, false, `scene plane {\n  x: [0, 4]\n  y: [0, 4]\n}`)
-  expect(sketch).toEqual({ error: "Skyra shows quiz, numeric, match, order, sort, table, build, hotspot, mark and moves exercises, not sketch." })
+  expect(sketch).toEqual({ error: "Skyra shows quiz, numeric, match, order, sort, table, build, hotspot, mark, moves and place exercises, not sketch." })
   expect(await compileExercise(match, true)).toEqual({ error: "A guess is a quiz. Rewrite it as quiz { ... }." })
   expect(await compileExercise(match.replace(`  skill: "Drug classes"\n`, ""), false)).toHaveProperty("error")
 })
@@ -242,9 +242,7 @@ hotspot {
 })
 
 test("place checks each spot and says which name sits where", async () => {
-  const { compileLesson } = await import(new URL("../../../limn/dist/index.js", import.meta.url).href)
-  const ex = compileLesson(`lesson "x" { slide "y" { id: "ex"
-scene plane {
+  const { exercise: ex } = await withScene(`scene plane {
   x: [0, 10]
   y: [0, 10]
   axes: false
@@ -257,8 +255,8 @@ place {
   decoy "Pulmonary vein"
   miss "Left atrium" -> "Right ventricle" "The atria sit on top."
   skill: "Heart chambers"
-} } }`).slides[0].exercise
-  expect(await compileExercise(`place {\n  ask "x"\n  pin "A" -> (1, 1)\n  pin "B" -> (2, 2)\n  skill: "x"\n}`, false)).toHaveProperty("error")
+}`)
+  expect(await compileExercise(`place {\n  ask "x"\n  pin "A" -> (1, 1)\n  pin "B" -> (2, 2)\n  skill: "x"\n}`, false)).toEqual({ error: "A place puts names on spots of a scene, and this one has none. Send the figure, flow or chart as scene with it." })
   expect(emptyPlacement(ex)).toEqual([null, null])
   expect(placementDone(ex, ["Left atrium", null])).toBe(false)
   expect(placedRight(ex, solution(ex))).toBe(true)

@@ -322,6 +322,62 @@ const bars = await compileExercise(`hotspot {
   bars falls { "Jan": 9, "Feb": 7, "Mar": 5, "Apr": 3 }
 }`)
 
+const cellLines = `scene plane {
+  x: [0, 10]
+  y: [0, 7]
+  axes: false
+  aspect: equal
+  circle cell = (5, 3.5) { r: 3.2 }
+  circle nucleus = (4.4, 3.7) { r: 1.1, color: primary }
+  circle mito = (6.8, 2.2) { r: 0.5, color: accent }
+}`
+
+const place = await compileExercise(`place {
+  ask "Name the parts of the cell."
+  pin "Nucleus" -> (4.4, 3.7)
+  pin "Membrane" -> (1.8, 3.5)
+  pin "Mitochondrion" -> (6.8, 2.2)
+  decoy "Cell wall"
+  miss "Cell wall" -> "Membrane" "Animal cells have no wall. What is the thin outer layer called?"
+  skill: "Cell parts"
+}`, false, cellLines)
+
+const arabicPlace = await compileExercise(`place {
+  ask "سمّ أجزاء الخلية."
+  pin "النواة" -> (4.4, 3.7)
+  pin "الغشاء الخلوي" -> (1.8, 3.5)
+  pin "الميتوكوندريا" -> (6.8, 2.2)
+  decoy "الجدار الخلوي"
+  miss "الجدار الخلوي" -> "الغشاء الخلوي" "الخلية الحيوانية ليس لها جدار. ما اسم الطبقة الرقيقة الخارجية؟"
+  skill: "أجزاء الخلية"
+}`, false, cellLines)
+
+const proteinFlow = `scene flow {
+  box dna = "DNA in the nucleus"
+  box copy = ?
+  box read = ?
+  box made = "A protein is made"
+  dna -> copy -> read -> made
+}`
+
+const placeFlow = await compileExercise(`place {
+  ask "Fill the two empty boxes."
+  pin "mRNA carries a copy out" -> copy
+  pin "A ribosome reads it" -> read
+  decoy "DNA leaves the nucleus"
+  miss "DNA leaves the nucleus" -> "mRNA carries a copy out" "DNA stays in the nucleus. Only a copy leaves."
+  skill: "Protein synthesis"
+}`, false, proteinFlow)
+
+const arabicPlaceFlow = await compileExercise(`place {
+  ask "املأ الصندوقين الفارغين."
+  pin "نسخة mRNA تخرج" -> copy
+  pin "الريبوسوم يقرؤها" -> read
+  decoy "DNA يخرج من النواة"
+  miss "DNA يخرج من النواة" -> "نسخة mRNA تخرج" "يبقى DNA في النواة. تخرج نسخة منه فقط."
+  skill: "صنع البروتين"
+}`, false, proteinFlow.replace('"DNA in the nucleus"', '"DNA في النواة"').replace('"A protein is made"', '"يُصنع البروتين"'))
+
 type Pose = { guess?: boolean; number?: number; total?: number }
 
 const keplerPlan = ["Kepler's first law", "Kepler's second law", "Kepler's third law", "Orbital period", "Orbital speed", "Escape velocity"]
@@ -369,6 +425,10 @@ async function wrapUp(chat: string, turn: { stopped: boolean }) {
 }
 
 const exercises: [RegExp, typeof guess, Pose][] = [
+  [/\bplace flow\b/i, placeFlow, {}],
+  [/\bplace\b/i, place, {}],
+  [/الصندوقين/, arabicPlaceFlow, {}],
+  [/ضع/, arabicPlace, {}],
   [/\bword table\b/i, wordTable, {}],
   [/جدول كلمات/, arabicWordTable, {}],
   [/\bcase\b/i, moves, {}],

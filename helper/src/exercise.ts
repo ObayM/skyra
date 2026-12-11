@@ -6,7 +6,7 @@ type Compiled = { exercise: any; scene?: any } | { error: string }
 
 const wrapper = `lesson "x" { slide "y" { id: "ex"\n`
 
-const kinds = ["quiz", "numeric", "match", "order", "sort", "table", "build", "hotspot", "mark", "moves"]
+const kinds = ["quiz", "numeric", "match", "order", "sort", "table", "build", "hotspot", "mark", "moves", "place"]
 
 function outside(target: any, space: any) {
   const [x0, x1] = space.xDomain ?? []
@@ -15,7 +15,7 @@ function outside(target: any, space: any) {
 }
 
 function problem(exercise: any, block: string, guess: boolean, scene: any) {
-  if (!kinds.includes(exercise.kind)) return `Skyra shows quiz, numeric, match, order, sort, table, build, hotspot, mark and moves exercises, not ${exercise.kind}.`
+  if (!kinds.includes(exercise.kind)) return `Skyra shows quiz, numeric, match, order, sort, table, build, hotspot, mark, moves and place exercises, not ${exercise.kind}.`
   if (exercise.kind === "hotspot" && !scene) return "A hotspot is tapped on a scene, and this one has none. Send the figure or graph as scene with it."
   if (exercise.kind === "hotspot" && exercise.target && outside(exercise.target, scene.space)) return `The target sits at (${exercise.target.x}, ${exercise.target.y}), outside the scene. Targets are scene coordinates, not pixels.`
   if (guess && exercise.kind !== "quiz") return "A guess is a quiz. Rewrite it as quiz { ... }."
@@ -37,6 +37,7 @@ function markFirst(block: string) {
 }
 
 export async function compileExercise(block: string, guess: boolean, sceneSource?: string): Promise<Compiled> {
+  if (!sceneSource && /^\s*place\b/.test(block)) return { error: "A place puts names on spots of a scene, and this one has none. Send the figure, flow or chart as scene with it." }
   const shown = sceneSource ? await compileScene(sceneSource) : null
   if (shown && "error" in shown) return { error: `In the scene: ${shown.error}` }
   const { compileLesson, CompileError, formatCompileError } = await limn()
@@ -54,7 +55,7 @@ export async function compileExercise(block: string, guess: boolean, sceneSource
     return { error: formatCompileError(block, moved) }
   }
   const exercise = lesson.slides[0]?.exercise
-  if (!exercise) return { error: "Write exactly one exercise block: quiz, numeric, match, order, sort, table, build, hotspot, mark or moves." }
+  if (!exercise) return { error: "Write exactly one exercise block: quiz, numeric, match, order, sort, table, build, hotspot, mark, moves or place." }
   const refused = problem(exercise, block, guess, shown?.scene)
   if (refused) return { error: refused }
   if (unmarked) delete exercise.correct
