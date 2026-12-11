@@ -14,6 +14,7 @@ FocusScope {
     property bool marked
     property int wrongLine
     property var lines: []
+    property string notation
     readonly property int count: lines.length
     readonly property bool empty: count === 0
     readonly property string checkReason: empty ? qsTr("Type your working first") : checkBlocked
@@ -89,7 +90,7 @@ FocusScope {
 
     function entry(text) {
         const latex = Notation.toLatex(text)
-        return { source: text, latex, typesets: latex !== "" && Typesetter.typesets("\\displaystyle " + latex) }
+        return { source: text, latex, typesets: latex !== "" && Typesetter.typesets("\\displaystyle " + latex, notation === "ar") }
     }
 
     function fill(texts) {
@@ -267,6 +268,7 @@ FocusScope {
 
                     width: column.width
                     current: index === box.current
+                    notation: box.notation
                     alone: rows.count === 1
                     resting: box.resting
                     wrong: box.marked && box.wrongLine === index + 1

@@ -11,5 +11,5 @@ class Typesetter : public QObject {
 public:
     using QObject::QObject;
 
-    Q_INVOKABLE bool typesets(const QString &tex) const;
+    Q_INVOKABLE bool typesets(const QString &tex, bool arabic = false) const;
 };

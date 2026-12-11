@@ -17,6 +17,7 @@ Item {
     property bool correct
     property bool faded
     property real mathSize: 18
+    property string notation
     readonly property alias input: input
     readonly property bool editing: input.activeFocus && !resting
     readonly property real textX: 44
@@ -157,6 +158,7 @@ Item {
             visible: row.typesets
             tex: row.typesets ? row.display : ""
             size: row.mathSize * fit
+            notation: row.notation
             color: PadTheme.text
             onTexChanged: refit()
             onRoomChanged: refit()

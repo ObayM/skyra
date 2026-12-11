@@ -2,7 +2,7 @@
 
 #include "formula.h"
 
-bool Typesetter::typesets(const QString &tex) const
+bool Typesetter::typesets(const QString &tex, bool arabic) const
 {
-    return limn::Formula::parsesStrictly(tex);
+    return limn::Formula::parsesStrictly(tex, arabic);
 }

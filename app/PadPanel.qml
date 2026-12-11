@@ -85,6 +85,7 @@ FocusScope {
         z: panel.typing ? 1 : 0
         title: ""
         checkBlocked: panel.checkBlocked
+        notation: panel.chat?.notation ?? ""
         opacity: panel.typing ? 1 : 0
         visible: opacity > 0
         Keys.onEscapePressed: panel.boxLeft()
