@@ -310,6 +310,7 @@ Controls.Popup {
                     wrapMode: Text.Wrap
                     text: picker.viewedStatus === "missing"
                           ? qsTr("Skyra cannot find %1 on this computer. Install %1, then check again.").arg(picker.library.nameOf(picker.viewing))
+                          : picker.viewing === "api" ? qsTr("Add an API key or a local model in settings.")
                           : qsTr("%1 is not signed in").arg(picker.library.nameOf(picker.viewing))
                     color: Theme.text
                     font.pixelSize: Theme.sizeSecond
@@ -320,8 +321,16 @@ Controls.Popup {
                 Button {
                     kind: "second"
                     small: true
-                    label: picker.viewedStatus === "missing" ? qsTr("Check again") : qsTr("Sign in")
-                    onClicked: picker.viewedStatus === "missing" ? Agent.check(picker.viewing) : Agent.signIn(picker.viewing)
+                    label: picker.viewedStatus === "missing" ? qsTr("Check again") : picker.viewing === "api" ? qsTr("Open settings") : qsTr("Sign in")
+                    onClicked: {
+                        if (picker.viewedStatus === "missing")
+                            Agent.check(picker.viewing)
+                        else if (picker.viewing === "api") {
+                            picker.close()
+                            picker.library.openSettings("agents")
+                        } else
+                            Agent.signIn(picker.viewing)
+                    }
                 }
             }
 

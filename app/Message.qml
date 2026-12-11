@@ -238,9 +238,12 @@ Item {
         ErrorNote {
             kind: message.kind
             agent: Agent.agents[message.agent]?.name ?? ""
+            provider: message.agent
             resetsAt: message.resetsAt
             onRetry: {
-                if (message.kind === "signed_out")
+                if (message.kind === "signed_out" && message.agent === "api")
+                    message.settingsWanted()
+                else if (message.kind === "signed_out")
                     Agent.signIn(message.agent)
                 else if (["no_claude", "no_codex", "no_agy"].includes(message.kind))
                     Agent.check(message.agent)

@@ -5,6 +5,7 @@ Rectangle {
 
     property string kind
     property string agent
+    property string provider
     property string resetsAt
 
     signal retry
@@ -12,7 +13,7 @@ Rectangle {
     readonly property string action: {
         switch (kind) {
         case "signed_out":
-            return qsTr("Sign in")
+            return provider === "api" ? qsTr("Open settings") : qsTr("Sign in")
         case "limit":
             return qsTr("Open settings")
         case "no_claude":
@@ -24,6 +25,8 @@ Rectangle {
         }
     }
     readonly property string wording: {
+        if (provider === "api" && ["signed_out", "limit", "offline"].includes(kind))
+            return apiWording
         switch (kind) {
         case "signed_out":
             return qsTr("%1 is not signed in right now. Sign in and try again.").arg(agent)
@@ -36,8 +39,20 @@ Rectangle {
         case "no_codex":
         case "no_agy":
             return qsTr("Skyra cannot find %1 on this computer. Install %1, then check again.").arg(agent)
+        case "images":
+            return qsTr("This model cannot see images, so it cannot read the pad or book pages. Pick another model, then try again.")
         default:
             return qsTr("Something went wrong on Skyra's side. Try again, or start a new chat.")
+        }
+    }
+    readonly property string apiWording: {
+        switch (kind) {
+        case "signed_out":
+            return qsTr("The API key did not work. Check it in settings, then try again.")
+        case "limit":
+            return qsTr("Your API key reached its limit for now. Wait a little or check your credit, then try again.")
+        default:
+            return qsTr("Skyra cannot reach the API address. Check your connection and the address in settings, then try again.")
         }
     }
 

@@ -26,7 +26,8 @@ Window {
     readonly property string notesFile: ChatStore.notesFile("")
     readonly property Chat composing: library.current ?? library.next
     readonly property string agentStatus: library.statusOf(composing?.provider ?? library.defaultProvider)
-    readonly property string agentBlock: agentStatus === "signed_out" || agentStatus === "missing" ? qsTr("Sign in to an agent first") : ""
+    readonly property bool onApi: (composing?.provider ?? library.defaultProvider) === "api"
+    readonly property string agentBlock: agentStatus !== "signed_out" && agentStatus !== "missing" ? "" : onApi ? qsTr("Add an API key first") : qsTr("Sign in to an agent first")
     readonly property real room: width - sidebar.width
     readonly property real padSpace: PadTheme.padWidth + Theme.padGap
     readonly property bool padOverlays: room - padSpace < Theme.mainMinimum
@@ -306,12 +307,19 @@ Window {
             chat: window.composing
             busy: library.current?.busy ?? false
             blocked: window.agentBlock
-            fixLabel: window.agentStatus === "missing" ? qsTr("Check again") : qsTr("Sign in")
+            fixLabel: window.agentStatus === "missing" ? qsTr("Check again") : window.onApi ? qsTr("Open settings") : qsTr("Sign in")
             onSubmitted: text => library.send(text)
             onSteered: text => library.current.steer(text)
             onQueued: text => library.current.queue(text)
             onStopped: library.current.stop()
-            onFixed: window.agentStatus === "missing" ? Agent.check(window.composing.provider) : Agent.signIn(window.composing.provider)
+            onFixed: {
+                if (window.agentStatus === "missing")
+                    Agent.check(window.composing.provider)
+                else if (window.onApi)
+                    library.openSettings("agents")
+                else
+                    Agent.signIn(window.composing.provider)
+            }
 
             transform: Translate {
                 x: window.padShift
