@@ -8,7 +8,7 @@
 #include <QStandardPaths>
 #include <QUrl>
 
-static const QStringList agentIds = {QStringLiteral("claude"), QStringLiteral("codex"), QStringLiteral("agy")};
+static const QStringList agentIds = {QStringLiteral("claude"), QStringLiteral("codex"), QStringLiteral("agy"), QStringLiteral("api")};
 
 static QString bunPath()
 {
@@ -31,9 +31,16 @@ static QString helperScript()
     return helperDir() + QStringLiteral("/src/") + (fake ? "fake.ts" : "main.ts");
 }
 
+static QString dataDir()
+{
+    const QString custom = qEnvironmentVariable("SKYRA_DATA");
+    return custom.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) : custom;
+}
+
 static QProcessEnvironment helperEnvironment()
 {
     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("SKYRA_DATA"), dataDir());
     const QString limn = QCoreApplication::applicationDirPath() + QStringLiteral("/limn/index.js");
     if (QFileInfo::exists(limn))
         env.insert(QStringLiteral("LIMN"), QUrl::fromLocalFile(limn).toString());
@@ -46,13 +53,19 @@ static QString displayName(const QString &provider)
         return QStringLiteral("Codex");
     if (provider == QLatin1String("agy"))
         return QStringLiteral("Gemini");
+    if (provider == QLatin1String("api"))
+        return QStringLiteral("API");
     return QStringLiteral("Claude");
 }
 
 static QString modelsFile()
 {
-    const QString custom = qEnvironmentVariable("SKYRA_DATA");
-    return QDir(custom.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) : custom).filePath(QStringLiteral("models.json"));
+    return QDir(dataDir()).filePath(QStringLiteral("models.json"));
+}
+
+static QString apiFile()
+{
+    return QDir(dataDir()).filePath(QStringLiteral("api.json"));
 }
 
 Agent::Agent(QObject *parent)
@@ -256,6 +269,25 @@ void Agent::check(const QString &provider)
     write(message);
 }
 
+QVariantMap Agent::apiSetup() const
+{
+    QFile file(apiFile());
+    return file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object().toVariantMap() : QVariantMap();
+}
+
+void Agent::setApi(const QString &preset, const QString &baseUrl, const QString &key)
+{
+    const QFileDevice::Permissions ownerOnly = QFileDevice::ReadOwner | QFileDevice::WriteOwner;
+    QDir().mkpath(dataDir());
+    QFile file(apiFile());
+    if (file.exists())
+        file.setPermissions(ownerOnly);
+    if (file.open(QIODevice::WriteOnly | QIODevice::Truncate, ownerOnly))
+        file.write(QJsonDocument(QJsonObject{{"preset", preset}, {"baseUrl", baseUrl.trimmed()}, {"key", key.trimmed()}}).toJson(QJsonDocument::Compact));
+    file.close();
+    check(QStringLiteral("api"));
+}
+
 void Agent::signIn(const QString &provider)
 {
     setStatus(provider, QStringLiteral("checking"));
@@ -386,6 +418,7 @@ void Agent::greet(const QJsonArray &entries)
             readied.append(id);
         state["status"] = status;
         state["version"] = agent["version"].toString();
+        state["problem"] = agent["problem"].toString();
         m_agents[id] = state;
         if (m_greeted.contains(id) && m_greeted[id] != status && status == QLatin1String("ready"))
             reopen(id);

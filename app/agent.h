@@ -36,6 +36,8 @@ public:
     Q_INVOKABLE void title(const QString &chat, const QString &text, const QVariantMap &choice);
     Q_INVOKABLE void check(const QString &provider = {});
     Q_INVOKABLE void signIn(const QString &provider);
+    Q_INVOKABLE QVariantMap apiSetup() const;
+    Q_INVOKABLE void setApi(const QString &preset, const QString &baseUrl, const QString &key);
 
 signals:
     void agentsChanged();
