@@ -33,7 +33,7 @@ static QString isolate(const QString &math)
 
 static QString isolatePhrases(QString text)
 {
-    static const QRegularExpression phrase(QStringLiteral(R"(((?:±\s?|[+\-−])?\d+(?:[.,/:]\d+)*(?: [A-Za-z]+)+))"));
+    static const QRegularExpression phrase(QStringLiteral(R"(((?:[\x{E000}-\x{F8FF}]|(?:±\s?|[+\-−])?\d+(?:[.,/:]\d+)*)(?: [A-Za-z]+)+))"));
     return text.replace(phrase, QString(QChar{leftToRightIsolate}) + QStringLiteral("\\1") + QChar{popIsolate});
 }
 
@@ -218,14 +218,14 @@ static MathCut cutMath(const QString &markdown, bool live)
     MathCut cut;
     qsizetype from = 0;
     for (const QRegularExpressionMatch &match : math.globalMatch(markdown)) {
-        cut.text += isolatePhrases(markdown.mid(from, match.capturedStart() - from)) + QChar(char16_t(firstPlaceholder + cut.math.size()));
+        cut.text += markdown.mid(from, match.capturedStart() - from) + QChar(char16_t(firstPlaceholder + cut.math.size()));
         cut.math.append(match.hasCaptured(1) ? QStringLiteral("\\displaystyle ") + match.captured(1) : match.captured(2));
         from = match.capturedEnd();
     }
     QString rest = markdown.mid(from);
     if (live)
         rest.remove(unclosed);
-    cut.text += isolatePhrases(rest);
+    cut.text = isolatePhrases(cut.text + rest);
     return cut;
 }
 
