@@ -14,7 +14,7 @@ qt_add_qml_module(mathbox
         typesetter.h typesetter.cpp
 )
 
-target_compile_options(mathbox PRIVATE -Wall -Wextra -Wpedantic)
+target_compile_options(mathbox PRIVATE "$<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall;-Wextra;-Wpedantic>")
 target_link_libraries(mathbox PRIVATE Qt6::Quick limn)
 
 qt_add_executable(mathview viewer.cpp)
@@ -34,5 +34,5 @@ qt_add_resources(mathview "fonts"
         ../fonts/IBMPlexSansArabic-Regular.ttf
 )
 
-target_compile_options(mathview PRIVATE -Wall -Wextra -Wpedantic)
+target_compile_options(mathview PRIVATE "$<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall;-Wextra;-Wpedantic>")
 target_link_libraries(mathview PRIVATE Qt6::Quick mathboxplugin limnplugin padplugin)
