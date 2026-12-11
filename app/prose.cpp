@@ -93,6 +93,20 @@ static QString closeBold(QString markdown)
     return markdown.insert(end, QStringLiteral("**"));
 }
 
+static QString keepBreaks(const QString &markdown)
+{
+    QStringList lines = markdown.split(u'\n');
+    bool fenced = false;
+    for (qsizetype i = 0; i + 1 < lines.size(); ++i) {
+        const QString line = lines[i].trimmed();
+        if (line.startsWith(QStringLiteral("```")) || line.startsWith(QStringLiteral("~~~")))
+            fenced = !fenced;
+        if (!fenced && !line.isEmpty() && !lines[i + 1].trimmed().isEmpty())
+            lines[i] += QStringLiteral("  ");
+    }
+    return lines.join(u'\n');
+}
+
 static void dropIsolates(QTextCursor &cursor, const QTextBlock &block)
 {
     const QString text = block.text();
@@ -188,7 +202,7 @@ void Prose::render(QQuickTextDocument *target, const QString &markdown, qreal li
 {
     QTextDocument *document = target->textDocument();
     document->setUndoRedoEnabled(false);
-    document->setMarkdown(isolateMath(closeBold(markdown)));
+    document->setMarkdown(isolateMath(keepBreaks(closeBold(markdown))));
     shape(document, lineHeight, paragraphGap);
 }
 
@@ -272,7 +286,7 @@ void ProseText::componentComplete()
 
 void ProseText::rebuild()
 {
-    const MathCut cut = cutMath(closeBold(m_markdown), m_live);
+    const MathCut cut = cutMath(keepBreaks(closeBold(m_markdown)), m_live);
     m_document = std::make_unique<QTextDocument>();
     m_document->setUndoRedoEnabled(false);
     m_document->setDocumentMargin(0);
