@@ -44,6 +44,9 @@ static QProcessEnvironment helperEnvironment()
     const QString limn = QCoreApplication::applicationDirPath() + QStringLiteral("/limn/index.js");
     if (QFileInfo::exists(limn))
         env.insert(QStringLiteral("LIMN"), QUrl::fromLocalFile(limn).toString());
+    const QString figure = QStandardPaths::findExecutable(QStringLiteral("skyra-figure"), {QCoreApplication::applicationDirPath()});
+    if (!figure.isEmpty())
+        env.insert(QStringLiteral("SKYRA_FIGURE"), figure);
     return env;
 }
 
