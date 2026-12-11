@@ -1,0 +1,83 @@
+import { expect, test } from "bun:test"
+import { compileExercise } from "../src/exercise.ts"
+import { describePlacement, emptyPlacement, misplaced, placedRight, placedWhys, placementDone, solution, trayOrder } from "../../app/answers.mjs"
+
+async function compiled(block: string, guess = false) {
+  const result = await compileExercise(block, guess)
+  if ("error" in result) throw new Error(result.error)
+  return result.exercise
+}
+
+const match = `match {
+  ask "Match each drug to its class."
+  pair "Metoprolol" -> "Beta blocker"
+  pair "Atenolol" -> "Beta blocker"
+  pair "Lisinopril" -> "ACE inhibitor"
+  decoy "Diuretic"
+  miss "Lisinopril" -> "Beta blocker" "Lisinopril ends in -pril."
+  skill: "Drug classes"
+}`
+
+test("skyra takes the five new kinds and still refuses the rest", async () => {
+  for (const block of [
+    match,
+    `order {\n  ask "Order"\n  item "A"\n  item "B"\n  skill: "x"\n}`,
+    `sort {\n  ask "Sort"\n  bin "One": ["a"]\n  bin "Two": ["b"]\n  skill: "x"\n}`,
+    `table {\n  ask "Fill"\n  row: 1, blank(2)\n  skill: "x"\n}`,
+    `build {\n  ask "Build"\n  template: "a ___ c"\n  bank: ["b", "d"]\n  answer: ["b"]\n  skill: "x"\n}`,
+  ])
+    expect(await compileExercise(block, false)).toHaveProperty("exercise")
+  const hotspot = await compileExercise(`hotspot {\n  ask "Tap"\n  target circle (0, 0) { r: 1 }\n  skill: "x"\n}`, false)
+  expect(hotspot).toEqual({ error: "Skyra shows quiz, numeric, match, order, sort, table and build exercises, not hotspot." })
+  expect(await compileExercise(match, true)).toEqual({ error: "A guess is a quiz. Rewrite it as quiz { ... }." })
+  expect(await compileExercise(match.replace(`  skill: "Drug classes"\n`, ""), false)).toHaveProperty("error")
+})
+
+test("match pairs by text, so two drugs can share a class", async () => {
+  const ex = await compiled(match)
+  expect(emptyPlacement(ex)).toEqual([null, null, null])
+  expect(placementDone(ex, [0, null, 2])).toBe(false)
+  expect(placedRight(ex, [1, 0, 2])).toBe(true)
+  expect(placedRight(ex, solution(ex))).toBe(true)
+  expect(misplaced(ex, [0, 2, 1])).toEqual([false, true, true])
+  expect(placedWhys(ex, [0, 2, 1])).toEqual(["Lisinopril ends in -pril."])
+  expect(describePlacement(ex, [0, 3, 1])).toBe("Metoprolol → Beta blocker; Atenolol → Diuretic ✗; Lisinopril → Beta blocker ✗")
+  expect(trayOrder(ex).toSorted()).toEqual([0, 1, 2, 3])
+})
+
+test("order checks the sequence and never starts in order", async () => {
+  const ex = await compiled(`order {\n  ask "Hand hygiene"\n  item "Wet hands"\n  item "Apply soap"\n  item "Rub 20 seconds"\n  decoy "Dry with a shared towel"\n  skill: "Hand washing"\n}`)
+  expect(placementDone(ex, [0, 1])).toBe(false)
+  expect(placedRight(ex, [0, 1, 2])).toBe(true)
+  expect(placedRight(ex, [0, 3, 2])).toBe(false)
+  expect(misplaced(ex, [1, 0, 2])).toEqual([true, true, false])
+  expect(describePlacement(ex, [0, 3, 2])).toBe("1. Wet hands; 2. Dry with a shared towel ✗; 3. Rub 20 seconds")
+  expect(trayOrder(ex)).not.toEqual([0, 1, 2, 3])
+})
+
+test("sort wants every item in its own bin", async () => {
+  const ex = await compiled(`sort {\n  ask "Sort the signs"\n  bin "Hypoglycemia": ["Sweating", "Shaking"]\n  bin "Hyperglycemia": ["Thirst"]\n  skill: "Blood sugar signs"\n}`)
+  expect(placementDone(ex, [0, null, 1])).toBe(false)
+  expect(placedRight(ex, [0, 0, 1])).toBe(true)
+  expect(misplaced(ex, [0, 1, 1])).toEqual([false, true, false])
+  expect(describePlacement(ex, [0, 1, 1])).toBe("Hypoglycemia: Sweating; Hyperglycemia: Shaking ✗, Thirst")
+})
+
+test("table blanks read like numeric answers and keep their whys", async () => {
+  const ex = await compiled(`table {\n  ask "Fill the doses"\n  header: ["kg", "mg"]\n  rows: ["Child", "Adult"]\n  row: 10, blank(150) { wrong 15 "Multiply by the dose per kg." }\n  row: 60, blank(900)\n  tolerance: 1\n  skill: "Dose by weight"\n}`)
+  expect(emptyPlacement(ex)).toEqual(["", ""])
+  expect(placementDone(ex, ["150", ""])).toBe(false)
+  expect(placedRight(ex, ["١٥٠", "900.5"])).toBe(true)
+  expect(misplaced(ex, ["15", "900"])).toEqual([true, false])
+  expect(placedWhys(ex, ["15", "900"])).toEqual(["Multiply by the dose per kg."])
+  expect(describePlacement(ex, ["15", "900"])).toBe("Child, mg: 15 ✗; Adult, mg: 900")
+})
+
+test("build takes any listed answer and marks slots against the closest one", async () => {
+  const ex = await compiled(`build {\n  ask "Complete the power rule."\n  template: "$x^3$ gives ___ $\\\\cdot$ ___"\n  bank: ["3", "2", "$x^{2}$", "$x^{3}$"]\n  answer: ["3", "$x^{2}$"]\n  answer: ["$x^{2}$", "3"]\n  miss "$x^{3}$" "The power drops by one."\n  skill: "Power rule"\n}`)
+  expect(emptyPlacement(ex)).toEqual([null, null])
+  expect(placedRight(ex, ["$x^{2}$", "3"])).toBe(true)
+  expect(misplaced(ex, ["3", "$x^{3}$"])).toEqual([false, true])
+  expect(placedWhys(ex, ["3", "$x^{3}$"])).toEqual(["The power drops by one."])
+  expect(describePlacement(ex, ["3", null])).toBe("$x^3$ gives [3] $\\cdot$ []")
+})
