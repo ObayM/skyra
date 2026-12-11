@@ -12,7 +12,7 @@ Rectangle {
     readonly property var subject: library.subjectOf(library.lastSubject)
     readonly property var ids: library.agentIds
     readonly property string signedIn: library.statusOf(library.defaultProvider) === "ready" ? library.defaultProvider : ids.find(id => library.statusOf(id) === "ready") ?? ""
-    readonly property string signedOut: library.statusOf(library.defaultProvider) === "signed_out" ? library.defaultProvider : ids.find(id => library.statusOf(id) === "signed_out") ?? ""
+    readonly property string signedOut: library.defaultProvider !== "api" && library.statusOf(library.defaultProvider) === "signed_out" ? library.defaultProvider : ids.find(id => id !== "api" && library.statusOf(id) === "signed_out") ?? ""
     readonly property bool ready: signedIn !== ""
     readonly property string status: ready ? "ready" : ids.some(id => library.statusOf(id) === "checking") ? "checking" : signedOut ? "signed_out" : "missing"
 
@@ -157,6 +157,17 @@ Rectangle {
             text: qsTr("Sign in to an agent first")
             color: Theme.secondText
             font.pixelSize: Theme.sizeSecond
+        }
+
+        Button {
+            visible: !first.ready && first.status !== "checking"
+            kind: "ghost"
+            small: true
+            label: qsTr("Use API key")
+            onClicked: {
+                first.library.openSettings("agents")
+                first.finished()
+            }
         }
 
         Text {
