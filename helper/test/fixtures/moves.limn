@@ -1,0 +1,23 @@
+scene plane {
+  x: [0, 10]
+  y: [0, 2]
+  axes: false
+  param hr = 118
+  bool firm = false
+  label at (0.5, 1) = "Pulse ${hr}"
+  label at (5, 1) = "Fundus soft" { show: not firm }
+  label at (5, 1) = "Fundus firm" { show: firm }
+}
+moves {
+  ask "Two hours after birth she soaks a pad in 15 minutes. What do you do?"
+  from "Fundus soft, above the umbilicus."
+  move "The fundus firms, but sits high and to the right." {
+    * "Massage the fundus" { set: { firm: true, hr: 110 } }
+    - "Recheck vitals in 15 minutes" { why: "Waiting lets the bleeding go on.", then: "15 minutes later: pulse 132.", set: { hr: 132 } }
+  }
+  move "Back to the midline. Bleeding slows." {
+    * "Help her empty her bladder" { set: { hr: 100 } }
+    - "Massage harder" { why: "It is firm already. A full bladder pushes it aside." }
+  }
+  skill: "Postpartum bleeding"
+}

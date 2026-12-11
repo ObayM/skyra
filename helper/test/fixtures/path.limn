@@ -1,0 +1,17 @@
+scene flow {
+  box pain = "Chest pain"
+  box st = "ST raised"
+  box nost = "No ST rise"
+  box cath = "Cath lab now"
+  box trop = "Troponin, then review"
+  pain -> st
+  pain -> nost
+  st -> cath
+  nost -> trop
+}
+hotspot {
+  ask "His ECG shows ST rise in V1 to V4. Tap his way through the plan, in order."
+  path: [pain, st, cath]
+  miss "Read the ECG again: is the ST raised?"
+  skill: "Chest pain triage"
+}

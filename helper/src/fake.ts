@@ -224,6 +224,104 @@ const arabicBuild = await compileExercise(`build {
   skill: "قانون السرعة"
 }`, false)
 
+const wordTable = await compileExercise(`table {
+  ask "Tell engorgement from mastitis."
+  header: ["", "Engorgement", "Mastitis"]
+  bank: ["Day 3-4", "Week 2-3", "Both breasts", "One breast", "Only at night"]
+  row: "When", blank("Day 3-4"), blank("Week 2-3")
+  row: "Where", blank("Both breasts"), blank("One breast")
+  row: "Fever", "None or low", blank(38.5) { wrong 37 "That is a normal temperature." }
+  miss "Both breasts" "Mastitis is one red area."
+  skill: "Breast problems after birth"
+}`, false)
+
+const arabicWordTable = await compileExercise(`table {
+  ask "فرّق بين احتقان الثدي والتهابه."
+  header: ["", "الاحتقان", "الالتهاب"]
+  bank: ["اليوم 3-4", "الأسبوع 2-3", "الثديان معًا", "ثدي واحد"]
+  row: "متى", blank("اليوم 3-4"), blank("الأسبوع 2-3")
+  row: "أين", blank("الثديان معًا"), blank("ثدي واحد")
+  miss "الثديان معًا" "الالتهاب منطقة حمراء في ثدي واحد."
+  skill: "مشكلات الثدي بعد الولادة"
+}`, false)
+
+const caseLines = `scene plane {
+  x: [0, 10]
+  y: [0, 2]
+  axes: false
+  param hr = 118
+  bool firm = false
+  label at (0.5, 1) = "Pulse \${hr}"
+  label at (5, 1) = "Fundus soft" { show: not firm }
+  label at (5, 1) = "Fundus firm" { show: firm }
+}`
+
+const moves = await compileExercise(`moves {
+  ask "Two hours after birth she soaks a pad in 15 minutes. What do you do?"
+  from "Fundus soft, above the umbilicus."
+  move "The fundus firms, but sits high and to the right." {
+    * "Massage the fundus" { set: { firm: true, hr: 110 } }
+    - "Recheck vitals in 15 minutes" { why: "Waiting lets the bleeding go on.", then: "15 minutes later: pulse 132.", set: { hr: 132 } }
+  }
+  move "Back to the midline. Bleeding slows." {
+    * "Help her empty her bladder" { set: { hr: 100 } }
+    - "Massage harder" { why: "It is firm already. A full bladder pushes it aside." }
+  }
+  skill: "Postpartum bleeding"
+}`, false, caseLines)
+
+const arabicMoves = await compileExercise(`moves {
+  ask "بعد الولادة بساعتين تبلّل فوطة كاملة في 15 دقيقة. ماذا تفعلين؟"
+  from "قاع الرحم رخو وفوق السرة."
+  move "قاع الرحم يتماسك لكنه مرتفع ومائل لليمين." {
+    * "دلّكي قاع الرحم" { set: { firm: true, hr: 110 } }
+    - "أعيدي قياس العلامات بعد 15 دقيقة" { why: "الانتظار يترك النزيف مستمرًا.", then: "بعد 15 دقيقة: النبض 132.", set: { hr: 132 } }
+  }
+  move "عاد إلى المنتصف وقلّ النزيف." {
+    * "ساعديها على إفراغ المثانة" { set: { hr: 100 } }
+    - "دلّكي بقوة أكبر" { why: "الرحم متماسك. المثانة الممتلئة تدفعه جانبًا." }
+  }
+  skill: "نزيف ما بعد الولادة"
+}`, false, caseLines.replace('"Pulse \${hr}"', '"النبض \${hr}"').replace('"Fundus soft"', '"الرحم رخو"').replace('"Fundus firm"', '"الرحم متماسك"'))
+
+const chestPain = `scene flow {
+  box pain = "Chest pain"
+  box st = "ST raised"
+  box nost = "No ST rise"
+  box cath = "Cath lab now"
+  box trop = "Troponin, then review"
+  pain -> st
+  pain -> nost
+  st -> cath
+  nost -> trop
+}`
+
+const path = await compileExercise(`hotspot {
+  ask "His ECG shows ST rise in V1 to V4. Tap his way through the plan, in order."
+  path: [pain, st, cath]
+  miss "Read the ECG again: is the ST raised?"
+  skill: "Chest pain triage"
+}`, false, chestPain)
+
+const arabicPath = await compileExercise(`hotspot {
+  ask "تخطيط القلب يُظهر ارتفاع ST. اضغط على خطة علاجه بالترتيب."
+  path: [pain, st, cath]
+  miss "اقرأ التخطيط مرة أخرى: هل ارتفع ST؟"
+  skill: "فرز ألم الصدر"
+}`, false, chestPain.replace('"Chest pain"', '"ألم في الصدر"').replace('"ST raised"', '"ارتفاع ST"').replace('"No ST rise"', '"لا ارتفاع في ST"').replace('"Cath lab now"', '"قسطرة فورًا"').replace('"Troponin, then review"', '"تروبونين ثم مراجعة"'))
+
+const bars = await compileExercise(`hotspot {
+  ask "Tap the first month the ward met its target."
+  target part falls_4
+  miss "Find the first bar that ends inside the shaded target."
+  skill: "Reading a bar chart"
+}`, false, `scene plane {
+  xlabel: "month"
+  ylabel: "falls on the ward"
+  band target { y: [0, 4], label: "target" }
+  bars falls { "Jan": 9, "Feb": 7, "Mar": 5, "Apr": 3 }
+}`)
+
 type Pose = { guess?: boolean; number?: number; total?: number }
 
 const keplerPlan = ["Kepler's first law", "Kepler's second law", "Kepler's third law", "Orbital period", "Orbital speed", "Escape velocity"]
@@ -271,6 +369,13 @@ async function wrapUp(chat: string, turn: { stopped: boolean }) {
 }
 
 const exercises: [RegExp, typeof guess, Pose][] = [
+  [/\bword table\b/i, wordTable, {}],
+  [/جدول كلمات/, arabicWordTable, {}],
+  [/\bcase\b/i, moves, {}],
+  [/حالة/, arabicMoves, {}],
+  [/\bpath\b/i, path, {}],
+  [/مسار/, arabicPath, {}],
+  [/\bbars\b/i, bars, {}],
   [/\bhotspot\b/i, hotspot, {}],
   [/\bmark by line\b/i, markLine, {}],
   [/\bmark\b/i, mark, {}],

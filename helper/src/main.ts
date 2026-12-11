@@ -345,7 +345,7 @@ function skyraTools(chat: Chat) {
     "ask_exercise",
     "Show the learner one exercise card in the chat. The app checks the answer itself. It returns at once, then end your turn: the result comes back as the next message. If it doesn't compile, you get the error and the learner sees nothing.",
     {
-      limn: z.string().describe("Limn source for exactly one quiz, numeric, match, order, sort, table, build, hotspot or mark block"),
+      limn: z.string().describe("Limn source for exactly one quiz, numeric, match, order, sort, table, build, hotspot, mark or moves block"),
       scene: z.string().optional().describe("Limn source for one scene shown above the exercise, like a figure or graph it asks about. A hotspot needs one"),
       guess: z.boolean().optional().describe("true for a guess before you explain. Mark the real answer with * as usual. The learner sees no right or wrong and earns no star"),
       number: z.number().int().positive().optional().describe("Its place in a set of exercises, like 2 in 2 of 3"),

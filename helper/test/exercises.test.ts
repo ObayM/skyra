@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { compileExercise } from "../src/exercise.ts"
-import { describePlacement, emptyPlacement, markGroups, misplaced, placedRight, placedWhys, placementDone, solution, toggledUnit, trayOrder } from "../../app/answers.mjs"
+import { describePlacement, emptyPlacement, markGroups, misplaced, movesSceneSet, placedRight, placedWhys, placementDone, solution, toggledUnit, trayOrder, wrongPicks } from "../../app/answers.mjs"
 
 async function compiled(block: string, guess = false) {
   const result = await compileExercise(block, guess)
@@ -30,7 +30,7 @@ test("skyra takes the new kinds and still refuses the rest", async () => {
   const hotspot = await compileExercise(`hotspot {\n  ask "Tap"\n  target circle (0, 0) { r: 1 }\n  skill: "x"\n}`, false)
   expect(hotspot).toEqual({ error: "A hotspot is tapped on a scene, and this one has none. Send the figure or graph as scene with it." })
   const sketch = await compileExercise(`sketch points {\n  ask "Tap"\n  near (1, 1)\n  skill: "x"\n}`, false, `scene plane {\n  x: [0, 4]\n  y: [0, 4]\n}`)
-  expect(sketch).toEqual({ error: "Skyra shows quiz, numeric, match, order, sort, table, build, hotspot and mark exercises, not sketch." })
+  expect(sketch).toEqual({ error: "Skyra shows quiz, numeric, match, order, sort, table, build, hotspot, mark and moves exercises, not sketch." })
   expect(await compileExercise(match, true)).toEqual({ error: "A guess is a quiz. Rewrite it as quiz { ... }." })
   expect(await compileExercise(match.replace(`  skill: "Drug classes"\n`, ""), false)).toHaveProperty("error")
 })
@@ -164,4 +164,107 @@ test("mark by line names the line that was tapped", async () => {
   const ex = await compiled(`mark {\n  ask "Tap the line where the working goes wrong."\n  by: line\n  > $2x + 3 = 11$\n  > [[$2x = 14$]]\n  > $x = 7$\n  skill: "Solving linear equations"\n}`)
   expect(placedRight(ex, [1])).toBe(true)
   expect(describePlacement(ex, [2])).toBe("line 3: $x = 7$ ✗")
+})
+
+async function withScene(text: string) {
+  const at = text.search(/^(table|hotspot|moves|place)\b/m)
+  const result: any = await compileExercise(text.slice(at), false, at > 0 ? text.slice(0, at).trim() : undefined)
+  if ("error" in result) throw new Error(result.error)
+  return result
+}
+
+test("a word table fills cells from the bank and mixes with number blanks", async () => {
+  const { exercise: ex } = await withScene(`table {
+  ask "Tell engorgement from mastitis."
+  header: ["", "Engorgement", "Mastitis"]
+  bank: ["Day 3-4", "Week 2-3", "Both breasts", "One breast", "Only at night"]
+  row: "When", blank("Day 3-4"), blank("Week 2-3")
+  row: "Where", blank("Both breasts"), blank("One breast") { wrong "Only at night" "Mastitis does not keep hours." }
+  row: "Fever", "None or low", blank(38.5)
+  miss "Both breasts" "Mastitis is one red area."
+  skill: "Breast problems after birth"
+}`)
+  expect(emptyPlacement(ex)).toEqual(["", "", "", "", ""])
+  expect(placementDone(ex, ["Day 3-4", "Week 2-3", "Both breasts", "One breast", ""])).toBe(false)
+  expect(placedRight(ex, ["Day 3-4", "Week 2-3", "Both breasts", "One breast", "38.5"])).toBe(true)
+  expect(placedRight(ex, solution(ex))).toBe(true)
+  const swapped = ["Day 3-4", "Week 2-3", "One breast", "Both breasts", "38"]
+  expect(misplaced(ex, swapped)).toEqual([false, false, true, true, true])
+  expect(placedWhys(ex, swapped)).toEqual(["Mastitis is one red area."])
+  expect(placedWhys(ex, ["Day 3-4", "Week 2-3", "Both breasts", "Only at night", "38.5"])).toEqual(["Mastitis does not keep hours."])
+  expect(describePlacement(ex, swapped)).toBe("When, Engorgement: Day 3-4; When, Mastitis: Week 2-3; Where, Engorgement: One breast ✗; Where, Mastitis: Both breasts ✗; Fever, Mastitis: 38 ✗")
+})
+
+test("moves keep the wrong pick's set until the next pick and finish clean or not", async () => {
+  const { exercise: ex } = await withScene(await Bun.file(new URL("./fixtures/moves.limn", import.meta.url)).text())
+  expect(emptyPlacement(ex)).toEqual([[], []])
+  const initial = { hr: 118, firm: false }
+  expect(movesSceneSet(ex, [[1], []], initial)).toEqual({ hr: 132, firm: false })
+  expect(movesSceneSet(ex, [[1, 0], []], initial)).toEqual({ hr: 110, firm: true })
+  expect(movesSceneSet(ex, [[0], [1]], initial)).toEqual({ hr: 110, firm: true })
+  expect(placementDone(ex, [[1, 0], [1]])).toBe(false)
+  expect(placementDone(ex, [[1, 0], [0]])).toBe(true)
+  expect(placedRight(ex, [[1, 0], [0]])).toBe(false)
+  expect(placedRight(ex, solution(ex))).toBe(true)
+  expect(wrongPicks(ex, [[1, 0], [1]])).toBe(2)
+  expect(describePlacement(ex, [[1, 0], [0]])).toBe("1. Recheck vitals in 15 minutes ✗ → Massage the fundus; 2. Help her empty her bladder")
+  expect(trayOrder(ex).map((order: number[]) => order.toSorted())).toEqual([[0, 1], [0, 1]])
+})
+
+test("a hotspot path is tapped in order and names each tapped box", async () => {
+  const { exercise: ex, scene } = await withScene(await Bun.file(new URL("./fixtures/path.limn", import.meta.url)).text())
+  const centre = (id: string) => {
+    const box = scene.objects.find((o: any) => o.id === `${id}_box`)
+    return [box.x + box.w / 2, box.y + box.h / 2]
+  }
+  const taps = [centre("pain"), centre("nost"), centre("st"), centre("cath")]
+  expect(placementDone(ex, taps.slice(0, 3))).toBe(false)
+  expect(placementDone(ex, taps)).toBe(true)
+  expect(wrongPicks(ex, taps)).toBe(1)
+  expect(placedRight(ex, taps)).toBe(false)
+  expect(placedRight(ex, solution(ex))).toBe(true)
+  expect(describePlacement(ex, taps, scene)).toBe("tapped: Chest pain, No ST rise ✗, ST raised, Cath lab now")
+})
+
+test("a tapped bar is named by its category", async () => {
+  const { exercise: ex, scene } = await withScene(`scene plane {
+  xlabel: "month"
+  ylabel: "falls on the ward"
+  bars falls { "Jan": 9, "Feb": 7, "Mar": 5, "Apr": 3 }
+}
+hotspot {
+  ask "Tap the first month under 4."
+  target part falls_4
+  skill: "Reading a bar chart"
+}`)
+  expect(describePlacement(ex, [3, 2], scene)).toBe("tapped Mar ✗")
+  expect(describePlacement(ex, [4, 1], scene)).toBe("tapped Apr")
+})
+
+test("place checks each spot and says which name sits where", async () => {
+  const { compileLesson } = await import(new URL("../../../limn/dist/index.js", import.meta.url).href)
+  const ex = compileLesson(`lesson "x" { slide "y" { id: "ex"
+scene plane {
+  x: [0, 10]
+  y: [0, 10]
+  axes: false
+  circle heart = (5, 5) { r: 3 }
+}
+place {
+  ask "Name the parts."
+  pin "Left atrium" -> (6.2, 7.1)
+  pin "Right ventricle" -> (3.4, 3.0)
+  decoy "Pulmonary vein"
+  miss "Left atrium" -> "Right ventricle" "The atria sit on top."
+  skill: "Heart chambers"
+} } }`).slides[0].exercise
+  expect(await compileExercise(`place {\n  ask "x"\n  pin "A" -> (1, 1)\n  pin "B" -> (2, 2)\n  skill: "x"\n}`, false)).toHaveProperty("error")
+  expect(emptyPlacement(ex)).toEqual([null, null])
+  expect(placementDone(ex, ["Left atrium", null])).toBe(false)
+  expect(placedRight(ex, solution(ex))).toBe(true)
+  const swapped = ["Right ventricle", "Left atrium"]
+  expect(misplaced(ex, swapped)).toEqual([true, true])
+  expect(placedWhys(ex, swapped)).toEqual(["The atria sit on top."])
+  expect(describePlacement(ex, ["Pulmonary vein", "Right ventricle"])).toBe("Left atrium ← Pulmonary vein ✗; Right ventricle ← Right ventricle")
+  expect(trayOrder(ex).toSorted()).toEqual(["Left atrium", "Pulmonary vein", "Right ventricle"])
 })
