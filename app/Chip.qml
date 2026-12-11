@@ -15,6 +15,11 @@ Pressable {
     implicitHeight: label.implicitHeight + 16
     hoverEnabled: enabled
     cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+    activeFocusOnTab: true
+    Accessible.role: Accessible.Button
+    Accessible.name: text
+    Keys.onSpacePressed: clicked(null)
+    Keys.onReturnPressed: clicked(null)
 
     Rectangle {
         anchors.fill: parent
@@ -22,6 +27,7 @@ Pressable {
         color: chip.tone === "chosen" ? Theme.text : chip.tone === "wrong" ? Theme.softRedFill : chip.containsMouse ? Theme.hover : "transparent"
         border.color: chip.tone === "chosen" || chip.tone === "answer" ? Theme.text
                     : chip.tone === "wrong" ? Theme.softRedLine
+                    : chip.tone === "armed" ? Theme.blueLight
                     : chip.containsMouse ? Theme.inputLineHover : Theme.inputLine
 
         Behavior on color {
@@ -29,6 +35,16 @@ Pressable {
                 duration: Theme.hoverDuration
             }
         }
+    }
+
+    Rectangle {
+        visible: chip.activeFocus
+        anchors.fill: parent
+        anchors.margins: -4
+        radius: Theme.radiusChip + 4
+        color: "transparent"
+        border.width: 2
+        border.color: Theme.blueLight
     }
 
     LimnMathText {
