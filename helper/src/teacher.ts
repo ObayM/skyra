@@ -155,6 +155,84 @@ const pieces: Record<string, Piece> = {
 }
 - In mark, the passage is > lines and every right answer is wrapped in [[...]]. The learner can tap any word, and is right when the taps are exactly the marked ones. Mark under half the words and keep the passage under 120 words.
 - A miss "words" "why" names a tempting wrong tap, copied from the passage, and explains it.` },
+  bars: { about: "bar charts", text: `scene plane {
+  xlabel: "month"
+  ylabel: "falls on the ward"
+  band target { y: [0, 4], label: "target" }
+  bars falls { "Jan": 9, "Feb": 7, "Mar": 5, "Apr": 3 }
+}
+hotspot {
+  ask "Tap the first month the ward met its target."
+  target part falls_4
+  miss "Find the first bar that ends inside the shaded target."
+}
+- bars <id> { "category": number, ... } draws a bar chart in a scene plane, 2 to 12 bars, left to right. Each category is in quotes, each value a plain number.
+- Leave out the scene's x: and y:. The bars set them, add the grid and write each category under its bar.
+- xlabel: and ylabel: name the axes. band <id> { y: [from, to], label: "..." } shades a range behind the bars.
+- Bar k from the left is the part <id>_k: target part falls_2 in a hotspot, path: [falls_1, falls_3] to tap in order, or pin "name" -> falls_2 in a place.
+- Send the scene with the exercise, as ask_exercise's scene.` },
+  moves: { text: `scene plane {
+  x: [0, 10]
+  y: [0, 2]
+  axes: false
+  param hr = 118
+  bool firm = false
+  label at (0.5, 1) = "Pulse \${hr}"
+  label at (5, 1) = "Fundus soft" { show: not firm }
+  label at (5, 1) = "Fundus firm" { show: firm }
+}
+moves {
+  ask "Two hours after birth she soaks a pad in 15 minutes. What do you do?"
+  from "Fundus soft, above the umbilicus."
+  move "The fundus firms, but sits high and to the right." {
+    * "Massage the fundus" { set: { firm: true, hr: 110 } }
+    - "Recheck vitals in 15 minutes" { why: "Waiting lets the bleeding go on.", then: "15 minutes later: pulse 132.", set: { hr: 132 } }
+  }
+  move "Back to the midline. Bleeding slows." {
+    * "Help her empty her bladder" { set: { hr: 100 } }
+    - "Massage harder" { why: "It is firm already. A full bladder pushes it aside." }
+  }
+  skill: "Postpartum bleeding"
+}
+- moves is a case or an experiment: from is where it starts, and each move is the line the right choice leads to, with one * right choice and one or more - wrong ones.
+- On a wrong choice, why: says why it is wrong and then: says what happens. Its set: shows on the scene until the next pick, then rolls back. A right choice's set: stays.
+- set: { name: value } changes only params, bools and choices the scene declares. Labels like "Pulse \${hr}" show the live value.
+- with_misses: a wrong choice on the way.` },
+  path: { text: `scene flow {
+  box pain = "Chest pain"
+  box st = "ST raised"
+  box nost = "No ST rise"
+  box cath = "Cath lab now"
+  box trop = "Troponin, then review"
+  pain -> st
+  pain -> nost
+  st -> cath
+  nost -> trop
+}
+hotspot {
+  ask "His ECG shows ST rise in V1 to V4. Tap his way through the plan, in order."
+  path: [pain, st, cath]
+  miss "Read the ECG again: is the ST raised?"
+  skill: "Chest pain triage"
+}
+- path: [ids] in place of target asks the learner to tap parts of the scene in order: flow boxes or rects of a figure, two or more.
+- A wrong tap shows miss and keeps the taps so far. It counts as right only with no wrong tap.
+- Pick a scene where the order is the learner's to find: a flow with branches (a decision tree), or a figure whose parts are rect id = (x, y) { w, h }.
+- with_misses: a wrong tap on the way.` },
+  "word table": { text: `table {
+  ask "Tell engorgement from mastitis."
+  header: ["", "Engorgement", "Mastitis"]
+  bank: ["Day 3-4", "Week 2-3", "Both breasts", "One breast", "Only at night"]
+  row: "When", blank("Day 3-4"), blank("Week 2-3")
+  row: "Where", blank("Both breasts"), blank("One breast")
+  row: "Fever", "None or low", blank("Often 38.5 °C")
+  miss "Both breasts" "Mastitis is one red area."
+  skill: "Breast problems after birth"
+}
+- A table of words is a comparison grid or a drill. Each row starts with its label in quotes, then one cell per column.
+- blank("...") is a cell the learner fills from the bank chips. A given cell is just its words in quotes, like "None or low".
+- bank lists every blank's answer once, written exactly the same, plus one or two decoys.
+- miss "bank word" "why" explains that word put in a cell that is not its own, the swap learners make.` },
   "mark by line": { text: `mark {
   ask "Tap the line where the working goes wrong."
   by: line
@@ -174,11 +252,11 @@ const kits: Record<Field, string[]> = {
   maths: ["plane", "numberline", "marks", "3d", "charts", "steps", "table", "build", "order", "mark by line"],
   physics: ["plane", "3d", "charts", "flow", "steps", "table", "build"],
   chemistry: ["plane", "chemistry", "tubes", "charts", "flow", "sort", "match", "build", "table"],
-  "biology and health": ["flow", "timeline", "charts", "figures", "steps", "sort", "order", "match", "mark", "hotspot", "place", "table"],
-  humanities: ["timeline", "flow", "figures", "mark", "place", "order", "sort", "match"],
-  languages: ["mark", "build", "match", "order", "sort"],
-  computing: ["flow", "mark by line", "table", "order", "build"],
-  other: ["plane", "charts", "flow", "timeline", "steps", "sort", "order", "match", "place"],
+  "biology and health": ["flow", "timeline", "charts", "figures", "steps", "sort", "order", "match", "mark", "hotspot", "moves", "place", "table"],
+  humanities: ["timeline", "flow", "figures", "bars", "mark", "place", "order", "sort", "match", "word table"],
+  languages: ["mark", "build", "match", "order", "sort", "word table"],
+  computing: ["flow", "mark by line", "table", "path", "order", "build"],
+  other: ["plane", "charts", "bars", "flow", "timeline", "steps", "sort", "order", "match", "place"],
 }
 
 export const fieldOf = (text: unknown): Field | null => fields.find(field => typeof text === "string" && text.trim().toLowerCase() === field) ?? null
@@ -288,7 +366,7 @@ numeric {
   skill: "Kepler's third law"
 }
 
-Pick the kind that fits the idea: quiz for one choice, numeric for a number, sort for telling cases apart, order for a sequence or procedure, match for pairs like drug and class, table for filling in values, build for a formula or a sentence with blanks, hotspot for finding a spot on a figure or graph, mark for finding what matters in a text: the abnormal findings in a case, the verbs in a sentence, the claim in a source, or the wrong line of a solution.
+Pick the kind that fits the idea: quiz for one choice, numeric for a number, sort for telling cases apart, order for a sequence or procedure, match for pairs like drug and class, table for filling in values, build for a formula or a sentence with blanks, hotspot for a spot on a figure or graph (or a path), moves for a case where choices change what happens, mark for what matters in a text (findings, verbs, a wrong line).
 ${asked.length ? `\n${asked.join("\n\n")}\n` : ""}
 - Any exercise can show a scene above it, sent as ask_exercise's scene. Give one to a question on a shape, a graph or a point in space, rather than asking them to picture it.
 - Every exercise has skill: the concept in a few words, in the lesson's language, the same words each time for the same concept. A guess needs none.
