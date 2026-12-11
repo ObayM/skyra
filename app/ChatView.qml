@@ -75,7 +75,7 @@ ListView {
         else if (role === "result")
             Qt.callLater(raise, answered())
     }
-    onContentYChanged: if (!pinning && !anchor) stick = contentY + height >= originY + contentHeight - 2
+    onContentYChanged: if (!pinning && !anchor) stick = contentY >= endY - 2
     onContentHeightChanged: if (stick) pin()
     onHeightChanged: if (stick) pin()
 
