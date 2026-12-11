@@ -17,7 +17,7 @@ permissions:
 
 concurrency:
   group: lab
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   run:
@@ -57,7 +57,7 @@ jobs:
         with:
           version: '6.11.*'
           modules: qtpdf
-          aqtversion: '>=3.3.0'
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git
           cache: true
       - name: Linux packages
         if: runner.os == 'Linux'
