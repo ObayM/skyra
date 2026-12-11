@@ -39,7 +39,8 @@ Item {
         const given = tries[tries.length - 1] ?? ""
         const printed = quiz ? given : given.replace(/(^|[\s(,=])-(?=[\d.])/g, "$1\u2212")
         const shown = quiz || !exercise.unit || given.endsWith(exercise.unit) ? printed : `${printed} ${exercise.unit}`
-        return progress.star ? qsTr("Right, %1. That one is yours now").arg(shown) : qsTr("Right, %1.").arg(shown)
+        const isolated = `\u2068${shown}\u2069`
+        return progress.star ? qsTr("Right, %1. That one is yours now").arg(isolated) : qsTr("Right, %1.").arg(isolated)
     }
 
     implicitHeight: column.implicitHeight
