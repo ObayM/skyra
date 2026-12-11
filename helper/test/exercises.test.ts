@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { compileExercise } from "../src/exercise.ts"
-import { describePlacement, emptyPlacement, markGroups, misplaced, movesSceneSet, placedRight, placedWhys, placementDone, solution, toggledUnit, trayOrder, wrongPicks } from "../../app/answers.mjs"
+import { describePlacement, emptyPlacement, layoutPlaced, markGroups, misplaced, movesSceneSet, placedRight, placedWhys, placementDone, solution, toggledUnit, trayOrder, wrongPicks } from "../../app/answers.mjs"
 
 async function compiled(block: string, guess = false) {
   const result = await compileExercise(block, guess)
@@ -267,4 +267,21 @@ place {
   expect(placedWhys(ex, swapped)).toEqual(["The atria sit on top."])
   expect(describePlacement(ex, ["Pulmonary vein", "Right ventricle"])).toBe("Left atrium ← Pulmonary vein ✗; Right ventricle ← Right ventricle")
   expect(trayOrder(ex).toSorted()).toEqual(["Left atrium", "Pulmonary vein", "Right ventricle"])
+})
+
+test("placed names sit inside a roomy spot and beside the scene otherwise", () => {
+  const frame = { w: 400, h: 300 }
+  const roomy = { x: 100, y: 118, region: { x: 0, y: 100, w: 200, h: 36 } }
+  const narrow = { x: 300, y: 210, region: { x: 290, y: 200, w: 20, h: 20 } }
+  const left = { x: 60, y: 150 }
+  const right = { x: 350, y: 40 }
+  const [inBox, above, onLeft, onRight, empty] = layoutPlaced([roomy, narrow, left, right, left], [{ w: 120, h: 26 }, { w: 90, h: 26 }, { w: 80, h: 26 }, { w: 80, h: 26 }, null], frame)
+  expect(inBox).toEqual({ box: { x: 40, y: 105, w: 120, h: 26 }, anchor: "center", scale: 1 })
+  expect(above.leader.slice(0, 2)).toEqual([300, 200])
+  expect(above.box.y + above.box.h).toBe(190)
+  expect(onLeft.box.x).toBe(6)
+  expect(onLeft.anchor).toBe("start")
+  expect(onLeft.leader).toEqual([60, 150, 16, onLeft.box.y + 13])
+  expect(onRight.box.x + onRight.box.w).toBe(394)
+  expect(empty).toBeNull()
 })

@@ -403,3 +403,102 @@ export function describePlacement(ex, v, scene) {
     }
     return ""
 }
+
+const LABEL_MARGIN = 6
+const LABEL_GAP = 4
+const LABEL_LIFT = 10
+const LABEL_INSET = 10
+const MIN_BOX_H = 18
+const MIN_SCALE = 0.6
+
+function spread(wanted, sizes, lo, hi) {
+    const order = wanted.map((_, i) => i).sort((a, b) => wanted[a] - wanted[b])
+    const at = [...wanted]
+    let floor = lo
+    for (const i of order) {
+        at[i] = Math.max(at[i], floor)
+        floor = at[i] + sizes[i] + LABEL_GAP
+    }
+    let ceiling = hi
+    for (const i of [...order].reverse()) {
+        at[i] = Math.max(lo, Math.min(at[i], ceiling - sizes[i]))
+        ceiling = at[i] - LABEL_GAP
+    }
+    return at
+}
+
+function labelInside(r, size) {
+    const scale = Math.min(1, (r.w - 2 * LABEL_GAP) / size.w)
+    const boxy = r.h >= MIN_BOX_H && scale >= MIN_SCALE
+    if (!boxy && !(scale === 1 && size.h <= r.h + LABEL_GAP))
+        return null
+    const w = size.w * scale
+    const h = size.h * scale
+    return { box: { x: r.x + r.w / 2 - w / 2, y: r.y + r.h / 2 - h / 2, w, h }, anchor: "center", scale }
+}
+
+function labelRows(ids, spots, sizes, frame) {
+    const room = frame.w - 2 * LABEL_MARGIN
+    const rows = []
+    for (const i of [...ids].sort((a, b) => spots[a].x - spots[b].x)) {
+        const row = rows.find(r => r.reduce((n, j) => n + sizes[j].w + LABEL_GAP, sizes[i].w) <= room)
+        if (row)
+            row.push(i)
+        else
+            rows.push([i])
+    }
+    const out = {}
+    let above = Math.min(...ids.map(i => spots[i].region.y)) - LABEL_LIFT
+    let below = Math.max(...ids.map(i => spots[i].region.y + spots[i].region.h)) + LABEL_LIFT
+    for (const row of rows) {
+        const h = Math.max(...row.map(i => sizes[i].h))
+        const up = above - h >= LABEL_MARGIN || below + h > frame.h - LABEL_MARGIN
+        const y = up ? above - h : below
+        if (up)
+            above -= h + LABEL_GAP
+        else
+            below += h + LABEL_GAP
+        const xs = spread(row.map(i => spots[i].x - sizes[i].w / 2), row.map(i => sizes[i].w), LABEL_MARGIN, frame.w - LABEL_MARGIN)
+        row.forEach((i, k) => {
+            const r = spots[i].region
+            const { w, h: ih } = sizes[i]
+            const top = y + (h - ih) / 2
+            out[i] = { box: { x: xs[k], y: top, w, h: ih }, anchor: "center", scale: 1, leader: [spots[i].x, up ? r.y : r.y + r.h, xs[k] + w / 2, top + ih / 2] }
+        })
+    }
+    return out
+}
+
+export function layoutPlaced(spots, sizes, frame) {
+    const out = spots.map(() => null)
+    const outside = []
+    spots.forEach((spot, i) => {
+        if (!sizes[i] || !spot.region)
+            return
+        out[i] = labelInside(spot.region, sizes[i])
+        if (!out[i])
+            outside.push(i)
+    })
+    if (outside.length)
+        Object.assign(out, labelRows(outside, spots, sizes, frame))
+    const points = spots.map((_, i) => i).filter(i => sizes[i] && !spots[i].region)
+    for (const left of [true, false]) {
+        const ids = points.filter(i => spots[i].x < frame.w / 2 === left)
+        const covers = i => (left ? LABEL_MARGIN + sizes[i].w + LABEL_GAP > spots[i].x : frame.w - LABEL_MARGIN - sizes[i].w - LABEL_GAP < spots[i].x)
+        const wanted = ids.map(i => {
+            const { h } = sizes[i]
+            const { y } = spots[i]
+            if (!covers(i))
+                return y - h / 2
+            return y - LABEL_LIFT - h >= LABEL_MARGIN ? y - LABEL_LIFT - h : y + LABEL_LIFT
+        })
+        const tops = spread(wanted, ids.map(i => sizes[i].h), LABEL_MARGIN, frame.h - LABEL_MARGIN)
+        ids.forEach((i, k) => {
+            const { w, h } = sizes[i]
+            const x = left ? LABEL_MARGIN : frame.w - LABEL_MARGIN - w
+            const reach = left ? LABEL_MARGIN + LABEL_INSET : frame.w - LABEL_MARGIN - LABEL_INSET
+            out[i] = { box: { x, y: tops[k], w, h }, anchor: left ? "start" : "end", scale: 1, leader: [spots[i].x, spots[i].y, reach, tops[k] + h / 2] }
+        })
+    }
+    return out
+}
