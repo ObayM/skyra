@@ -72,6 +72,110 @@ const arabicNumeric = await compileExercise(`numeric {
   skill: "قانون كبلر الثالث"
 }`, false)
 
+const match = await compileExercise(`match {
+  ask "Match each drug to its class."
+  pair "Metoprolol" -> "Beta blocker"
+  pair "Lisinopril" -> "ACE inhibitor"
+  pair "Furosemide" -> "Loop diuretic"
+  pair "Warfarin" -> "Anticoagulant"
+  decoy "Statin"
+  miss "Lisinopril" -> "Beta blocker" "Look at the ending: -pril names an ACE inhibitor."
+  hint "The ending of the name gives the class away."
+  skill: "Drug classes"
+}`, false)
+
+const order = await compileExercise(`order {
+  ask "Put the hand washing steps in order."
+  item "Wet hands with water"
+  item "Apply soap"
+  item "Rub every surface for $20$ seconds"
+  item "Rinse"
+  item "Dry with a single-use towel"
+  hint "Soap works on wet hands."
+  skill: "Hand washing"
+}`, false)
+
+const sort = await compileExercise(`sort {
+  ask "Which sign goes with which problem?"
+  bin "Low blood sugar": ["Sweating", "Shaking", "Confusion"]
+  bin "High blood sugar": ["Extreme thirst", "Frequent urination", "Fruity breath"]
+  hint "Low sugar sets off the stress response."
+  skill: "Blood sugar signs"
+}`, false)
+
+const table = await compileExercise(`table {
+  ask "The dose is $15\\ \\text{mg/kg}$. Fill in each dose."
+  header: ["Weight in kg", "Dose in mg"]
+  rows: ["Child", "Teen", "Adult"]
+  row: 10, blank(150) { wrong 25 "You added the numbers. The dose is per kg, so multiply." }
+  row: 40, blank(600)
+  row: 70, blank(1050)
+  hint "Multiply the weight by $15$."
+  skill: "Dose by weight"
+}`, false)
+
+const build = await compileExercise(`build {
+  ask "Complete the drip rate formula."
+  template: "Drops per minute $=$ ___ $\\times$ ___ $\\div$ ___"
+  bank: ["volume in mL", "drop factor", "time in minutes", "time in hours"]
+  answer: ["volume in mL", "drop factor", "time in minutes"]
+  answer: ["drop factor", "volume in mL", "time in minutes"]
+  miss "time in hours" "The rate is per minute, so the time has to be in minutes."
+  hint "Drops per minute means something divided by minutes."
+  skill: "Drip rate"
+}`, false)
+
+const arabicMatch = await compileExercise(`match {
+  ask "صل كل دواء بمجموعته."
+  pair "ميتوبرولول" -> "حاصرات بيتا"
+  pair "ليسينوبريل" -> "مثبطات الإنزيم المحول"
+  pair "فوروسيميد" -> "مدرات البول العروية"
+  pair "وارفارين" -> "مضادات التخثر"
+  decoy "الستاتينات"
+  miss "ليسينوبريل" -> "حاصرات بيتا" "انظر إلى آخر الاسم: بريل تعني مثبط الإنزيم المحول."
+  hint "آخر الاسم يدل على المجموعة."
+  skill: "مجموعات الأدوية"
+}`, false)
+
+const arabicOrder = await compileExercise(`order {
+  ask "رتب خطوات غسل اليدين."
+  item "بلل اليدين بالماء"
+  item "ضع الصابون"
+  item "افرك كل الأسطح $20$ ثانية"
+  item "اشطف اليدين"
+  item "جفف بمنشفة لمرة واحدة"
+  hint "الصابون يعمل على اليدين المبللتين."
+  skill: "غسل اليدين"
+}`, false)
+
+const arabicSort = await compileExercise(`sort {
+  ask "أي علامة تتبع أي حالة؟"
+  bin "انخفاض السكر": ["التعرق", "الرجفة", "التشوش"]
+  bin "ارتفاع السكر": ["العطش الشديد", "كثرة التبول", "رائحة نفس فاكهية"]
+  hint "انخفاض السكر يطلق استجابة التوتر."
+  skill: "علامات السكر"
+}`, false)
+
+const arabicTable = await compileExercise(`table {
+  ask "أكمل الجدول للدالة $y = 2x + 1$."
+  header: ["$x$", "$y$"]
+  row: 1, blank(3) { wrong 2 "ضربت في $2$ فقط. ماذا بقي؟" }
+  row: 2, blank(5)
+  row: 3, blank(7)
+  hint "عوض قيمة $x$ ثم أضف $1$."
+  skill: "جدول قيم الدالة"
+}`, false)
+
+const arabicBuild = await compileExercise(`build {
+  ask "أكمل قانون السرعة."
+  template: "السرعة $v =$ ___ $\\div$ ___"
+  bank: ["$d$", "$t$", "$a$", "$m$"]
+  answer: ["$d$", "$t$"]
+  miss "$a$" "التسارع ليس مسافة. ما الذي تقطعه في زمن؟"
+  hint "السرعة مسافة في كل وحدة زمن."
+  skill: "قانون السرعة"
+}`, false)
+
 type Pose = { guess?: boolean; number?: number; total?: number }
 
 const keplerPlan = ["Kepler's first law", "Kepler's second law", "Kepler's third law", "Orbital period", "Orbital speed", "Escape velocity"]
@@ -119,6 +223,16 @@ async function wrapUp(chat: string, turn: { stopped: boolean }) {
 }
 
 const exercises: [RegExp, typeof guess, Pose][] = [
+  [/\bmatch\b/i, match, { number: 1, total: 5 }],
+  [/\border\b/i, order, { number: 2, total: 5 }],
+  [/\bsort\b/i, sort, { number: 3, total: 5 }],
+  [/\btable\b/i, table, { number: 4, total: 5 }],
+  [/\bbuild\b/i, build, { number: 5, total: 5 }],
+  [/صل كل/, arabicMatch, {}],
+  [/رتب/, arabicOrder, {}],
+  [/صنف/, arabicSort, {}],
+  [/جدول/, arabicTable, {}],
+  [/أكمل/, arabicBuild, {}],
   [/guess|خمن/i, guess, { guess: true }],
   [/quiz/i, quiz, { number: 1, total: 2 }],
   [/تمرين/, arabicNumeric, {}],
