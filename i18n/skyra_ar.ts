@@ -427,6 +427,10 @@ Two things and you&apos;re in.</source>
         <translation>لا يستطيع Skyra رسم هذا المشهد بعد. تابع بالكلمات.</translation>
     </message>
     <message>
+        <source>Switched to %1</source>
+        <translation>تم التبديل إلى %1</translation>
+    </message>
+    <message>
         <source>Added %1 to this subject&apos;s folder.</source>
         <translation>تمت إضافة %1 إلى مجلد هذه المادة.</translation>
     </message>
@@ -462,10 +466,6 @@ Two things and you&apos;re in.</source>
         <translation>أقصى</translation>
     </message>
     <message>
-        <source>This chat stays with %1</source>
-        <translation>تبقى هذه المحادثة مع %1</translation>
-    </message>
-    <message>
         <source>Search models</source>
         <translation>البحث في النماذج</translation>
     </message>
@@ -488,10 +488,6 @@ Two things and you&apos;re in.</source>
     <message>
         <source>Sign in</source>
         <translation>تسجيل الدخول</translation>
-    </message>
-    <message>
-        <source>This chat stays with %1. Start a new chat to use another agent.</source>
-        <translation>تبقى هذه المحادثة مع %1. ابدأ محادثة جديدة لاستخدام مساعد آخر.</translation>
     </message>
     <message>
         <source>Reasoning</source>
