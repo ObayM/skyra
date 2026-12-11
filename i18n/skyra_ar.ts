@@ -233,12 +233,24 @@
         <translation>تمرين</translation>
     </message>
     <message>
+        <source>Right. That one is yours now</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Right.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Right, %1. That one is yours now</source>
         <translation>صحيح، %1. هذه النجمة لك الآن</translation>
     </message>
     <message>
         <source>Right, %1.</source>
         <translation>صحيح، %1.</translation>
+    </message>
+    <message>
+        <source>%1 of %2 blanks are right.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Not yet.</source>
@@ -253,12 +265,36 @@
         <translation>راجع كل خطوة مجددًا.</translation>
     </message>
     <message>
+        <source>Look again at the marked ones.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Try a hint, or show the answer.</source>
         <translation>جرّب تلميحًا، أو اعرض الإجابة.</translation>
     </message>
     <message>
         <source>No hints left for this exercise.</source>
         <translation>لا توجد تلميحات متبقية لهذا التمرين.</translation>
+    </message>
+    <message>
+        <source>Match each one first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fill every place in the list first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sort each one first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fill every blank first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Write a number in every blank first.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Write a number first.</source>
@@ -1113,6 +1149,13 @@ Two things and you&apos;re in.</source>
     <message>
         <source>Create subject</source>
         <translation>إنشاء المادة</translation>
+    </message>
+</context>
+<context>
+    <name>TableBoard</name>
+    <message>
+        <source>Blank %1 of %2</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
