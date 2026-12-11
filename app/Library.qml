@@ -9,6 +9,17 @@ QtObject {
     property string query
     property bool settingsOpen
     property string settingsTab: "general"
+    property bool browsing
+    property bool mathlyOn
+    property bool mathlySignedIn
+    property bool mathlySigningIn
+    property string mathlyProblem
+    property string mathlyCourse
+    readonly property string mathlyProblemText: ({
+        denied: qsTr("This Mathly account cannot read lessons here. Sign in with another one."),
+        offline: qsTr("Skyra cannot reach Mathly. Check your connection and try again."),
+        unknown: qsTr("Signing in to Mathly did not work. Try again.")
+    })[mathlyProblem] ?? ""
     property string defaultProvider: "claude"
     property string defaultModel: "sonnet"
     property string defaultEffort: "low"
@@ -122,6 +133,15 @@ QtObject {
         function onAgentsChanged() {
             library.followDefault()
         }
+        function onMathlyAnswered(answer) {
+            if (!answer.state)
+                return
+            library.mathlySigningIn = answer.state === "signing_in"
+            if (answer.state === "signing_in")
+                return Qt.openUrlExternally(answer.url)
+            library.mathlySignedIn = answer.state === "signed_in"
+            library.mathlyProblem = answer.problem ?? ""
+        }
         function onTitled(chat, title) {
             delete library.naming[chat]
             if (title && !(library.live[chat]?.named ?? ChatStore.load(chat).named))
@@ -130,6 +150,13 @@ QtObject {
         }
     }
 
+    onMathlyOnChanged: {
+        refresh()
+        if (mathlyOn)
+            Agent.mathly({ op: "status" })
+        else
+            browsing = false
+    }
     onDefaultProviderChanged: followDefault()
     onDefaultModelChanged: followDefault()
     onDefaultEffortChanged: followDefault()
@@ -193,6 +220,8 @@ QtObject {
     }
 
     function start() {
+        if (mathlyOn)
+            Agent.mathly({ op: "status" })
         refresh()
         unnamed = ChatStore.list().filter(chat => !chat.named).map(chat => chat.chatId)
         nameNext()
@@ -223,6 +252,33 @@ QtObject {
     function openSettings(tab) {
         settingsTab = tab ?? "general"
         settingsOpen = true
+        browsing = false
+    }
+
+    function openMathly() {
+        settingsOpen = false
+        mathlyCourse = ""
+        browsing = true
+    }
+
+    function mathlySignIn() {
+        mathlyProblem = ""
+        mathlySigningIn = true
+        Agent.mathly({ op: "signin", page: qsTr("You can close this tab and go back to Skyra.") })
+    }
+
+    function mathlySignOut() {
+        Agent.mathly({ op: "signout" })
+    }
+
+    function learnMathly(bound) {
+        browsing = false
+        const lesson = fresh({ subject: "", cwd: ChatStore.freeDir, title: bound.title, named: true, mathly: bound })
+        current = lesson
+        lastChat = lesson.chatId
+        lesson.fixLanguage("")
+        lesson.report("<mathly_start>The learner picked this from Mathly to learn now.</mathly_start>")
+        refresh()
     }
 
     function closeSettings() {
@@ -254,16 +310,19 @@ QtObject {
         addGroup(qsTr("Pinned"), "", open.filter(chat => chat.pinned))
         for (const subject of subjectOrder)
             addGroup(subject.name, subject.id, open.filter(chat => !chat.pinned && chat.subject === subject.id), !query.trim())
-        addGroup(qsTr("Free study"), "", open.filter(chat => !chat.pinned && !subjectOf(chat.subject)))
+        if (mathlyOn)
+            addGroup("Mathly", "", open.filter(chat => !chat.pinned && chat.mathly && !subjectOf(chat.subject)), !query.trim(), true)
+        addGroup(qsTr("Free study"), "", open.filter(chat => !chat.pinned && !subjectOf(chat.subject) && !(mathlyOn && chat.mathly)))
         for (const chat of shown.filter(chat => chat.archived))
             archived.append(rowOf(chat))
         latest = newest ? updateRow(newest.chatId, {}) ?? newest : null
     }
 
-    function addGroup(label, subject, chats, always) {
+    function addGroup(label, subject, chats, always, mathly) {
         if (!chats.length && !always)
             return
-        recent.append({ kind: "group", group: label, subject })
+        // The sidebar only learns the roles of the first rows it gets, and an empty group can come before any chat.
+        recent.append({ kind: "group", group: label, subject, mathly: !!mathly, chatId: "", title: "", created: "", updated: "", page: 0, topic: "", provider: "", unseen: false, pinned: false, archived: false, named: false, language: "" })
         for (const chat of chats)
             recent.append(Object.assign({ kind: "chat" }, rowOf(chat)))
     }
@@ -407,6 +466,7 @@ QtObject {
 
     function openChat(id) {
         settingsOpen = false
+        browsing = false
         const target = chat(id)
         target.settled = target.messages.count
         if (target.unseen) {
@@ -425,7 +485,7 @@ QtObject {
         const card = from.messages.get(index)
         if (card.text && ChatStore.load(card.text).id)
             return openChat(card.text)
-        const lesson = fresh({ subject: from.subject, cwd: from.cwd, title: card.title, named: true, picked: true, provider: from.provider, model: from.model, effort: from.effort, language: from.language })
+        const lesson = fresh({ subject: from.subject, cwd: from.cwd, title: card.title, named: true, picked: true, provider: from.provider, model: from.model, effort: from.effort, language: from.language, mathly: from.mathly })
         from.messages.setProperty(index, "text", lesson.chatId)
         from.save(true)
         current = lesson
@@ -442,6 +502,7 @@ QtObject {
 
     function goHome() {
         settingsOpen = false
+        browsing = false
         current = null
         lastChat = ""
         if (!next)
@@ -486,7 +547,7 @@ QtObject {
     }
 
     function whereText(chat) {
-        const where = qsTr("%1 in %2").arg(ago(chat.updated)).arg(subjectOf(chat.subject)?.name ?? qsTr("Free study"))
+        const where = qsTr("%1 in %2").arg(ago(chat.updated)).arg(subjectOf(chat.subject)?.name ?? (mathlyOn && chat.mathly ? "Mathly" : qsTr("Free study")))
         return chat.topic ? qsTr("%1, on %2").arg(where).arg(chat.topic) : where
     }
 

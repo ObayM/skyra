@@ -22,7 +22,7 @@ Window {
     property bool motion: true
     property int zoom: 125
     readonly property var zoomSteps: [100, 110, 125, 150]
-    readonly property bool padShown: padOpen && introduced && library.current !== null && !library.settingsOpen
+    readonly property bool padShown: padOpen && introduced && library.current !== null && !library.settingsOpen && !library.browsing
     readonly property string notesFile: ChatStore.notesFile("")
     readonly property Chat composing: library.current ?? library.next
     readonly property string agentStatus: library.statusOf(composing?.provider ?? library.defaultProvider)
@@ -79,7 +79,7 @@ Window {
     Binding {
         target: Agent
         property: "profile"
-        value: ({ guess: window.guessFirst })
+        value: ({ guess: window.guessFirst, mathly: library.mathlyOn && library.mathlySignedIn })
     }
 
     Binding {
@@ -126,6 +126,8 @@ Window {
         property alias lastSubject: library.lastSubject
         property alias interfaceLanguage: window.interfaceLanguage
         property alias padEdge: window.padEdge
+        property alias mathly: library.mathlyOn
+        property alias mathlySignedIn: library.mathlySignedIn
     }
 
     SubjectDialog {
@@ -180,14 +182,15 @@ Window {
             id: topBar
 
             width: parent.width
-            chat: library.settingsOpen ? null : library.current
+            chat: library.settingsOpen || library.browsing ? null : library.current
+            mathlyShown: library.mathlyOn
             padOpen: window.padOpen
             scrolled: chatView.visible && !chatView.atYBeginning
             onPadToggled: window.padOpen = !window.padOpen
         }
 
         Home {
-            visible: library.current === null && !library.settingsOpen && !window.skyShown
+            visible: library.current === null && !library.settingsOpen && !library.browsing && !window.skyShown
             anchors.top: topBar.bottom
             anchors.bottom: parent.bottom
             anchors.bottomMargin: composer.height - composer.boxHeight
@@ -198,7 +201,7 @@ Window {
         }
 
         SkyHome {
-            visible: library.current === null && !library.settingsOpen && window.skyShown
+            visible: library.current === null && !library.settingsOpen && !library.browsing && window.skyShown
             anchors.top: topBar.bottom
             anchors.bottom: parent.bottom
             anchors.bottomMargin: composer.height - composer.boxHeight
@@ -210,7 +213,7 @@ Window {
         ChatView {
             id: chatView
 
-            visible: library.current !== null && !library.settingsOpen
+            visible: library.current !== null && !library.settingsOpen && !library.browsing
             anchors.top: topBar.bottom
             anchors.bottom: parent.bottom
             anchors.bottomMargin: composer.height - composer.boxHeight
@@ -239,6 +242,20 @@ Window {
             sourceComponent: SettingsView {
                 library: window.library
                 prefs: window
+            }
+        }
+
+        Loader {
+            id: mathlyView
+
+            active: library.browsing
+            anchors.top: topBar.bottom
+            anchors.bottom: parent.bottom
+            width: parent.width
+            onLoaded: item.forceActiveFocus()
+
+            sourceComponent: MathlyView {
+                library: window.library
             }
         }
 
@@ -297,7 +314,7 @@ Window {
         Composer {
             id: composer
 
-            visible: !library.settingsOpen
+            visible: !library.settingsOpen && !library.browsing
             anchors.bottom: parent.bottom
             anchors.horizontalCenter: parent.horizontalCenter
             width: Math.min(parent.width, Theme.columnWidth + 2 * Theme.sideGutter)
@@ -378,7 +395,7 @@ Window {
 
     DropArea {
         anchors.fill: parent
-        enabled: window.introduced && !library.settingsOpen && !!window.composing?.folder
+        enabled: window.introduced && !library.settingsOpen && !library.browsing && !!window.composing?.folder
         onEntered: drag => drag.accepted = drag.hasUrls
         onDropped: drop => {
             library.addFiles(drop.urls)
@@ -426,7 +443,7 @@ Window {
 
     Shortcut {
         sequence: "P"
-        enabled: window.introduced && library.current !== null && !library.settingsOpen
+        enabled: window.introduced && library.current !== null && !library.settingsOpen && !library.browsing
         onActivated: window.padOpen = !window.padOpen
     }
 
@@ -446,6 +463,19 @@ Window {
     }
 
     Shortcut {
+        sequence: "Esc"
+        enabled: library.browsing
+        onActivated: {
+            if (library.mathlyCourse) {
+                library.mathlyCourse = ""
+                return
+            }
+            library.browsing = false
+            composer.focusInput()
+        }
+    }
+
+    Shortcut {
         sequences: [StandardKey.Undo]
         enabled: window.padShown
         onActivated: pad.undo()
@@ -453,7 +483,7 @@ Window {
 
     Shortcut {
         sequence: "Esc"
-        enabled: composer.busy && !library.settingsOpen && !composer.picking && !sidebar.editing
+        enabled: composer.busy && !library.settingsOpen && !library.browsing && !composer.picking && !sidebar.editing
         onActivated: library.current.stop()
     }
 

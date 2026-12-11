@@ -38,6 +38,7 @@ public:
     Q_INVOKABLE void signIn(const QString &provider);
     Q_INVOKABLE QVariantMap apiSetup() const;
     Q_INVOKABLE void setApi(const QString &preset, const QString &baseUrl, const QString &key);
+    Q_INVOKABLE void mathly(const QVariantMap &message);
 
 signals:
     void agentsChanged();
@@ -58,6 +59,7 @@ signals:
     void failed(const QString &chat, const QString &kind, const QString &resetsAt);
     void titled(const QString &chat, const QString &title);
     void fieldGuessed(const QString &chat, const QString &field);
+    void mathlyAnswered(const QVariantMap &answer);
 
 private:
     struct Session

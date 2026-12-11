@@ -29,6 +29,7 @@ QtObject {
     readonly property string notation: Lesson.mathNotation(language, subjectEntry)
     property var oldBook: ({})
     property var plan: null
+    property var mathly: null
     property int page
     property string topic
     property int reading
@@ -78,6 +79,7 @@ QtObject {
         const { book, bookTitle, pages } = data
         oldBook = book ? { book, bookTitle, pages } : {}
         plan = data.plan ?? null
+        mathly = data.mathly ?? null
         page = data.page ?? 0
         topic = data.topic ?? ""
         created = data.created
@@ -103,7 +105,7 @@ QtObject {
     }
 
     function open() {
-        Agent.open(chatId, cwd, session, { folder, name: subjectName, field: subjectEntry?.field ?? "", memory: ChatStore.notesFile(folder) }, { provider, model, effort })
+        Agent.open(chatId, cwd, session, { folder, name: subjectName, field: subjectEntry?.field ?? "", memory: ChatStore.notesFile(folder), bound: mathly ? JSON.stringify(mathly) : "" }, { provider, model, effort })
         tellLesson()
         tellPlan()
     }
@@ -491,7 +493,7 @@ QtObject {
             return
         if (!quietly)
             touch()
-        ChatStore.save(Object.assign({ id: chatId, provider, model, effort, title, named, unseen, pinned, archived, session, sessions, seen, cwd, subject, page, topic, created, updated, messages: kept }, language ? { language } : {}, plan ? { plan } : {}, oldBook))
+        ChatStore.save(Object.assign({ id: chatId, provider, model, effort, title, named, unseen, pinned, archived, session, sessions, seen, cwd, subject, page, topic, created, updated, messages: kept }, language ? { language } : {}, plan ? { plan } : {}, mathly ? { mathly } : {}, oldBook))
     }
 
     function titleFrom(text) {

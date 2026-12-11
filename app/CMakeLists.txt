@@ -10,6 +10,7 @@ qt_add_qml_module(skyra
         Main.qml
         Theme.qml
         Library.qml
+        MathlyView.qml
         Chat.qml
         Sidebar.qml
         SidebarRow.qml
