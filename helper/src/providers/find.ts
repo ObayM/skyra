@@ -80,6 +80,14 @@ export async function findCodex({ setting, home = homedir(), path = process.env.
   return (await first("codex", [setting, Bun.which("codex", { PATH: searchPath(path) }), join(home, ".local/bin", exe("codex"))])) ?? (await newest("codex", vscodeCodex(home)))
 }
 
+export function findDesktopClaude(localAppData = process.env.LOCALAPPDATA) {
+  const root = localAppData && join(localAppData, "Claude-Data")
+  if (!root || !existsSync(root)) return null
+  const version = (path: string) => path.split(/[\\/]/)[2]
+  const newest = [...new Bun.Glob("*/claude-code/*/*/claude.exe").scanSync({ cwd: root })].sort((a, b) => Bun.semver.order(version(a), version(b))).at(-1)
+  return newest ? join(root, newest) : null
+}
+
 export async function findAgy({ setting, home = homedir(), path = process.env.PATH, localAppData = process.env.LOCALAPPDATA }: Where = {}): Promise<Found | null> {
   return first("agy", [setting, Bun.which("agy", { PATH: searchPath(path) }), join(home, ".local/bin", exe("agy")), localAppData && join(localAppData, "agy", "bin", "agy.exe")])
 }

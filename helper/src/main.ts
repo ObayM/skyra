@@ -11,7 +11,7 @@ import { cropFigureTool } from "./providers/figure.ts"
 import { ApiSession, apiData, apiStatus, readApiConfig } from "./providers/api.ts"
 import type { AgySession } from "./providers/agy.ts"
 import type { CodexSession } from "./providers/codex.ts"
-import { searchPath, type Found } from "./providers/find.ts"
+import { findDesktopClaude, searchPath, type Found } from "./providers/find.ts"
 import type { McpHttp } from "./providers/mcp-http.ts"
 import type { Block, Model } from "./providers/types.ts"
 
@@ -70,7 +70,7 @@ const absent = new Map<unknown, Kind>()
 function findClaude() {
   const name = process.platform === "win32" ? "claude.exe" : "claude"
   const local = [process.env.HOME, homedir()].map(home => home && join(home, ".local/bin", name)).find(path => path && existsSync(path))
-  return Bun.which("claude", { PATH: searchPath() }) ?? local ?? null
+  return Bun.which("claude", { PATH: searchPath() }) ?? local ?? findDesktopClaude()
 }
 
 async function run(cmd: string[], timeout = 15_000, env?: Record<string, string | undefined>) {

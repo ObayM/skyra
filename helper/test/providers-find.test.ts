@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from "bun:test"
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { findAgy, findCodex, providerHome, searchPath } from "../src/providers/find.ts"
+import { findAgy, findCodex, findDesktopClaude, providerHome, searchPath } from "../src/providers/find.ts"
 import { removeTempDirs, tempDir } from "./fakes/kit.ts"
 
 function fake(dir: string, name: string, version: string, serverWorks = true) {
@@ -51,6 +51,17 @@ test("agy", async () => {
   expect(await findAgy({ setting: fake(join(root, "old"), "agy", "1.4.9"), home: emptyHome, path: "" })).toBeNull()
   expect(await findAgy({ setting: fake(join(root, "noacp"), "agy", "1.5.27", false), home: emptyHome, path: "" })).toBeNull()
   expect(await findAgy({ home: emptyHome, path: "" })).toBeNull()
+})
+
+test("claude: the newest copy the Claude desktop app keeps", () => {
+  const local = tempDir("skyra-find-local-")
+  const store = join(local, "Claude-Data", "claude_pzs8sxrjxfjjc", "claude-code")
+  for (const version of ["2.1.99", "2.1.335", "2.1.40"]) {
+    mkdirSync(join(store, version, "b4d854cb6e07"), { recursive: true })
+    writeFileSync(join(store, version, "b4d854cb6e07", "claude.exe"), "")
+  }
+  expect(findDesktopClaude(local)).toBe(join(store, "2.1.335", "b4d854cb6e07", "claude.exe"))
+  expect(findDesktopClaude(emptyHome)).toBeNull()
 })
 
 test("agy: where its Windows installer puts it", async () => {
