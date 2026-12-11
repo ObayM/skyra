@@ -5,185 +5,185 @@
     <name>AgentChip</name>
     <message>
         <source>Model</source>
-        <translation type="unfinished"></translation>
+        <translation>النموذج</translation>
     </message>
 </context>
 <context>
     <name>Chat</name>
     <message>
         <source>Check my work</source>
-        <translation type="unfinished"></translation>
+        <translation>تحقق من حلّي</translation>
     </message>
 </context>
 <context>
     <name>ChatView</name>
     <message>
         <source>Reading page %1</source>
-        <translation type="unfinished"></translation>
+        <translation>يقرأ الصفحة %1</translation>
     </message>
     <message>
         <source>Reading your pad</source>
-        <translation type="unfinished"></translation>
+        <translation>يقرأ لوحك</translation>
     </message>
     <message>
         <source>Still thinking. This one is taking a little longer.</source>
-        <translation type="unfinished"></translation>
+        <translation>لا يزال يفكّر. يستغرق هذا وقتًا أطول قليلًا.</translation>
     </message>
     <message>
         <source>Skyra is thinking</source>
-        <translation type="unfinished"></translation>
+        <translation>يفكّر Skyra</translation>
     </message>
 </context>
 <context>
     <name>Composer</name>
     <message>
         <source>Not read yet</source>
-        <translation type="unfinished"></translation>
+        <translation>لم تُقرأ بعد</translation>
     </message>
     <message>
         <source>Queued</source>
-        <translation type="unfinished"></translation>
+        <translation>في الانتظار</translation>
     </message>
     <message>
         <source>Remove from queue</source>
-        <translation type="unfinished"></translation>
+        <translation>إزالة من الانتظار</translation>
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished"></translation>
+        <translation>إيقاف</translation>
     </message>
     <message>
         <source>Send</source>
-        <translation type="unfinished"></translation>
+        <translation>إرسال</translation>
     </message>
     <message>
         <source>Queue</source>
-        <translation type="unfinished"></translation>
+        <translation>إضافة للانتظار</translation>
     </message>
     <message>
         <source>Steer</source>
-        <translation type="unfinished"></translation>
+        <translation>توجيه</translation>
     </message>
 </context>
 <context>
     <name>ContinueCard</name>
     <message>
         <source>Continue</source>
-        <translation type="unfinished"></translation>
+        <translation>متابعة</translation>
     </message>
 </context>
 <context>
     <name>ErrorNote</name>
     <message>
         <source>Sign in</source>
-        <translation type="unfinished"></translation>
+        <translation>تسجيل الدخول</translation>
     </message>
     <message>
         <source>Open settings</source>
-        <translation type="unfinished"></translation>
+        <translation>فتح الإعدادات</translation>
     </message>
     <message>
         <source>Check again</source>
-        <translation type="unfinished"></translation>
+        <translation>تحقق مجددًا</translation>
     </message>
     <message>
         <source>Try again</source>
-        <translation type="unfinished"></translation>
+        <translation>حاول مجددًا</translation>
     </message>
     <message>
         <source>%1 is not signed in right now. Sign in and try again.</source>
-        <translation type="unfinished"></translation>
+        <translation>لم يتم تسجيل الدخول إلى %1 الآن. سجّل الدخول وحاول مجددًا.</translation>
     </message>
     <message>
         <source>Your %1 subscription reached its limit until %2. Come back then, or switch agents in settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>بلغ اشتراكك في %1 حدّه حتى %2. عُد حينها، أو بدّل المساعد في الإعدادات.</translation>
     </message>
     <message>
         <source>Your %1 subscription reached its limit for now. Try again later, or switch agents in settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>بلغ اشتراكك في %1 حدّه الآن. حاول لاحقًا، أو بدّل المساعد في الإعدادات.</translation>
     </message>
     <message>
         <source>Skyra cannot reach %1 without an internet connection. Check your connection and try again.</source>
-        <translation type="unfinished"></translation>
+        <translation>لا يمكن لـ Skyra الوصول إلى %1 دون اتصال بالإنترنت. تحقق من اتصالك وحاول مجددًا.</translation>
     </message>
     <message>
         <source>Skyra cannot find %1 on this computer. Install %1, then check again.</source>
-        <translation type="unfinished"></translation>
+        <translation>لم يعثر Skyra على %1 على هذا الحاسوب. ثبّت %1، ثم تحقق مجددًا.</translation>
     </message>
     <message>
         <source>Something went wrong on Skyra&apos;s side. Try again, or start a new chat.</source>
-        <translation type="unfinished"></translation>
+        <translation>حدث خلل من جهة Skyra. حاول مجددًا، أو ابدأ محادثة جديدة.</translation>
     </message>
     <message>
         <source>tomorrow at %1</source>
-        <translation type="unfinished"></translation>
+        <translation>غدًا الساعة %1</translation>
     </message>
     <message>
         <source>%1 at %2</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 الساعة %2</translation>
     </message>
 </context>
 <context>
     <name>Exercise</name>
     <message>
         <source>Exercise %1 of %2</source>
-        <translation type="unfinished"></translation>
+        <translation>تمرين %1 من %2</translation>
     </message>
     <message>
         <source>Exercise</source>
-        <translation type="unfinished"></translation>
+        <translation>تمرين</translation>
     </message>
     <message>
         <source>Right, %1. That one is yours now</source>
-        <translation type="unfinished"></translation>
+        <translation>صحيح، %1. هذه النجمة لك الآن</translation>
     </message>
     <message>
         <source>Right, %1.</source>
-        <translation type="unfinished"></translation>
+        <translation>صحيح، %1.</translation>
     </message>
     <message>
         <source>Not yet.</source>
-        <translation type="unfinished"></translation>
+        <translation>ليس بعد.</translation>
     </message>
     <message>
         <source>Still not quite.</source>
-        <translation type="unfinished"></translation>
+        <translation>ما زال غير صحيح.</translation>
     </message>
     <message>
         <source>Check each step again.</source>
-        <translation type="unfinished"></translation>
+        <translation>راجع كل خطوة مجددًا.</translation>
     </message>
     <message>
         <source>Try a hint, or show the answer.</source>
-        <translation type="unfinished"></translation>
+        <translation>جرّب تلميحًا، أو اعرض الإجابة.</translation>
     </message>
     <message>
         <source>No hints left for this exercise.</source>
-        <translation type="unfinished"></translation>
+        <translation>لا توجد تلميحات متبقية لهذا التمرين.</translation>
     </message>
     <message>
         <source>Write a number first.</source>
-        <translation type="unfinished"></translation>
+        <translation>اكتب عددًا أولًا.</translation>
     </message>
     <message>
         <source>Your answer in %1</source>
-        <translation type="unfinished"></translation>
+        <translation>إجابتك بوحدة %1</translation>
     </message>
     <message>
         <source>Your answer</source>
-        <translation type="unfinished"></translation>
+        <translation>إجابتك</translation>
     </message>
     <message>
         <source>Check</source>
-        <translation type="unfinished"></translation>
+        <translation>تحقق</translation>
     </message>
     <message>
         <source>Hint</source>
-        <translation type="unfinished"></translation>
+        <translation>تلميح</translation>
     </message>
     <message>
         <source>Show answer</source>
-        <translation type="unfinished"></translation>
+        <translation>عرض الإجابة</translation>
     </message>
 </context>
 <context>
@@ -191,153 +191,154 @@
     <message>
         <source>Learn anything, with or without your own books.
 Two things and you&apos;re in.</source>
-        <translation type="unfinished"></translation>
+        <translation>تعلّم أي شيء، بكتبك أو دونها.
+خطوتان وتبدأ.</translation>
     </message>
     <message>
         <source>Your first subject</source>
-        <translation type="unfinished"></translation>
+        <translation>مادتك الأولى</translation>
     </message>
     <message>
         <source>%1, %2</source>
-        <translation type="unfinished"></translation>
+        <translation>%1، %2</translation>
     </message>
     <message>
         <source>Optional. Make one for a course you take, or just ask anything.</source>
-        <translation type="unfinished"></translation>
+        <translation>اختياري. أنشئ مادة لمنهج تدرسه، أو اسأل عن أي شيء.</translation>
     </message>
     <message>
         <source>New subject</source>
-        <translation type="unfinished"></translation>
+        <translation>مادة جديدة</translation>
     </message>
     <message>
         <source>Your agent</source>
-        <translation type="unfinished"></translation>
+        <translation>مساعدك</translation>
     </message>
     <message>
         <source>%1 is signed in on this computer.</source>
-        <translation type="unfinished"></translation>
+        <translation>تم تسجيل الدخول إلى %1 على هذا الحاسوب.</translation>
     </message>
     <message>
         <source>%1 is not signed in</source>
-        <translation type="unfinished"></translation>
+        <translation>لم يتم تسجيل الدخول إلى %1</translation>
     </message>
     <message>
         <source>No supported agent installed. Install Claude, Codex or Gemini, then check again.</source>
-        <translation type="unfinished"></translation>
+        <translation>لا يوجد مساعد مدعوم مثبّت. ثبّت Claude أو Codex أو Gemini، ثم تحقق مجددًا.</translation>
     </message>
     <message>
         <source>Ready</source>
-        <translation type="unfinished"></translation>
+        <translation>جاهز</translation>
     </message>
     <message>
         <source>Sign in</source>
-        <translation type="unfinished"></translation>
+        <translation>تسجيل الدخول</translation>
     </message>
     <message>
         <source>Check again</source>
-        <translation type="unfinished"></translation>
+        <translation>تحقق مجددًا</translation>
     </message>
     <message>
         <source>Start learning</source>
-        <translation type="unfinished"></translation>
+        <translation>ابدأ التعلّم</translation>
     </message>
     <message>
         <source>Sign in to an agent first</source>
-        <translation type="unfinished"></translation>
+        <translation>سجّل الدخول إلى مساعد أولًا</translation>
     </message>
     <message>
         <source>Skyra runs on the Claude, Codex or Gemini subscription you already have.</source>
-        <translation type="unfinished"></translation>
+        <translation>يعمل Skyra على اشتراكك الحالي في Claude أو Codex أو Gemini.</translation>
     </message>
 </context>
 <context>
     <name>Home</name>
     <message>
         <source>Pick up where you stopped</source>
-        <translation type="unfinished"></translation>
+        <translation>أكمل من حيث توقفت</translation>
     </message>
     <message>
         <source>Ask about anything, or make a subject for a course whenever you want.</source>
-        <translation type="unfinished"></translation>
+        <translation>اسأل عن أي شيء، أو أنشئ مادة لمنهجك متى شئت.</translation>
     </message>
     <message>
         <source>New subject</source>
-        <translation type="unfinished"></translation>
+        <translation>مادة جديدة</translation>
     </message>
 </context>
 <context>
     <name>Library</name>
     <message>
         <source>Pinned</source>
-        <translation type="unfinished"></translation>
+        <translation>المثبّتة</translation>
     </message>
     <message>
         <source>Free study</source>
-        <translation type="unfinished"></translation>
+        <translation>الدراسة الحرة</translation>
     </message>
     <message>
         <source>Just started</source>
-        <translation type="unfinished"></translation>
+        <translation>بدأ للتو</translation>
     </message>
     <message>
         <source>Page %1, %2</source>
-        <translation type="unfinished"></translation>
+        <translation>صفحة %1، %2</translation>
     </message>
     <message>
         <source>Page %1</source>
-        <translation type="unfinished"></translation>
+        <translation>صفحة %1</translation>
     </message>
     <message>
         <source>%1 in %2.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 في %2.</translation>
     </message>
     <message>
         <source>%1 You were on %2.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 كنت عند %2.</translation>
     </message>
     <message>
         <source>Today</source>
-        <translation type="unfinished"></translation>
+        <translation>اليوم</translation>
     </message>
     <message>
         <source>Yesterday</source>
-        <translation type="unfinished"></translation>
+        <translation>أمس</translation>
     </message>
     <message numerus="yes">
         <source>%n days ago</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>منذ %n أيام</numerusform>
+            <numerusform>منذ يوم واحد</numerusform>
+            <numerusform>منذ يومين</numerusform>
+            <numerusform>منذ %n أيام</numerusform>
+            <numerusform>منذ %n يومًا</numerusform>
+            <numerusform>منذ %n يوم</numerusform>
         </translation>
     </message>
     <message>
         <source>Last week</source>
-        <translation type="unfinished"></translation>
+        <translation>الأسبوع الماضي</translation>
     </message>
     <message numerus="yes">
         <source>%n weeks ago</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>منذ %n أسابيع</numerusform>
+            <numerusform>منذ أسبوع واحد</numerusform>
+            <numerusform>منذ أسبوعين</numerusform>
+            <numerusform>منذ %n أسابيع</numerusform>
+            <numerusform>منذ %n أسبوعًا</numerusform>
+            <numerusform>منذ %n أسبوع</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n months ago</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>منذ %n أشهر</numerusform>
+            <numerusform>منذ شهر واحد</numerusform>
+            <numerusform>منذ شهرين</numerusform>
+            <numerusform>منذ %n أشهر</numerusform>
+            <numerusform>منذ %n شهرًا</numerusform>
+            <numerusform>منذ %n شهر</numerusform>
         </translation>
     </message>
 </context>
@@ -345,656 +346,656 @@ Two things and you&apos;re in.</source>
     <name>Main</name>
     <message>
         <source>Sign in to an agent first</source>
-        <translation type="unfinished"></translation>
+        <translation>سجّل الدخول إلى مساعد أولًا</translation>
     </message>
     <message>
         <source>Choose folder</source>
-        <translation type="unfinished"></translation>
+        <translation>اختر مجلدًا</translation>
     </message>
     <message>
         <source>Scroll to bottom</source>
-        <translation type="unfinished"></translation>
+        <translation>التمرير إلى الأسفل</translation>
     </message>
     <message>
         <source>Steer this reply, or press Ctrl+Enter to queue</source>
-        <translation type="unfinished"></translation>
+        <translation>وجّه هذا الرد، أو اضغط Ctrl+Enter للإضافة إلى الانتظار</translation>
     </message>
     <message>
         <source>Queue a message. This agent finishes its reply first</source>
-        <translation type="unfinished"></translation>
+        <translation>أضف رسالة إلى الانتظار. يُنهي هذا المساعد ردّه أولًا</translation>
     </message>
     <message>
         <source>Ask anything, or work it out on the pad</source>
-        <translation type="unfinished"></translation>
+        <translation>اسأل عن أي شيء، أو اكتب الحل على اللوح</translation>
     </message>
     <message>
         <source>What do you want to learn today?</source>
-        <translation type="unfinished"></translation>
+        <translation>ماذا تريد أن تتعلّم اليوم؟</translation>
     </message>
     <message>
         <source>Check again</source>
-        <translation type="unfinished"></translation>
+        <translation>تحقق مجددًا</translation>
     </message>
     <message>
         <source>Sign in</source>
-        <translation type="unfinished"></translation>
+        <translation>تسجيل الدخول</translation>
     </message>
     <message>
         <source>Wait for Skyra to finish</source>
-        <translation type="unfinished"></translation>
+        <translation>انتظر حتى ينتهي Skyra</translation>
     </message>
 </context>
 <context>
     <name>MathBox</name>
     <message>
         <source>Pad</source>
-        <translation type="unfinished"></translation>
+        <translation>اللوح</translation>
     </message>
     <message>
         <source>Type your working first</source>
-        <translation type="unfinished"></translation>
+        <translation>اكتب خطوات الحل أولًا</translation>
     </message>
     <message>
         <source>Clear pad</source>
-        <translation type="unfinished"></translation>
+        <translation>مسح اللوح</translation>
     </message>
     <message>
         <source>Type your working here, one step per line</source>
-        <translation type="unfinished"></translation>
+        <translation>اكتب خطوات الحل هنا، خطوة في كل سطر</translation>
     </message>
     <message>
         <source>Check my work</source>
-        <translation type="unfinished"></translation>
+        <translation>تحقق من حلّي</translation>
     </message>
     <message>
         <source>Clear everything on the pad?</source>
-        <translation type="unfinished"></translation>
+        <translation>مسح كل ما على اللوح؟</translation>
     </message>
     <message>
         <source>Keep working</source>
-        <translation type="unfinished"></translation>
+        <translation>مواصلة العمل</translation>
     </message>
 </context>
 <context>
     <name>Message</name>
     <message>
         <source>Check my work</source>
-        <translation type="unfinished"></translation>
+        <translation>تحقق من حلّي</translation>
     </message>
     <message>
         <source>Skyra cannot draw this scene yet. Continue in words.</source>
-        <translation type="unfinished"></translation>
+        <translation>لا يستطيع Skyra رسم هذا المشهد بعد. تابع بالكلمات.</translation>
     </message>
     <message>
         <source>Added %1 to this subject&apos;s folder.</source>
-        <translation type="unfinished"></translation>
+        <translation>تمت إضافة %1 إلى مجلد هذه المادة.</translation>
     </message>
 </context>
 <context>
     <name>ModelPicker</name>
     <message>
         <source>None</source>
-        <translation type="unfinished"></translation>
+        <translation>بدون</translation>
     </message>
     <message>
         <source>Minimal</source>
-        <translation type="unfinished"></translation>
+        <translation>أدنى</translation>
     </message>
     <message>
         <source>Low</source>
-        <translation type="unfinished"></translation>
+        <translation>منخفض</translation>
     </message>
     <message>
         <source>Medium</source>
-        <translation type="unfinished"></translation>
+        <translation>متوسط</translation>
     </message>
     <message>
         <source>High</source>
-        <translation type="unfinished"></translation>
+        <translation>عالٍ</translation>
     </message>
     <message>
         <source>Extra high</source>
-        <translation type="unfinished"></translation>
+        <translation>عالٍ جدًا</translation>
     </message>
     <message>
         <source>Max</source>
-        <translation type="unfinished"></translation>
+        <translation>أقصى</translation>
     </message>
     <message>
         <source>This chat stays with %1</source>
-        <translation type="unfinished"></translation>
+        <translation>تبقى هذه المحادثة مع %1</translation>
     </message>
     <message>
         <source>Search models</source>
-        <translation type="unfinished"></translation>
+        <translation>البحث في النماذج</translation>
     </message>
     <message>
         <source>Nothing matches &quot;%1&quot;. Try another word.</source>
-        <translation type="unfinished"></translation>
+        <translation>لا يوجد ما يطابق &quot;%1&quot;. جرّب كلمة أخرى.</translation>
     </message>
     <message>
         <source>Skyra cannot find %1 on this computer. Install %1, then check again.</source>
-        <translation type="unfinished"></translation>
+        <translation>لم يعثر Skyra على %1 على هذا الحاسوب. ثبّت %1، ثم تحقق مجددًا.</translation>
     </message>
     <message>
         <source>%1 is not signed in</source>
-        <translation type="unfinished"></translation>
+        <translation>لم يتم تسجيل الدخول إلى %1</translation>
     </message>
     <message>
         <source>This chat stays with %1. Start a new chat to use another agent.</source>
-        <translation type="unfinished"></translation>
+        <translation>تبقى هذه المحادثة مع %1. ابدأ محادثة جديدة لاستخدام مساعد آخر.</translation>
     </message>
     <message>
         <source>Reasoning</source>
-        <translation type="unfinished"></translation>
+        <translation>التفكير</translation>
     </message>
     <message>
         <source>Default</source>
-        <translation type="unfinished"></translation>
+        <translation>افتراضي</translation>
     </message>
 </context>
 <context>
     <name>NextCard</name>
     <message>
         <source>Next:</source>
-        <translation type="unfinished"></translation>
+        <translation>التالي:</translation>
     </message>
     <message>
         <source>Open</source>
-        <translation type="unfinished"></translation>
+        <translation>فتح</translation>
     </message>
     <message>
         <source>Start</source>
-        <translation type="unfinished"></translation>
+        <translation>بدء</translation>
     </message>
 </context>
 <context>
     <name>Pad</name>
     <message>
         <source>Pad</source>
-        <translation type="unfinished"></translation>
+        <translation>اللوح</translation>
     </message>
     <message>
         <source>Write on the pad first</source>
-        <translation type="unfinished"></translation>
+        <translation>اكتب على اللوح أولًا</translation>
     </message>
     <message>
         <source>Pen</source>
-        <translation type="unfinished"></translation>
+        <translation>قلم</translation>
     </message>
     <message>
         <source>Eraser</source>
-        <translation type="unfinished"></translation>
+        <translation>ممحاة</translation>
     </message>
     <message>
         <source>Undo</source>
-        <translation type="unfinished"></translation>
+        <translation>تراجع</translation>
     </message>
     <message>
         <source>Clear pad</source>
-        <translation type="unfinished"></translation>
+        <translation>مسح اللوح</translation>
     </message>
     <message>
         <source>Work it out here with your pen or mouse</source>
-        <translation type="unfinished"></translation>
+        <translation>اكتب الحل هنا بالقلم أو الفأرة</translation>
     </message>
     <message>
         <source>Check my work</source>
-        <translation type="unfinished"></translation>
+        <translation>تحقق من حلّي</translation>
     </message>
     <message>
         <source>Clear everything on the pad?</source>
-        <translation type="unfinished"></translation>
+        <translation>مسح كل ما على اللوح؟</translation>
     </message>
     <message>
         <source>Keep working</source>
-        <translation type="unfinished"></translation>
+        <translation>مواصلة العمل</translation>
     </message>
 </context>
 <context>
     <name>PadPanel</name>
     <message>
         <source>Write</source>
-        <translation type="unfinished"></translation>
+        <translation>خط يد</translation>
     </message>
     <message>
         <source>Type</source>
-        <translation type="unfinished"></translation>
+        <translation>كتابة نصية</translation>
     </message>
 </context>
 <context>
     <name>PadReference</name>
     <message>
         <source>Line %1 on your pad</source>
-        <translation type="unfinished"></translation>
+        <translation>السطر %1 على لوحك</translation>
     </message>
 </context>
 <context>
     <name>PadToggle</name>
     <message>
         <source>Pad</source>
-        <translation type="unfinished"></translation>
+        <translation>اللوح</translation>
     </message>
 </context>
 <context>
     <name>PlanCard</name>
     <message>
         <source>This lesson</source>
-        <translation type="unfinished"></translation>
+        <translation>هذا الدرس</translation>
     </message>
 </context>
 <context>
     <name>ProviderCard</name>
     <message>
         <source>Signed in, version %1</source>
-        <translation type="unfinished"></translation>
+        <translation>تم تسجيل الدخول، الإصدار %1</translation>
     </message>
     <message>
         <source>Not signed in, version %1</source>
-        <translation type="unfinished"></translation>
+        <translation>لم يتم تسجيل الدخول، الإصدار %1</translation>
     </message>
     <message>
         <source>Not installed. Install %1, then check again.</source>
-        <translation type="unfinished"></translation>
+        <translation>غير مثبّت. ثبّت %1، ثم تحقق مجددًا.</translation>
     </message>
     <message>
         <source>Sign in</source>
-        <translation type="unfinished"></translation>
+        <translation>تسجيل الدخول</translation>
     </message>
     <message>
         <source>Check again</source>
-        <translation type="unfinished"></translation>
+        <translation>تحقق مجددًا</translation>
     </message>
 </context>
 <context>
     <name>SceneView</name>
     <message>
         <source>This scene cannot be drawn yet.</source>
-        <translation type="unfinished"></translation>
+        <translation>لا يمكن رسم هذا المشهد بعد.</translation>
     </message>
 </context>
 <context>
     <name>SettingsView</name>
     <message>
         <source>General</source>
-        <translation type="unfinished"></translation>
+        <translation>عام</translation>
     </message>
     <message>
         <source>Appearance</source>
-        <translation type="unfinished"></translation>
+        <translation>المظهر</translation>
     </message>
     <message>
         <source>Agents</source>
-        <translation type="unfinished"></translation>
+        <translation>المساعدون</translation>
     </message>
     <message>
         <source>Keyboard</source>
-        <translation type="unfinished"></translation>
+        <translation>لوحة المفاتيح</translation>
     </message>
     <message>
         <source>Memory</source>
-        <translation type="unfinished"></translation>
+        <translation>الذاكرة</translation>
     </message>
     <message>
         <source>What Skyra remembers</source>
-        <translation type="unfinished"></translation>
+        <translation>ما يتذكره Skyra</translation>
     </message>
     <message>
         <source>Free study notes, in %1. Each subject keeps its own notes in its folder.</source>
-        <translation type="unfinished"></translation>
+        <translation>ملاحظات الدراسة الحرة في %1. تحتفظ كل مادة بملاحظاتها في مجلدها.</translation>
     </message>
     <message>
         <source>Skyra could not open this file.</source>
-        <translation type="unfinished"></translation>
+        <translation>لم يتمكن Skyra من فتح هذا الملف.</translation>
     </message>
     <message>
         <source>Open file</source>
-        <translation type="unfinished"></translation>
+        <translation>فتح الملف</translation>
     </message>
     <message>
         <source>Language</source>
-        <translation type="unfinished"></translation>
+        <translation>اللغة</translation>
     </message>
     <message>
         <source>Interface</source>
-        <translation type="unfinished"></translation>
+        <translation>الواجهة</translation>
     </message>
     <message>
         <source>The words and layout of Skyra.</source>
-        <translation type="unfinished"></translation>
+        <translation>نصوص Skyra وتخطيطه.</translation>
     </message>
     <message>
         <source>Interface language</source>
-        <translation type="unfinished"></translation>
+        <translation>لغة الواجهة</translation>
     </message>
     <message>
         <source>Teaching</source>
-        <translation type="unfinished"></translation>
+        <translation>الشرح</translation>
     </message>
     <message>
         <source>What the agent teaches in. Follow me takes the language of each lesson&apos;s first message.</source>
-        <translation type="unfinished"></translation>
+        <translation>اللغة التي يشرح بها المساعد. يأخذ خيار «حسب لغتي» لغة أول رسالة في كل درس.</translation>
     </message>
     <message>
         <source>Teaching language</source>
-        <translation type="unfinished"></translation>
+        <translation>لغة الشرح</translation>
     </message>
     <message>
         <source>Follow me</source>
-        <translation type="unfinished"></translation>
+        <translation>حسب لغتي</translation>
     </message>
     <message>
         <source>Guess before the answer</source>
-        <translation type="unfinished"></translation>
+        <translation>التخمين قبل الإجابة</translation>
     </message>
     <message>
         <source>Ask me to predict before explaining.</source>
-        <translation type="unfinished"></translation>
+        <translation>اطلب مني التخمين قبل الشرح.</translation>
     </message>
     <message>
         <source>Zoom</source>
-        <translation type="unfinished"></translation>
+        <translation>التكبير</translation>
     </message>
     <message>
         <source>Make everything bigger or smaller.</source>
-        <translation type="unfinished"></translation>
+        <translation>تكبير كل شيء أو تصغيره.</translation>
     </message>
     <message>
         <source>Motion</source>
-        <translation type="unfinished"></translation>
+        <translation>الحركة</translation>
     </message>
     <message>
         <source>Springy movement and the star animation.</source>
-        <translation type="unfinished"></translation>
+        <translation>الحركة المرنة وتحريك النجمة.</translation>
     </message>
     <message>
         <source>Pad side</source>
-        <translation type="unfinished"></translation>
+        <translation>جهة اللوح</translation>
     </message>
     <message>
         <source>Where the pad opens in a lesson.</source>
-        <translation type="unfinished"></translation>
+        <translation>الجهة التي يُفتح فيها اللوح في الدرس.</translation>
     </message>
     <message>
         <source>Left</source>
-        <translation type="unfinished"></translation>
+        <translation>اليسار</translation>
     </message>
     <message>
         <source>Right</source>
-        <translation type="unfinished"></translation>
+        <translation>اليمين</translation>
     </message>
     <message>
         <source>New chats</source>
-        <translation type="unfinished"></translation>
+        <translation>المحادثات الجديدة</translation>
     </message>
     <message>
         <source>Default for new chats</source>
-        <translation type="unfinished"></translation>
+        <translation>الافتراضي للمحادثات الجديدة</translation>
     </message>
     <message>
         <source>A chat keeps its agent after the first message.</source>
-        <translation type="unfinished"></translation>
+        <translation>تحتفظ المحادثة بمساعدها بعد أول رسالة.</translation>
     </message>
     <message>
         <source>Your agents</source>
-        <translation type="unfinished"></translation>
+        <translation>مساعدوك</translation>
     </message>
     <message>
         <source>New chat</source>
-        <translation type="unfinished"></translation>
+        <translation>محادثة جديدة</translation>
     </message>
     <message>
         <source>Search chats</source>
-        <translation type="unfinished"></translation>
+        <translation>البحث في المحادثات</translation>
     </message>
     <message>
         <source>Send, or steer a running reply</source>
-        <translation type="unfinished"></translation>
+        <translation>إرسال، أو توجيه ردّ جارٍ</translation>
     </message>
     <message>
         <source>Queue a message to send after the reply</source>
-        <translation type="unfinished"></translation>
+        <translation>إضافة رسالة إلى الانتظار لإرسالها بعد الرد</translation>
     </message>
     <message>
         <source>New line</source>
-        <translation type="unfinished"></translation>
+        <translation>سطر جديد</translation>
     </message>
     <message>
         <source>Stop the reply</source>
-        <translation type="unfinished"></translation>
+        <translation>إيقاف الرد</translation>
     </message>
     <message>
         <source>Open or close the pad</source>
-        <translation type="unfinished"></translation>
+        <translation>فتح اللوح أو إغلاقه</translation>
     </message>
     <message>
         <source>Undo on the pad</source>
-        <translation type="unfinished"></translation>
+        <translation>تراجع في اللوح</translation>
     </message>
     <message>
         <source>Zoom in</source>
-        <translation type="unfinished"></translation>
+        <translation>تكبير</translation>
     </message>
     <message>
         <source>Zoom out</source>
-        <translation type="unfinished"></translation>
+        <translation>تصغير</translation>
     </message>
     <message>
         <source>Close settings</source>
-        <translation type="unfinished"></translation>
+        <translation>إغلاق الإعدادات</translation>
     </message>
 </context>
 <context>
     <name>Sidebar</name>
     <message>
         <source>Back to chats</source>
-        <translation type="unfinished"></translation>
+        <translation>العودة إلى المحادثات</translation>
     </message>
     <message>
         <source>Settings</source>
-        <translation type="unfinished"></translation>
+        <translation>الإعدادات</translation>
     </message>
     <message>
         <source>General</source>
-        <translation type="unfinished"></translation>
+        <translation>عام</translation>
     </message>
     <message>
         <source>Appearance</source>
-        <translation type="unfinished"></translation>
+        <translation>المظهر</translation>
     </message>
     <message>
         <source>Agents</source>
-        <translation type="unfinished"></translation>
+        <translation>المساعدون</translation>
     </message>
     <message>
         <source>Keyboard</source>
-        <translation type="unfinished"></translation>
+        <translation>لوحة المفاتيح</translation>
     </message>
     <message>
         <source>Search</source>
-        <translation type="unfinished"></translation>
+        <translation>بحث</translation>
     </message>
     <message>
         <source>Nothing matches &quot;%1&quot;. Try another word.</source>
-        <translation type="unfinished"></translation>
+        <translation>لا يوجد ما يطابق &quot;%1&quot;. جرّب كلمة أخرى.</translation>
     </message>
     <message>
         <source>Your chats appear here once you ask a question.</source>
-        <translation type="unfinished"></translation>
+        <translation>تظهر محادثاتك هنا بمجرد طرح سؤال.</translation>
     </message>
     <message>
         <source>Hide archived chats</source>
-        <translation type="unfinished"></translation>
+        <translation>إخفاء المحادثات المؤرشفة</translation>
     </message>
     <message>
         <source>Show archived chats</source>
-        <translation type="unfinished"></translation>
+        <translation>إظهار المحادثات المؤرشفة</translation>
     </message>
     <message>
         <source>Archived</source>
-        <translation type="unfinished"></translation>
+        <translation>المؤرشفة</translation>
     </message>
     <message>
         <source>New lesson</source>
-        <translation type="unfinished"></translation>
+        <translation>درس جديد</translation>
     </message>
     <message>
         <source>Rename</source>
-        <translation type="unfinished"></translation>
+        <translation>إعادة تسمية</translation>
     </message>
     <message>
         <source>Unpin</source>
-        <translation type="unfinished"></translation>
+        <translation>إلغاء التثبيت</translation>
     </message>
     <message>
         <source>Pin</source>
-        <translation type="unfinished"></translation>
+        <translation>تثبيت</translation>
     </message>
     <message>
         <source>Unarchive</source>
-        <translation type="unfinished"></translation>
+        <translation>إلغاء الأرشفة</translation>
     </message>
     <message>
         <source>Archive</source>
-        <translation type="unfinished"></translation>
+        <translation>أرشفة</translation>
     </message>
     <message>
         <source>Open folder</source>
-        <translation type="unfinished"></translation>
+        <translation>فتح المجلد</translation>
     </message>
     <message>
         <source>Open notes</source>
-        <translation type="unfinished"></translation>
+        <translation>فتح الملاحظات</translation>
     </message>
     <message>
         <source>New subject</source>
-        <translation type="unfinished"></translation>
+        <translation>مادة جديدة</translation>
     </message>
 </context>
 <context>
     <name>SidebarRow</name>
     <message>
         <source>Unpin chat</source>
-        <translation type="unfinished"></translation>
+        <translation>إلغاء تثبيت المحادثة</translation>
     </message>
     <message>
         <source>Pin chat</source>
-        <translation type="unfinished"></translation>
+        <translation>تثبيت المحادثة</translation>
     </message>
     <message>
         <source>Unarchive</source>
-        <translation type="unfinished"></translation>
+        <translation>إلغاء الأرشفة</translation>
     </message>
     <message>
         <source>Archive</source>
-        <translation type="unfinished"></translation>
+        <translation>أرشفة</translation>
     </message>
     <message>
         <source>Unarchive chat</source>
-        <translation type="unfinished"></translation>
+        <translation>إلغاء أرشفة المحادثة</translation>
     </message>
     <message>
         <source>Archive chat</source>
-        <translation type="unfinished"></translation>
+        <translation>أرشفة المحادثة</translation>
     </message>
     <message>
         <source>%1 of %2 ★</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 من %2 ★</translation>
     </message>
 </context>
 <context>
     <name>SkyHome</name>
     <message>
         <source>Free study</source>
-        <translation type="unfinished"></translation>
+        <translation>الدراسة الحرة</translation>
     </message>
     <message>
         <source>%1 of %2 ★</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 من %2 ★</translation>
     </message>
     <message>
         <source>Continue</source>
-        <translation type="unfinished"></translation>
+        <translation>متابعة</translation>
     </message>
 </context>
 <context>
     <name>SubjectChip</name>
     <message>
         <source>Free study</source>
-        <translation type="unfinished"></translation>
+        <translation>الدراسة الحرة</translation>
     </message>
     <message>
         <source>New subject</source>
-        <translation type="unfinished"></translation>
+        <translation>مادة جديدة</translation>
     </message>
     <message>
         <source>Subject</source>
-        <translation type="unfinished"></translation>
+        <translation>المادة</translation>
     </message>
 </context>
 <context>
     <name>SubjectDialog</name>
     <message>
         <source>New subject</source>
-        <translation type="unfinished"></translation>
+        <translation>مادة جديدة</translation>
     </message>
     <message>
         <source>Subject name</source>
-        <translation type="unfinished"></translation>
+        <translation>اسم المادة</translation>
     </message>
     <message>
         <source>Name it, like Chemistry</source>
-        <translation type="unfinished"></translation>
+        <translation>سمِّها، مثل الكيمياء</translation>
     </message>
     <message>
         <source>Skyra could not make a folder at %1. Try another name, or use a folder you have.</source>
-        <translation type="unfinished"></translation>
+        <translation>لم يتمكن Skyra من إنشاء مجلد في %1. جرّب اسمًا آخر، أو استخدم مجلدًا لديك.</translation>
     </message>
     <message>
         <source>That folder is too big for one subject. Choose a folder inside it, like one for a single course.</source>
-        <translation type="unfinished"></translation>
+        <translation>هذا المجلد كبير جدًا لمادة واحدة. اختر مجلدًا داخله، مثل مجلد لمنهج واحد.</translation>
     </message>
     <message>
         <source>Skyra keeps its files in %1.</source>
-        <translation type="unfinished"></translation>
+        <translation>يحفظ Skyra ملفاته في %1.</translation>
     </message>
     <message>
         <source>Skyra makes a folder for its files.</source>
-        <translation type="unfinished"></translation>
+        <translation>ينشئ Skyra مجلدًا لملفاته.</translation>
     </message>
     <message>
         <source>Math in Arabic lessons</source>
-        <translation type="unfinished"></translation>
+        <translation>الرياضيات في الدروس العربية</translation>
     </message>
     <message>
         <source>Book letters (س، ص، جا)</source>
-        <translation type="unfinished"></translation>
+        <translation>حروف الكتاب (س، ص، جا)</translation>
     </message>
     <message>
         <source>Latin letters (x, y, sin)</source>
-        <translation type="unfinished"></translation>
+        <translation>حروف لاتينية (x, y, sin)</translation>
     </message>
     <message>
         <source>Use a folder I have</source>
-        <translation type="unfinished"></translation>
+        <translation>استخدام مجلد لديّ</translation>
     </message>
     <message>
         <source>Create subject</source>
-        <translation type="unfinished"></translation>
+        <translation>إنشاء المادة</translation>
     </message>
 </context>
 <context>
     <name>Thinking</name>
     <message>
         <source>Skyra is thinking</source>
-        <translation type="unfinished"></translation>
+        <translation>يفكّر Skyra</translation>
     </message>
 </context>
 <context>
     <name>TopBar</name>
     <message>
         <source>Free study</source>
-        <translation type="unfinished"></translation>
+        <translation>الدراسة الحرة</translation>
     </message>
 </context>
 </TS>
