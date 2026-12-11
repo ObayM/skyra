@@ -24,6 +24,7 @@ Item {
     readonly property bool quiz: exercise.kind === "quiz"
     readonly property bool numeric: exercise.kind === "numeric"
     readonly property bool placing: !quiz && !numeric
+    readonly property bool tapping: exercise.kind === "hotspot"
     readonly property var tries: progress.tries ?? []
     readonly property string outcome: progress.outcome ?? ""
     readonly property bool done: outcome !== ""
@@ -119,6 +120,8 @@ Item {
             return qsTr("Fill every blank first.")
         case "table":
             return qsTr("Write a number in every blank first.")
+        case "hotspot":
+            return qsTr("Tap a spot above first.")
         }
         return qsTr("Write a number first.")
     }
@@ -255,13 +258,86 @@ Item {
         }
 
         Loader {
-            active: card.placing
+            active: !!card.pose.scene
+            visible: active
+            width: parent.width
+
+            sourceComponent: SceneView {
+                id: figure
+
+                json: JSON.stringify(card.pose.scene)
+                notation: card.notation
+                imageFolder: ChatStore.figures
+                unsupportedText: qsTr("Skyra cannot draw this scene yet. Continue in words.")
+                tappable: card.tapping && !card.done
+                onTapped: at => card.place([at.x, at.y])
+
+                Item {
+                    parent: figure.plot
+                    anchors.fill: parent
+                    visible: card.tapping
+                    z: 1e6
+
+                    Rectangle {
+                        readonly property var target: card.exercise.target ?? {}
+                        readonly property point low: {
+                            figure.scene.height
+                            return figure.scene.toPixel(target.x - (target.r ?? 0), target.y - (target.r ?? 0))
+                        }
+                        readonly property point high: {
+                            figure.scene.height
+                            return figure.scene.toPixel(target.x + (target.r ?? target.w), target.y + (target.r ?? target.h))
+                        }
+
+                        visible: card.revealed
+                        x: low.x
+                        y: high.y
+                        width: high.x - low.x
+                        height: low.y - high.y
+                        radius: target.kind === "circle" ? width / 2 : 6
+                        color: "transparent"
+                        border.width: 2
+                        border.color: Theme.text
+                    }
+
+                    Rectangle {
+                        readonly property point at: {
+                            figure.scene.height
+                            return card.draft.length === 2 ? figure.scene.toPixel(card.draft[0], card.draft[1]) : Qt.point(-100, -100)
+                        }
+                        readonly property color tone: card.marks[0] || (card.done && card.outcome !== "right") ? Theme.softRed
+                                                    : card.done ? Theme.text : Theme.blueLight
+
+                        visible: card.draft.length === 2
+                        x: at.x - width / 2
+                        y: at.y - height / 2
+                        width: 22
+                        height: 22
+                        radius: 11
+                        color: "transparent"
+                        border.width: 2
+                        border.color: tone
+
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 6
+                            height: 6
+                            radius: 3
+                            color: parent.tone
+                        }
+                    }
+                }
+            }
+        }
+
+        Loader {
+            active: card.placing && !card.tapping
             visible: active
             width: parent.width
             LayoutMirroring.enabled: card.rtl
             LayoutMirroring.childrenInherit: true
             Component.onCompleted: {
-                if (card.placing)
+                if (active)
                     setSource(Qt.resolvedUrl(`${card.exercise.kind[0].toUpperCase()}${card.exercise.kind.slice(1)}Board.qml`), { card })
             }
         }
