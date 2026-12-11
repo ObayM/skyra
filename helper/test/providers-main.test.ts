@@ -441,7 +441,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
 
   test(`sign in runs ${name}'s own login in Skyra's home, then hello says signed in`, async () => {
     const h = startHelper(name, { signedOut: true })
-    await h.waitFor(m => m.type === "hello" && m.providers.length === 3)
+    await h.waitFor(m => m.type === "hello" && m.providers.length === 4)
     const from = h.events.length
     h.write({ type: "signin", provider: name })
     expect((await h.since(from, m => m.type === "hello")).providers.find((p: any) => p.id === name)).toEqual(hello(h, true))
@@ -527,11 +527,12 @@ test("hello lists every agent, Claude first and on its own", async () => {
   const first = await h.waitFor(m => m.type === "hello")
   expect(first.providers).toEqual([{ id: "claude", path: null, version: null, signedIn: false }])
   expect((await h.waitFor(m => m.type === "error")).kind).toBe("no_claude")
-  await h.waitFor(m => m.type === "hello" && m.providers.length === 3)
+  await h.waitFor(m => m.type === "hello" && m.providers.length === 4)
   expect(h.of("hello").at(-1).providers).toEqual([
     { id: "claude", path: null, version: null, signedIn: false },
     { id: "codex", path: h.codex, version: "0.180.0", signedIn: true },
     { id: "agy", path: h.agy, version: "1.5.27", signedIn: true },
+    { id: "api", path: "", version: null, signedIn: false },
   ])
 })
 
@@ -541,7 +542,7 @@ test("open routes by provider, and a chat that names none is Claude", async () =
   h.write({ type: "open", chat: "new", cwd: "/tmp", provider: "codex", model: "gpt-fake" })
   h.write({ type: "open", chat: "gem", cwd: "/tmp", provider: "agy" })
   expect(await h.waitFor(m => m.chat === "old")).toEqual({ type: "error", chat: "old", kind: "no_claude", message: "claude not found" })
-  await h.waitFor(m => m.type === "hello" && m.providers.length === 3)
+  await h.waitFor(m => m.type === "hello" && m.providers.length === 4)
   h.write({ type: "check", provider: "codex" })
   expect(await h.waitFor(m => m.chat === "new" && m.type === "ready")).toMatchObject({ session: "thread-1" })
   const from = h.events.length
@@ -581,7 +582,7 @@ test("with Claude, hello comes first and sign in runs claude's own login", async
 if [ "$1" = "auth" ] && [ "$2" = "status" ]; then echo '{"loggedIn":true}'; fi`)
   const h = startHelper(null, {}, env)
   expect(await h.waitFor(m => m.type === "hello")).toEqual({ type: "hello", providers: [{ id: "claude", path: claude, version: "2.1.99", signedIn: true }] })
-  await h.waitFor(m => m.type === "hello" && m.providers.length === 3)
+  await h.waitFor(m => m.type === "hello" && m.providers.length === 4)
   const from = h.events.length
   h.write({ type: "signin", provider: "claude" })
   expect(await h.since(from, m => m.type === "hello")).toEqual({ type: "hello", providers: expect.arrayContaining([{ id: "claude", path: claude, version: "2.1.99", signedIn: true }]) })

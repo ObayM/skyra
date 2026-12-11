@@ -7,6 +7,7 @@ import { readNotes, writeNotes } from "./memory.ts"
 import { compileScene } from "./scene.ts"
 import { compileExercise } from "./exercise.ts"
 import { canRead, folderFiles, isPdf, readPagesTool } from "./providers/pages.ts"
+import { ApiSession, apiData, apiStatus, readApiConfig } from "./providers/api.ts"
 import type { AgySession } from "./providers/agy.ts"
 import type { CodexSession } from "./providers/codex.ts"
 import type { Found } from "./providers/find.ts"
@@ -15,9 +16,9 @@ import type { Block, Model } from "./providers/types.ts"
 
 type Kind = "no_claude" | "no_codex" | "no_agy" | "signed_out" | "limit" | "offline" | "unknown"
 
-type Id = "claude" | "codex" | "agy"
-type AgentId = Exclude<Id, "claude">
-type State = { id: Id; path: string | null; version: string | null; signedIn: boolean }
+type Id = "claude" | "codex" | "agy" | "api"
+type AgentId = "codex" | "agy"
+type State = { id: Id; path: string | null; version: string | null; signedIn: boolean; problem?: string }
 
 type Inbox = ReturnType<typeof createInbox>
 
@@ -53,7 +54,7 @@ type Chat = {
   errorText: string
   resetsAt: string | null
   lostConnection: boolean
-  agent: CodexSession | AgySession | null
+  agent: CodexSession | AgySession | ApiSession | null
   closeTools: (() => void) | null
   waiting: object[]
   setup: Promise<void> | null
@@ -485,7 +486,7 @@ async function start(chat: Chat, claude: string, resume?: string) {
 }
 
 function providerOf(value: unknown): Id {
-  return value === "codex" || value === "agy" ? value : "claude"
+  return value === "codex" || value === "agy" || value === "api" ? value : "claude"
 }
 
 function unavailable(chat: unknown, id: Id) {
@@ -535,6 +536,7 @@ function open(msg: any) {
   }
   chats.set(msg.chat, chat)
   if (provider === "claude") start(chat, claude!, msg.resume)
+  else if (provider === "api") chat.setup = openApi(chat, msg.resume)
   else chat.setup = openAgent(chat, provider, msg.resume)
 }
 
@@ -546,7 +548,7 @@ async function openAgent(chat: Chat, id: AgentId, resume?: string) {
     return unavailable(chat.id, id)
   }
   mcp ??= provider.startMcpServer(log)
-  const tools = [...skyraTools(chat), ...(chat.folder ? [readPagesTool(chat.folder, page => out({ type: "reading", chat: chat.id, page }))] : [])]
+  const tools = chatTools(chat)
   const served = mcp.open(tools)
   chat.closeTools = served.close
   chat.agent = new provider.Session({
@@ -566,6 +568,32 @@ async function openAgent(chat: Chat, id: AgentId, resume?: string) {
   log("start", chat.id, id, chat.model || "default", `effort ${chat.effort ?? "default"}`)
   const agent = chat.agent
   checking[id]?.then(() => !chat.closed && states.get(id)?.signedIn && agent.start())
+}
+
+async function openApi(chat: Chat, resume?: string) {
+  const instructions = await systemPrompt(chat)
+  if (chat.closed) return
+  chat.agent = new ApiSession({
+    chat: chat.id,
+    home: join(apiData(), "providers", "api"),
+    config: apiConfig,
+    instructions,
+    tools: chatTools(chat),
+    shows: ["show_scene", "ask_exercise"],
+    ...(chat.model ? { model: chat.model } : {}),
+    ...(chat.effort ? { effort: chat.effort } : {}),
+    resume,
+    turn: chat,
+    emit: message => fromAgent(chat, message),
+    log,
+  })
+  log("start", chat.id, "api", chat.model || "default", `effort ${chat.effort ?? "default"}`)
+  const agent = chat.agent
+  checking.api?.then(() => !chat.closed && states.get("api")?.signedIn && agent.start())
+}
+
+function chatTools(chat: Chat) {
+  return [...skyraTools(chat), ...(chat.folder ? [readPagesTool(chat.folder, page => out({ type: "reading", chat: chat.id, page }))] : [])]
 }
 
 function fromAgent(chat: Chat, message: any) {
@@ -606,7 +634,7 @@ function send(chat: Chat, content: string | object[], claude: string) {
 
 function steer(chat: Chat, id: string, text: string) {
   if (!chat.busy || chat.stopping) return log("steer after its turn", chat.id)
-  if (chat.provider === "codex") return (chat.agent as CodexSession).steer(id, asBlocks(text))
+  if (chat.provider === "codex" || chat.provider === "api") return (chat.agent as CodexSession | ApiSession).steer(id, asBlocks(text))
   if (chat.agent) return log("no steer for", chat.provider)
   const uuid = crypto.randomUUID()
   chat.steers.set(uuid, id)
@@ -743,10 +771,21 @@ async function checkAgent(id: AgentId) {
   return !!status?.signedIn
 }
 
+async function checkApi() {
+  const asked = ++asks.api
+  const status = await apiStatus(apiConfig)
+  if (asked !== asks.api) return null
+  states.set("api", { id: "api", path: readApiConfig(apiConfig)?.baseUrl ?? "", version: null, signedIn: status.signedIn, ...(status.problem ? { problem: status.problem } : {}) })
+  sayHello()
+  if (status.signedIn && !status.problem) out({ type: "models", provider: "api", models: status.models })
+  return status.signedIn
+}
+
 function check(id?: unknown) {
   if (id === "codex" || id === "agy") return (checking[id] = checkAgent(id))
+  if (id === "api") return (checking.api = checkApi())
   if (id === "claude") return checkClaude()
-  return checkClaude().then(() => Promise.all(agentIds.map(check)))
+  return checkClaude().then(() => Promise.all(checkedLater.map(check)))
 }
 
 async function signIn(id: Id) {
@@ -754,6 +793,7 @@ async function signIn(id: Id) {
     if (claude) await run([claude, "auth", "login", "--claudeai"], 300_000)
     return checkClaude()
   }
+  if (id === "api") return check(id)
   const [provider, found] = await Promise.all([load(id), find(id)])
   if (found) {
     const { cmd, env } = provider.login([found.path], provider.home)
@@ -771,7 +811,8 @@ async function nameChat(msg: any) {
   const provider = providerOf(msg.provider)
   let said: string | null = null
   if (claude && states.get("claude")?.signedIn) said = await claudeName(claude, msg.text)
-  else if (provider !== "claude" && (await checking[provider])) said = await agentName(provider, msg.text, msg.model, msg.effort)
+  else if (provider === "api" && (await checking.api)) said = await apiName(msg.text, msg.model)
+  else if (provider !== "claude" && provider !== "api" && (await checking[provider])) said = await agentName(provider, msg.text, msg.model, msg.effort)
   const title = said?.replace(/\s+/g, " ").replace(/^["'“”«»]+|["'“”«»]+$/g, "").replace(/[\s.。]+$/, "").trim() ?? ""
   return title.length <= 80 && !/^none$/i.test(title) ? title : ""
 }
@@ -789,37 +830,58 @@ async function claudeName(path: string, text: string) {
   }
 }
 
+type Namer = { send(blocks: Block[]): unknown; close(): void }
+
+async function firstReply(text: string, make: (emit: (m: any) => void) => Namer) {
+  let said = ""
+  const answer = Promise.withResolvers<string | null>()
+  const agent = make(m => {
+    if (m.type === "text") said += m.delta
+    else if (m.type === "error") answer.resolve(null)
+    else if (m.type === "done") answer.resolve(said)
+  })
+  agent.send([{ type: "text", text }])
+  try {
+    return await answer.promise
+  } finally {
+    agent.close()
+  }
+}
+
 async function agentName(id: AgentId, text: string, model: unknown, effort: unknown) {
   const [provider, found] = await Promise.all([load(id), find(id)])
   if (!found) return null
   mcp ??= provider.startMcpServer(log)
   const served = mcp.open([])
-  let said = ""
-  let resolve!: (text: string | null) => void
-  const answer = new Promise<string | null>(done => (resolve = done))
-  const agent = new provider.Session({
-    chat: null,
-    command: [found.path],
-    home: provider.home,
-    instructions: namingRule,
-    mcp: { url: served.url, token: served.token, tools: [] },
-    ...(typeof model === "string" && model ? { model } : {}),
-    ...(typeof effort === "string" && effort ? { effort } : {}),
-    turn: { wrote: false, posed: false, stopping: false },
-    emit: (m: any) => {
-      if (m.type === "text") said += m.delta
-      else if (m.type === "error") resolve(null)
-      else if (m.type === "done") resolve(said)
-    },
-    log,
-  })
-  agent.send([{ type: "text", text }])
   try {
-    return await answer
+    return await firstReply(text, emit => new provider.Session({
+      chat: null,
+      command: [found.path],
+      home: provider.home,
+      instructions: namingRule,
+      mcp: { url: served.url, token: served.token, tools: [] },
+      ...(typeof model === "string" && model ? { model } : {}),
+      ...(typeof effort === "string" && effort ? { effort } : {}),
+      turn: { wrote: false, posed: false, stopping: false },
+      emit,
+      log,
+    }))
   } finally {
-    agent.close()
     served.close()
   }
+}
+
+function apiName(text: string, model: unknown) {
+  return firstReply(text, emit => new ApiSession({
+    chat: null,
+    config: apiConfig,
+    instructions: namingRule,
+    tools: [],
+    ...(typeof model === "string" && model ? { model } : {}),
+    turn: { wrote: false, posed: false, stopping: false },
+    emit,
+    log,
+  }))
 }
 
 type Provider = Awaited<ReturnType<typeof loadProvider>>
@@ -836,13 +898,14 @@ async function loadProvider(name: AgentId) {
   return { name, home: providerHome(name), find, ...agent, startMcpServer }
 }
 
-const ids: Id[] = ["claude", "codex", "agy"]
-const agentIds: AgentId[] = ["codex", "agy"]
+const ids: Id[] = ["claude", "codex", "agy", "api"]
+const checkedLater: Exclude<Id, "claude">[] = ["codex", "agy", "api"]
+const apiConfig = join(apiData(), "api.json")
 const states = new Map<Id, State>()
-const asks: Record<Id, number> = { claude: 0, codex: 0, agy: 0 }
+const asks: Record<Id, number> = { claude: 0, codex: 0, agy: 0, api: 0 }
 const loaded: Partial<Record<AgentId, Promise<Provider>>> = {}
 const finding: Partial<Record<AgentId, Promise<Found | null>>> = {}
-const checking: Partial<Record<AgentId, Promise<boolean | null>>> = {}
+const checking: Partial<Record<Exclude<Id, "claude">, Promise<boolean | null>>> = {}
 const load = (id: AgentId) => (loaded[id] ??= loadProvider(id))
 const find = (id: AgentId) => (finding[id] ??= load(id).then(provider => provider.find()))
 let mcp: McpHttp | null = null
@@ -852,7 +915,7 @@ const firstCheck = checkClaude().then(signedIn => {
     if (claude) report(undefined, "signed_out", "claude auth status says not logged in")
     else report(undefined, "no_claude", "claude not found on PATH or in ~/.local/bin")
   }
-  for (const id of agentIds) check(id)
+  for (const id of checkedLater) check(id)
 })
 for await (const line of console) {
   if (line.trim()) dispatch(line)

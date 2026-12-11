@@ -1,5 +1,5 @@
 import { afterAll, afterEach, expect, test } from "bun:test"
-import { readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { tool, z } from "../vendor/agent.js"
 import { ApiSession, apiModels, apiStatus, imagesNote, trim } from "../src/providers/api.ts"
@@ -266,4 +266,129 @@ test("models: chat models from /models, each with none to high reasoning, high b
   expect(await apiStatus(writeConfig(dir, { preset: "openai", baseUrl: api.url, key: "sk-bad" }))).toEqual({ signedIn: false, models: [], problem: "signed_out" })
   expect(await apiStatus(writeConfig(dir, { preset: "local", baseUrl: "http://127.0.0.1:1/v1" }))).toEqual({ signedIn: true, models: [], problem: "offline" })
   expect(await apiStatus(writeConfig(dir, { preset: "openai", baseUrl: api.url }))).toEqual({ signedIn: false, models: [] })
+})
+
+const main = join(import.meta.dir, "../src/main.ts")
+const helpers: Bun.Subprocess<"pipe", "pipe", "pipe">[] = []
+afterEach(async () => {
+  for (const proc of helpers.splice(0)) {
+    proc.stdin.end()
+    await proc.exited
+  }
+})
+
+function startHelper(config: object | null) {
+  const data = tempDir("skyra-api-main-")
+  const skyra = join(data, "skyra")
+  if (config) {
+    mkdirSync(skyra, { recursive: true })
+    writeConfig(skyra, config)
+  }
+  const proc = Bun.spawn([process.execPath, main], {
+    stdin: "pipe",
+    stdout: "pipe",
+    stderr: "pipe",
+    env: { PATH: "/usr/bin:/bin", HOME: tempDir("skyra-api-home-"), XDG_DATA_HOME: data, ...(process.env.LIMN ? { LIMN: process.env.LIMN } : {}) },
+  })
+  helpers.push(proc)
+  const events = collector()
+  const logs: string[] = []
+  ;(async () => {
+    let buffer = ""
+    for await (const chunk of proc.stdout) {
+      buffer += new TextDecoder().decode(chunk)
+      let newline
+      while ((newline = buffer.indexOf("\n")) >= 0) {
+        events.emit(JSON.parse(buffer.slice(0, newline)))
+        buffer = buffer.slice(newline + 1)
+      }
+    }
+  })()
+  ;(async () => {
+    for await (const chunk of proc.stderr) logs.push(new TextDecoder().decode(chunk))
+  })()
+  const write = (message: object) => {
+    proc.stdin.write(JSON.stringify(message) + "\n")
+    proc.stdin.flush()
+  }
+  async function turn(message: object) {
+    const from = events.events.length
+    write({ chat: "c1", ...message })
+    await events.waitFor(m => events.events.indexOf(m) >= from && m.type === "done")
+    return events.events.slice(from)
+  }
+  return { skyra, logs, write, turn, ...events }
+}
+
+const goodConfig = () => ({ preset: "openrouter", baseUrl: api.url, key: "sk-good" })
+const apiHello = (h: ReturnType<typeof startHelper>) => h.waitFor(m => m.type === "hello" && m.providers.some((p: any) => p.id === "api")).then(m => m.providers.find((p: any) => p.id === "api"))
+
+const lessonScene = `scene plane {
+  x: [-1, 3]
+  y: [-1, 9]
+  curve f = x^2
+}`
+
+const lessonQuiz = `quiz {
+  ask "Which is bigger?"
+  skill: "comparing numbers"
+  * "3"
+  - "2"
+}`
+
+test("through main.ts: hello, models, and a lesson turn with a scene and an exercise card", async () => {
+  const h = startHelper(goodConfig())
+  expect(await apiHello(h)).toEqual({ id: "api", path: api.url, version: null, signedIn: true })
+  expect((await h.waitFor(m => m.type === "models" && m.provider === "api")).models.map((m: any) => m.id)).toEqual(["fake-1", "fake-2"])
+  const folder = tempDir("skyra-api-subject-")
+  writeFileSync(join(folder, "notes.txt"), "Atoms first.")
+  h.write({ type: "open", chat: "c1", cwd: "/tmp", provider: "api", model: "fake-2", effort: "medium", folder, name: "Chemistry" })
+  const ready = await h.waitFor(m => m.chat === "c1" && m.type === "ready")
+  expect(ready.model).toBe("fake-2")
+  const from = api.requests.length
+  const events = await h.turn({
+    type: "send",
+    text: `replies ${JSON.stringify([
+      { say: ["Look."], calls: [{ name: "read_pages", args: { file: "notes.txt" } }, { name: "show_scene", args: { limn: lessonScene, title: "Parabola" } }] },
+      { say: ["Now guess."], calls: [{ name: "ask_exercise", args: { limn: lessonQuiz } }] },
+      { say: ["never"] },
+    ])}`,
+  })
+  expect(events.map(m => (m.type === "text" ? m.delta : m.type))).toEqual(["Look.", "drawing", "scene", "Now guess.", "drawing", "exercise", "done"])
+  expect(events.find(m => m.type === "exercise").exercise.prompt).toBe("Which is bigger?")
+  const [first, second] = api.requests.slice(from)
+  expect(api.requests.length - from).toBe(2)
+  expect(first.model).toBe("fake-2")
+  expect(first.reasoning_effort).toBe("medium")
+  expect(first.messages[0].content).toContain(`This chat is a lesson in the learner's subject "Chemistry". These are the files in its folder:\n- notes.txt`)
+  expect(first.tools.map((t: any) => t.function.name)).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "remember", "plan_lesson", "next_lesson", "read_pages"])
+  expect(second.messages.filter((m: any) => m.role === "tool").map((m: any) => m.content)).toEqual(["Atoms first.", "Shown."])
+  expect(h.logs.join("")).toMatch(/turn c1 \$0\.0002 \d+ms in 20 cached 6 out 10 fake-2/)
+  expect(h.logs.join("")).not.toContain("sk-good")
+})
+
+test("through main.ts: a steer reaches the running turn", async () => {
+  const h = startHelper(goodConfig())
+  h.write({ type: "open", chat: "c1", cwd: "/tmp", provider: "api", model: "fake-1" })
+  await h.waitFor(m => m.chat === "c1" && m.type === "ready")
+  const from = h.events.length
+  h.write({ type: "send", chat: "c1", text: "slow" })
+  await h.waitFor(m => h.events.indexOf(m) >= from && m.delta === "Hel")
+  h.write({ type: "steer", chat: "c1", id: "s1", text: "Why?" })
+  await h.waitFor(m => h.events.indexOf(m) >= from && m.type === "done")
+  expect(h.events.slice(from).map(m => (m.type === "text" ? m.delta : m.type))).toEqual(["Hel", "lo", "steered", "You said: Why?", "done"])
+})
+
+test("through main.ts: with nothing set up, hello says signed out and a send says so too", async () => {
+  const h = startHelper(null)
+  expect(await apiHello(h)).toEqual({ id: "api", path: "", version: null, signedIn: false })
+  h.write({ type: "open", chat: "c1", cwd: "/tmp", provider: "api", model: "fake-1" })
+  const events = await h.turn({ type: "send", text: "hi" })
+  expect(events.filter(m => m.chat === "c1" && m.type !== "ready").map(m => [m.type, m.kind])).toEqual([["error", "signed_out"], ["done", undefined]])
+  mkdirSync(h.skyra, { recursive: true })
+  writeConfig(h.skyra, goodConfig())
+  h.write({ type: "signin", provider: "api" })
+  await h.waitFor(m => m.type === "hello" && m.providers.find((p: any) => p.id === "api")?.signedIn)
+  const after = await h.turn({ type: "send", text: "stream" })
+  expect(after.filter(m => m.chat === "c1").map(m => (m.type === "text" ? m.delta : m.type))).toEqual(["ready", "Hel", "lo", "done"])
 })
