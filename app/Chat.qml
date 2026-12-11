@@ -16,6 +16,7 @@ QtObject {
     property bool pinned
     property bool archived
     property var sessions: ({})
+    property var seen: ({})
     readonly property string session: sessions[provider] ?? ""
     property string cwd
     property string subject
@@ -70,6 +71,7 @@ QtObject {
         pinned = data.pinned ?? false
         archived = data.archived ?? false
         sessions = Handoff.sessionsOf(data)
+        seen = Handoff.seenOf(data)
         cwd = data.cwd
         subject = data.subject ?? ""
         language = data.language ?? Lesson.firstLanguage(data.messages ?? [])
@@ -118,9 +120,13 @@ QtObject {
         tellLesson()
     }
 
+    function starred() {
+        return plan ? { title: plan.title, concepts: plan.concepts.map(concept => Object.assign({}, concept, Sky.earned(chatId, concept.name) ? { earned: true } : {})) } : null
+    }
+
     function tellPlan() {
         if (plan)
-            Agent.plan(chatId, { title: plan.title, concepts: plan.concepts.map(concept => Object.assign({}, concept, Sky.earned(chatId, concept.name) ? { earned: true } : {})) })
+            Agent.plan(chatId, starred())
     }
 
     function useSubject(id) {
@@ -133,19 +139,36 @@ QtObject {
         open()
     }
 
-    function choose(choice, byLearner) {
-        if (started && choice.provider !== provider)
+    function choose(choice, byLearner, name) {
+        if (busy && choice.provider !== provider)
             return
+        const switching = started && choice.provider !== provider
         provider = choice.provider
         model = choice.model
         effort = choice.effort
         picked = picked || byLearner
         Agent.choose(chatId, { provider, model, effort }, session)
+        if (switching)
+            noteSwitch(name)
         save()
+    }
+
+    function noteSwitch(name) {
+        dropNote()
+        if (messages.count && messages.get(messages.count - 1).role === "switch")
+            messages.remove(messages.count - 1)
+        const count = saved().length
+        if (count && seen[provider] !== count)
+            messages.append(entry("switch", name))
     }
 
     function keepSession(id) {
         sessions = Object.assign({}, sessions, { [provider]: id })
+    }
+
+    function handingOver(text, at) {
+        const note = Handoff.handoff(saved(at), seen[provider], starred())
+        return [note, text].filter(Boolean).join("\n\n")
     }
 
     function send(text) {
@@ -197,10 +220,11 @@ QtObject {
         send(text)
     }
 
-    function ask(text) {
+    function ask(text, at) {
         waiting = true
         turnStart = messages.count
-        Agent.send(chatId, added.length ? `<files_added>${added.join("\n")}</files_added>\n\n${text}` : text)
+        const said = added.length ? `<files_added>${added.join("\n")}</files_added>\n\n${text}` : text
+        Agent.send(chatId, handingOver(said, at ?? messages.count - 1))
         added = []
     }
 
@@ -222,15 +246,16 @@ QtObject {
         save()
     }
 
-    function askToCheck(text, lines, typed) {
+    function askToCheck(text, lines, typed, at) {
         waiting = true
         checking = true
         typedCheck = typed !== ""
         turnStart = messages.count
+        const said = handingOver(text, at ?? messages.count - 1)
         if (typedCheck)
-            Agent.checkTyped(chatId, text, typed, lines)
+            Agent.checkTyped(chatId, said, typed, lines)
         else
-            Agent.checkWork(chatId, text, ChatStore.padImage(chatId), lines)
+            Agent.checkWork(chatId, said, ChatStore.padImage(chatId), lines)
     }
 
     function stop() {
@@ -248,9 +273,9 @@ QtObject {
             if (messages.get(messages.count - 1).role === "error")
                 messages.remove(messages.count - 1)
             if (message.role === "check")
-                askToCheck(message.text, message.number, message.typed)
+                askToCheck(message.text, message.number, message.typed, i)
             else
-                ask(message.text)
+                ask(message.text, i)
             return
         }
     }
@@ -396,6 +421,8 @@ QtObject {
         streaming = false
         if (newSession)
             keepSession(newSession)
+        if (!failed())
+            seen = Object.assign({}, seen, { [provider]: saved().length })
         save()
         const unread = steering.map(s => s.text)
         steering = []
@@ -438,28 +465,33 @@ QtObject {
         updated = new Date().toISOString()
     }
 
-    function save(quietly) {
-        const saved = []
-        for (let i = 0; i < messages.count; i++) {
+    function saved(end) {
+        const kept = []
+        for (let i = 0; i < (end ?? messages.count); i++) {
             const message = messages.get(i)
             if (message.role === "scene")
-                saved.push({ role: "scene", scene: message.text, title: message.title })
+                kept.push({ role: "scene", scene: message.text, title: message.title })
             else if (message.role === "exercise")
-                saved.push({ role: "exercise", pose: message.text, progress: message.progress })
+                kept.push({ role: "exercise", pose: message.text, progress: message.progress })
             else if (message.role === "check")
-                saved.push(Object.assign({ role: "check", text: message.text, lines: message.number }, message.typed ? { typed: message.typed } : {}))
+                kept.push(Object.assign({ role: "check", text: message.text, lines: message.number }, message.typed ? { typed: message.typed } : {}))
             else if (message.role === "pad")
-                saved.push({ role: "pad", wrong: message.number })
+                kept.push({ role: "pad", wrong: message.number })
             else if (message.role === "next")
-                saved.push(Object.assign({ role: "next", title: message.title }, message.text ? { chat: message.text } : {}))
+                kept.push(Object.assign({ role: "next", title: message.title }, message.text ? { chat: message.text } : {}))
             else if (message.role !== "error")
-                saved.push({ role: message.role, text: message.text })
+                kept.push({ role: message.role, text: message.text })
         }
-        if (!saved.length && !title)
+        return kept
+    }
+
+    function save(quietly) {
+        const kept = saved()
+        if (!kept.length && !title)
             return
         if (!quietly)
             touch()
-        ChatStore.save(Object.assign({ id: chatId, provider, model, effort, title, named, unseen, pinned, archived, session, sessions, cwd, subject, page, topic, created, updated, messages: saved }, language ? { language } : {}, plan ? { plan } : {}, oldBook))
+        ChatStore.save(Object.assign({ id: chatId, provider, model, effort, title, named, unseen, pinned, archived, session, sessions, seen, cwd, subject, page, topic, created, updated, messages: kept }, language ? { language } : {}, plan ? { plan } : {}, oldBook))
     }
 
     function titleFrom(text) {

@@ -273,9 +273,9 @@ Item {
                 provider: composer.chat?.provider ?? ""
                 model: composer.chat?.model ?? ""
                 effort: composer.chat?.effort ?? ""
-                locked: composer.chat?.started ?? false
+                locked: composer.chat?.busy ?? false
                 lift: tools.y + y
-                onChosen: choice => composer.chat.choose(choice, true)
+                onChosen: choice => composer.chat.choose(choice, true, composer.library.modelName(choice.provider, choice.model))
             }
 
             SubjectChip {

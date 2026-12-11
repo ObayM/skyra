@@ -112,7 +112,6 @@ Controls.Popup {
                     cursorShape: allowed ? Qt.PointingHandCursor : Qt.ArrowCursor
                     Accessible.role: Accessible.PageTab
                     Accessible.name: picker.library.nameOf(modelData)
-                    Accessible.description: allowed ? "" : qsTr("This chat stays with %1").arg(picker.library.nameOf(picker.provider))
                     onClicked: {
                         picker.viewing = modelData
                         picker.query = ""
@@ -323,21 +322,6 @@ Controls.Popup {
                     label: picker.viewedStatus === "missing" ? qsTr("Check again") : qsTr("Sign in")
                     onClicked: picker.viewedStatus === "missing" ? Agent.check(picker.viewing) : Agent.signIn(picker.viewing)
                 }
-            }
-
-            Text {
-                visible: picker.locked
-                width: parent.width - 16
-                leftPadding: 10
-                rightPadding: 10
-                topPadding: 4
-                bottomPadding: 4
-                wrapMode: Text.Wrap
-                text: qsTr("This chat stays with %1. Start a new chat to use another agent.").arg(picker.library.nameOf(picker.provider))
-                color: Theme.faintText
-                font.pixelSize: Theme.sizeSmall
-                lineHeightMode: Text.FixedHeight
-                lineHeight: 19
             }
         }
 

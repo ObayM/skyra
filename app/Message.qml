@@ -67,7 +67,8 @@ Item {
             case "result":
                 return null
             case "added":
-                return addedLine
+            case "switch":
+                return quietLine
             default:
                 return note
             }
@@ -220,11 +221,12 @@ Item {
     }
 
     Component {
-        id: addedLine
+        id: quietLine
 
         Text {
             wrapMode: Text.Wrap
-            text: qsTr("Added %1 to this subject's folder.").arg(message.text.split("\n").map(name => Prose.isolated(name)).join(", "))
+            text: message.role === "switch" ? qsTr("Switched to %1").arg(Prose.isolated(message.text))
+                                            : qsTr("Added %1 to this subject's folder.").arg(message.text.split("\n").map(name => Prose.isolated(name)).join(", "))
             color: Theme.secondText
             font.pixelSize: Theme.sizeSecond
         }
