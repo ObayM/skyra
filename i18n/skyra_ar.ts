@@ -225,6 +225,10 @@
 <context>
     <name>Exercise</name>
     <message>
+        <source>You got there. Next time, try it with no wrong turns.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Exercise %1 of %2</source>
         <translation>تمرين %1 من %2</translation>
     </message>
@@ -1188,6 +1192,13 @@ Two things and you&apos;re in.</source>
     <message>
         <source>Create subject</source>
         <translation>إنشاء المادة</translation>
+    </message>
+</context>
+<context>
+    <name>MovesBoard</name>
+    <message>
+        <source>Pick the next move</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>

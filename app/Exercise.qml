@@ -25,14 +25,15 @@ Item {
     readonly property bool numeric: exercise.kind === "numeric"
     readonly property bool placing: !quiz && !numeric
     readonly property bool tapping: exercise.kind === "hotspot"
+    readonly property bool stepping: exercise.kind === "moves" || (tapping && !!exercise.path)
     readonly property var tries: progress.tries ?? []
     readonly property string outcome: progress.outcome ?? ""
     readonly property bool done: outcome !== ""
-    readonly property int misses: tries.filter(given => !isRight(given)).length
+    readonly property int misses: stepping ? Answers.wrongPicks(exercise, draft) : tries.filter(given => !isRight(given)).length
     readonly property int allowed: quiz ? Math.min(2, exercise.options.length - 1) : 3
     readonly property int hintsSeen: progress.hints ?? 0
     readonly property var draft: progress.draft ?? Answers.emptyPlacement(exercise)
-    readonly property bool revealed: placing && done && outcome !== "right"
+    readonly property bool revealed: placing && done && outcome !== "right" && outcome !== "with_misses"
     readonly property var shown: revealed ? Answers.solution(exercise) : draft
     readonly property var marks: placing && !done && tries.length > 0 && JSON.stringify(draft) === JSON.stringify(tries[tries.length - 1]) ? Answers.misplaced(exercise, draft) : []
     readonly property bool rtl: {
@@ -87,7 +88,7 @@ Item {
     function report(next) {
         const marked = exercise.correct !== undefined
         const body = guess ? Object.assign({ guess: next.tries[0] }, marked ? { matches_your_answer: isRight(next.tries[0]) } : {})
-                           : Object.assign({ skill: exercise.skill, result: next.outcome, answers: placing ? next.tries.map(given => Answers.describePlacement(exercise, given)) : next.tries, hints_seen: next.hints ?? 0 },
+                           : Object.assign({ skill: exercise.skill, result: next.outcome, answers: placing ? next.tries.map(given => Answers.describePlacement(exercise, given, pose.scene)) : next.tries, hints_seen: next.hints ?? 0 },
                                            next.outcome === "right" ? { new_star: next.star } : {},
                                            next.star && Sky.inPlan(plan, exercise.skill) && Sky.complete(chatId, plan) ? { plan_complete: true } : {})
         finished(`<exercise_result>${JSON.stringify(body)}</exercise_result>`)
@@ -105,6 +106,10 @@ Item {
             return ""
         if (shown.text !== undefined)
             return shown.text
+        if (shown.finished)
+            return qsTr("You got there. Next time, try it with no wrong turns.")
+        if (shown.miss)
+            return exercise.miss || qsTr("Not yet.")
         if (shown.tone === "wrong")
             return missNote(shown.given, shown.missed, shown.last)
         if (shown.hint !== undefined)
@@ -142,6 +147,9 @@ Item {
         } else if (isRight(given)) {
             next.outcome = "right"
             next.star = planned ? !Sky.earned(chatId, planned) : !Sky.has(exercise.skill)
+        } else if (stepping) {
+            next.outcome = "with_misses"
+            next.note = { tone: "plain", finished: true }
         } else {
             const missed = misses + 1
             next.outcome = missed >= allowed ? "out_of_tries" : ""
@@ -158,7 +166,17 @@ Item {
     }
 
     function place(value) {
-        record(Object.assign({}, progress, { draft: value }))
+        if (stepping && Answers.placementDone(exercise, value)) {
+            record(Object.assign({}, progress, { draft: value, note: null }))
+            answer(value)
+            return
+        }
+        const missed = !!exercise.path && Answers.tracePath(exercise.path, value).lastMissed
+        record(Object.assign({}, progress, { draft: value }, exercise.path ? { note: missed ? { tone: "wrong", miss: true } : null } : {}))
+    }
+
+    function tap(at) {
+        place(exercise.path ? draft.concat([[at.x, at.y]]) : [at.x, at.y])
     }
 
     function check() {
@@ -271,12 +289,17 @@ Item {
             sourceComponent: SceneView {
                 id: figure
 
+                property var initial: null
+                readonly property var moved: initial && card.exercise.kind === "moves" ? Answers.movesSceneSet(card.exercise, card.shown, initial) : null
+
                 json: JSON.stringify(card.pose.scene)
                 notation: card.notation
                 imageFolder: ChatStore.figures
                 unsupportedText: qsTr("Skyra cannot draw this scene yet. Continue in words.")
                 tappable: card.tapping && !card.done
-                onTapped: at => card.place([at.x, at.y])
+                onTapped: at => card.tap(at)
+                onMovedChanged: if (moved) scene.restore(moved)
+                Component.onCompleted: initial = scene.values()
 
                 Item {
                     parent: figure.plot
@@ -295,7 +318,7 @@ Item {
                             return figure.scene.toPixel(target.x + (target.r ?? target.w), target.y + (target.r ?? target.h))
                         }
 
-                        visible: card.revealed
+                        visible: card.revealed && !card.exercise.path
                         x: low.x
                         y: high.y
                         width: high.x - low.x
@@ -309,12 +332,12 @@ Item {
                     Rectangle {
                         readonly property point at: {
                             figure.scene.height
-                            return card.draft.length === 2 ? figure.scene.toPixel(card.draft[0], card.draft[1]) : Qt.point(-100, -100)
+                            return card.draft.length === 2 && !card.exercise.path ? figure.scene.toPixel(card.draft[0], card.draft[1]) : Qt.point(-100, -100)
                         }
                         readonly property color tone: card.marks[0] || (card.done && card.outcome !== "right") ? Theme.softRed
                                                     : card.done ? Theme.text : Theme.blueLight
 
-                        visible: card.draft.length === 2
+                        visible: card.draft.length === 2 && !card.exercise.path
                         x: at.x - width / 2
                         y: at.y - height / 2
                         width: 22
@@ -330,6 +353,54 @@ Item {
                             height: 6
                             radius: 3
                             color: parent.tone
+                        }
+                    }
+
+                    Repeater {
+                        model: card.exercise.path ?? []
+
+                        delegate: Rectangle {
+                            id: part
+
+                            required property var modelData
+                            required property int index
+
+                            readonly property point low: {
+                                figure.scene.height
+                                return figure.scene.toPixel(modelData.x, modelData.y)
+                            }
+                            readonly property point high: {
+                                figure.scene.height
+                                return figure.scene.toPixel(modelData.x + modelData.w, modelData.y + modelData.h)
+                            }
+
+                            visible: index < Answers.tracePath(card.exercise.path, card.shown).reached
+                            x: low.x
+                            y: high.y
+                            width: high.x - low.x
+                            height: low.y - high.y
+                            radius: 6
+                            color: Qt.rgba(0.353, 0.569, 1, 0.16)
+                            border.width: card.revealed ? 2 : 1
+                            border.color: card.revealed ? Theme.text : Theme.blueLight
+
+                            Rectangle {
+                                x: -6
+                                y: -6
+                                width: 18
+                                height: 18
+                                radius: 9
+                                color: card.revealed ? Theme.text : Theme.blueLight
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: part.index + 1
+                                    color: Theme.night
+                                    font.pixelSize: 11
+                                    font.weight: Font.DemiBold
+                                    font.features: Theme.numbers
+                                }
+                            }
                         }
                     }
                 }
@@ -375,7 +446,7 @@ Item {
         }
 
         Flow {
-            visible: !card.quiz
+            visible: !card.quiz && !(card.stepping && (card.done || card.exercise.hints.length === 0 && card.misses === 0))
             width: parent.width
             spacing: 10
             layoutDirection: card.rtl ? Qt.RightToLeft : Qt.LeftToRight
@@ -439,7 +510,7 @@ Item {
             Button {
                 id: check
 
-                visible: !card.done
+                visible: !card.done && !card.stepping
                 label: qsTr("Check")
                 onClicked: card.check()
             }
