@@ -297,8 +297,16 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Tap a spot above first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Write a number first.</source>
         <translation>اكتب عددًا أولًا.</translation>
+    </message>
+    <message>
+        <source>Skyra cannot draw this scene yet. Continue in words.</source>
+        <translation type="unfinished">لا يستطيع Skyra رسم هذا المشهد بعد. تابع بالكلمات.</translation>
     </message>
     <message>
         <source>Your answer in %1</source>
@@ -768,6 +776,25 @@ Two things and you&apos;re in.</source>
     <message>
         <source>Check again</source>
         <translation>تحقق مجددًا</translation>
+    </message>
+</context>
+<context>
+    <name>SceneSteps</name>
+    <message>
+        <source>Hint</source>
+        <translation type="unfinished">تلميح</translation>
+    </message>
+    <message>
+        <source>Previous step</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replay</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
