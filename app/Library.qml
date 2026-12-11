@@ -50,7 +50,7 @@ QtObject {
         function onReady(chat, session) {
             const target = library.live[chat]
             if (target && session)
-                target.session = session
+                target.keepSession(session)
         }
         function onSteered(chat, id) {
             library.live[chat]?.steered(id)

@@ -60,6 +60,7 @@ qt_add_qml_module(skyra
         ProviderCard.qml
         answers.mjs
         lesson.mjs
+        handoff.mjs
     SOURCES
         agent.h agent.cpp
         app.h app.cpp

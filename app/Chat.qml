@@ -1,5 +1,6 @@
 import QtQuick
 import "lesson.mjs" as Lesson
+import "handoff.mjs" as Handoff
 
 QtObject {
     id: chat
@@ -14,7 +15,8 @@ QtObject {
     property bool unseen
     property bool pinned
     property bool archived
-    property string session
+    property var sessions: ({})
+    readonly property string session: sessions[provider] ?? ""
     property string cwd
     property string subject
     property string language
@@ -67,7 +69,7 @@ QtObject {
         unseen = data.unseen ?? false
         pinned = data.pinned ?? false
         archived = data.archived ?? false
-        session = data.session ?? ""
+        sessions = Handoff.sessionsOf(data)
         cwd = data.cwd
         subject = data.subject ?? ""
         language = data.language ?? Lesson.firstLanguage(data.messages ?? [])
@@ -138,8 +140,12 @@ QtObject {
         model = choice.model
         effort = choice.effort
         picked = picked || byLearner
-        Agent.choose(chatId, { provider, model, effort })
+        Agent.choose(chatId, { provider, model, effort }, session)
         save()
+    }
+
+    function keepSession(id) {
+        sessions = Object.assign({}, sessions, { [provider]: id })
     }
 
     function send(text) {
@@ -389,7 +395,7 @@ QtObject {
         waiting = false
         streaming = false
         if (newSession)
-            session = newSession
+            keepSession(newSession)
         save()
         const unread = steering.map(s => s.text)
         steering = []
@@ -453,7 +459,7 @@ QtObject {
             return
         if (!quietly)
             touch()
-        ChatStore.save(Object.assign({ id: chatId, provider, model, effort, title, named, unseen, pinned, archived, session, cwd, subject, page, topic, created, updated, messages: saved }, language ? { language } : {}, plan ? { plan } : {}, oldBook))
+        ChatStore.save(Object.assign({ id: chatId, provider, model, effort, title, named, unseen, pinned, archived, session, sessions, cwd, subject, page, topic, created, updated, messages: saved }, language ? { language } : {}, plan ? { plan } : {}, oldBook))
     }
 
     function titleFrom(text) {

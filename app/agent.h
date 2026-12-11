@@ -24,7 +24,7 @@ public:
     void setProfile(const QVariantMap &profile);
 
     Q_INVOKABLE void open(const QString &chat, const QString &cwd, const QString &resume, const QVariantMap &subject, const QVariantMap &choice);
-    Q_INVOKABLE void choose(const QString &chat, const QVariantMap &choice);
+    Q_INVOKABLE void choose(const QString &chat, const QVariantMap &choice, const QString &resume);
     Q_INVOKABLE void plan(const QString &chat, const QVariantMap &plan);
     Q_INVOKABLE void lesson(const QString &chat, const QVariantMap &lesson);
     Q_INVOKABLE void close(const QString &chat);

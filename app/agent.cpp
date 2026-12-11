@@ -125,11 +125,13 @@ void Agent::open(const QString &chat, const QString &cwd, const QString &resume,
         writeOpen(chat);
 }
 
-void Agent::choose(const QString &chat, const QVariantMap &choice)
+void Agent::choose(const QString &chat, const QVariantMap &choice, const QString &resume)
 {
     const auto it = m_sessions.find(chat);
     if (it == m_sessions.end() || it->choice == choice)
         return;
+    if (choice["provider"] != it->choice["provider"])
+        it->resume = resume;
     it->choice = choice;
     if (m_closed.contains(chat))
         return;
