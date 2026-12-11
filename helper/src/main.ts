@@ -2,10 +2,11 @@ import { existsSync, readFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { basename, join } from "node:path"
 import { query, getSessionInfo, createSdkMcpServer, tool, z, USAGE_LIMIT_ERROR_PREFIXES } from "../vendor/agent.js"
-import { teacher, subjectContext, pagesSubjectContext, memoryContext, fields, fieldOf, fieldIn, limnLines, type Field } from "./teacher.ts"
+import { teacher, subjectContext, pagesSubjectContext, memoryContext, mathlyLines, mathlyContext, fields, fieldOf, fieldIn, limnLines, type Field } from "./teacher.ts"
 import { readNotes, writeNotes } from "./memory.ts"
 import { compileScene } from "./scene.ts"
 import { compileExercise } from "./exercise.ts"
+import { Mathly, MathlyError, boundFrom, slidesFrom, type Bound } from "./mathly.ts"
 import { canRead, folderFiles, isPdf, readPagesTool, type Listing } from "./providers/pages.ts"
 import { cropFigureTool } from "./providers/figure.ts"
 import { ApiSession, apiData, apiStatus, readApiConfig } from "./providers/api.ts"
@@ -38,6 +39,8 @@ type Chat = {
   field: Field | null
   memory: string | null
   plan: Plan | null
+  mathly: boolean
+  bound: Bound | null
   language: string
   notation: string
   guess: boolean
@@ -187,7 +190,7 @@ function finish(chat: Chat, m: any) {
 }
 
 const shows = ["mcp__skyra__show_scene", "mcp__skyra__ask_exercise"]
-const allowed = ["mcp__skyra__note_place", "mcp__skyra__mark_pad", "mcp__skyra__remember", "mcp__skyra__plan_lesson", "mcp__skyra__next_lesson", "mcp__skyra__crop_figure", "mcp__skyra__limn_lines", ...shows]
+const allowed = ["mcp__skyra__note_place", "mcp__skyra__mark_pad", "mcp__skyra__remember", "mcp__skyra__plan_lesson", "mcp__skyra__next_lesson", "mcp__skyra__crop_figure", "mcp__skyra__limn_lines", "mcp__skyra__find_mathly", "mcp__skyra__read_mathly", ...shows]
 
 function handle(chat: Chat, m: any) {
   if (m.type === "stream_event") {
@@ -445,7 +448,65 @@ function skyraTools(chat: Chat) {
       return "error" in found ? refuse(found.error) : { content: [{ type: "text", text: found.text }] }
     },
   )
-  return [notePlace, showScene, askExercise, markPad, remember, lines, ...(chat.folder ? [planLesson, nextLesson, cropFigureTool(chat.folder)] : [])]
+  return [
+    notePlace,
+    showScene,
+    askExercise,
+    markPad,
+    remember,
+    lines,
+    ...(chat.folder || chat.bound ? [planLesson, nextLesson] : []),
+    ...(chat.folder ? [cropFigureTool(chat.folder)] : []),
+    ...(chat.mathly ? mathlyTools(chat) : []),
+  ]
+}
+
+function mathlyTrouble(error: unknown) {
+  const problem = error instanceof MathlyError ? error.problem : "unknown"
+  log("mathly", problem, (error as Error)?.message)
+  if (problem === "signed_out" || problem === "denied") out({ type: "mathly", state: "signed_out", ...(problem === "denied" ? { problem } : {}) })
+  return problem
+}
+
+const mathlyRefusals = {
+  signed_out: "The learner is signed out of Mathly, so it can't be read now. Teach without it.",
+  denied: "This Mathly account can't read lessons here. Teach without it.",
+  offline: "Skyra could not reach Mathly just now. Teach without it, or try again in a while.",
+  unknown: "Mathly could not answer that just now. Teach without it.",
+}
+
+function mathlyTools(chat: Chat) {
+  const reached = async (name: string, args: object) => {
+    log("mathly", chat.id, name, JSON.stringify(args).slice(0, 200))
+    try {
+      const { text, isError } = await mathly.call(name, args)
+      return isError ? refuse(text) : { content: [{ type: "text" as const, text }] }
+    } catch (error) {
+      return refuse(mathlyRefusals[mathlyTrouble(error)])
+    }
+  }
+  const find = tool(
+    "find_mathly",
+    "Search Mathly's lessons by topic, or list its courses, or list one course's units and lessons in order. Give query to search, course to list that course, or neither to list every course.",
+    {
+      query: z.string().optional().describe("A few words to search lesson titles, summaries, units and courses for"),
+      course: z.string().optional().describe("A course id or name from the list of courses"),
+    },
+    async ({ query, course }) => (query?.trim() ? reached("find_lessons", { query: query.trim(), limit: 10 }) : reached("browse_catalog", course?.trim() ? { course: course.trim() } : {})),
+  )
+  const read = tool(
+    "read_mathly",
+    "Read a Mathly lesson as Limn source, with an outline of its slides. A long lesson comes back as the outline only, then ask for the slides you need.",
+    {
+      key: z.string().describe("The lesson's key, from find_mathly or the list in your instructions"),
+      slides: z.string().optional().describe('Only these slides: ids separated by commas, or outline numbers like "3-6"'),
+    },
+    async ({ key, slides }) => {
+      const picked = slidesFrom(slides)
+      return reached("get_lesson", { key, ...(picked ? { slides: picked } : {}) })
+    },
+  )
+  return [find, read]
 }
 
 function planFrom(value: any): Plan | null {
@@ -477,6 +538,12 @@ async function systemPrompt(chat: Chat) {
   if (chat.folder && listing && (chat.field ?? "other") === "other") chat.field = await subjectField(chat, chat.folder, listing)
   const parts = [teacher({ guess: chat.guess, field: chat.field ?? "other", figures: !!chat.folder })]
   if (chat.folder && listing) parts.push(chat.provider === "claude" ? subjectContext(chat.name, chat.folder, listing) : pagesSubjectContext(chat.name, listing))
+  if (chat.mathly) parts.push(mathlyLines)
+  if (chat.bound) {
+    const material = await mathly.material(chat.bound).catch(error => (mathlyTrouble(error), null))
+    log("mathly material", chat.id, chat.bound.kind, material?.length ?? "failed")
+    parts.push(mathlyContext(chat.bound, material))
+  }
   if (chat.memory) {
     const notes = readNotes(chat.memory)
     log("memory", chat.id, notes.length, "chars")
@@ -530,8 +597,12 @@ function unavailable(chat: unknown, id: Id) {
   report(chat, `no_${id}`, `${id} not found`)
 }
 
+const subjectFields: Record<string, Field> = { math: "maths", physics: "physics", chemistry: "chemistry" }
+
 function open(msg: any) {
   const provider = providerOf(msg.provider)
+  const learnsMathly = msg.mathly === true && mathly.signedIn()
+  const bound = learnsMathly ? boundFrom(msg.bound) : null
   const old = chats.get(msg.chat)
   if (old) close(old)
   absent.delete(msg.chat)
@@ -545,9 +616,11 @@ function open(msg: any) {
     session: msg.resume || crypto.randomUUID(),
     folder: typeof msg.folder === "string" && msg.folder ? msg.folder : null,
     name: typeof msg.name === "string" && msg.name ? msg.name : typeof msg.folder === "string" ? basename(msg.folder) : "",
-    field: fieldOf(msg.field) ?? (msg.folder ? null : "other"),
+    field: fieldOf(msg.field) ?? (msg.folder ? null : (bound?.subject && subjectFields[bound.subject]) || "other"),
     memory: typeof msg.memory === "string" && msg.memory ? msg.memory : null,
     plan: planFrom(msg.plan),
+    mathly: learnsMathly,
+    bound,
     language: typeof msg.language === "string" ? msg.language : "",
     notation: typeof msg.notation === "string" ? msg.notation : "",
     guess: msg.guess !== false,
@@ -729,6 +802,7 @@ function dispatch(line: string) {
   if (msg?.type === "open") return open(msg)
   if (msg?.type === "check") return check(msg.provider)
   if (msg?.type === "signin") return signIn(providerOf(msg.provider))
+  if (msg?.type === "mathly") return void askMathly(msg)
   if (msg?.type === "title")
     return void nameChat(msg)
       .catch(error => log("title failed", msg.chat, error))
@@ -762,6 +836,32 @@ function route(chat: Chat, msg: any) {
   else if (msg.type === "stop") stop(chat)
   else if (msg.type === "close") close(chat)
   else log("unknown message", JSON.stringify(msg).slice(0, 200))
+}
+
+async function askMathly(msg: any) {
+  if (msg.op === "status") return out({ type: "mathly", state: mathly.signedIn() ? "signed_in" : "signed_out" })
+  if (msg.op === "signout") {
+    mathly.signOut()
+    return out({ type: "mathly", state: "signed_out" })
+  }
+  if (msg.op === "signin") {
+    try {
+      await mathly.signIn(url => out({ type: "mathly", state: "signing_in", url }), typeof msg.page === "string" ? msg.page : "")
+      log("mathly signed in")
+      return out({ type: "mathly", state: "signed_in" })
+    } catch (error) {
+      const problem = error instanceof MathlyError ? error.problem : "unknown"
+      log("mathly sign in", problem, (error as Error)?.message)
+      return out({ type: "mathly", state: "signed_out", ...(problem === "signed_out" ? {} : { problem }) })
+    }
+  }
+  if (msg.op === "catalog") {
+    try {
+      out({ type: "mathly", id: msg.id, catalog: await mathly.catalog(typeof msg.course === "string" && msg.course ? msg.course : undefined) })
+    } catch (error) {
+      out({ type: "mathly", id: msg.id, problem: mathlyTrouble(error) })
+    }
+  }
 }
 
 function sayHello() {
@@ -945,6 +1045,7 @@ async function loadProvider(name: AgentId) {
 const ids: Id[] = ["claude", "codex", "agy", "api"]
 const checkedLater: Exclude<Id, "claude">[] = ["codex", "agy", "api"]
 const apiConfig = join(apiData(), "api.json")
+const mathly = new Mathly(join(apiData(), "mathly.json"))
 const states = new Map<Id, State>()
 const asks: Record<Id, number> = { claude: 0, codex: 0, agy: 0, api: 0 }
 const loaded: Partial<Record<AgentId, Promise<Provider>>> = {}
