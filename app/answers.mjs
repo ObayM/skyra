@@ -99,6 +99,8 @@ export const matchRights = ex => [...ex.pairs.map(pair => pair.right), ...(ex.de
 export const orderBank = ex => [...ex.items, ...(ex.decoys ?? [])]
 export const sortItems = ex => flatten(ex.bins.map((bin, at) => bin.items.map(text => ({ text, bin: at }))))
 export const tableBlanks = ex => flatten(ex.rows).filter(cell => cell.blank)
+export const isWordBlank = blank => blank.answerText !== undefined
+export const blankAnswer = blank => (isWordBlank(blank) ? blank.answerText : blank.answer)
 export const buildLabel = (ex, id) => ex.bank.find(token => token.id === id)?.label ?? id
 export const buildTemplate = ex => ex.template ?? Array.from({ length: ex.slots }, () => ({ slot: true }))
 export const markUnits = ex => flatten(ex.lines.map(line => line.filter(segment => segment.unit !== undefined)))
@@ -120,6 +122,54 @@ export function markGroups(line) {
     return groups.filter(group => group.length)
 }
 
+export const placeChips = ex => [...ex.pins.map(pin => pin.text), ...(ex.decoys ?? [])]
+export const spotCentre = pin => [pin.x + (pin.w ?? 0) / 2, pin.y + (pin.h ?? 0) / 2]
+const lastOf = list => list[list.length - 1]
+export const movesAt = (ex, v) => {
+    const at = ex.steps.findIndex((step, i) => lastOf(v[i] ?? []) !== step.correct)
+    return at < 0 ? ex.steps.length : at
+}
+export const wrongPicks = (ex, v) => (ex.kind === "moves" ? flatten(ex.steps.map((step, i) => (v[i] ?? []).filter(pick => pick !== step.correct))).length : tracePath(ex.path, v).misses)
+
+export function tracePath(path, taps) {
+    let reached = 0
+    let misses = 0
+    let lastMissed = false
+    for (const tap of taps) {
+        if (reached === path.length)
+            break
+        lastMissed = !inTarget(path[reached], tap)
+        if (lastMissed)
+            misses++
+        else
+            reached++
+    }
+    return { reached, misses, lastMissed, done: reached === path.length }
+}
+
+export function movesSceneSet(ex, v, initial) {
+    const keys = []
+    for (const step of ex.steps)
+        for (const option of step.options)
+            for (const key of Object.keys(option.set ?? {}))
+                if (!keys.includes(key))
+                    keys.push(key)
+    if (!keys.length)
+        return null
+    const out = {}
+    for (const key of keys)
+        out[key] = initial[key]
+    for (let i = 0; i < ex.steps.length; i++) {
+        const last = lastOf(v[i] ?? [])
+        if (last === undefined)
+            break
+        Object.assign(out, ex.steps[i].options[last]?.set)
+        if (last !== ex.steps[i].correct)
+            break
+    }
+    return out
+}
+
 export function inTarget(target, point) {
     if (target.kind === "circle")
         return Math.hypot(point[0] - target.x, point[1] - target.y) <= target.r
@@ -138,6 +188,10 @@ export function trayOrder(ex) {
         return seededShuffle(sortItems(ex).map((_, i) => i), hashText(sortItems(ex).map(item => item.text).join("|")))
     case "build":
         return shuffledOrder(ex.bank.length, hashText(ex.bank.map(token => token.id).join("|")))
+    case "place":
+        return seededShuffle(placeChips(ex), hashText(ex.pins.map(pin => pin.text).join("|")))
+    case "moves":
+        return ex.steps.map(step => shuffledOrder(step.options.length, hashText(step.result + step.options.map(option => option.text).join("|"))))
     }
     return []
 }
@@ -152,6 +206,10 @@ export function emptyPlacement(ex) {
         return Array.from({ length: ex.slots }, () => null)
     case "table":
         return tableBlanks(ex).map(() => "")
+    case "place":
+        return ex.pins.map(() => null)
+    case "moves":
+        return ex.steps.map(() => [])
     }
     return []
 }
@@ -169,25 +227,31 @@ export function solution(ex) {
     case "build":
         return [...ex.answers[0]]
     case "table":
-        return tableBlanks(ex).map(blank => String(blank.answer))
+        return tableBlanks(ex).map(blank => String(blankAnswer(blank)))
     case "hotspot":
-        return targetCentre(ex.target)
+        return ex.path ? ex.path.map(targetCentre) : targetCentre(ex.target)
+    case "place":
+        return ex.pins.map(pin => pin.text)
+    case "moves":
+        return ex.steps.map(step => [step.correct])
     case "mark":
         return [...ex.right]
     }
     return []
 }
 
-export const blankHit = (ex, typed, target) => Math.abs(parseNumber(typed) - target) <= ex.tolerance
+export const blankHit = (ex, typed, target) => (typeof target === "string" ? typed === target : Math.abs(parseNumber(typed) - target) <= ex.tolerance)
 
 export function placementDone(ex, v) {
     switch (ex.kind) {
     case "order":
         return v.length === ex.items.length
     case "table":
-        return v.every(typed => !Number.isNaN(parseNumber(typed)))
+        return tableBlanks(ex).every((blank, i) => (isWordBlank(blank) ? v[i] !== "" : !Number.isNaN(parseNumber(v[i]))))
     case "hotspot":
-        return v.length === 2
+        return ex.path ? tracePath(ex.path, v).done : v.length === 2
+    case "moves":
+        return movesAt(ex, v) === ex.steps.length
     case "mark":
         return v.length > 0
     }
@@ -212,9 +276,11 @@ export function misplaced(ex, v) {
         return v.map((id, i) => id !== null && id !== closest[i])
     }
     case "table":
-        return tableBlanks(ex).map((blank, i) => !blankHit(ex, v[i], blank.answer))
+        return tableBlanks(ex).map((blank, i) => !blankHit(ex, v[i], blankAnswer(blank)))
     case "hotspot":
-        return [v.length === 2 && !inTarget(ex.target, v)]
+        return ex.path ? [] : [v.length === 2 && !inTarget(ex.target, v)]
+    case "place":
+        return ex.pins.map((pin, i) => v[i] !== null && v[i] !== pin.text)
     case "mark":
         return markUnits(ex).map(segment => v.includes(segment.unit) && !ex.right.includes(segment.unit))
     }
@@ -228,6 +294,8 @@ export function placedRight(ex, v) {
         return ex.answers.some(answer => answer.length === v.length && answer.every((id, i) => id === v[i]))
     if (ex.kind === "mark")
         return v.length === ex.right.length && ex.right.every(unit => v.includes(unit))
+    if (ex.kind === "moves" || ex.path)
+        return wrongPicks(ex, v) === 0
     return !misplaced(ex, v).some(Boolean)
 }
 
@@ -237,8 +305,13 @@ export function placedWhys(ex, v) {
         return (ex.misses ?? []).filter(miss => ex.pairs.some((pair, i) => pair.left === miss.left && same(matchRights(ex)[v[i]], miss.right))).map(miss => miss.why)
     case "build":
         return (ex.misses ?? []).filter(miss => v.includes(miss.token)).map(miss => miss.why)
-    case "table":
-        return flatten(tableBlanks(ex).map((blank, i) => (blank.wrong ?? []).find(line => line.why && blankHit(ex, v[i], line.value))?.why ?? []))
+    case "table": {
+        const wrongs = flatten(tableBlanks(ex).map((blank, i) => (blank.wrong ?? []).find(line => line.why && blankHit(ex, v[i], line.text ?? line.value))?.why ?? []))
+        const misses = (ex.misses ?? []).filter(miss => tableBlanks(ex).some((blank, i) => isWordBlank(blank) && v[i] === miss.text && blank.answerText !== miss.text)).map(miss => miss.why)
+        return wrongs.concat(misses.filter(why => !wrongs.includes(why)))
+    }
+    case "place":
+        return (ex.misses ?? []).filter(miss => v[miss.pin] === miss.chip).map(miss => miss.why)
     case "hotspot":
         return ex.miss && misplaced(ex, v)[0] ? [ex.miss] : []
     case "mark":
@@ -248,6 +321,39 @@ export function placedWhys(ex, v) {
 }
 
 const marked = (text, off) => (off ? `${text} ✗` : text)
+const round = n => Math.round(n * 100) / 100
+
+function boxName(scene, point) {
+    const ticks = scene?.space?.xTicks
+    if (ticks?.length) {
+        const nearest = ticks.reduce((best, tick) => (Math.abs(tick.x - point[0]) < Math.abs(best.x - point[0]) ? tick : best))
+        if (Math.abs(nearest.x - point[0]) <= 0.5)
+            return nearest.label
+    }
+    const objects = scene?.objects ?? []
+    const boxes = objects.filter(o => o.type === "rect" && o.w > 0 && o.h > 0 && !/_hit$/.test(o.id ?? "") && inTarget(o, point))
+    const box = boxes.reduce((best, o) => (!best || o.w * o.h < best.w * best.h ? o : best), null)
+    if (!box)
+        return `(${point.map(round).join(", ")})`
+    const group = box.group?.[0]
+    const words = group ? objects.filter(o => o.type === "label" && o.group?.[0] === group && o.text).map(o => o.text) : []
+    return words.length ? words.join(" ") : box.id ?? `(${point.map(round).join(", ")})`
+}
+
+function movesLine(ex, picks, i) {
+    const step = ex.steps[i]
+    return `${i + 1}. ${picks.map(pick => marked(step.options[pick].text, pick !== step.correct)).join(" → ")}`
+}
+
+function pathLine(ex, v, scene) {
+    let reached = 0
+    return `tapped: ${v.map(tap => {
+        const hit = reached < ex.path.length && inTarget(ex.path[reached], tap)
+        if (hit)
+            reached++
+        return marked(boxName(scene, tap), !hit)
+    }).join(", ")}`
+}
 
 function cellName(ex, row, column) {
     if (ex.vector)
@@ -257,7 +363,7 @@ function cellName(ex, row, column) {
     return `${rowName}, ${columnName}`
 }
 
-export function describePlacement(ex, v) {
+export function describePlacement(ex, v, scene) {
     const off = misplaced(ex, v)
     switch (ex.kind) {
     case "match":
@@ -280,7 +386,13 @@ export function describePlacement(ex, v) {
         return names.map((name, i) => marked(`${name}: ${v[i]}`, off[i])).join("; ")
     }
     case "hotspot":
-        return marked(`tapped (${v.map(n => Math.round(n * 100) / 100).join(", ")})`, off[0])
+        if (ex.path)
+            return pathLine(ex, v, scene)
+        return marked(`tapped ${boxName(scene, v)}`, off[0])
+    case "place":
+        return ex.pins.map((pin, i) => marked(`${pin.text} ← ${v[i] ?? "nothing"}`, off[i])).join("; ")
+    case "moves":
+        return v.map((picks, i) => movesLine(ex, picks, i)).filter((line, i) => v[i].length).join("; ")
     case "mark": {
         const text = unit => markUnits(ex)[unit].text
         if (ex.by === "line")
