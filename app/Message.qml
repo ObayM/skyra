@@ -171,6 +171,7 @@ Item {
 
             json: message.text
             title: message.title
+            unsupportedText: qsTr("Skyra cannot draw this scene yet. Continue in words.")
             Component.onCompleted: {
                 if (message.progress)
                     sceneView.scene.restore(JSON.parse(message.progress))

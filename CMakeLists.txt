@@ -12,7 +12,8 @@ find_package(Qt6 6.11 REQUIRED COMPONENTS Quick LinguistTools)
 qt_standard_project_setup(REQUIRES 6.11)
 
 add_subdirectory(app)
-add_subdirectory(app/limn)
+set(LIMN_DIR ${CMAKE_SOURCE_DIR}/../limn CACHE PATH "Limn checkout")
+add_subdirectory(${LIMN_DIR}/render-qt limn)
 add_subdirectory(app/pad)
 add_subdirectory(app/mathbox)
 

@@ -1,6 +1,6 @@
 const limn = () => import(process.env.LIMN ?? new URL("../../../limn/dist/index.js", import.meta.url).href)
 
-// Mirrors what app/limn draws: kindOf in objects.cpp, the spaces in LimnScene::load, the controls in parseControls.
+// Mirrors what limn/render-qt draws: kindOf in objects.cpp, the spaces in LimnScene::load, the controls in parseControls.
 const draws = {
   spaces: ["plane", "numberline", "space3"],
   objects: [

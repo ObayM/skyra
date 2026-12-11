@@ -15,7 +15,6 @@ qt_add_qml_module(mathbox
 )
 
 target_compile_options(mathbox PRIVATE -Wall -Wextra -Wpedantic)
-target_include_directories(mathbox PRIVATE ../limn)
 target_link_libraries(mathbox PRIVATE Qt6::Quick limn)
 
 qt_add_executable(mathview viewer.cpp)
