@@ -117,7 +117,17 @@ export async function probe<T>(command: string[], env: Record<string, string | u
     log("probe failed", command.join(" "), (error as Error).message)
     return null
   } finally {
-    rpc?.kill()
-    rmSync(cwd, { recursive: true, force: true })
+    await dispose(rpc, cwd, log)
+  }
+}
+
+export async function dispose(rpc: Rpc | null, dir: string | null, log: (...parts: unknown[]) => void) {
+  rpc?.kill()
+  if (!dir) return
+  await Promise.race([rpc?.exited, Bun.sleep(3000)])
+  try {
+    rmSync(dir, { recursive: true, force: true })
+  } catch (error) {
+    log("could not remove", dir, (error as Error).message)
   }
 }

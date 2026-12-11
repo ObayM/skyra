@@ -1,9 +1,9 @@
 import { Database } from "bun:sqlite"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve, sep } from "node:path"
 import { agyKind, agyResetsAt, type Kind } from "./errors.ts"
-import { probe, RpcError, spawnRpc, type Rpc } from "./rpc.ts"
+import { dispose, probe, RpcError, spawnRpc, type Rpc } from "./rpc.ts"
 import type { Block, Model, SessionOptions, Status } from "./types.ts"
 
 const appData = "antigravity-acp"
@@ -191,8 +191,7 @@ export class AgySession {
 
   close() {
     this.closed = true
-    this.rpc?.kill()
-    if (this.cwd) rmSync(this.cwd, { recursive: true, force: true })
+    void dispose(this.rpc, this.cwd, this.log)
   }
 
   private async boot() {

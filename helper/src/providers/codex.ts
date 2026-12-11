@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { codexKind, codexResetsAt, type Kind } from "./errors.ts"
-import { probe, RpcError, spawnRpc, type Rpc } from "./rpc.ts"
+import { dispose, probe, RpcError, spawnRpc, type Rpc } from "./rpc.ts"
 import { lockRefusal, type Block, type Model, type SessionOptions, type Status } from "./types.ts"
 
 export const codexConfig = `default_permissions = "skyra"
@@ -164,8 +164,7 @@ export class CodexSession {
 
   close() {
     this.closed = true
-    this.rpc?.kill()
-    if (this.cwd) rmSync(this.cwd, { recursive: true, force: true })
+    void dispose(this.rpc, this.cwd, this.log)
   }
 
   private async boot() {
