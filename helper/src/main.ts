@@ -311,7 +311,7 @@ function skyraTools(chat: Chat) {
     "Save where the lesson is, so the learner can pick up there next time. Call it when the lesson moves to a new topic, or to a new page once you have read it.",
     {
       page: z.number().int().positive().optional().describe("The page of the file the lesson is on, if you are teaching from one"),
-      topic: z.string().describe("The concept being taught, in a few words and in the lesson's language, like \"Quantum numbers\". Never just the page number."),
+      topic: z.string().describe("The concept being taught, in a few words and in the lesson's language, like \"Quantum numbers\", in plain text with no $...$. Never just the page number."),
     },
     async ({ page, topic }) => {
       out({ type: "place", chat: chat.id, ...(page ? { page } : {}), topic })
@@ -323,7 +323,7 @@ function skyraTools(chat: Chat) {
     "Show the learner one interactive Limn scene in the chat, right after what you have written so far. If the scene doesn't compile, you get the error back and the learner sees nothing, so fix it and call again.",
     {
       limn: z.string().describe("Limn source for exactly one scene block, scene plane { ... } or scene numberline { ... }"),
-      title: z.string().optional().describe("A short caption above the scene, in the language of your reply"),
+      title: z.string().optional().describe("A short caption above the scene, in the language of your reply, in plain text with no $...$"),
     },
     async ({ limn, title }) => {
       if (chat.posed) return turnOver
@@ -396,8 +396,8 @@ function skyraTools(chat: Chat) {
     "plan_lesson",
     "Plan a lesson you teach from the subject's files, after reading what it covers and before teaching it. The learner sees the concepts as an outline and as faint stars that light one by one. Call it again to add or drop concepts the learner hasn't earned yet.",
     {
-      title: z.string().describe("The lesson's title, a few words in the lesson's language"),
-      concepts: z.array(z.string()).describe("3 to 12 concepts in the order you will teach them, a few words each, in the lesson's language"),
+      title: z.string().describe("The lesson's title, a few words in the lesson's language, in plain text with no $...$"),
+      concepts: z.array(z.string()).describe("3 to 12 concepts in the order you will teach them, a few words each, in the lesson's language, in plain text with no $...$"),
     },
     async ({ title, concepts }) => {
       if (chat.posed) return turnOver
@@ -415,7 +415,7 @@ function skyraTools(chat: Chat) {
     "next_lesson",
     "After you wrap up a finished lesson, suggest the next one. The learner sees its title under your text with a Start button that opens it as a new chat. Call it last, it ends your turn.",
     {
-      title: z.string().describe("The next lesson's title, a few words in the lesson's language"),
+      title: z.string().describe("The next lesson's title, a few words in the lesson's language, in plain text with no $...$"),
     },
     async ({ title }) => {
       if (chat.posed) return turnOver
