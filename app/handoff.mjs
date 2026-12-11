@@ -1,3 +1,5 @@
+import { describePlacement, solution } from "./answers.mjs"
+
 const CAP = 40000
 
 export function sessionsOf(data) {
@@ -11,7 +13,9 @@ export function seenOf(data) {
 function exerciseLine(pose, progress) {
     const { exercise, guess } = JSON.parse(pose)
     const choices = exercise.options ? ` Choices: ${exercise.options.map(option => option.text).join(" | ")}.` : ""
-    const key = guess ? "" : exercise.kind === "quiz" ? exercise.options[exercise.correct].text : `${exercise.answers[0]}${exercise.unit ? ` ${exercise.unit}` : ""}`
+    const key = guess ? "" : exercise.kind === "quiz" ? exercise.options[exercise.correct].text
+              : exercise.kind === "numeric" ? `${exercise.answers[0]}${exercise.unit ? ` ${exercise.unit}` : ""}`
+              : describePlacement(exercise, solution(exercise))
     const open = JSON.parse(progress || "{}").outcome ? "" : " Not answered yet."
     return `[${guess ? "Guess" : "Exercise"}: ${exercise.prompt}${choices}${key ? ` Answer: ${key}.` : ""}${open}]`
 }

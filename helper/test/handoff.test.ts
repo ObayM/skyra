@@ -75,3 +75,11 @@ test("an old chat counts as fully seen by its one provider", () => {
   expect(seenOf({ messages: [{}] })).toEqual({ claude: 1 })
   expect(seenOf({ provider: "agy", seen: { claude: 4, agy: 6 }, messages: [] })).toEqual({ claude: 4, agy: 6 })
 })
+
+test("a placing exercise hands over its answer in words", () => {
+  const match = JSON.stringify({ exercise: { kind: "match", prompt: "Match each drug.", pairs: [{ left: "Metoprolol", right: "Beta blocker" }, { left: "Lisinopril", right: "ACE inhibitor" }], skill: "Drug classes" } })
+  const hotspot = JSON.stringify({ exercise: { kind: "hotspot", prompt: "Tap the foramen ovale.", target: { kind: "circle", x: 6.2, y: 8.4, r: 0.8 }, skill: "Fetal shunts" } })
+  const note = handoff([{ role: "exercise", pose: match, progress: "{}" }, { role: "exercise", pose: hotspot, progress: "{}" }], undefined, null)
+  expect(note).toContain("[Exercise: Match each drug. Answer: Metoprolol → Beta blocker; Lisinopril → ACE inhibitor. Not answered yet.]")
+  expect(note).toContain("[Exercise: Tap the foramen ovale. Answer: tapped (6.2, 8.4). Not answered yet.]")
+})
