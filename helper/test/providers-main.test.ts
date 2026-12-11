@@ -242,6 +242,15 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
   const plan = (title: string, concepts: string[]) => ({ call: "plan_lesson", args: { title, concepts } })
   const lastResult = (h: Helper) => toolResults(h).at(-1).result
 
+  test("an exercise is shown under the agent's text only when there is some", async () => {
+    const h = startHelper(name)
+    await open(h)
+    await turn(h, say(tools({ call: "ask_exercise", args: { limn: quiz } })))
+    expect(lastResult(h).content[0].text).toBe("Shown. Your turn is over: write nothing more until the result comes.")
+    await turn(h, say(tools({ say: "Guess first." }, { call: "ask_exercise", args: { limn: quiz } })))
+    expect(lastResult(h).content[0].text).toBe("Shown under your text. Your turn is over: write nothing more until the result comes.")
+  })
+
   test("a lesson plan reaches the app, and a re-plan keeps earned concepts in their place", async () => {
     const h = startHelper(name)
     await open(h, { folder: makeSubject(), field: "chemistry", plan: { title: "Orbits", concepts: [{ name: kepler[0], earned: true }, { name: kepler[1] }, { name: kepler[2] }] } })

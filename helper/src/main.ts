@@ -307,6 +307,7 @@ function replan(plan: Plan | null, title: string, names: string[]): Plan {
   }
 }
 
+const shownWhere = (chat: Chat) => (chat.wrote ? "Shown under your text." : "Shown.")
 const shownPlan = (plan: Plan) => ({ title: plan.title, concepts: plan.concepts.map(({ name, dropped }) => (dropped ? { name, dropped } : { name })) })
 
 function skyraTools(chat: Chat) {
@@ -362,7 +363,7 @@ function skyraTools(chat: Chat) {
       if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
       out({ type: "exercise", chat: chat.id, exercise: compiled.exercise, ...(compiled.scene ? { scene: compiled.scene } : {}), ...(guess ? { guess } : {}), ...(number && total ? { number, total } : {}) })
       chat.posed = true
-      return { content: [{ type: "text", text: "Shown under your text. Your turn is over: write nothing more until the result comes." }] }
+      return { content: [{ type: "text", text: `${shownWhere(chat)} Your turn is over: write nothing more until the result comes.` }] }
     },
   )
   const markPad = tool(
@@ -429,7 +430,7 @@ function skyraTools(chat: Chat) {
       if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
       out({ type: "next", chat: chat.id, title: title.trim() })
       chat.posed = true
-      return { content: [{ type: "text", text: "Shown under your text. Your turn is over: write nothing more." }] }
+      return { content: [{ type: "text", text: `${shownWhere(chat)} Your turn is over: write nothing more.` }] }
     },
   )
   const lines = tool(
