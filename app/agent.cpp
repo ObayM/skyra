@@ -79,7 +79,11 @@ Agent::Agent(QObject *parent)
     for (const QString &id : agentIds)
         m_agents.insert(id, QVariantMap{{"id", id}, {"name", displayName(id)}, {"status", "checking"}, {"version", ""}, {"models", cached[id].toArray().toVariantList()}});
 
+#ifdef Q_OS_WIN
+    m_process.setStandardErrorFile(dataDir() + QStringLiteral("/helper.log"));
+#else
     m_process.setProcessChannelMode(QProcess::ForwardedErrorChannel);
+#endif
     m_process.setWorkingDirectory(helperDir());
     m_process.setProcessEnvironment(helperEnvironment());
     connect(&m_process, &QProcess::readyReadStandardOutput, this, &Agent::readLines);

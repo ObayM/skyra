@@ -772,6 +772,7 @@ async function checkClaude() {
   const path = claude
   const [version, signedIn] = path ? await Promise.all([claudeVersion(path), isSignedIn(path)]) : [null, false]
   if (asked !== asks.claude) return null
+  log("claude", path ?? "not found", version, signedIn ? "signed in" : "signed out")
   states.set("claude", { id: "claude", path, version, signedIn })
   sayHello()
   if (signedIn && path) claudeModels(path).then(models => models && asked === asks.claude && out({ type: "models", provider: "claude", models }))
@@ -800,6 +801,7 @@ async function checkAgent(id: AgentId) {
   const [provider, found] = await Promise.all([load(id), find(id)])
   const status = found ? await provider.status([found.path], provider.home, log) : null
   if (asked !== asks[id]) return null
+  log(id, found?.path ?? "not found", found?.version, status?.signedIn ? "signed in" : "signed out")
   states.set(id, { id, path: found?.path ?? null, version: found?.version ?? null, signedIn: !!status?.signedIn })
   sayHello()
   if (status?.signedIn) out({ type: "models", provider: id, models: status.models })
