@@ -45,6 +45,7 @@ qt_add_qml_module(skyra
         Exercise.qml
         Slot.qml
         MatchBoard.qml
+        OrderBoard.qml
         PlanCard.qml
         NextCard.qml
         Chip.qml
