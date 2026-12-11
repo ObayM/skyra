@@ -179,8 +179,6 @@ FocusScope {
     }
 
     implicitWidth: PadTheme.padWidth
-    LayoutMirroring.enabled: false
-    LayoutMirroring.childrenInherit: true
     onActiveFocusChanged: if (!activeFocus) tidy()
     Component.onCompleted: if (entries.count === 0) fill([])
 
