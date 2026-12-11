@@ -371,7 +371,10 @@ Item {
             Row {
                 id: learned
 
+                readonly property real firstLine: rightText.font.pixelSize * rightText.lineHeight
+
                 anchors.left: parent.left
+                width: parent.width
                 visible: card.outcome === "right"
                 spacing: 8
 
@@ -380,14 +383,14 @@ Item {
 
                     visible: !!card.progress.star
                     opacity: card.flying ? 0 : 1
-                    anchors.verticalCenter: parent.verticalCenter
+                    y: (learned.firstLine - size) / 2
                     size: 16
                     color: Theme.gold
                 }
 
                 Icon {
                     visible: !card.progress.star
-                    anchors.verticalCenter: parent.verticalCenter
+                    y: (learned.firstLine - size) / 2
                     size: 16
                     stroke: 2
                     color: Theme.gold
@@ -395,7 +398,9 @@ Item {
                 }
 
                 LimnMathText {
-                    anchors.verticalCenter: parent.verticalCenter
+                    id: rightText
+
+                    width: learned.width - 16 - learned.spacing
                     text: card.rightLine
                     notation: card.notation
                     color: Theme.gold
