@@ -1,0 +1,123 @@
+name: lab
+
+on:
+  push:
+    branches: [lab]
+  workflow_dispatch:
+    inputs:
+      skyra:
+        description: Skyra ref
+        default: main
+      limn:
+        description: Limn ref
+        default: main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lab
+  cancel-in-progress: true
+
+jobs:
+  run:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    env:
+      OUT: ${{ github.workspace }}/out
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: lab
+      - uses: actions/checkout@v4
+        with:
+          repository: ObayM/skyra
+          ref: ${{ inputs.skyra || 'main' }}
+          path: skyra
+      - uses: actions/checkout@v4
+        with:
+          repository: ObayM/limn
+          ref: ${{ inputs.limn || 'main' }}
+          path: limn
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.11.*'
+          modules: qtpdf
+          cache: true
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xinput0 libxcb-xkb1 libegl1 libfontconfig1 libdbus-1-3
+      - name: Limn
+        working-directory: limn
+        run: npm install --no-audit --no-fund && npm run build
+      - name: Helper
+        working-directory: skyra/helper
+        run: |
+          bun install --omit optional
+          bun build vendor.ts --target=bun --format=esm --outfile=vendor/agent.js
+      - name: Build
+        run: |
+          cmake -S skyra -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release --parallel
+      - name: Package
+        if: runner.os == 'Windows'
+        run: bash lab/package-windows.sh
+      - name: Agents
+        if: runner.os != 'Windows'
+        run: |
+          curl -fsSL https://claude.ai/install.sh | bash || echo "claude install failed"
+          curl -fsSL https://antigravity.google/cli/install.sh | bash || echo "agy install failed"
+          npm install -g @openai/codex || echo "codex install failed"
+      - name: Agents
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          powershell -NoProfile -Command "irm https://claude.ai/install.ps1 | iex"
+          powershell -NoProfile -Command "irm https://antigravity.google/cli/install.ps1 | iex"
+          npm install -g @openai/codex
+          exit 0
+      - name: Run
+        if: runner.os != 'Windows'
+        run: bash lab/run.sh
+      - name: Run
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force $env:OUT | Out-Null
+          $env:SKYRA_SHOT = "$env:OUT\shot.png"
+          $env:SKYRA_SHOT_DELAY = "20000,60000"
+          $p = Start-Process -FilePath "$env:GITHUB_WORKSPACE\pkg\Skyra\skyra.exe" -PassThru
+          if ($p.WaitForExit(180000)) { "$($p.ExitCode)" | Out-File -Encoding ascii "$env:OUT\exit" } else { Stop-Process -Id $p.Id -Force; "timeout" | Out-File -Encoding ascii "$env:OUT\exit" }
+          Copy-Item "$env:APPDATA\skyra\helper.log" "$env:OUT\helper.log" -ErrorAction SilentlyContinue
+      - name: Check
+        run: bash lab/check.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lab-${{ runner.os }}
+          path: out
+      - uses: actions/upload-artifact@v4
+        if: always() && runner.os == 'Windows'
+        with:
+          name: Skyra-windows-x64
+          path: pkg
+      - name: Helper tests
+        if: always() && runner.os != 'Windows'
+        working-directory: skyra
+        run: bun test helper/test
