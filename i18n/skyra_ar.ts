@@ -229,6 +229,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 of %2 names are right.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Put a name on every spot first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Exercise %1 of %2</source>
         <translation>تمرين %1 من %2</translation>
     </message>
@@ -1198,6 +1206,13 @@ Two things and you&apos;re in.</source>
     <name>MovesBoard</name>
     <message>
         <source>Pick the next move</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>PlaceBoard</name>
+    <message>
+        <source>Spot %1 of %2</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

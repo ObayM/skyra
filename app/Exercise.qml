@@ -41,6 +41,7 @@ Item {
         const words = exercise.prompt.replace(/\$[^$]*\$/g, "")
         return (lead(words.replace(/\*\*[^*]+\*\*|\*[^*]+\*|`[^`]*`/g, " ")) || lead(words)) > 0
     }
+    readonly property Item figure: sceneLoader.item
     readonly property var note: outcome === "right" ? null : progress.note ?? null
     readonly property string feedback: outcome === "right" ? "right" : noteWording(note)
     readonly property string heading: pose.number && pose.total ? qsTr("Exercise %1 of %2").arg(pose.number).arg(pose.total) : qsTr("Exercise")
@@ -73,6 +74,10 @@ Item {
         if (exercise.kind === "mark" && exercise.right.length > 1) {
             const found = given.filter(unit => exercise.right.includes(unit)).length
             return [qsTr("%1 of %2 found.").arg(found).arg(exercise.right.length), whys].filter(Boolean).join(" ")
+        }
+        if (exercise.kind === "place") {
+            const right = Answers.misplaced(exercise, given).filter(off => !off).length
+            return [qsTr("%1 of %2 names are right.").arg(right).arg(given.length), whys].filter(Boolean).join(" ")
         }
         if (exercise.kind !== "table" || given.length < 2)
             return whys
@@ -131,6 +136,8 @@ Item {
             return qsTr("Write a number in every blank first.")
         case "hotspot":
             return qsTr("Tap a spot above first.")
+        case "place":
+            return qsTr("Put a name on every spot first.")
         case "mark":
             return exercise.by === "line" ? qsTr("Tap a line first.") : qsTr("Tap at least one word first.")
         }
@@ -282,6 +289,8 @@ Item {
         }
 
         Loader {
+            id: sceneLoader
+
             active: !!card.pose.scene
             visible: active
             width: parent.width
@@ -409,7 +418,7 @@ Item {
 
         Loader {
             active: card.placing && !card.tapping
-            visible: active
+            visible: active && height > 0
             width: parent.width
             LayoutMirroring.enabled: card.rtl
             LayoutMirroring.childrenInherit: true
