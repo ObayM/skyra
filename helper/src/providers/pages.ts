@@ -36,7 +36,7 @@ export function parseRange(text: string, count: number) {
 
 async function output(cmd: string[]) {
   try {
-    const proc = Bun.spawn(cmd, { stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 30_000 })
+    const proc = Bun.spawn(cmd, { stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 30_000, windowsHide: true })
     const [bytes, error, code] = await Promise.all([new Response(proc.stdout).bytes(), new Response(proc.stderr).text(), proc.exited])
     return { bytes, error, code }
   } catch (error) {

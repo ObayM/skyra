@@ -18,7 +18,7 @@ export type Rpc = ReturnType<typeof spawnRpc>
 const tailSize = 4000
 
 export function spawnRpc(command: string[], cwd: string, env: Record<string, string | undefined>, handlers: Handlers, log: (...parts: unknown[]) => void) {
-  const proc = Bun.spawn(command, { cwd, env, stdin: "pipe", stdout: "pipe", stderr: "pipe" })
+  const proc = Bun.spawn(command, { cwd, env, stdin: "pipe", stdout: "pipe", stderr: "pipe", windowsHide: true })
   const pending = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void }>()
   let nextId = 0
   let tail = ""

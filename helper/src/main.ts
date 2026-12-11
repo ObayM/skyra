@@ -75,7 +75,7 @@ function findClaude() {
 
 async function run(cmd: string[], timeout = 15_000, env?: Record<string, string | undefined>) {
   try {
-    const proc = Bun.spawn(cmd, { stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout, env })
+    const proc = Bun.spawn(cmd, { stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout, env, windowsHide: true })
     const [text, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited])
     return { text, code }
   } catch (error) {

@@ -24,7 +24,7 @@ const serverArgs = { codex: ["app-server", "--help"], agy: ["acp", "--help"] }
 
 async function run(cmd: string[]) {
   try {
-    const proc = Bun.spawn(cmd, { stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: 15_000 })
+    const proc = Bun.spawn(cmd, { stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: 15_000, windowsHide: true })
     const [text, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited])
     return { text, code }
   } catch {

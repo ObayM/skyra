@@ -31,7 +31,7 @@ export const figureLines = (name: string, height: number) =>
 
 async function cut(args: string[]) {
   try {
-    const proc = Bun.spawn([figureTool(), ...args], { stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 30_000 })
+    const proc = Bun.spawn([figureTool(), ...args], { stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 30_000, windowsHide: true })
     const [text, error, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited])
     return code === 0 ? { text } : { error: error.trim() || `the figure tool exited with ${code}` }
   } catch (error) {
