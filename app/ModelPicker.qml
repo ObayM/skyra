@@ -320,7 +320,7 @@ Controls.Popup {
                 Button {
                     kind: "second"
                     small: true
-                    label: picker.viewedStatus === "missing" ? "Check again" : "Sign in"
+                    label: picker.viewedStatus === "missing" ? qsTr("Check again") : qsTr("Sign in")
                     onClicked: picker.viewedStatus === "missing" ? Agent.check(picker.viewing) : Agent.signIn(picker.viewing)
                 }
             }

@@ -479,8 +479,8 @@ QtObject {
     }
 
     function whereText(chat) {
-        const where = qsTr("%1 in %2.").arg(ago(chat.updated)).arg(subjectOf(chat.subject)?.name ?? qsTr("Free study"))
-        return chat.topic ? qsTr("%1 You were on %2.").arg(where).arg(chat.topic) : where
+        const where = qsTr("%1 in %2").arg(ago(chat.updated)).arg(subjectOf(chat.subject)?.name ?? qsTr("Free study"))
+        return chat.topic ? qsTr("%1, on %2").arg(where).arg(chat.topic) : where
     }
 
     function ago(iso) {

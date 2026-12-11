@@ -37,12 +37,12 @@
 <context>
     <name>Composer</name>
     <message>
-        <source>Not read yet</source>
-        <translation>لم تُقرأ بعد</translation>
-    </message>
-    <message>
         <source>Queued</source>
         <translation>في الانتظار</translation>
+    </message>
+    <message>
+        <source>Waiting to steer</source>
+        <translation>في انتظار توجيه الرد</translation>
     </message>
     <message>
         <source>Remove from queue</source>
@@ -100,7 +100,7 @@
     </message>
     <message>
         <source>Your %1 subscription reached its limit for now. Try again later, or switch agents in settings.</source>
-        <translation>بلغ اشتراكك في %1 حدّه الآن. حاول لاحقًا، أو بدّل المساعد في الإعدادات.</translation>
+        <translation>بلغ اشتراكك في %1 حدّه حاليًا. حاول لاحقًا، أو بدّل المساعد في الإعدادات.</translation>
     </message>
     <message>
         <source>Skyra cannot reach %1 without an internet connection. Check your connection and try again.</source>
@@ -147,7 +147,7 @@
     </message>
     <message>
         <source>Still not quite.</source>
-        <translation>ما زال غير صحيح.</translation>
+        <translation>ليس تمامًا بعد.</translation>
     </message>
     <message>
         <source>Check each step again.</source>
@@ -289,12 +289,12 @@ Two things and you&apos;re in.</source>
         <translation>صفحة %1</translation>
     </message>
     <message>
-        <source>%1 in %2.</source>
-        <translation>%1 في %2.</translation>
+        <source>%1 in %2</source>
+        <translation>%1 في %2</translation>
     </message>
     <message>
-        <source>%1 You were on %2.</source>
-        <translation>%1 كنت عند %2.</translation>
+        <source>%1, on %2</source>
+        <translation>%1، كنت عند %2</translation>
     </message>
     <message>
         <source>Today</source>
@@ -361,8 +361,8 @@ Two things and you&apos;re in.</source>
         <translation>وجّه هذا الرد، أو اضغط Ctrl+Enter للإضافة إلى الانتظار</translation>
     </message>
     <message>
-        <source>Queue a message. This agent finishes its reply first</source>
-        <translation>أضف رسالة إلى الانتظار. يُنهي هذا المساعد ردّه أولًا</translation>
+        <source>Queue a message. This agent finishes its reply first.</source>
+        <translation>أضف رسالة إلى الانتظار. يُنهي هذا المساعد ردّه أولًا.</translation>
     </message>
     <message>
         <source>Ask anything, or work it out on the pad</source>
@@ -480,6 +480,14 @@ Two things and you&apos;re in.</source>
     <message>
         <source>%1 is not signed in</source>
         <translation>لم يتم تسجيل الدخول إلى %1</translation>
+    </message>
+    <message>
+        <source>Check again</source>
+        <translation>تحقق مجددًا</translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation>تسجيل الدخول</translation>
     </message>
     <message>
         <source>This chat stays with %1. Start a new chat to use another agent.</source>
@@ -675,6 +683,10 @@ Two things and you&apos;re in.</source>
     <message>
         <source>What the agent teaches in. Follow me takes the language of each lesson&apos;s first message.</source>
         <translation>اللغة التي يشرح بها المساعد. يأخذ خيار «حسب لغتي» لغة أول رسالة في كل درس.</translation>
+    </message>
+    <message>
+        <source>Lessons</source>
+        <translation>الدروس</translation>
     </message>
     <message>
         <source>Teaching language</source>
@@ -976,8 +988,8 @@ Two things and you&apos;re in.</source>
         <translation>حروف لاتينية (x, y, sin)</translation>
     </message>
     <message>
-        <source>Use a folder I have</source>
-        <translation>استخدام مجلد لديّ</translation>
+        <source>Choose folder</source>
+        <translation>اختر مجلدًا</translation>
     </message>
     <message>
         <source>Create subject</source>

@@ -192,7 +192,7 @@ Controls.Popup {
                 anchors.left: parent.left
                 kind: "second"
                 small: true
-                label: qsTr("Use a folder I have")
+                label: qsTr("Choose folder")
                 onClicked: {
                     dialog.close()
                     dialog.folderWanted(dialog.name, dialog.picked)

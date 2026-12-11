@@ -135,7 +135,7 @@ Flickable {
 
             SettingsRow {
                 width: parent.width
-                label: qsTr("Teaching")
+                label: qsTr("Lessons")
                 detail: qsTr("What the agent teaches in. Follow me takes the language of each lesson's first message.")
 
                 Select {
