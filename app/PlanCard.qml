@@ -12,7 +12,7 @@ Item {
     readonly property var concepts: Sky.concepts(plan)
     readonly property bool rtl: {
         const words = concepts.join(" ")
-        return (words.match(/[؀-ۿ]/g) ?? []).length > (words.match(/[A-Za-z]/g) ?? []).length
+        return (words.match(/[؀-ۿ]+/g) ?? []).length > (words.match(/[A-Za-z]+/g) ?? []).length
     }
 
     implicitHeight: column.implicitHeight

@@ -53,13 +53,15 @@ static int arabicLead(const QString &text)
 {
     int lead = 0;
     int depth = 0;
+    bool wordGoing = false;
     for (const QChar c : text) {
         if (c.unicode() == leftToRightIsolate)
             ++depth;
         else if (c.unicode() == popIsolate)
             depth = std::max(0, depth - 1);
-        else if (depth == 0 && c.isLetter())
+        else if (depth == 0 && c.isLetter() && !wordGoing)
             lead += c.script() == QChar::Script_Arabic ? 1 : -1;
+        wordGoing = c.isLetter();
     }
     return lead;
 }

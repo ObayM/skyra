@@ -30,7 +30,7 @@ Item {
     readonly property int hintsSeen: progress.hints ?? 0
     readonly property bool rtl: {
         const words = exercise.prompt.replace(/\$[^$]*\$/g, "")
-        return (words.match(/[؀-ۿ]/g) ?? []).length > (words.match(/[A-Za-z]/g) ?? []).length
+        return (words.match(/[؀-ۿ]+/g) ?? []).length > (words.match(/[A-Za-z]+/g) ?? []).length
     }
     readonly property var note: outcome === "right" ? null : progress.note ?? null
     readonly property string feedback: outcome === "right" ? "right" : noteWording(note)
