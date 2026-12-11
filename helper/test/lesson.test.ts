@@ -24,12 +24,14 @@ test("old chats get the language of their first learner message", () => {
   expect(firstLanguage([{ role: "agent", text: "مرحبا" }])).toBe("")
 })
 
-test("arabic lessons use book letters unless the subject is chemistry or physics", () => {
+test("arabic lessons use book letters only in maths subjects and free study", () => {
   expect(mathNotation("ar", null)).toBe("ar")
   expect(mathNotation("ar", { name: "Solid geometry" })).toBe("ar")
   expect(mathNotation("ar", { name: "chem" })).toBe("latin")
   expect(mathNotation("ar", { name: "الكيمياء" })).toBe("latin")
   expect(mathNotation("ar", { name: "Physics 2" })).toBe("latin")
+  expect(mathNotation("ar", { name: "Nursing - Areas" })).toBe("latin")
+  expect(mathNotation("ar", { name: "الرياضيات البحتة" })).toBe("ar")
   expect(mathNotation("en", { name: "Solid geometry" })).toBe("latin")
   expect(mathNotation("", null)).toBe("latin")
 })

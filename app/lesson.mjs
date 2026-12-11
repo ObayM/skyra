@@ -17,10 +17,10 @@ export function firstLanguage(messages) {
     return first ? languageOf("follow", first.text, "") : ""
 }
 
-const LATIN_SUBJECTS = /chem|phys|كيمي|فيزي/i
+const MATH_SUBJECTS = /math|geometr|algebra|calculus|trig|statist|رياض|هندس|جبر|تفاضل|تكامل|مثلث|إحصاء|احصاء/i
 
 export function subjectNotation(subject) {
-    return subject?.notation ?? (LATIN_SUBJECTS.test(subject?.name ?? "") ? "latin" : "book")
+    return subject?.notation ?? (MATH_SUBJECTS.test(subject?.name ?? "") ? "book" : "latin")
 }
 
 export function mathNotation(language, subject) {
