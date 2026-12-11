@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { basename, join } from "node:path"
 import { query, getSessionInfo, createSdkMcpServer, tool, z, USAGE_LIMIT_ERROR_PREFIXES } from "../vendor/agent.js"
-import { teacher, subjectContext, pagesSubjectContext, memoryContext, fields, fieldOf, limnLines, type Field } from "./teacher.ts"
+import { teacher, subjectContext, pagesSubjectContext, memoryContext, fields, fieldOf, fieldIn, limnLines, type Field } from "./teacher.ts"
 import { readNotes, writeNotes } from "./memory.ts"
 import { compileScene } from "./scene.ts"
 import { compileExercise } from "./exercise.ts"
@@ -455,22 +455,24 @@ const fieldsGuessed = new Map<string, Promise<Field | null>>()
 async function subjectField(chat: Chat, folder: string, listing: Listing) {
   if (!fieldsGuessed.has(folder)) fieldsGuessed.set(folder, guessField(chat, listing))
   const field = await fieldsGuessed.get(folder)!
-  if (field) out({ type: "field", chat: chat.id, field })
-  else fieldsGuessed.delete(folder)
+  if (!field) fieldsGuessed.delete(folder)
+  else if (field !== "other") out({ type: "field", chat: chat.id, field })
   return field ?? "other"
 }
 
 async function guessField(chat: Chat, listing: Listing) {
+  const named = fieldIn(chat.name)
+  if (named) return named
   const text = `Subject: ${chat.name}\nFiles:\n${listing.files.slice(0, 40).join("\n") || "(none)"}`
   const said = await askAside(fieldRule, text, chat.provider, chat.model, null).catch(error => (log("field failed", chat.id, error), null))
-  const field = fieldOf(said?.replace(/["'.]/g, ""))
+  const field = fieldOf(said?.replace(/["'.]/g, "")) ?? fieldIn(said ?? "")
   log("field", chat.id, field ?? `unclear: ${said}`)
   return field
 }
 
 async function systemPrompt(chat: Chat) {
   const listing = chat.folder ? await folderFiles(chat.folder) : null
-  if (chat.folder && listing) chat.field ??= await subjectField(chat, chat.folder, listing)
+  if (chat.folder && listing && (chat.field ?? "other") === "other") chat.field = await subjectField(chat, chat.folder, listing)
   const parts = [teacher({ guess: chat.guess, field: chat.field ?? "other", figures: !!chat.folder })]
   if (chat.folder && listing) parts.push(chat.provider === "claude" ? subjectContext(chat.name, chat.folder, listing) : pagesSubjectContext(chat.name, listing))
   if (chat.memory) {

@@ -183,6 +183,18 @@ const kits: Record<Field, string[]> = {
 
 export const fieldOf = (text: unknown): Field | null => fields.find(field => typeof text === "string" && text.trim().toLowerCase() === field) ?? null
 
+const fieldWords: [Field, RegExp][] = [
+  ["biology and health", /biolog|health|medic|nurs|anatom|physiolog|nutrition|pharmac|midwif|أحياء|تمريض|تشريح/i],
+  ["chemistry", /chem|كيمياء/i],
+  ["physics", /physic|فيزياء/i],
+  ["maths", /math|geometr|algebra|calculus|trigonometr|statistic|رياضيات|هندسة|جبر|تفاضل/i],
+  ["humanities", /humanit|histor|geograph|philosoph|econom|\blaw\b|religio|تاريخ|جغرافيا|فلسفة|اقتصاد/i],
+  ["languages", /language|grammar|literatur|لغة|أدب/i],
+  ["computing", /comput|programm|coding|software|برمجة|حاسوب/i],
+]
+
+export const fieldIn = (text: string): Field | null => fieldWords.find(([, words]) => words.test(text))?.[0] ?? null
+
 const offered = (figures: boolean) => Object.keys(pieces).filter(name => figures || name !== "figures")
 const kitOf = (field: Field, figures: boolean) => kits[field].filter(name => offered(figures).includes(name))
 const inOrder = (names: string[]) => Object.keys(pieces).filter(name => names.includes(name))

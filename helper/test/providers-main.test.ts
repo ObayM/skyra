@@ -243,7 +243,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
 
   test("a lesson plan reaches the app, and a re-plan keeps earned concepts in their place", async () => {
     const h = startHelper(name)
-    await open(h, { folder: makeSubject(), field: "other", plan: { title: "Orbits", concepts: [{ name: kepler[0], earned: true }, { name: kepler[1] }, { name: kepler[2] }] } })
+    await open(h, { folder: makeSubject(), field: "chemistry", plan: { title: "Orbits", concepts: [{ name: kepler[0], earned: true }, { name: kepler[1] }, { name: kepler[2] }] } })
     const dropped = await turn(h, say(tools(plan("Orbits", kepler.slice(1).concat(["Orbital speed"])))))
     expect(dropped.filter(m => m.type === "planned")).toEqual([])
     expect(lastResult(h)).toEqual({ content: [{ type: "text", text: `The learner already earned "${kepler[0]}". Earned concepts stay in the plan, so keep it in the list.` }], isError: true })
@@ -263,7 +263,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
 
   test("plan_lesson refuses a plan without a title, too few or too many concepts, and a concept twice", async () => {
     const h = startHelper(name)
-    await open(h, { folder: makeSubject(), field: "other" })
+    await open(h, { folder: makeSubject(), field: "chemistry" })
     const tries: [string, string[], string][] = [
       [" ", kepler, "Give the lesson a short title."],
       ["Orbits", kepler.slice(0, 2), "A plan has 3 to 12 concepts. You gave 2."],
@@ -280,7 +280,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
 
   test("next_lesson needs a plan, then shows its card last and ends the turn", async () => {
     const h = startHelper(name)
-    await open(h, { folder: makeSubject(), field: "other" })
+    await open(h, { folder: makeSubject(), field: "chemistry" })
     const early = await turn(h, say(tools({ call: "next_lesson", args: { title: "Tides" } })))
     expect(early.filter(m => m.type === "next")).toEqual([])
     expect(lastResult(h).isError).toBe(true)
@@ -301,7 +301,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
 
   test("read_pages reads a file in the subject folder and the app hears which page", async () => {
     const h = startHelper(name)
-    await open(h, { folder: makeSubject(), field: "other" })
+    await open(h, { folder: makeSubject(), field: "chemistry" })
     const events = await turn(h, say(tools({ call: "read_pages", args: { file: "chem lesson.pdf", pages: "2" } }, { call: "read_pages", args: { file: "notes.txt" } })))
     expect(events.filter(m => m.type === "reading")).toEqual([{ type: "reading", chat: "c1", page: 2 }])
     const [first, second] = toolResults(h)
@@ -480,10 +480,10 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
   test("a subject without a field asks the chat's agent for one before the lesson starts", async () => {
     const h = startHelper(name)
     await stateOf(h, name)
-    await open(h, { folder: makeSubject(), name: "Chemistry" })
+    await open(h, { folder: makeSubject(), name: "Year 12" })
     const starts = name === "codex" ? sent(h.home, "thread/start") : sent(h.home, "session/new").filter(p => p.mcpServers.length)
     expect(JSON.stringify(starts[0])).toContain("The fields are: maths, physics, chemistry")
-    expect(JSON.stringify(prompts(h)[0])).toContain("Subject: Chemistry\\nFiles:\\nchem lesson.pdf (2 pages)\\nnotes.txt")
+    expect(JSON.stringify(prompts(h)[0])).toContain("Subject: Year 12\\nFiles:\\nchem lesson.pdf (2 pages)\\nnotes.txt")
     expect(JSON.stringify(starts.at(-1))).toContain("You are Skyra")
     expect(h.logs.join("")).toContain("field c1 unclear")
     expect(h.events.filter(m => m.type === "field")).toEqual([])

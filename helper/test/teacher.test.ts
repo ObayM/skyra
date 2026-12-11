@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { fieldOf, fields, limnLines, teacher } from "../src/teacher.ts"
+import { fieldIn, fieldOf, fields, limnLines, teacher } from "../src/teacher.ts"
 
 test("every field's prompt stays under the old one's size and names what it leaves out", () => {
   for (const field of fields) {
@@ -34,4 +34,14 @@ test("a field is read from the namer's reply only when it is one of the list", (
   expect(fieldOf(" Biology and health")).toBe("biology and health")
   expect(fieldOf("biology")).toBeNull()
   expect(fieldOf(undefined)).toBeNull()
+})
+
+test("a subject's name or a loose reply names its field", () => {
+  expect(fieldIn("Nursing - Areas")).toBe("biology and health")
+  expect(fieldIn("Medicine")).toBe("biology and health")
+  expect(fieldIn("chem")).toBe("chemistry")
+  expect(fieldIn("Solid geometry")).toBe("maths")
+  expect(fieldIn("الكيمياء")).toBe("chemistry")
+  expect(fieldIn("Maternal care")).toBeNull()
+  expect(fieldIn("Cooking")).toBeNull()
 })
