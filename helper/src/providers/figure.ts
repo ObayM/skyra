@@ -87,7 +87,7 @@ export function cropFigureTool(folder: string) {
         const saved = keep(clean)
         return {
           content: [
-            { type: "text" as const, text: `Saved the figure from ${where}. Its grid is in scene units: x runs 0 to 10 from left to right, y runs 0 at the bottom to ${h} at the top. Put these lines in scene plane { ... }, write alt yourself, then place labels, callouts and marks at the grid's coordinates:\n${figureLines(saved, h)}` },
+            { type: "text" as const, text: `Saved the figure from ${where}. Its grid is in scene units: x runs 0 to 10 from left to right, y runs 0 at the bottom to ${h} at the top. Put these lines in scene plane { ... }, write alt yourself, then place labels, callouts and marks at the grid's coordinates. Keep every label's words inside x 0 to 10, on the figure; a callout's words run away from its to: point:\n${figureLines(saved, h)}` },
             png(view),
           ],
         }

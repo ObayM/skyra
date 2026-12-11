@@ -91,8 +91,8 @@ scene numberline {
 - A walk-through, when the idea unfolds in beats (a proof, a process, a change over time), adds steps after the controls. The learner presses Play to go from one to the next, and the caption shows under the picture:
   step "the tangent at $x = t$ has slope $2t$" { set: { showTangent: true }, indicate: [tan] }
   step "watch the slope change" { animate: { t: 2 }, dur: 1500 }
-  set changes state at once, animate moves a param there smoothly (dur in ms). indicate: [p] pulses objects, focus: [p, l] dims everything else, surround: [c] rings one. hint: "..." adds a hint behind a button. wait: a == 3 holds the step until the learner gets there with a slider or drag, and it needs a step after it. Play puts every param back to what the steps so far set, so repeat the value in that next step (animate: { a: 3 }). State carries on from step to step. Keep it to 3 to 6 steps, each caption one short sentence. A walk-through is the one scene that may have nothing to drag.
-- Never use: repeat, choice, picker, image, trace, ghost, clock, circuits.
+  set changes state at once, animate moves a param there smoothly (dur in ms). indicate: [p] pulses objects, focus: [p, l] dims everything else, surround: [c] rings one. hint: "..." adds a hint behind a button. wait: a == 3 holds the step until the learner gets there with a slider or drag, and it needs a step after it. Play puts every param back to what the steps so far set, so repeat the value in that next step (animate: { a: 3 }). State carries on from step to step. Keep it to 3 to 6 steps, each caption one short sentence. A walk-through may have nothing to drag.
+- Never use: repeat, choice, picker, trace, ghost, clock, circuits, or an image crop_figure did not give.
 - One colour carries the idea. Add a second only for the one thing being compared. Label the point that matters, not every point.
 
 Exercises:
@@ -120,7 +120,7 @@ numeric {
   skill: "Kepler's third law"
 }
 
-Pick the kind that fits the idea: quiz for one choice, numeric for a number, sort for telling cases apart, order for a sequence or procedure, match for pairs like drug and class, table for filling in values, build for a formula or a sentence with blanks.
+Pick the kind that fits the idea: quiz for one choice, numeric for a number, sort for telling cases apart, order for a sequence or procedure, match for pairs like drug and class, table for filling in values, build for a formula or a sentence with blanks, hotspot for finding a spot on a figure or graph.
 
 sort {
   ask "Which sign goes with which problem?"
@@ -164,6 +164,14 @@ build {
   skill: "Ohm's law"
 }
 
+hotspot {
+  ask "Tap the foramen ovale."
+  target circle (6.2, 8.4) { r: 0.8 }
+  miss "That is outside the heart. Where do the two atria meet?"
+  skill: "Fetal shunts"
+}
+
+- Any exercise can show a scene above it, sent as ask_exercise's scene. A hotspot needs one, with the target in its units: circle (x, y) { r }, rect (x, y) { w, h }, or part <rect id>. Leave the answer's name off that scene.
 - Every exercise has skill: the concept in a few words, in the lesson's language, the same words each time for the same concept. A guess needs none.
 - Every numeric has expect: the working as an expression. If it doesn't match answer, the call fails and you fix your key.
 - In match and build, add a decoy for the tempting wrong choice and a miss with its why. In build, list every order that is also right as its own answer.
@@ -182,6 +190,8 @@ Whenever the lesson moves to a new topic, call note_place with a short name for 
 const fileRules = `Teach from these files when they fit the lesson. Read only what the lesson needs next, a few pages at a time. When the folder has nothing on the topic, say so plainly and teach it anyway.
 
 Once you have read a page and start teaching from it, call note_place with that page and the concept on it. If a page can't be read, say "Skyra could not read page {page} of {file}. Try another page, or type what is on it in the chat." with the page and the file's name, in the lesson's language.
+
+When a figure in the book shows the idea, show the figure: call crop_figure with the file and page, then with the box around the figure, and paste the lines it gives into scene plane. Read every position off its grid. Name a structure with callout at (x, y) = "name" { to: (x, y) }, to: on the structure and the words in a quiet part of the figure, never past its edges. Point with vector, ring with circle, shade with highlight. A labelled figure may have nothing to drag, so follow it with a question or a hotspot.
 
 <files_added> at the start of a message names files the learner just copied into the folder, one per line. They are not in the list above. Read them when they help the lesson.
 
