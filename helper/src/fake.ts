@@ -34,6 +34,28 @@ const kepler = await compileScene(`scene plane {
   point planet = (r, r^1.5) { drag: x -> r, label: "\${fixed(r, 2)} AU, \${fixed(r^1.5, 2)} years" }
 }`)
 
+const fetalLines = `scene plane {
+  x: [0, 10]
+  y: [0, 11.67]
+  aspect: equal
+  axes: false
+  image fig = (0, 0) { w: 10, h: 11.67, src: "/figures/fake.png", alt: "Fetal circulation from the book" }`
+
+const fetal = await compileScene(`${fetalLines}
+  callout at (5.6, 11.1) = "Ductus arteriosus" { to: (7.4, 9.4) }
+  callout at (4.4, 7.6) = "Foramen ovale" { to: (6.2, 8.4) }
+  callout at (3, 2.6) = "Ductus venosus" { to: (6.6, 5.6) }
+}`)
+
+const hotspot = await compileExercise(`hotspot {
+  ask "Tap the **foramen ovale**."
+  target circle (6.2, 8.4) { r: 0.8 }
+  miss "That spot is not between the two atria. Look inside the heart, where blood crosses from right to left."
+  hint "It is a hole in the wall between the right and left atrium."
+  skill: "Fetal shunts"
+}`, false, `${fetalLines}
+}`)
+
 const guess = await compileExercise(`quiz {
   ask "If a planet sits **twice as far** from the sun as Earth, is its year twice as long, more, or less?"
   - "Twice as long"
@@ -223,6 +245,7 @@ async function wrapUp(chat: string, turn: { stopped: boolean }) {
 }
 
 const exercises: [RegExp, typeof guess, Pose][] = [
+  [/\bhotspot\b/i, hotspot, {}],
   [/\bmatch\b/i, match, { number: 1, total: 5 }],
   [/\border\b/i, order, { number: 2, total: 5 }],
   [/\bsort\b/i, sort, { number: 3, total: 5 }],
@@ -270,6 +293,7 @@ async function reply(chat: string, text: string) {
   else if (text.includes("<exercise_result>")) await react(chat, turn, text)
   else if (folders.has(chat) && (text.includes("<next_lesson>") || /\b(re)?plan\b/.test(text))) await plan(chat, turn, text)
   else if (asked) await quizOn(chat, turn, asked)
+  else if (/\bfigure\b/i.test(text)) await showFigure(chat, turn)
   else if (picked) await pose(chat, turn, inArabic, picked[1], picked[2])
   else await lesson(chat, turn, inArabic)
   if (folders.has(chat)) out({ type: "place", chat, page: 2, topic: "Kepler's laws" })
@@ -323,7 +347,15 @@ async function pose(chat: string, turn: { stopped: boolean }, inArabic: boolean,
   if (turn.stopped || "error" in compiled) return
   out({ type: "drawing", chat })
   await sleep(500)
-  out({ type: "exercise", chat, exercise: compiled.exercise, ...extra })
+  out({ type: "exercise", chat, exercise: compiled.exercise, ...(compiled.scene ? { scene: compiled.scene } : {}), ...extra })
+}
+
+async function showFigure(chat: string, turn: { stopped: boolean }) {
+  await stream(chat, turn, "Here is the figure from page 4 of your book, with the three shunts marked.")
+  if (turn.stopped || !("scene" in fetal)) return
+  out({ type: "drawing", chat })
+  await sleep(500)
+  out({ type: "scene", chat, scene: fetal.scene, title: "Fetal circulation" })
 }
 
 async function checkReply(chat: string, lines: number) {
