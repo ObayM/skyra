@@ -440,6 +440,22 @@ Two things and you&apos;re in.</source>
 <context>
     <name>Library</name>
     <message>
+        <source>This Mathly account cannot read lessons here. Sign in with another one.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Skyra cannot reach Mathly. Check your connection and try again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signing in to Mathly did not work. Try again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>You can close this tab and go back to Skyra.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Pinned</source>
         <translation>المثبّتة</translation>
     </message>
@@ -596,6 +612,127 @@ Two things and you&apos;re in.</source>
     </message>
 </context>
 <context>
+    <name>MathlyView</name>
+    <message>
+        <source>Maths</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Physics</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Chemistry</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>1 unit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n units</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>1 lesson</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n lessons</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1, %2</source>
+        <translation type="unfinished">%1، %2</translation>
+    </message>
+    <message>
+        <source>All courses</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Learn course</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pick a course, a unit or a lesson, and your agent teaches it in a new chat, its own way.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sign in to Mathly</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Skyra opened your browser. Finish signing in there.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Its courses show here once you sign in.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation type="unfinished">تسجيل الدخول</translation>
+    </message>
+    <message>
+        <source>Skyra cannot reach Mathly</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mathly did not answer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Check your connection and try again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Try again in a moment.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation type="unfinished">حاول مجددًا</translation>
+    </message>
+    <message>
+        <source>No courses yet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mathly&apos;s courses show here once it has some.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Other lessons</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Learn unit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Learn</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>Message</name>
     <message>
         <source>Check my work</source>
@@ -690,6 +827,13 @@ Two things and you&apos;re in.</source>
     </message>
 </context>
 <context>
+    <name>MovesBoard</name>
+    <message>
+        <source>Pick the next move</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>NextCard</name>
     <message>
         <source>Next:</source>
@@ -770,6 +914,13 @@ Two things and you&apos;re in.</source>
     <message>
         <source>Pad</source>
         <translation>اللوح</translation>
+    </message>
+</context>
+<context>
+    <name>PlaceBoard</name>
+    <message>
+        <source>Spot %1 of %2</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -891,6 +1042,10 @@ Two things and you&apos;re in.</source>
         <translation>اللغة التي يشرح بها المساعد. يأخذ خيار «حسب لغتي» لغة أول رسالة في كل درس.</translation>
     </message>
     <message>
+        <source>Experimental</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Lessons</source>
         <translation>الدروس</translation>
     </message>
@@ -957,6 +1112,42 @@ Two things and you&apos;re in.</source>
     <message>
         <source>Your agents</source>
         <translation>مساعدوك</translation>
+    </message>
+    <message>
+        <source>Still being tried. They may change or go away.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Learn Mathly&apos;s courses, units and lessons here. Your agent uses them as a reference and teaches in its own way.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mathly account</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signed in. Its courses are in the sidebar under Mathly.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Skyra opened your browser. Finish signing in there.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sign in to browse its courses.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation type="unfinished">تسجيل الدخول</translation>
     </message>
     <message>
         <source>New chat</source>
@@ -1030,6 +1221,10 @@ Two things and you&apos;re in.</source>
         <translation>لوحة المفاتيح</translation>
     </message>
     <message>
+        <source>Experimental</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Search</source>
         <translation>بحث</translation>
     </message>
@@ -1056,6 +1251,10 @@ Two things and you&apos;re in.</source>
     <message>
         <source>New lesson</source>
         <translation>درس جديد</translation>
+    </message>
+    <message>
+        <source>Browse Mathly</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Rename</source>
@@ -1200,20 +1399,6 @@ Two things and you&apos;re in.</source>
     <message>
         <source>Create subject</source>
         <translation>إنشاء المادة</translation>
-    </message>
-</context>
-<context>
-    <name>MovesBoard</name>
-    <message>
-        <source>Pick the next move</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
-    <name>PlaceBoard</name>
-    <message>
-        <source>Spot %1 of %2</source>
-        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
