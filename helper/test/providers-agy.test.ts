@@ -1,5 +1,5 @@
 import { afterAll, afterEach, describe, expect, test } from "bun:test"
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { AgySession, skyraTool } from "../src/providers/agy.ts"
@@ -74,7 +74,7 @@ test("starts with its own profile, no file or terminal access and Skyra's MCP se
   const [{ argv, cwd, geminiHome, settings }] = fakeLog(home)
   expect(argv).toEqual(["acp", "--gemini-dir", home, "--app-data-dir", "antigravity-acp", "--disable-telemetry"])
   expect(geminiHome).toBe(home)
-  expect(cwd.startsWith(join(tmpdir(), "skyra-agy-"))).toBe(true)
+  expect(cwd.startsWith(join(realpathSync(tmpdir()), "skyra-agy-"))).toBe(true)
   expect(readdirSync(cwd)).toEqual([])
   expect(settings).toEqual({ auth: { type: "oauth-personal" }, keep: 1, toolPermission: "strict", enableTerminalSandbox: true, allowNonWorkspaceAccess: false })
   expect(readFileSync(join(home, "config", "mcp_config.json"), "utf8")).toBe("")

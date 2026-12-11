@@ -1,5 +1,5 @@
 import { afterAll, afterEach, expect, test } from "bun:test"
-import { readdirSync, readFileSync } from "node:fs"
+import { readdirSync, readFileSync, realpathSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { CodexSession, codexConfig } from "../src/providers/codex.ts"
@@ -39,7 +39,7 @@ test("starts with the lock config, an empty cwd and Skyra's MCP server", async (
   expect(readFileSync(join(home, "config.toml"), "utf8")).toBe(codexConfig)
   const [{ argv, cwd }] = fakeLog(home)
   expect(argv).toEqual(["app-server"])
-  expect(cwd.startsWith(join(tmpdir(), "skyra-codex-"))).toBe(true)
+  expect(cwd.startsWith(join(realpathSync(tmpdir()), "skyra-codex-"))).toBe(true)
   expect(readdirSync(cwd)).toEqual([])
   const [params] = sent(home, "thread/start")
   expect(params.environments).toEqual([])
