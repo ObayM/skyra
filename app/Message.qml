@@ -175,6 +175,7 @@ Item {
             json: message.text
             title: message.title
             notation: message.notation
+            imageFolder: ChatStore.figures
             unsupportedText: qsTr("Skyra cannot draw this scene yet. Continue in words.")
             Component.onCompleted: {
                 if (message.progress)

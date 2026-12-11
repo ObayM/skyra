@@ -12,12 +12,14 @@ class ChatStore : public QObject
     QML_SINGLETON
     Q_PROPERTY(QString freeDir READ freeDir CONSTANT)
     Q_PROPERTY(QUrl settingsFile READ settingsFile CONSTANT)
+    Q_PROPERTY(QUrl figures READ figures CONSTANT)
 
 public:
     explicit ChatStore(QObject *parent = nullptr);
 
     QString freeDir() const;
     QUrl settingsFile() const;
+    QUrl figures() const;
     static QString settingsPath();
 
     Q_INVOKABLE QString newId() const;

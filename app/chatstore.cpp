@@ -35,6 +35,11 @@ QUrl ChatStore::settingsFile() const
     return QUrl::fromLocalFile(settingsPath());
 }
 
+QUrl ChatStore::figures() const
+{
+    return QUrl::fromLocalFile(m_root.filePath(QStringLiteral("figures")));
+}
+
 QString ChatStore::settingsPath()
 {
     return QDir(dataRoot()).filePath(QStringLiteral("settings.ini"));
