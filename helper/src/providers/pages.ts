@@ -17,7 +17,7 @@ export function canRead(folder: string | null, path: unknown) {
   if (!folder || typeof path !== "string" || !isAbsolute(path)) return false
   try {
     const inside = relative(realpathSync(folder), realpathSync(path))
-    return inside !== "" && !inside.split(sep).some(part => part.startsWith("."))
+    return inside !== "" && !isAbsolute(inside) && !inside.split(sep).some(part => part.startsWith("."))
   } catch {
     return false
   }
