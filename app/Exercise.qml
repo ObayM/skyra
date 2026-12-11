@@ -22,12 +22,18 @@ Item {
     readonly property var exercise: pose.exercise
     readonly property bool guess: !!pose.guess
     readonly property bool quiz: exercise.kind === "quiz"
+    readonly property bool numeric: exercise.kind === "numeric"
+    readonly property bool placing: !quiz && !numeric
     readonly property var tries: progress.tries ?? []
     readonly property string outcome: progress.outcome ?? ""
     readonly property bool done: outcome !== ""
     readonly property int misses: tries.filter(given => !isRight(given)).length
     readonly property int allowed: quiz ? Math.min(2, exercise.options.length - 1) : 3
     readonly property int hintsSeen: progress.hints ?? 0
+    readonly property var draft: progress.draft ?? Answers.emptyPlacement(exercise)
+    readonly property bool revealed: placing && done && outcome !== "right"
+    readonly property var shown: revealed ? Answers.solution(exercise) : draft
+    readonly property var marks: placing && !done && tries.length > 0 && JSON.stringify(draft) === JSON.stringify(tries[tries.length - 1]) ? Answers.misplaced(exercise, draft) : []
     readonly property bool rtl: {
         const lead = text => (text.match(/[؀-ۿ]+/g) ?? []).length - (text.match(/[A-Za-z]+/g) ?? []).length
         const words = exercise.prompt.replace(/\$[^$]*\$/g, "")
@@ -37,6 +43,8 @@ Item {
     readonly property string feedback: outcome === "right" ? "right" : noteWording(note)
     readonly property string heading: pose.number && pose.total ? qsTr("Exercise %1 of %2").arg(pose.number).arg(pose.total) : qsTr("Exercise")
     readonly property string rightLine: {
+        if (placing)
+            return progress.star ? qsTr("Right. That one is yours now") : qsTr("Right.")
         const given = tries[tries.length - 1] ?? ""
         const printed = quiz ? given : given.replace(/(^|[\s(,=])-(?=[\d.])/g, "$1\u2212")
         const shown = quiz || !exercise.unit || given.endsWith(exercise.unit) ? printed : `${printed} ${exercise.unit}`
@@ -47,11 +55,23 @@ Item {
     implicitHeight: column.implicitHeight
 
     function isRight(given) {
+        if (placing)
+            return Answers.placedRight(exercise, given)
         return quiz ? given === exercise.options[exercise.correct].text : Answers.checkNumber(given, exercise).verdict === "right"
     }
 
     function why(given) {
+        if (placing)
+            return placedWhy(given)
         return quiz ? exercise.options.find(option => option.text === given)?.why ?? "" : Answers.checkNumber(given, exercise).why
+    }
+
+    function placedWhy(given) {
+        const whys = Answers.placedWhys(exercise, given).join(" ")
+        if (exercise.kind !== "table" || given.length < 2)
+            return whys
+        const right = Answers.misplaced(exercise, given).filter(off => !off).length
+        return [qsTr("%1 of %2 blanks are right.").arg(right).arg(given.length), whys].filter(Boolean).join(" ")
     }
 
     function record(next) {
@@ -62,7 +82,7 @@ Item {
     function report(next) {
         const marked = exercise.correct !== undefined
         const body = guess ? Object.assign({ guess: next.tries[0] }, marked ? { matches_your_answer: isRight(next.tries[0]) } : {})
-                           : Object.assign({ skill: exercise.skill, result: next.outcome, answers: next.tries, hints_seen: next.hints ?? 0 },
+                           : Object.assign({ skill: exercise.skill, result: next.outcome, answers: placing ? next.tries.map(given => Answers.describePlacement(exercise, given)) : next.tries, hints_seen: next.hints ?? 0 },
                                            next.outcome === "right" ? { new_star: next.star } : {},
                                            next.star && Sky.inPlan(plan, exercise.skill) && Sky.complete(chatId, plan) ? { plan_complete: true } : {})
         finished(`<exercise_result>${JSON.stringify(body)}</exercise_result>`)
@@ -70,7 +90,8 @@ Item {
 
     function missNote(given, missed, last) {
         const opening = missed === 1 ? qsTr("Not yet.") : qsTr("Still not quite.")
-        const reason = why(given) || (last ? "" : missed === 1 ? qsTr("Check each step again.") : qsTr("Try a hint, or show the answer."))
+        const firstReason = placing ? qsTr("Look again at the marked ones.") : qsTr("Check each step again.")
+        const reason = why(given) || (last ? "" : missed === 1 ? firstReason : qsTr("Try a hint, or show the answer."))
         return reason ? `${opening} ${reason}` : opening
     }
 
@@ -83,6 +104,22 @@ Item {
             return missNote(shown.given, shown.missed, shown.last)
         if (shown.hint !== undefined)
             return shown.hint < exercise.hints.length ? exercise.hints[shown.hint] : qsTr("No hints left for this exercise.")
+        return unfinishedWording()
+    }
+
+    function unfinishedWording() {
+        switch (exercise.kind) {
+        case "match":
+            return qsTr("Match each one first.")
+        case "order":
+            return qsTr("Fill every place in the list first.")
+        case "sort":
+            return qsTr("Sort each one first.")
+        case "build":
+            return qsTr("Fill every blank first.")
+        case "table":
+            return qsTr("Write a number in every blank first.")
+        }
         return qsTr("Write a number first.")
     }
 
@@ -111,7 +148,18 @@ Item {
             report(next)
     }
 
+    function place(value) {
+        record(Object.assign({}, progress, { draft: value }))
+    }
+
     function check() {
+        if (placing) {
+            if (Answers.placementDone(exercise, draft))
+                answer(draft)
+            else
+                record(Object.assign({}, progress, { note: { tone: "plain" } }))
+            return
+        }
         const typed = field.text.trim()
         if (Answers.checkNumber(typed, exercise).verdict === "unreadable")
             record(Object.assign({}, progress, { note: { tone: "plain" } }))
@@ -206,6 +254,18 @@ Item {
             paragraphGap: Theme.paragraphGap
         }
 
+        Loader {
+            active: card.placing
+            visible: active
+            width: parent.width
+            LayoutMirroring.enabled: card.rtl
+            LayoutMirroring.childrenInherit: true
+            Component.onCompleted: {
+                if (card.placing)
+                    setSource(Qt.resolvedUrl(`${card.exercise.kind[0].toUpperCase()}${card.exercise.kind.slice(1)}Board.qml`), { card })
+            }
+        }
+
         Flow {
             visible: card.quiz
             width: parent.width
@@ -241,6 +301,7 @@ Item {
             LayoutMirroring.childrenInherit: true
 
             Rectangle {
+                visible: card.numeric
                 width: 110
                 height: check.height
                 radius: Theme.radiusButton
@@ -263,7 +324,7 @@ Item {
                     horizontalAlignment: TextInput.AlignRight
                     readOnly: card.done
                     clip: true
-                    text: card.quiz ? "" : card.tries[card.tries.length - 1] ?? ""
+                    text: card.numeric ? card.tries[card.tries.length - 1] ?? "" : ""
                     color: card.note?.tone === "wrong" && text === card.tries[card.tries.length - 1] ? Theme.softRed : Theme.text
                     selectionColor: Theme.selection
                     selectedTextColor: Theme.text
