@@ -49,7 +49,7 @@ static QString isolateMath(const QString &markdown)
     return out + isolatePhrases(markdown.mid(from));
 }
 
-static int arabicLead(const QString &text)
+static int wordLead(const QString &text)
 {
     int lead = 0;
     int depth = 0;
@@ -64,6 +64,20 @@ static int arabicLead(const QString &text)
         wordGoing = c.isLetter();
     }
     return lead;
+}
+
+static bool setApart(const QTextCharFormat &format)
+{
+    return format.fontWeight() > QFont::Normal || format.fontItalic() || format.fontFixedPitch();
+}
+
+static int arabicLead(const QTextBlock &block)
+{
+    QString own;
+    for (auto it = block.begin(); !it.atEnd(); ++it)
+        own += setApart(it.fragment().charFormat()) ? QStringLiteral(" ") : it.fragment().text();
+    const int lead = wordLead(own);
+    return lead != 0 ? lead : wordLead(block.text());
 }
 
 static QString closeBold(QString markdown)
@@ -144,10 +158,13 @@ static void shape(QTextDocument *document, qreal lineHeight, qreal paragraphGap)
     document->setIndentWidth(24);
     QTextCursor cursor(document);
     cursor.beginEditBlock();
-    bool rtl = arabicLead(document->toPlainText()) > 0;
+    int total = 0;
+    for (QTextBlock block = document->begin(); block.isValid(); block = block.next())
+        total += arabicLead(block);
+    bool rtl = total > 0;
     for (QTextBlock block = document->begin(); block.isValid(); block = block.next()) {
         const bool display = alone(block) && block.text().front() == QChar::ObjectReplacementCharacter;
-        if (const int lead = arabicLead(block.text()); !display && lead != 0)
+        if (const int lead = arabicLead(block); !display && lead != 0)
             rtl = lead > 0;
         QTextBlockFormat format = block.blockFormat();
         format.setLayoutDirection(rtl ? Qt::RightToLeft : Qt::LeftToRight);

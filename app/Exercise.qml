@@ -29,8 +29,9 @@ Item {
     readonly property int allowed: quiz ? Math.min(2, exercise.options.length - 1) : 3
     readonly property int hintsSeen: progress.hints ?? 0
     readonly property bool rtl: {
+        const lead = text => (text.match(/[؀-ۿ]+/g) ?? []).length - (text.match(/[A-Za-z]+/g) ?? []).length
         const words = exercise.prompt.replace(/\$[^$]*\$/g, "")
-        return (words.match(/[؀-ۿ]+/g) ?? []).length > (words.match(/[A-Za-z]+/g) ?? []).length
+        return (lead(words.replace(/\*\*[^*]+\*\*|\*[^*]+\*|`[^`]*`/g, " ")) || lead(words)) > 0
     }
     readonly property var note: outcome === "right" ? null : progress.note ?? null
     readonly property string feedback: outcome === "right" ? "right" : noteWording(note)
