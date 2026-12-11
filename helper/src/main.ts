@@ -807,22 +807,25 @@ async function signIn(id: Id) {
 const namingRule =
   "You name chats for a list of chats in a learning app. A chat between a learner and their teacher comes next. Don't answer it or continue it. Reply with only its name: 2 to 6 words about what's being learned, in the language the learner writes in, sentence case, no quotes and no full stop. If nothing to learn has come up yet, reply with only: none"
 
+async function askAside(rule: string, text: string, provider: Id, model: unknown, effort: unknown) {
+  await firstCheck
+  if (claude && states.get("claude")?.signedIn) return claudeAside(claude, rule, text)
+  if (provider === "api" && (await checking.api)) return apiAside(rule, text, model)
+  if (provider !== "claude" && provider !== "api" && (await checking[provider])) return agentAside(provider, rule, text, model, effort)
+  return null
+}
+
 async function nameChat(msg: any) {
   if (typeof msg.text !== "string" || !msg.text.trim()) return ""
-  await firstCheck
-  const provider = providerOf(msg.provider)
-  let said: string | null = null
-  if (claude && states.get("claude")?.signedIn) said = await claudeName(claude, msg.text)
-  else if (provider === "api" && (await checking.api)) said = await apiName(msg.text, msg.model)
-  else if (provider !== "claude" && provider !== "api" && (await checking[provider])) said = await agentName(provider, msg.text, msg.model, msg.effort)
+  const said = await askAside(namingRule, msg.text, providerOf(msg.provider), msg.model, msg.effort)
   const title = said?.replace(/\s+/g, " ").replace(/^["'“”«»]+|["'“”«»]+$/g, "").replace(/[\s.。]+$/, "").trim() ?? ""
   return title.length <= 80 && !/^none$/i.test(title) ? title : ""
 }
 
-async function claudeName(path: string, text: string) {
+async function claudeAside(path: string, rule: string, text: string) {
   const q = query({
     prompt: text,
-    options: { pathToClaudeCodeExecutable: path, model: "haiku", cwd: tmpdir(), tools: [], settingSources: [], strictMcpConfig: true, persistSession: false, maxTurns: 1, systemPrompt: namingRule, env: { ...process.env, ENABLE_CLAUDEAI_MCP_SERVERS: "false" } },
+    options: { pathToClaudeCodeExecutable: path, model: "haiku", cwd: tmpdir(), tools: [], settingSources: [], strictMcpConfig: true, persistSession: false, maxTurns: 1, systemPrompt: rule, env: { ...process.env, ENABLE_CLAUDEAI_MCP_SERVERS: "false" } },
   })
   try {
     for await (const m of q) if (m.type === "result") return m.subtype === "success" ? m.result : null
@@ -850,7 +853,7 @@ async function firstReply(text: string, make: (emit: (m: any) => void) => Namer)
   }
 }
 
-async function agentName(id: AgentId, text: string, model: unknown, effort: unknown) {
+async function agentAside(id: AgentId, rule: string, text: string, model: unknown, effort: unknown) {
   const [provider, found] = await Promise.all([load(id), find(id)])
   if (!found) return null
   mcp ??= provider.startMcpServer(log)
@@ -860,7 +863,7 @@ async function agentName(id: AgentId, text: string, model: unknown, effort: unkn
       chat: null,
       command: [found.path],
       home: provider.home,
-      instructions: namingRule,
+      instructions: rule,
       mcp: { url: served.url, token: served.token, tools: [] },
       ...(typeof model === "string" && model ? { model } : {}),
       ...(typeof effort === "string" && effort ? { effort } : {}),
@@ -873,11 +876,11 @@ async function agentName(id: AgentId, text: string, model: unknown, effort: unkn
   }
 }
 
-function apiName(text: string, model: unknown) {
+function apiAside(rule: string, text: string, model: unknown) {
   return firstReply(text, emit => new ApiSession({
     chat: null,
     config: apiConfig,
-    instructions: namingRule,
+    instructions: rule,
     tools: [],
     ...(typeof model === "string" && model ? { model } : {}),
     turn: { wrote: false, posed: false, stopping: false },
