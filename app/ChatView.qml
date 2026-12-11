@@ -128,7 +128,11 @@ ListView {
         readonly property real base: (shown ? thinking.height + Theme.messageGap : 0) + 16 - Theme.messageGap
 
         width: view.width
-        height: view.anchor ? Math.max(base, view.anchorEnd - y) : base
+
+        Binding on height {
+            value: view.anchor ? Math.max(waiting.base, view.anchorEnd - waiting.y) : waiting.base
+            delayed: true
+        }
 
         Timer {
             interval: 15000
