@@ -477,6 +477,18 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     expect(JSON.stringify(name === "codex" ? firstStart(h) : sent(h.home, "session/new"))).toContain("Reply with only its name")
   })
 
+  test("a subject without a field asks the chat's agent for one before the lesson starts", async () => {
+    const h = startHelper(name)
+    await stateOf(h, name)
+    await open(h, { folder: makeSubject(), name: "Chemistry" })
+    const starts = name === "codex" ? sent(h.home, "thread/start") : sent(h.home, "session/new").filter(p => p.mcpServers.length)
+    expect(JSON.stringify(starts[0])).toContain("The fields are: maths, physics, chemistry")
+    expect(JSON.stringify(prompts(h)[0])).toContain("Subject: Chemistry\\nFiles:\\nchem lesson.pdf (2 pages)\\nnotes.txt")
+    expect(JSON.stringify(starts.at(-1))).toContain("You are Skyra")
+    expect(h.logs.join("")).toContain("field c1 unclear")
+    expect(h.events.filter(m => m.type === "field")).toEqual([])
+  })
+
   test("the namer can't run a tool", async () => {
     const h = startHelper(name)
     await stateOf(h, name)

@@ -2,11 +2,11 @@ import { existsSync, readFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { basename, join } from "node:path"
 import { query, getSessionInfo, createSdkMcpServer, tool, z, USAGE_LIMIT_ERROR_PREFIXES } from "../vendor/agent.js"
-import { teacher, subjectContext, pagesSubjectContext, memoryContext, fieldOf, limnLines, type Field } from "./teacher.ts"
+import { teacher, subjectContext, pagesSubjectContext, memoryContext, fields, fieldOf, limnLines, type Field } from "./teacher.ts"
 import { readNotes, writeNotes } from "./memory.ts"
 import { compileScene } from "./scene.ts"
 import { compileExercise } from "./exercise.ts"
-import { canRead, folderFiles, isPdf, readPagesTool } from "./providers/pages.ts"
+import { canRead, folderFiles, isPdf, readPagesTool, type Listing } from "./providers/pages.ts"
 import { cropFigureTool } from "./providers/figure.ts"
 import { ApiSession, apiData, apiStatus, readApiConfig } from "./providers/api.ts"
 import type { AgySession } from "./providers/agy.ts"
@@ -450,8 +450,27 @@ function planFrom(value: any): Plan | null {
   return value && typeof value.title === "string" && Array.isArray(value.concepts) ? { title: value.title, concepts: value.concepts } : null
 }
 
+const fieldsGuessed = new Map<string, Promise<Field | null>>()
+
+async function subjectField(chat: Chat, folder: string, listing: Listing) {
+  if (!fieldsGuessed.has(folder)) fieldsGuessed.set(folder, guessField(chat, listing))
+  const field = await fieldsGuessed.get(folder)!
+  if (field) out({ type: "field", chat: chat.id, field })
+  else fieldsGuessed.delete(folder)
+  return field ?? "other"
+}
+
+async function guessField(chat: Chat, listing: Listing) {
+  const text = `Subject: ${chat.name}\nFiles:\n${listing.files.slice(0, 40).join("\n") || "(none)"}`
+  const said = await askAside(fieldRule, text, chat.provider, chat.model, null).catch(error => (log("field failed", chat.id, error), null))
+  const field = fieldOf(said?.replace(/["'.]/g, ""))
+  log("field", chat.id, field ?? `unclear: ${said}`)
+  return field
+}
+
 async function systemPrompt(chat: Chat) {
   const listing = chat.folder ? await folderFiles(chat.folder) : null
+  if (chat.folder && listing) chat.field ??= await subjectField(chat, chat.folder, listing)
   const parts = [teacher({ guess: chat.guess, field: chat.field ?? "other", figures: !!chat.folder })]
   if (chat.folder && listing) parts.push(chat.provider === "claude" ? subjectContext(chat.name, chat.folder, listing) : pagesSubjectContext(chat.name, listing))
   if (chat.memory) {
@@ -818,6 +837,8 @@ async function signIn(id: Id) {
 
 const namingRule =
   "You name chats for a list of chats in a learning app. A chat between a learner and their teacher comes next. Don't answer it or continue it. Reply with only its name: 2 to 6 words about what's being learned, in the language the learner writes in, sentence case, no quotes and no full stop. If nothing to learn has come up yet, reply with only: none"
+
+const fieldRule = `You sort a learner's subject into one field for a learning app. The subject's name and the files in its folder come next. The fields are: ${fields.join(", ")}. Medicine, nursing, anatomy and nutrition are biology and health. History, geography, philosophy, economics, law and religion are humanities. A language, its grammar and its literature are languages. Mixed or unclear is other. Reply with the one field name that fits, and nothing else.`
 
 async function askAside(rule: string, text: string, provider: Id, model: unknown, effort: unknown) {
   await firstCheck
