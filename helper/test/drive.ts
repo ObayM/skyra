@@ -275,6 +275,22 @@ const scenarios: Record<string, () => Promise<void>> = {
     await ask(h, "ar", process.argv[3] ?? "ما هو قانون كبلر الثالث؟")
     await quit(h)
   },
+  async book() {
+    const h = startHelper()
+    await h.waitFor(m => m.type === "hello")
+    await openChat(h, "bk", undefined, { model: process.argv[3] ?? "haiku", language: "ar", notation: "ar" })
+    await ask(h, "bk", "عايز أفهم مشتقة ص = جا^٢ س، وريني الخطوات باختصار")
+    const reply = h.reply.get("bk") ?? ""
+    const math = reply.match(/\$[^$]+\$/g) ?? []
+    const cost = /turn bk \$(\S+)/.exec(h.logs.join(""))?.[1] ?? "?"
+    const check = (name: string, ok: boolean) => console.log(`   ${ok ? "pass" : "FAIL"}: ${name}`)
+    console.log(`   cost $${cost}`)
+    check("writes math in $...$", math.length > 0)
+    check("no arabic inside the math", math.every(part => !/\p{Script=Arabic}/u.test(part)))
+    check("no arabic-indic digits", !/[٠-٩۰-۹]/.test(reply))
+    check("doesn't explain the notation", !/notation|ترميز/i.test(reply))
+    await quit(h)
+  },
   async stop() {
     const h = startHelper()
     await h.waitFor(m => m.type === "hello")
