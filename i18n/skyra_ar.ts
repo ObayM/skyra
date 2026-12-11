@@ -9,6 +9,89 @@
     </message>
 </context>
 <context>
+    <name>ApiCard</name>
+    <message>
+        <source>Local</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Skyra cannot reach this address. Check it, then connect again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This key reached its limit for now.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Skyra could not read the model list from this address.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Connected, 1 model</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Connected, %1 models</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The key did not work. Check it, then connect again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Use your own key from OpenRouter, Vercel AI Gateway or OpenAI, or a model on this computer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Service</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>API service</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Address</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ollama uses port 11434, LM Studio 1234.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>API address</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Key</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saved only on this computer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>API key</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not needed for most local models</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paste your key</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>Chat</name>
     <message>
         <source>Check my work</source>
@@ -111,8 +194,24 @@
         <translation>لم يعثر Skyra على %1 على هذا الحاسوب. ثبّت %1، ثم تحقق مجددًا.</translation>
     </message>
     <message>
+        <source>This model cannot see images, so it cannot read the pad or book pages. Pick another model, then try again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Something went wrong on Skyra&apos;s side. Try again, or start a new chat.</source>
         <translation>حدث خلل من جهة Skyra. حاول مجددًا، أو ابدأ محادثة جديدة.</translation>
+    </message>
+    <message>
+        <source>The API key did not work. Check it in settings, then try again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Your API key reached its limit for now. Wait a little or check your credit, then try again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Skyra cannot reach the API address. Check your connection and the address in settings, then try again.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>tomorrow at %1</source>
@@ -247,6 +346,10 @@ Two things and you&apos;re in.</source>
         <translation>سجّل الدخول إلى مساعد أولًا</translation>
     </message>
     <message>
+        <source>Use API key</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Skyra runs on the Claude, Codex or Gemini subscription you already have.</source>
         <translation>يعمل Skyra على اشتراكك الحالي في Claude أو Codex أو Gemini.</translation>
     </message>
@@ -349,6 +452,10 @@ Two things and you&apos;re in.</source>
         <translation>سجّل الدخول إلى مساعد أولًا</translation>
     </message>
     <message>
+        <source>Add an API key first</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Choose folder</source>
         <translation>اختر مجلدًا</translation>
     </message>
@@ -379,6 +486,10 @@ Two things and you&apos;re in.</source>
     <message>
         <source>Sign in</source>
         <translation>تسجيل الدخول</translation>
+    </message>
+    <message>
+        <source>Open settings</source>
+        <translation type="unfinished">فتح الإعدادات</translation>
     </message>
     <message>
         <source>Wait for Skyra to finish</source>
@@ -482,6 +593,10 @@ Two things and you&apos;re in.</source>
         <translation>لم يعثر Skyra على %1 على هذا الحاسوب. ثبّت %1، ثم تحقق مجددًا.</translation>
     </message>
     <message>
+        <source>Add an API key or a local model in settings.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 is not signed in</source>
         <translation>لم يتم تسجيل الدخول إلى %1</translation>
     </message>
@@ -492,6 +607,10 @@ Two things and you&apos;re in.</source>
     <message>
         <source>Sign in</source>
         <translation>تسجيل الدخول</translation>
+    </message>
+    <message>
+        <source>Open settings</source>
+        <translation type="unfinished">فتح الإعدادات</translation>
     </message>
     <message>
         <source>Reasoning</source>
