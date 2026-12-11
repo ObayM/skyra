@@ -70,7 +70,7 @@ jobs:
       - name: Limn
         working-directory: limn
         run: |
-          sed -i.orig 's/PRIVATE -Wall -Wextra -Wpedantic)/PRIVATE "$<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall;-Wextra;-Wpedantic>")/' render-qt/CMakeLists.txt
+          git apply --cached ../lab/limn-local.patch && git checkout -- .
           bun install && node tools/build.mjs
       - name: Helper
         working-directory: skyra/helper
