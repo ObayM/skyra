@@ -16,6 +16,10 @@ set(LIMN_DIR ${CMAKE_SOURCE_DIR}/../limn CACHE PATH "Limn checkout")
 add_subdirectory(${LIMN_DIR}/render-qt limn)
 add_subdirectory(app/pad)
 add_subdirectory(app/mathbox)
+find_package(Qt6 QUIET COMPONENTS Pdf)
+if(Qt6Pdf_FOUND)
+    add_subdirectory(app/figure)
+endif()
 
 qt_add_translations(skyra
     SOURCE_TARGETS skyra limn pad mathbox
