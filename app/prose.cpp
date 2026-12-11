@@ -99,7 +99,7 @@ static bool sameList(const QTextBlock &block)
 
 static void restyle(QTextDocument *document)
 {
-    QTextCursor cursor(document);
+    QList<std::tuple<int, int, QTextCharFormat>> changes;
     for (QTextBlock block = document->begin(); block.isValid(); block = block.next()) {
         const bool heading = block.blockFormat().headingLevel() > 0;
         for (auto it = block.begin(); !it.atEnd(); ++it) {
@@ -114,12 +114,15 @@ static void restyle(QTextDocument *document)
                 change.setFontFixedPitch(false);
                 change.setFontFamilies(document->defaultFont().families());
             }
-            if (change.properties().isEmpty())
-                continue;
-            cursor.setPosition(fragment.position());
-            cursor.setPosition(fragment.position() + fragment.length(), QTextCursor::KeepAnchor);
-            cursor.mergeCharFormat(change);
+            if (!change.properties().isEmpty())
+                changes.append({fragment.position(), fragment.position() + fragment.length(), change});
         }
+    }
+    QTextCursor cursor(document);
+    for (const auto &[from, to, change] : std::as_const(changes)) {
+        cursor.setPosition(from);
+        cursor.setPosition(to, QTextCursor::KeepAnchor);
+        cursor.mergeCharFormat(change);
     }
 }
 
