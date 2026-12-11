@@ -6,7 +6,7 @@ const draws = {
   objects: [
     "curve", "area", "line", "circle", "polygon", "rect", "vector", "arc", "point", "label", "atom",
     "angle", "dimension", "brace", "callout", "slope", "highlight", "tube",
-    "point3", "segment3", "polygon3", "plane3", "label3", "arc3",
+    "point3", "segment3", "polygon3", "plane3", "label3", "arc3", "image",
   ],
   controls: ["slider", "stepper", "toggle", "button"],
 }
@@ -20,13 +20,13 @@ function undrawable(scene: any) {
     if (!draws.objects.includes(o.type)) found.add(o.type)
     if (o.ghost) found.add("ghost")
     if (o.trace) found.add("trace")
+    if (o.type === "image" && !o.src.startsWith("data:image/")) found.add("image from a link or path")
   }
   for (const c of scene.controls ?? []) if (!draws.controls.includes(c.as)) found.add(c.as)
   for (const v of Object.values<any>(scene.state ?? {})) {
     if (v.clock !== undefined) found.add("clock")
     if (v.type === "enum") found.add("choice")
   }
-  if (scene.timeline) found.add("step")
   return [...found]
 }
 
