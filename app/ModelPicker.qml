@@ -29,7 +29,7 @@ Controls.Popup {
     }
 
     function pick(id) {
-        chosen(library.choiceFor(viewing, id, effort))
+        chosen(library.choiceFor(viewing, id, viewing === provider ? effort : ""))
     }
 
     padding: 0

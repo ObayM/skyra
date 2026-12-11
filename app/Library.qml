@@ -161,7 +161,7 @@ QtObject {
         const known = models.find(m => m.id === model) ?? (provider === "claude" ? models.find(m => m.id === "sonnet") : null) ?? models[0]
         if (!known)
             return { provider, model: model ?? "", effort: effort || "low" }
-        return { provider, model: known.id, effort: effortFor(known.efforts, effort) }
+        return { provider, model: known.id, effort: effortFor(known.efforts, effort || known.defaultEffort) }
     }
 
     function starting() {
