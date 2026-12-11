@@ -1,4 +1,4 @@
-export type Kind = "no_codex" | "no_agy" | "signed_out" | "limit" | "offline" | "unknown"
+export type Kind = "no_codex" | "no_agy" | "signed_out" | "limit" | "offline" | "images" | "unknown"
 
 const offline = /connection error|connection refused|connection reset|ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN|fetch failed|socket hang up|unable to connect|network is unreachable|dns error|no such host|error sending request|stream disconnected/i
 
@@ -47,4 +47,11 @@ export function agyResetsAt(text: string, now = Date.now()) {
   let ms = 0
   for (const [, amount, unit] of delay.matchAll(/(\d+(?:\.\d+)?)(ns|us|µs|ms|h|m|s)/g)) ms += Number(amount) * durationMs[unit]
   return ms > 0 ? new Date(now + ms).toISOString() : null
+}
+
+export function apiKind(status: number | null, text = ""): Kind {
+  if (status === 401 || status === 403) return "signed_out"
+  if (status === 402 || status === 429 || /credit|quota|insufficient.{0,20}(funds|balance)|billing/i.test(text)) return "limit"
+  if (status === null && offline.test(text)) return "offline"
+  return "unknown"
 }
