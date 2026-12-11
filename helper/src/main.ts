@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { basename, join } from "node:path"
 import { query, getSessionInfo, createSdkMcpServer, tool, z, USAGE_LIMIT_ERROR_PREFIXES } from "../vendor/agent.js"
-import { teacher, subjectContext, pagesSubjectContext, memoryContext } from "./teacher.ts"
+import { teacher, subjectContext, pagesSubjectContext, memoryContext, fieldOf, limnLines, type Field } from "./teacher.ts"
 import { readNotes, writeNotes } from "./memory.ts"
 import { compileScene } from "./scene.ts"
 import { compileExercise } from "./exercise.ts"
@@ -35,6 +35,7 @@ type Chat = {
   session: string
   folder: string | null
   name: string
+  field: Field | null
   memory: string | null
   plan: Plan | null
   language: string
@@ -185,7 +186,7 @@ function finish(chat: Chat, m: any) {
 }
 
 const shows = ["mcp__skyra__show_scene", "mcp__skyra__ask_exercise"]
-const allowed = ["mcp__skyra__note_place", "mcp__skyra__mark_pad", "mcp__skyra__remember", "mcp__skyra__plan_lesson", "mcp__skyra__next_lesson", "mcp__skyra__crop_figure", ...shows]
+const allowed = ["mcp__skyra__note_place", "mcp__skyra__mark_pad", "mcp__skyra__remember", "mcp__skyra__plan_lesson", "mcp__skyra__next_lesson", "mcp__skyra__crop_figure", "mcp__skyra__limn_lines", ...shows]
 
 function handle(chat: Chat, m: any) {
   if (m.type === "stream_event") {
@@ -324,7 +325,7 @@ function skyraTools(chat: Chat) {
     "show_scene",
     "Show the learner one interactive Limn scene in the chat, right after what you have written so far. If the scene doesn't compile, you get the error back and the learner sees nothing, so fix it and call again.",
     {
-      limn: z.string().describe("Limn source for exactly one scene block, scene plane { ... } or scene numberline { ... }"),
+      limn: z.string().describe("Limn source for exactly one scene block, like scene plane { ... } or scene flow { ... }"),
       title: z.string().optional().describe("A short caption above the scene, in the language of your reply, in plain text with no $...$"),
     },
     async ({ limn, title }) => {
@@ -430,7 +431,19 @@ function skyraTools(chat: Chat) {
       return { content: [{ type: "text", text: "Shown under your text. Your turn is over: write nothing more." }] }
     },
   )
-  return [notePlace, showScene, askExercise, markPad, remember, ...(chat.folder ? [planLesson, nextLesson, cropFigureTool(chat.folder)] : [])]
+  const lines = tool(
+    "limn_lines",
+    "Get the Limn lines for scenes or exercise kinds your instructions only name in their list of more Limn. Call it before you write one of them.",
+    {
+      names: z.array(z.string()).describe("Names from that list, like [\"timeline\"] or [\"3d\", \"mark\"]"),
+    },
+    async ({ names }) => {
+      const found = limnLines(names, chat.field ?? "other", !!chat.folder)
+      log("limn lines", chat.id, names.join(", "))
+      return "error" in found ? refuse(found.error) : { content: [{ type: "text", text: found.text }] }
+    },
+  )
+  return [notePlace, showScene, askExercise, markPad, remember, lines, ...(chat.folder ? [planLesson, nextLesson, cropFigureTool(chat.folder)] : [])]
 }
 
 function planFrom(value: any): Plan | null {
@@ -438,11 +451,9 @@ function planFrom(value: any): Plan | null {
 }
 
 async function systemPrompt(chat: Chat) {
-  const parts = [teacher({ guess: chat.guess })]
-  if (chat.folder) {
-    const listing = await folderFiles(chat.folder)
-    parts.push(chat.provider === "claude" ? subjectContext(chat.name, chat.folder, listing) : pagesSubjectContext(chat.name, listing))
-  }
+  const listing = chat.folder ? await folderFiles(chat.folder) : null
+  const parts = [teacher({ guess: chat.guess, field: chat.field ?? "other", figures: !!chat.folder })]
+  if (chat.folder && listing) parts.push(chat.provider === "claude" ? subjectContext(chat.name, chat.folder, listing) : pagesSubjectContext(chat.name, listing))
   if (chat.memory) {
     const notes = readNotes(chat.memory)
     log("memory", chat.id, notes.length, "chars")
@@ -511,6 +522,7 @@ function open(msg: any) {
     session: msg.resume || crypto.randomUUID(),
     folder: typeof msg.folder === "string" && msg.folder ? msg.folder : null,
     name: typeof msg.name === "string" && msg.name ? msg.name : typeof msg.folder === "string" ? basename(msg.folder) : "",
+    field: fieldOf(msg.field) ?? (msg.folder ? null : "other"),
     memory: typeof msg.memory === "string" && msg.memory ? msg.memory : null,
     plan: planFrom(msg.plan),
     language: typeof msg.language === "string" ? msg.language : "",

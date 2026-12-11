@@ -140,7 +140,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     const h = startHelper(name)
     const folder = makeSubject()
     expect(await stateOf(h, name)).toEqual(hello(h, true))
-    expect(await open(h, { folder, name: "Chemistry" })).toEqual({ type: "ready", chat: "c1", session, model: name === "codex" ? "gpt-fake" : "gemini-fake" })
+    expect(await open(h, { folder, name: "Chemistry", field: "chemistry" })).toEqual({ type: "ready", chat: "c1", session, model: name === "codex" ? "gpt-fake" : "gemini-fake" })
     const params = firstStart(h)
     const instructions = name === "codex" ? params.developerInstructions : params._meta.antigravity.systemPrompt.append
     expect(instructions).toStartWith("You are Skyra")
@@ -155,7 +155,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
       headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: mcpServer(h).auth },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
     }).then(r => r.json())
-    expect(listed.result.tools.map((t: any) => t.name)).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "remember", "plan_lesson", "next_lesson", "crop_figure", "read_pages"])
+    expect(listed.result.tools.map((t: any) => t.name)).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "remember", "limn_lines", "plan_lesson", "next_lesson", "crop_figure", "read_pages"])
     expect(chatErrors(h)).toEqual([])
   })
 
@@ -195,7 +195,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
   test("without a subject there is no read_pages", async () => {
     const h = startHelper(name)
     await open(h)
-    if (name === "codex") expect(firstStart(h).config["mcp_servers.skyra"].enabled_tools).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "remember"])
+    if (name === "codex") expect(firstStart(h).config["mcp_servers.skyra"].enabled_tools).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "remember", "limn_lines"])
     expect(firstStart(h).developerInstructions ?? firstStart(h)._meta.antigravity.systemPrompt.append).not.toContain("read_pages")
   })
 
@@ -243,7 +243,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
 
   test("a lesson plan reaches the app, and a re-plan keeps earned concepts in their place", async () => {
     const h = startHelper(name)
-    await open(h, { folder: makeSubject(), plan: { title: "Orbits", concepts: [{ name: kepler[0], earned: true }, { name: kepler[1] }, { name: kepler[2] }] } })
+    await open(h, { folder: makeSubject(), field: "other", plan: { title: "Orbits", concepts: [{ name: kepler[0], earned: true }, { name: kepler[1] }, { name: kepler[2] }] } })
     const dropped = await turn(h, say(tools(plan("Orbits", kepler.slice(1).concat(["Orbital speed"])))))
     expect(dropped.filter(m => m.type === "planned")).toEqual([])
     expect(lastResult(h)).toEqual({ content: [{ type: "text", text: `The learner already earned "${kepler[0]}". Earned concepts stay in the plan, so keep it in the list.` }], isError: true })
@@ -263,7 +263,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
 
   test("plan_lesson refuses a plan without a title, too few or too many concepts, and a concept twice", async () => {
     const h = startHelper(name)
-    await open(h, { folder: makeSubject() })
+    await open(h, { folder: makeSubject(), field: "other" })
     const tries: [string, string[], string][] = [
       [" ", kepler, "Give the lesson a short title."],
       ["Orbits", kepler.slice(0, 2), "A plan has 3 to 12 concepts. You gave 2."],
@@ -280,7 +280,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
 
   test("next_lesson needs a plan, then shows its card last and ends the turn", async () => {
     const h = startHelper(name)
-    await open(h, { folder: makeSubject() })
+    await open(h, { folder: makeSubject(), field: "other" })
     const early = await turn(h, say(tools({ call: "next_lesson", args: { title: "Tides" } })))
     expect(early.filter(m => m.type === "next")).toEqual([])
     expect(lastResult(h).isError).toBe(true)
@@ -301,7 +301,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
 
   test("read_pages reads a file in the subject folder and the app hears which page", async () => {
     const h = startHelper(name)
-    await open(h, { folder: makeSubject() })
+    await open(h, { folder: makeSubject(), field: "other" })
     const events = await turn(h, say(tools({ call: "read_pages", args: { file: "chem lesson.pdf", pages: "2" } }, { call: "read_pages", args: { file: "notes.txt" } })))
     expect(events.filter(m => m.type === "reading")).toEqual([{ type: "reading", chat: "c1", page: 2 }])
     const [first, second] = toolResults(h)
