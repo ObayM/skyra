@@ -69,6 +69,10 @@ Item {
 
     function placedWhy(given) {
         const whys = Answers.placedWhys(exercise, given).join(" ")
+        if (exercise.kind === "mark" && exercise.right.length > 1) {
+            const found = given.filter(unit => exercise.right.includes(unit)).length
+            return [qsTr("%1 of %2 found.").arg(found).arg(exercise.right.length), whys].filter(Boolean).join(" ")
+        }
         if (exercise.kind !== "table" || given.length < 2)
             return whys
         const right = Answers.misplaced(exercise, given).filter(off => !off).length
@@ -122,6 +126,8 @@ Item {
             return qsTr("Write a number in every blank first.")
         case "hotspot":
             return qsTr("Tap a spot above first.")
+        case "mark":
+            return exercise.by === "line" ? qsTr("Tap a line first.") : qsTr("Tap at least one word first.")
         }
         return qsTr("Write a number first.")
     }

@@ -253,6 +253,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 of %2 found.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Not yet.</source>
         <translation>ليس بعد.</translation>
     </message>
@@ -298,6 +302,14 @@
     </message>
     <message>
         <source>Tap a spot above first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tap a line first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tap at least one word first.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

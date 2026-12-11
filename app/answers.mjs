@@ -101,6 +101,24 @@ export const sortItems = ex => flatten(ex.bins.map((bin, at) => bin.items.map(te
 export const tableBlanks = ex => flatten(ex.rows).filter(cell => cell.blank)
 export const buildLabel = (ex, id) => ex.bank.find(token => token.id === id)?.label ?? id
 export const buildTemplate = ex => ex.template ?? Array.from({ length: ex.slots }, () => ({ slot: true }))
+export const markUnits = ex => flatten(ex.lines.map(line => line.filter(segment => segment.unit !== undefined)))
+
+export function markGroups(line) {
+    const groups = [[]]
+    for (const segment of line) {
+        if (segment.unit !== undefined) {
+            groups[groups.length - 1].push(segment)
+            continue
+        }
+        for (const part of segment.text.split(/(\s+)/)) {
+            if (/^\s+$/.test(part))
+                groups.push([])
+            else if (part)
+                groups[groups.length - 1].push({ text: part })
+        }
+    }
+    return groups.filter(group => group.length)
+}
 
 export function inTarget(target, point) {
     if (target.kind === "circle")
@@ -138,6 +156,8 @@ export function emptyPlacement(ex) {
     return []
 }
 
+export const toggledUnit = (v, unit) => (v.includes(unit) ? v.filter(u => u !== unit) : v.concat([unit]).sort((a, b) => a - b))
+
 export function solution(ex) {
     switch (ex.kind) {
     case "match":
@@ -152,6 +172,8 @@ export function solution(ex) {
         return tableBlanks(ex).map(blank => String(blank.answer))
     case "hotspot":
         return targetCentre(ex.target)
+    case "mark":
+        return [...ex.right]
     }
     return []
 }
@@ -166,6 +188,8 @@ export function placementDone(ex, v) {
         return v.every(typed => !Number.isNaN(parseNumber(typed)))
     case "hotspot":
         return v.length === 2
+    case "mark":
+        return v.length > 0
     }
     return v.every(placed => placed !== null)
 }
@@ -191,6 +215,8 @@ export function misplaced(ex, v) {
         return tableBlanks(ex).map((blank, i) => !blankHit(ex, v[i], blank.answer))
     case "hotspot":
         return [v.length === 2 && !inTarget(ex.target, v)]
+    case "mark":
+        return markUnits(ex).map(segment => v.includes(segment.unit) && !ex.right.includes(segment.unit))
     }
     return []
 }
@@ -200,6 +226,8 @@ export function placedRight(ex, v) {
         return false
     if (ex.kind === "build")
         return ex.answers.some(answer => answer.length === v.length && answer.every((id, i) => id === v[i]))
+    if (ex.kind === "mark")
+        return v.length === ex.right.length && ex.right.every(unit => v.includes(unit))
     return !misplaced(ex, v).some(Boolean)
 }
 
@@ -213,6 +241,8 @@ export function placedWhys(ex, v) {
         return flatten(tableBlanks(ex).map((blank, i) => (blank.wrong ?? []).find(line => line.why && blankHit(ex, v[i], line.value))?.why ?? []))
     case "hotspot":
         return ex.miss && misplaced(ex, v)[0] ? [ex.miss] : []
+    case "mark":
+        return (ex.misses ?? []).filter(miss => miss.units.some(unit => v.includes(unit))).map(miss => miss.why)
     }
     return []
 }
@@ -251,6 +281,13 @@ export function describePlacement(ex, v) {
     }
     case "hotspot":
         return marked(`tapped (${v.map(n => Math.round(n * 100) / 100).join(", ")})`, off[0])
+    case "mark": {
+        const text = unit => markUnits(ex)[unit].text
+        if (ex.by === "line")
+            return v.map(unit => marked(`line ${unit + 1}: ${text(unit)}`, off[unit])).join("; ")
+        const missed = ex.right.filter(unit => !v.includes(unit)).map(text)
+        return [`tapped: ${v.map(unit => marked(text(unit), off[unit])).join(", ")}`, ...(missed.length ? [`not found: ${missed.join(", ")}`] : [])].join("; ")
+    }
     }
     return ""
 }

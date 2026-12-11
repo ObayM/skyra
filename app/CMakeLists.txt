@@ -49,6 +49,7 @@ qt_add_qml_module(skyra
         SortBoard.qml
         TableBoard.qml
         BuildBoard.qml
+        MarkBoard.qml
         PlanCard.qml
         NextCard.qml
         Chip.qml
