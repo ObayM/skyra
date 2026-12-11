@@ -422,6 +422,10 @@ Two things and you&apos;re in.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Skyra cannot draw this scene yet. Continue in words.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Added %1 to this subject&apos;s folder.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -605,7 +609,7 @@ Two things and you&apos;re in.</source>
 <context>
     <name>SceneView</name>
     <message>
-        <source>Skyra cannot draw this scene yet. Continue in words.</source>
+        <source>This scene cannot be drawn yet.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -956,6 +960,18 @@ Two things and you&apos;re in.</source>
     </message>
     <message>
         <source>Skyra makes a folder for its files.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Math in Arabic lessons</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Book letters (س، ص، جا)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Latin letters (x, y, sin)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
