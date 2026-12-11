@@ -88,7 +88,11 @@ scene numberline {
   plane3 p { normal: (0, 0, 1), through: (1, 1, 0), size: 2 } is a square patch of a plane, size is half its width.
   label3 at (2, 2, 2.3) = "G" is text at a point in space. label3 at (0.04, 0.08) = "d = \${fixed(a * sqrt(3), 2)}" { fixed } is the live readout in the card's header and stays put while the figure turns. Use it for a number no slider already shows. Only the first one goes there, and a draggable point's label takes the header before it, so leave that label off.
   arc3 th = [(2, 2, 0), (0, 0, 0), (2, 2, 2)] { label: "\\theta", r: 0.6 } marks the angle at the middle point, right for a right angle. Its label is TeX.
-- Never use: step, repeat, choice, picker, image, trace, ghost, clock, circuits.
+- A walk-through, when the idea unfolds in beats (a proof, a process, a change over time), adds steps after the controls. The learner presses Play to go from one to the next, and the caption shows under the picture:
+  step "the tangent at $x = t$ has slope $2t$" { set: { showTangent: true }, indicate: [tan] }
+  step "watch the slope change" { animate: { t: 2 }, dur: 1500 }
+  set changes state at once, animate moves a param there smoothly (dur in ms). indicate: [p] pulses objects, focus: [p, l] dims everything else, surround: [c] rings one. hint: "..." adds a hint behind a button. wait: a == 3 holds the step until the learner gets there with a slider or drag, and it needs a step after it. Play puts every param back to what the steps so far set, so repeat the value in that next step (animate: { a: 3 }). State carries on from step to step. Keep it to 3 to 6 steps, each caption one short sentence. A walk-through is the one scene that may have nothing to drag.
+- Never use: repeat, choice, picker, image, trace, ghost, clock, circuits.
 - One colour carries the idea. Add a second only for the one thing being compared. Label the point that matters, not every point.
 
 Exercises:
