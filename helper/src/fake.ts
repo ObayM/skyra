@@ -5,6 +5,7 @@ const out = (msg: object) => process.stdout.write(JSON.stringify(msg) + "\n")
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const running = new Map<string, { stopped: boolean; steers?: { id: string; text: string }[] }>()
 const folders = new Map<string, string>()
+const opened = new Map<string, { provider: string; session: string }>()
 
 const english = `Before I show you, make a guess. If a planet sits **twice as far** from the sun as Earth, is its year twice as long, more, or less?
 
@@ -140,7 +141,7 @@ async function reply(chat: string, text: string) {
   if (failing) {
     running.delete(chat)
     out({ type: "error", chat, kind: failing, message: "fake", ...(failing === "limit" ? { resetsAt: new Date(Date.now() + 2 * 3600_000).toISOString() } : {}) })
-    return out({ type: "done", chat, session: `fake-${chat}` })
+    return out({ type: "done", chat, session: sessionOf(chat) })
   }
   if (folders.has(chat)) {
     out({ type: "reading", chat, page: 2 })
@@ -149,7 +150,9 @@ async function reply(chat: string, text: string) {
   const inArabic = /[؀-ۿ]/.test(text)
   const picked = exercises.find(([pattern]) => pattern.test(text))
   const asked = /\bask (\d+|off)\b/.exec(text)?.[1]
-  if (text.includes('"plan_complete":true')) await wrapUp(chat, turn)
+  const handoff = /<handoff>\n(.*)\n[\s\S]*<\/handoff>/.exec(text)?.[1]
+  if (handoff) await stream(chat, turn, `${opened.get(chat)?.provider} here. The app told me: "${handoff}" Then it handed me ${text.split("</handoff>")[0].split("\n\n").length - 1} more parts.`)
+  else if (text.includes('"plan_complete":true')) await wrapUp(chat, turn)
   else if (text.includes("<exercise_result>")) await react(chat, turn, text)
   else if (folders.has(chat) && (text.includes("<next_lesson>") || /\b(re)?plan\b/.test(text))) await plan(chat, turn, text)
   else if (asked) await quizOn(chat, turn, asked)
@@ -169,7 +172,11 @@ async function reply(chat: string, text: string) {
     await sleep(600)
   }
   running.delete(chat)
-  out({ type: "done", chat, session: `fake-${chat}` })
+  out({ type: "done", chat, session: sessionOf(chat) })
+}
+
+function sessionOf(chat: string) {
+  return opened.get(chat)?.session ?? `fake-${chat}`
 }
 
 async function streamFile(chat: string, turn: { stopped: boolean }, path: string) {
@@ -217,7 +224,7 @@ async function checkReply(chat: string, lines: number) {
     await stream(chat, turn, "This is the first step that goes off. You wrote $4^3 = 12$. What is $4 \\times 4 \\times 4$?\n\nFix that line and the rest follows. I'm not giving you the final answer.")
   }
   running.delete(chat)
-  out({ type: "done", chat, session: `fake-${chat}` })
+  out({ type: "done", chat, session: sessionOf(chat) })
 }
 
 const every = ["low", "medium", "high", "xhigh", "max"]
@@ -263,7 +270,9 @@ for await (const line of console) {
     if (msg.folder) folders.set(msg.chat, msg.folder)
     else folders.delete(msg.chat)
     if (msg.plan) plans.set(msg.chat, msg.plan.concepts.filter((c: any) => !c.dropped).map((c: any) => c.name))
-    out({ type: "ready", chat: msg.chat, session: msg.resume ?? `fake-${msg.chat}`, model: "fake" })
+    const provider = msg.provider ?? "claude"
+    opened.set(msg.chat, { provider, session: msg.resume ?? `fake-${provider}-${msg.chat}` })
+    out({ type: "ready", chat: msg.chat, session: sessionOf(msg.chat), model: "fake" })
   }
   if (msg.type === "send") reply(msg.chat, msg.text)
   if (msg.type === "title") out({ type: "title", chat: msg.chat, title: process.env.SKYRA_FAKE_TITLE ?? "" })
