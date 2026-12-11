@@ -103,7 +103,7 @@ QtObject {
     }
 
     function open() {
-        Agent.open(chatId, cwd, session, { folder, name: subjectName, memory: ChatStore.notesFile(folder) }, { provider, model, effort })
+        Agent.open(chatId, cwd, session, { folder, name: subjectName, field: subjectEntry?.field ?? "", memory: ChatStore.notesFile(folder) }, { provider, model, effort })
         tellLesson()
         tellPlan()
     }

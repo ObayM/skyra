@@ -378,6 +378,8 @@ void Agent::handle(const QJsonObject &message)
         emit failed(chat, message["kind"].toString(), message["resetsAt"].toString());
     } else if (type == QLatin1String("title")) {
         emit titled(chat, message["title"].toString());
+    } else if (type == QLatin1String("field")) {
+        emit fieldGuessed(chat, message["field"].toString());
     }
 }
 

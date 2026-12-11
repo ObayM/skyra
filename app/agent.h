@@ -57,6 +57,7 @@ signals:
     void done(const QString &chat, const QString &session);
     void failed(const QString &chat, const QString &kind, const QString &resetsAt);
     void titled(const QString &chat, const QString &title);
+    void fieldGuessed(const QString &chat, const QString &field);
 
 private:
     struct Session

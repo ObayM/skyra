@@ -67,6 +67,13 @@ QtObject {
         function onExercisePosed(chat, pose) {
             library.live[chat]?.pose(pose)
         }
+        function onFieldGuessed(chat, field) {
+            const id = library.live[chat]?.subject
+            if (!id || library.subjectOf(id)?.field === field)
+                return
+            library.subjects = library.subjects.map(subject => subject.id === id ? Object.assign({}, subject, { field }) : subject)
+            ChatStore.saveSubjects(library.subjects)
+        }
         function onPadMarked(chat, wrong) {
             library.live[chat]?.mark(wrong)
         }
