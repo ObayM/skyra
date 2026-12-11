@@ -7,6 +7,7 @@ import { readNotes, writeNotes } from "./memory.ts"
 import { compileScene } from "./scene.ts"
 import { compileExercise } from "./exercise.ts"
 import { canRead, folderFiles, isPdf, readPagesTool } from "./providers/pages.ts"
+import { cropFigureTool } from "./providers/figure.ts"
 import { ApiSession, apiData, apiStatus, readApiConfig } from "./providers/api.ts"
 import type { AgySession } from "./providers/agy.ts"
 import type { CodexSession } from "./providers/codex.ts"
@@ -184,7 +185,7 @@ function finish(chat: Chat, m: any) {
 }
 
 const shows = ["mcp__skyra__show_scene", "mcp__skyra__ask_exercise"]
-const allowed = ["mcp__skyra__note_place", "mcp__skyra__mark_pad", "mcp__skyra__remember", "mcp__skyra__plan_lesson", "mcp__skyra__next_lesson", ...shows]
+const allowed = ["mcp__skyra__note_place", "mcp__skyra__mark_pad", "mcp__skyra__remember", "mcp__skyra__plan_lesson", "mcp__skyra__next_lesson", "mcp__skyra__crop_figure", ...shows]
 
 function handle(chat: Chat, m: any) {
   if (m.type === "stream_event") {
@@ -428,7 +429,7 @@ function skyraTools(chat: Chat) {
       return { content: [{ type: "text", text: "Shown under your text. Your turn is over: write nothing more." }] }
     },
   )
-  return [notePlace, showScene, askExercise, markPad, remember, ...(chat.folder ? [planLesson, nextLesson] : [])]
+  return [notePlace, showScene, askExercise, markPad, remember, ...(chat.folder ? [planLesson, nextLesson, cropFigureTool(chat.folder)] : [])]
 }
 
 function planFrom(value: any): Plan | null {

@@ -361,7 +361,7 @@ test("through main.ts: hello, models, and a lesson turn with a scene and an exer
   expect(first.model).toBe("fake-2")
   expect(first.reasoning_effort).toBe("medium")
   expect(first.messages[0].content).toContain(`This chat is a lesson in the learner's subject "Chemistry". These are the files in its folder:\n- notes.txt`)
-  expect(first.tools.map((t: any) => t.function.name)).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "remember", "plan_lesson", "next_lesson", "read_pages"])
+  expect(first.tools.map((t: any) => t.function.name)).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "remember", "plan_lesson", "next_lesson", "crop_figure", "read_pages"])
   expect(second.messages.filter((m: any) => m.role === "tool").map((m: any) => m.content)).toEqual(["Atoms first.", "Shown."])
   expect(h.logs.join("")).toMatch(/turn c1 \$0\.0002 \d+ms in 20 cached 6 out 10 fake-2/)
   expect(h.logs.join("")).not.toContain("sk-good")
