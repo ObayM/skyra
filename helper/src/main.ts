@@ -344,20 +344,21 @@ function skyraTools(chat: Chat) {
     "ask_exercise",
     "Show the learner one exercise card in the chat. The app checks the answer itself. It returns at once, then end your turn: the result comes back as the next message. If it doesn't compile, you get the error and the learner sees nothing.",
     {
-      limn: z.string().describe("Limn source for exactly one quiz, numeric, match, order, sort, table or build block"),
+      limn: z.string().describe("Limn source for exactly one quiz, numeric, match, order, sort, table, build or hotspot block"),
+      scene: z.string().optional().describe("Limn source for one scene shown above the exercise, like a figure or graph it asks about. A hotspot needs one"),
       guess: z.boolean().optional().describe("true for a guess before you explain. Mark the real answer with * as usual. The learner sees no right or wrong and earns no star"),
       number: z.number().int().positive().optional().describe("Its place in a set of exercises, like 2 in 2 of 3"),
       total: z.number().int().positive().optional().describe("How many exercises the set has"),
     },
-    async ({ limn, guess, number, total }) => {
+    async ({ limn, scene, guess, number, total }) => {
       if (chat.posed) return turnOver
-      const compiled = await compileExercise(limn, !!guess)
+      const compiled = await compileExercise(limn, !!guess, scene)
       if ("error" in compiled) {
         log("exercise refused", chat.id, compiled.error.replaceAll("\n", " / "))
         return { content: [{ type: "text", text: compiled.error }], isError: true }
       }
       if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
-      out({ type: "exercise", chat: chat.id, exercise: compiled.exercise, ...(guess ? { guess } : {}), ...(number && total ? { number, total } : {}) })
+      out({ type: "exercise", chat: chat.id, exercise: compiled.exercise, ...(compiled.scene ? { scene: compiled.scene } : {}), ...(guess ? { guess } : {}), ...(number && total ? { number, total } : {}) })
       chat.posed = true
       return { content: [{ type: "text", text: "Shown under your text. Your turn is over: write nothing more until the result comes." }] }
     },

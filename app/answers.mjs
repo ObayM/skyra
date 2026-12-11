@@ -102,6 +102,14 @@ export const tableBlanks = ex => flatten(ex.rows).filter(cell => cell.blank)
 export const buildLabel = (ex, id) => ex.bank.find(token => token.id === id)?.label ?? id
 export const buildTemplate = ex => ex.template ?? Array.from({ length: ex.slots }, () => ({ slot: true }))
 
+export function inTarget(target, point) {
+    if (target.kind === "circle")
+        return Math.hypot(point[0] - target.x, point[1] - target.y) <= target.r
+    return point[0] >= target.x && point[0] <= target.x + target.w && point[1] >= target.y && point[1] <= target.y + target.h
+}
+
+export const targetCentre = target => (target.kind === "circle" ? [target.x, target.y] : [target.x + target.w / 2, target.y + target.h / 2])
+
 export function trayOrder(ex) {
     switch (ex.kind) {
     case "match":
@@ -142,6 +150,8 @@ export function solution(ex) {
         return [...ex.answers[0]]
     case "table":
         return tableBlanks(ex).map(blank => String(blank.answer))
+    case "hotspot":
+        return targetCentre(ex.target)
     }
     return []
 }
@@ -154,6 +164,8 @@ export function placementDone(ex, v) {
         return v.length === ex.items.length
     case "table":
         return v.every(typed => !Number.isNaN(parseNumber(typed)))
+    case "hotspot":
+        return v.length === 2
     }
     return v.every(placed => placed !== null)
 }
@@ -177,6 +189,8 @@ export function misplaced(ex, v) {
     }
     case "table":
         return tableBlanks(ex).map((blank, i) => !blankHit(ex, v[i], blank.answer))
+    case "hotspot":
+        return [v.length === 2 && !inTarget(ex.target, v)]
     }
     return []
 }
@@ -197,6 +211,8 @@ export function placedWhys(ex, v) {
         return (ex.misses ?? []).filter(miss => v.includes(miss.token)).map(miss => miss.why)
     case "table":
         return flatten(tableBlanks(ex).map((blank, i) => (blank.wrong ?? []).find(line => line.why && blankHit(ex, v[i], line.value))?.why ?? []))
+    case "hotspot":
+        return ex.miss && misplaced(ex, v)[0] ? [ex.miss] : []
     }
     return []
 }
@@ -233,6 +249,8 @@ export function describePlacement(ex, v) {
         const names = flatten(ex.rows.map((row, r) => flatten(row.map((cell, c) => (cell.blank ? [cellName(ex, r, c)] : [])))))
         return names.map((name, i) => marked(`${name}: ${v[i]}`, off[i])).join("; ")
     }
+    case "hotspot":
+        return marked(`tapped (${v.map(n => Math.round(n * 100) / 100).join(", ")})`, off[0])
     }
     return ""
 }

@@ -18,7 +18,7 @@ const match = `match {
   skill: "Drug classes"
 }`
 
-test("skyra takes the five new kinds and still refuses the rest", async () => {
+test("skyra takes the new kinds and still refuses the rest", async () => {
   for (const block of [
     match,
     `order {\n  ask "Order"\n  item "A"\n  item "B"\n  skill: "x"\n}`,
@@ -28,7 +28,9 @@ test("skyra takes the five new kinds and still refuses the rest", async () => {
   ])
     expect(await compileExercise(block, false)).toHaveProperty("exercise")
   const hotspot = await compileExercise(`hotspot {\n  ask "Tap"\n  target circle (0, 0) { r: 1 }\n  skill: "x"\n}`, false)
-  expect(hotspot).toEqual({ error: "Skyra shows quiz, numeric, match, order, sort, table and build exercises, not hotspot." })
+  expect(hotspot).toEqual({ error: "A hotspot is tapped on a scene, and this one has none. Send the figure or graph as scene with it." })
+  const sketch = await compileExercise(`sketch points {\n  ask "Tap"\n  near (1, 1)\n  skill: "x"\n}`, false, `scene plane {\n  x: [0, 4]\n  y: [0, 4]\n}`)
+  expect(sketch).toEqual({ error: "Skyra shows quiz, numeric, match, order, sort, table, build and hotspot exercises, not sketch." })
   expect(await compileExercise(match, true)).toEqual({ error: "A guess is a quiz. Rewrite it as quiz { ... }." })
   expect(await compileExercise(match.replace(`  skill: "Drug classes"\n`, ""), false)).toHaveProperty("error")
 })
@@ -80,4 +82,50 @@ test("build takes any listed answer and marks slots against the closest one", as
   expect(misplaced(ex, ["3", "$x^{3}$"])).toEqual([false, true])
   expect(placedWhys(ex, ["3", "$x^{3}$"])).toEqual(["The power drops by one."])
   expect(describePlacement(ex, ["3", null])).toBe("$x^3$ gives [3] $\\cdot$ []")
+})
+
+const heartScene = `scene plane {
+  x: [0, 10]
+  y: [0, 11.67]
+  aspect: equal
+  axes: false
+  rect heart = (5.8, 7.2) { w: 2.4, h: 2 }
+}`
+
+const hotspot = `hotspot {
+  ask "Tap the heart."
+  target part heart
+  miss "That is the liver. The heart sits higher, between the lungs."
+  skill: "Fetal heart"
+}`
+
+test("a hotspot comes with its scene and is checked on it", async () => {
+  const compiled: any = await compileExercise(hotspot, false, heartScene)
+  expect(compiled.scene.objects.find((o: any) => o.id === "heart")).toBeDefined()
+  const ex = compiled.exercise
+  expect(ex.target).toMatchObject({ kind: "rect", x: 5.8, y: 7.2 })
+  expect(ex.target.w).toBeCloseTo(2.4)
+  expect(placementDone(ex, [])).toBe(false)
+  expect(placedRight(ex, [7, 8])).toBe(true)
+  expect(placedRight(ex, [7, 5])).toBe(false)
+  expect(misplaced(ex, [7, 5])).toEqual([true])
+  expect(placedWhys(ex, [7, 5])).toEqual(["That is the liver. The heart sits higher, between the lungs."])
+  expect(placedWhys(ex, [7, 8])).toEqual([])
+  expect(describePlacement(ex, [7.004, 5.333])).toBe("tapped (7, 5.33) ✗")
+  expect(solution(ex)[0]).toBeCloseTo(7)
+  expect(solution(ex)[1]).toBeCloseTo(8.2)
+  const circle: any = await compileExercise(`hotspot {\n  ask "Tap"\n  target circle (2, 2) { r: 1 }\n  skill: "x"\n}`, false, heartScene)
+  expect(placedRight(circle.exercise, [2.5, 2.5])).toBe(true)
+  expect(placedRight(circle.exercise, [3, 3])).toBe(false)
+})
+
+test("a hotspot outside its scene or with a broken scene says where", async () => {
+  const pixels: any = await compileExercise(`hotspot {\n  ask "Tap"\n  target circle (340, 220) { r: 20 }\n  skill: "x"\n}`, false, `scene plane {\n  x: [0, 10]\n  y: [0, 8]\n}`)
+  expect(pixels.error).toContain("not pixels")
+  const broken: any = await compileExercise(hotspot, false, `scene plane {\n  x: [0, 10]\n  wobble (1, 1)\n}`)
+  expect(broken.error).toStartWith("In the scene:")
+  const quiz: any = await compileExercise(`quiz {\n  ask "Which?"\n  * "A"\n  - "B"\n  skill: "x"\n}`, false, `scene plane {\n  x: [0, 10]\n  y: [0, 8]\n}`)
+  expect(quiz.scene.space.type).toBe("plane")
+  const typo: any = await compileExercise(`quiz {\n  ask "Which?"\n  * "A"\n  - "B"\n  skil: "x"\n}`, false, `scene plane {\n  x: [0, 10]\n  y: [0, 8]\n}`)
+  expect(typo.error).toContain("line 5")
 })
