@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { compileExercise } from "../src/exercise.ts"
-import { describePlacement, emptyPlacement, misplaced, placedRight, placedWhys, placementDone, solution, trayOrder } from "../../app/answers.mjs"
+import { describePlacement, emptyPlacement, markGroups, misplaced, placedRight, placedWhys, placementDone, solution, toggledUnit, trayOrder } from "../../app/answers.mjs"
 
 async function compiled(block: string, guess = false) {
   const result = await compileExercise(block, guess)
@@ -30,7 +30,7 @@ test("skyra takes the new kinds and still refuses the rest", async () => {
   const hotspot = await compileExercise(`hotspot {\n  ask "Tap"\n  target circle (0, 0) { r: 1 }\n  skill: "x"\n}`, false)
   expect(hotspot).toEqual({ error: "A hotspot is tapped on a scene, and this one has none. Send the figure or graph as scene with it." })
   const sketch = await compileExercise(`sketch points {\n  ask "Tap"\n  near (1, 1)\n  skill: "x"\n}`, false, `scene plane {\n  x: [0, 4]\n  y: [0, 4]\n}`)
-  expect(sketch).toEqual({ error: "Skyra shows quiz, numeric, match, order, sort, table, build and hotspot exercises, not sketch." })
+  expect(sketch).toEqual({ error: "Skyra shows quiz, numeric, match, order, sort, table, build, hotspot and mark exercises, not sketch." })
   expect(await compileExercise(match, true)).toEqual({ error: "A guess is a quiz. Rewrite it as quiz { ... }." })
   expect(await compileExercise(match.replace(`  skill: "Drug classes"\n`, ""), false)).toHaveProperty("error")
 })
@@ -128,4 +128,40 @@ test("a hotspot outside its scene or with a broken scene says where", async () =
   expect(quiz.scene.space.type).toBe("plane")
   const typo: any = await compileExercise(`quiz {\n  ask "Which?"\n  * "A"\n  - "B"\n  skil: "x"\n}`, false, `scene plane {\n  x: [0, 10]\n  y: [0, 8]\n}`)
   expect(typo.error).toContain("line 5")
+})
+
+const caseNote = `mark {
+  ask "Tap every finding that needs action now."
+  > BP [[88/50]], pulse [[124]], temperature 37.2 °C.
+  > She feels [[cold and dizzy]]. She asks for her baby.
+  miss "37.2 °C" "That is normal on the first day after birth."
+  skill: "Postpartum warning signs"
+}`
+
+test("mark is right only when the taps are exactly the marked words", async () => {
+  const ex = await compiled(caseNote)
+  expect(emptyPlacement(ex)).toEqual([])
+  expect(placementDone(ex, [])).toBe(false)
+  expect(solution(ex)).toEqual([1, 3, 9])
+  expect(placedRight(ex, [1, 3, 9])).toBe(true)
+  expect(placedRight(ex, [1, 3])).toBe(false)
+  expect(placedRight(ex, [1, 3, 5, 9])).toBe(false)
+  expect(misplaced(ex, [1, 5])).toEqual([false, false, false, false, false, true, false, false, false, false, false, false, false, false, false])
+  expect(placedWhys(ex, [1, 5])).toEqual(["That is normal on the first day after birth."])
+  expect(placedWhys(ex, [1, 3])).toEqual([])
+  expect(describePlacement(ex, [1, 5, 6])).toBe("tapped: 88/50, 37.2 ✗, °C ✗; not found: 124, cold and dizzy")
+  expect(toggledUnit([3, 1], 9)).toEqual([1, 3, 9])
+  expect(toggledUnit([1, 3, 9], 3)).toEqual([1, 9])
+})
+
+test("mark groups punctuation with the word it touches", async () => {
+  const ex = await compiled(caseNote)
+  expect(markGroups(ex.lines[0]).map(group => group.map(piece => piece.text).join("|"))).toEqual(["BP", "88/50|,", "pulse", "124|,", "temperature", "37.2", "°C|."])
+  expect(markGroups(ex.lines[1]).at(2).map(piece => piece.unit)).toEqual([9, undefined])
+})
+
+test("mark by line names the line that was tapped", async () => {
+  const ex = await compiled(`mark {\n  ask "Tap the line where the working goes wrong."\n  by: line\n  > $2x + 3 = 11$\n  > [[$2x = 14$]]\n  > $x = 7$\n  skill: "Solving linear equations"\n}`)
+  expect(placedRight(ex, [1])).toBe(true)
+  expect(describePlacement(ex, [2])).toBe("line 3: $x = 7$ ✗")
 })

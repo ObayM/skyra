@@ -6,7 +6,7 @@ type Compiled = { exercise: any; scene?: any } | { error: string }
 
 const wrapper = `lesson "x" { slide "y" { id: "ex"\n`
 
-const kinds = ["quiz", "numeric", "match", "order", "sort", "table", "build", "hotspot"]
+const kinds = ["quiz", "numeric", "match", "order", "sort", "table", "build", "hotspot", "mark"]
 
 function outside(target: any, space: any) {
   const [x0, x1] = space.xDomain ?? []
@@ -15,7 +15,7 @@ function outside(target: any, space: any) {
 }
 
 function problem(exercise: any, block: string, guess: boolean, scene: any) {
-  if (!kinds.includes(exercise.kind)) return `Skyra shows quiz, numeric, match, order, sort, table, build and hotspot exercises, not ${exercise.kind}.`
+  if (!kinds.includes(exercise.kind)) return `Skyra shows quiz, numeric, match, order, sort, table, build, hotspot and mark exercises, not ${exercise.kind}.`
   if (exercise.kind === "hotspot" && !scene) return "A hotspot is tapped on a scene, and this one has none. Send the figure or graph as scene with it."
   if (exercise.kind === "hotspot" && outside(exercise.target, scene.space)) return `The target sits at (${exercise.target.x}, ${exercise.target.y}), outside the scene. Targets are scene coordinates, not pixels.`
   if (guess && exercise.kind !== "quiz") return "A guess is a quiz. Rewrite it as quiz { ... }."
@@ -54,7 +54,7 @@ export async function compileExercise(block: string, guess: boolean, sceneSource
     return { error: formatCompileError(block, moved) }
   }
   const exercise = lesson.slides[0]?.exercise
-  if (!exercise) return { error: "Write exactly one exercise block: quiz, numeric, match, order, sort, table, build or hotspot." }
+  if (!exercise) return { error: "Write exactly one exercise block: quiz, numeric, match, order, sort, table, build, hotspot or mark." }
   const refused = problem(exercise, block, guess, shown?.scene)
   if (refused) return { error: refused }
   if (unmarked) delete exercise.correct

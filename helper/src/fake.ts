@@ -147,6 +147,32 @@ const build = await compileExercise(`build {
   skill: "Drip rate"
 }`, false)
 
+const mark = await compileExercise(`mark {
+  ask "Tap every finding that needs action now."
+  > BP [[88/50]], pulse [[124]], temperature 37.2 °C.
+  > She feels [[cold and dizzy]]. She asks for her baby.
+  miss "37.2 °C" "That is normal on the first day after birth."
+  hint "Which numbers are far from normal for a new mother?"
+  skill: "Postpartum warning signs"
+}`, false)
+
+const markLine = await compileExercise(`mark {
+  ask "Tap the line where the working goes wrong."
+  by: line
+  > $2x + 3 = 11$
+  > [[$2x = 14$]]
+  > $x = 7$
+  skill: "Solving linear equations"
+}`, false)
+
+const arabicMark = await compileExercise(`mark {
+  ask "اضغط على كل علامة تحتاج إلى تدخل الآن."
+  > الضغط [[88/50]]، النبض [[124]]، الحرارة 37.2 درجة.
+  > تشعر [[بالبرد والدوار]]. تسأل عن طفلها.
+  miss "37.2" "هذه حرارة طبيعية في اليوم الأول بعد الولادة."
+  skill: "علامات الخطر بعد الولادة"
+}`, false)
+
 const arabicMatch = await compileExercise(`match {
   ask "صل كل دواء بمجموعته."
   pair "ميتوبرولول" -> "حاصرات بيتا"
@@ -246,6 +272,9 @@ async function wrapUp(chat: string, turn: { stopped: boolean }) {
 
 const exercises: [RegExp, typeof guess, Pose][] = [
   [/\bhotspot\b/i, hotspot, {}],
+  [/\bmark by line\b/i, markLine, {}],
+  [/\bmark\b/i, mark, {}],
+  [/علّم|علم/, arabicMark, {}],
   [/\bmatch\b/i, match, { number: 1, total: 5 }],
   [/\border\b/i, order, { number: 2, total: 5 }],
   [/\bsort\b/i, sort, { number: 3, total: 5 }],
