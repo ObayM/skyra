@@ -8,7 +8,7 @@ Flickable {
 
     required property Library library
     required property var prefs
-    readonly property bool menuOpen: interfaceLanguage.open || language.open || zoom.open || padEdge.open || defaultChip.picking
+    readonly property bool menuOpen: interfaceLanguage.open || language.open || zoom.open || padEdge.open || defaultChip.picking || apiCard.menuOpen
     readonly property string section: library.settingsTab
 
     component Group: Column {
@@ -253,7 +253,7 @@ Flickable {
             }
 
             Repeater {
-                model: view.library.agentIds
+                model: view.library.agentIds.filter(id => id !== "api")
 
                 delegate: ProviderCard {
                     required property string modelData
@@ -262,6 +262,13 @@ Flickable {
                     library: view.library
                     provider: modelData
                 }
+            }
+
+            ApiCard {
+                id: apiCard
+
+                width: parent.width
+                library: view.library
             }
         }
 

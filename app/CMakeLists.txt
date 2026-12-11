@@ -58,6 +58,7 @@ qt_add_qml_module(skyra
         AgentChip.qml
         ModelPicker.qml
         ProviderCard.qml
+        ApiCard.qml
         answers.mjs
         lesson.mjs
         handoff.mjs
