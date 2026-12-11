@@ -20,6 +20,7 @@ Item {
     property string chatId
     property string subject
     property var plan: null
+    property string notation
     property real gap
     property real inset
 
@@ -133,6 +134,7 @@ Item {
         font.letterSpacing: Theme.tracking
         lineHeight: Theme.bodyLineHeight
         paragraphGap: Theme.paragraphGap
+        notation: message.notation
     }
 
     Component {
@@ -171,6 +173,7 @@ Item {
 
             json: message.text
             title: message.title
+            notation: message.notation
             unsupportedText: qsTr("Skyra cannot draw this scene yet. Continue in words.")
             Component.onCompleted: {
                 if (message.progress)
@@ -189,6 +192,7 @@ Item {
             chatId: message.chatId
             subject: message.subject
             plan: message.plan
+            notation: message.notation
             onRecorded: progress => message.recorded(progress)
             onFinished: result => message.finished(result)
         }
@@ -200,6 +204,7 @@ Item {
         PlanCard {
             plan: message.plan
             chatId: message.chatId
+            notation: message.notation
         }
     }
 
@@ -209,6 +214,7 @@ Item {
         NextCard {
             title: message.title
             started: message.text !== ""
+            notation: message.notation
             onOpened: message.nextWanted()
         }
     }

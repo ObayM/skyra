@@ -23,6 +23,7 @@ QtObject {
     readonly property var subjectEntry: subjects.find(entry => entry.id === subject) ?? null
     readonly property string folder: subjectEntry?.folder ?? ""
     readonly property string subjectName: subjectEntry?.name ?? ""
+    readonly property string notation: Lesson.mathNotation(language, subjectEntry)
     property var oldBook: ({})
     property var plan: null
     property int page
@@ -105,7 +106,7 @@ QtObject {
 
     function tellLesson() {
         if (language)
-            Agent.lesson(chatId, { language })
+            Agent.lesson(chatId, { language, notation })
     }
 
     function fixLanguage(text) {

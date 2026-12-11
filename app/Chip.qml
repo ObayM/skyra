@@ -7,6 +7,7 @@ Pressable {
     property string text
     property string tone
     property real maxWidth: 780
+    property string notation
 
     readonly property color ink: tone === "chosen" ? Theme.night : tone === "wrong" ? Theme.softRed : tone === "quiet" && !containsMouse ? Theme.secondText : Theme.text
 
@@ -37,6 +38,7 @@ Pressable {
         y: 8
         width: Math.min(implicitWidth, chip.maxWidth - 32)
         text: chip.text
+        notation: chip.notation
         color: chip.ink
         font.pixelSize: Theme.sizeBody
         lineHeight: 1.55

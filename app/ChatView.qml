@@ -106,6 +106,7 @@ ListView {
         chatId: view.chat?.chatId ?? ""
         subject: view.chat?.subject ?? ""
         plan: view.chat?.plan ?? null
+        notation: view.chat?.notation ?? ""
         onRose: view.chat.settled = Math.max(view.chat.settled, message.index + 1)
         onRetry: view.chat.retry()
         onPadWanted: view.padWanted()

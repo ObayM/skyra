@@ -5,6 +5,7 @@ Item {
 
     property string title
     property bool started
+    property string notation
 
     signal opened
 
@@ -36,7 +37,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         horizontalAlignment: Text.AlignLeft
         elide: Text.ElideRight
-        text: Prose.isolated(card.title)
+        text: card.notation === "ar" ? Prose.bookText(card.title) : Prose.isolated(card.title)
         color: Theme.text
         font.pixelSize: Theme.sizeBody
         font.weight: Font.Medium

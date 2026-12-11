@@ -1,5 +1,6 @@
 #include "prose.h"
 
+#include "artex.h"
 #include "formula.h"
 #include "mathlayout.h"
 #include "text.h"
@@ -185,6 +186,11 @@ QString Prose::isolated(const QString &text) const
     return limn::isolated(text);
 }
 
+QString Prose::bookText(const QString &text) const
+{
+    return limn::arabicSceneText(QString(text).remove(u'$'));
+}
+
 qsizetype Prose::settledLength(const QString &markdown) const
 {
     static const QRegularExpression listItem(QStringLiteral(R"(^([-*+]|\d+[.)])\s)"));
@@ -221,10 +227,10 @@ static MathCut cutMath(const QString &markdown, bool live)
     return cut;
 }
 
-static bool typesettable(const QString &tex)
+static bool typesettable(const QString &tex, bool book)
 {
     const bool arabic = std::ranges::any_of(tex, [](QChar c) { return c.script() == QChar::Script_Arabic; });
-    return !arabic && limn::Formula::parsesStrictly(tex);
+    return (book || !arabic) && limn::Formula::parsesStrictly(tex, book);
 }
 
 ProseText::ProseText(QQuickItem *parent)
@@ -265,12 +271,13 @@ void ProseText::rebuild()
 void ProseText::typeset(const QStringList &math)
 {
     static const QRegularExpression placeholder(QStringLiteral("[\\x{E000}-\\x{F8FF}]"));
+    const bool book = m_notation == u"ar";
     for (QTextCursor hit = m_document->find(placeholder); !hit.isNull(); hit = m_document->find(placeholder, hit)) {
         const QString tex = math.value(hit.selectedText().front().unicode() - firstPlaceholder);
         const bool display = alone(hit.block());
-        if (typesettable(tex))
+        if (typesettable(tex, book))
             m_layout->insertFormula(hit, std::make_unique<limn::Formula>(display ? QStringLiteral("\\displaystyle ") + tex : tex,
-                                                                         m_font.pixelSize() * limn::mathBesideInter * (display ? displayScale : 1), m_color));
+                                                                         m_font.pixelSize() * limn::mathBesideInter * (display ? displayScale : 1), m_color, book));
         else
             hit.insertText(tex);
     }

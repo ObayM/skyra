@@ -7,6 +7,7 @@ Item {
 
     property var plan: null
     property string chatId
+    property string notation
 
     readonly property var concepts: Sky.concepts(plan)
     readonly property bool rtl: {
@@ -75,7 +76,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     horizontalAlignment: Text.AlignLeft
                     elide: Text.ElideRight
-                    text: row.modelData
+                    text: card.notation === "ar" ? Prose.bookText(row.modelData) : row.modelData
                     color: Theme.text
                     font.pixelSize: Theme.sizeBody
                     font.letterSpacing: Theme.tracking

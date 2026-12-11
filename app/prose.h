@@ -22,6 +22,7 @@ public:
     Q_INVOKABLE void render(QQuickTextDocument *target, const QString &markdown, qreal lineHeight, qreal paragraphGap) const;
     Q_INVOKABLE void renderPlain(QQuickTextDocument *target, const QString &text, qreal lineHeight) const;
     Q_INVOKABLE QString isolated(const QString &text) const;
+    Q_INVOKABLE QString bookText(const QString &text) const;
     Q_INVOKABLE qsizetype settledLength(const QString &markdown) const;
 };
 
@@ -35,6 +36,7 @@ class ProseText : public QQuickPaintedItem
     Q_PROPERTY(QColor color MEMBER m_color NOTIFY changed)
     Q_PROPERTY(qreal lineHeight MEMBER m_lineHeight NOTIFY changed)
     Q_PROPERTY(qreal paragraphGap MEMBER m_paragraphGap NOTIFY changed)
+    Q_PROPERTY(QString notation MEMBER m_notation NOTIFY changed)
 
 public:
     explicit ProseText(QQuickItem *parent = nullptr);
@@ -59,6 +61,7 @@ private:
     QColor m_color;
     qreal m_lineHeight = 0;
     qreal m_paragraphGap = 0;
+    QString m_notation;
     std::unique_ptr<QTextDocument> m_document;
     limn::MathLayout *m_layout = nullptr;
 };

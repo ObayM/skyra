@@ -12,6 +12,7 @@ Item {
     property string chatId
     property string subject
     property var plan: null
+    property string notation
     property bool flying
     property bool settled
 
@@ -195,6 +196,7 @@ Item {
         ProseText {
             width: parent.width
             markdown: card.exercise.prompt
+            notation: card.notation
             color: Theme.text
             font.pixelSize: Theme.sizeBody
             font.letterSpacing: Theme.tracking
@@ -218,6 +220,7 @@ Item {
                     required property int index
 
                     text: modelData.text
+                    notation: card.notation
                     tone: card.toneOf(index)
                     maxWidth: column.width
                     enabled: !card.done && tone === ""
@@ -358,6 +361,7 @@ Item {
                     y: 10
                     width: parent.width - 28
                     text: card.feedback
+                    notation: card.notation
                     color: card.note?.tone === "wrong" ? Theme.softRed : Theme.text
                     font.pixelSize: Theme.sizeNote
                     lineHeight: 1.55
@@ -393,6 +397,7 @@ Item {
                 LimnMathText {
                     anchors.verticalCenter: parent.verticalCenter
                     text: card.rightLine
+                    notation: card.notation
                     color: Theme.gold
                     font.pixelSize: Theme.sizeSecond
                 }
