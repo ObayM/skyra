@@ -4,6 +4,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QUuid>
@@ -205,7 +206,7 @@ QString ChatStore::label(const QString &path) const
 
 QString ChatStore::subjectFolder(const QString &name) const
 {
-    QString clean = QString(name).replace(u'/', u'-').trimmed();
+    QString clean = QString(name).replace(QRegularExpression(QStringLiteral("[\\\\/:*?\"<>|]")), QStringLiteral("-")).trimmed();
     while (clean.startsWith(u'.'))
         clean.remove(0, 1);
     clean = clean.trimmed();
