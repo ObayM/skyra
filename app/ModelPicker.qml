@@ -112,6 +112,7 @@ Controls.Popup {
                     cursorShape: allowed ? Qt.PointingHandCursor : Qt.ArrowCursor
                     Accessible.role: Accessible.PageTab
                     Accessible.name: picker.library.nameOf(modelData)
+                    Accessible.description: allowed ? "" : qsTr("Switch agents after this reply.")
                     onClicked: {
                         picker.viewing = modelData
                         picker.query = ""
@@ -322,6 +323,21 @@ Controls.Popup {
                     label: picker.viewedStatus === "missing" ? qsTr("Check again") : qsTr("Sign in")
                     onClicked: picker.viewedStatus === "missing" ? Agent.check(picker.viewing) : Agent.signIn(picker.viewing)
                 }
+            }
+
+            Text {
+                visible: picker.locked
+                width: parent.width - 16
+                leftPadding: 10
+                rightPadding: 10
+                topPadding: 4
+                bottomPadding: 4
+                wrapMode: Text.Wrap
+                text: qsTr("Switch agents after this reply.")
+                color: Theme.faintText
+                font.pixelSize: Theme.sizeSmall
+                lineHeightMode: Text.FixedHeight
+                lineHeight: 19
             }
         }
 
