@@ -4,7 +4,7 @@ import { join } from "node:path"
 
 export type Found = { path: string; version: string }
 
-type Where = { setting?: string | null; home?: string; path?: string }
+type Where = { setting?: string | null; home?: string; path?: string; localAppData?: string }
 
 type Version = [number, number, number]
 
@@ -14,6 +14,11 @@ const versionPatterns = {
   codex: /^codex-cli (\d+)\.(\d+)\.(\d+)(?:-[\w.]+)?\s*$/,
   agy: /^(\d+)\.(\d+)\.(\d+)(?:-[\w.]+)?\s*$/,
 }
+
+const exe = (name: string) => (process.platform === "win32" ? `${name}.exe` : name)
+
+export const searchPath = (path = process.env.PATH ?? "", env: Record<string, string | undefined> = process.env) =>
+  path.replace(/%([^%;]+)%/g, (token, name) => env[name] ?? token)
 
 const serverArgs = { codex: ["app-server", "--help"], agy: ["acp", "--help"] }
 
@@ -72,11 +77,11 @@ async function newest(kind: "codex" | "agy", paths: string[]) {
 }
 
 export async function findCodex({ setting, home = homedir(), path = process.env.PATH }: Where = {}): Promise<Found | null> {
-  return (await first("codex", [setting, Bun.which("codex", { PATH: path ?? "" }), join(home, ".local/bin/codex")])) ?? (await newest("codex", vscodeCodex(home)))
+  return (await first("codex", [setting, Bun.which("codex", { PATH: searchPath(path) }), join(home, ".local/bin", exe("codex"))])) ?? (await newest("codex", vscodeCodex(home)))
 }
 
-export async function findAgy({ setting, home = homedir(), path = process.env.PATH }: Where = {}): Promise<Found | null> {
-  return first("agy", [setting, Bun.which("agy", { PATH: path ?? "" }), join(home, ".local/bin/agy")])
+export async function findAgy({ setting, home = homedir(), path = process.env.PATH, localAppData = process.env.LOCALAPPDATA }: Where = {}): Promise<Found | null> {
+  return first("agy", [setting, Bun.which("agy", { PATH: searchPath(path) }), join(home, ".local/bin", exe("agy")), localAppData && join(localAppData, "agy", "bin", "agy.exe")])
 }
 
 export function providerHome(name: "codex" | "agy", env = process.env) {

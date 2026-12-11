@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from "bun:test"
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { findAgy, findCodex, providerHome } from "../src/providers/find.ts"
+import { findAgy, findCodex, providerHome, searchPath } from "../src/providers/find.ts"
 import { removeTempDirs, tempDir } from "./fakes/kit.ts"
 
 function fake(dir: string, name: string, version: string, serverWorks = true) {
@@ -51,6 +51,17 @@ test("agy", async () => {
   expect(await findAgy({ setting: fake(join(root, "old"), "agy", "1.4.9"), home: emptyHome, path: "" })).toBeNull()
   expect(await findAgy({ setting: fake(join(root, "noacp"), "agy", "1.5.27", false), home: emptyHome, path: "" })).toBeNull()
   expect(await findAgy({ home: emptyHome, path: "" })).toBeNull()
+})
+
+test("agy: where its Windows installer puts it", async () => {
+  const local = tempDir("skyra-find-local-")
+  const placed = fake(join(local, "agy", "bin"), "agy.exe", "1.9.0")
+  expect(await findAgy({ home: emptyHome, path: "", localAppData: local })).toEqual({ path: placed, version: "1.9.0" })
+})
+
+test("a PATH entry the agy installer left unexpanded still counts", () => {
+  const env = { LOCALAPPDATA: "C:\\Users\\a\\AppData\\Local" }
+  expect(searchPath("%LOCALAPPDATA%\\agy\\bin;C:\\Windows;%NOPE%\\bin", env)).toBe("C:\\Users\\a\\AppData\\Local\\agy\\bin;C:\\Windows;%NOPE%\\bin")
 })
 
 test("provider homes live in Skyra's data folder", () => {
