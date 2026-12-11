@@ -6,6 +6,8 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const running = new Map<string, { stopped: boolean; steers?: { id: string; text: string }[] }>()
 const folders = new Map<string, string>()
 const opened = new Map<string, { provider: string; session: string }>()
+const bound = new Map<string, { title?: string }>()
+let mathlyIn = process.env.SKYRA_FAKE_MATHLY !== "signed_out"
 
 const english = `Before I show you, make a guess. If a planet sits **twice as far** from the sun as Earth, is its year twice as long, more, or less?
 
@@ -424,6 +426,102 @@ async function wrapUp(chat: string, turn: { stopped: boolean }) {
   out({ type: "next", chat, title: "Kepler's laws in practice" })
 }
 
+const row = (key: string, title: string, summary: string | null = null) => ({ key, title, summary })
+const mathlyCourses = [
+  {
+    id: "alg",
+    name: "Algebra basics",
+    summary: "Equations, lines and their graphs.",
+    lang: "en",
+    subject: "math",
+    units: [
+      { name: "Linear equations", lessons: [row("lin-1", "Balancing an equation", "Do the same to both sides."), row("lin-2", "Two-step equations"), row("lin-3", "Equations with brackets")] },
+      { name: "Lines and graphs", lessons: [row("slope", "Slope", "How steep a line is."), row("intercept", "The y-intercept", "Where a line crosses the y-axis."), row("graph", "Graphing a line")] },
+    ],
+  },
+  { id: "motion", name: "Motion", summary: "Speed, velocity and acceleration.", lang: "en", subject: "physics", units: [{ name: "Describing motion", lessons: [row("speed", "Speed"), row("velocity", "Velocity")] }] },
+  { id: "atoms", name: "Atoms and bonds", summary: null, lang: "en", subject: "chemistry", units: [{ name: "Inside the atom", lessons: [row("atom", "Protons, neutrons and electrons")] }] },
+  {
+    id: "jabr",
+    name: "أساسيات الجبر",
+    summary: "المعادلات والمستقيمات ورسمها.",
+    lang: "ar",
+    subject: "math",
+    units: [{ name: "المستقيمات", lessons: [row("ar-slope", "الميل", "مدى انحدار المستقيم."), row("ar-intercept", "نقطة التقاطع مع محور y")] }],
+  },
+]
+
+function mathlyCatalog(course?: string) {
+  if (!course) return { count: mathlyCourses.length, courses: mathlyCourses.map(({ units, ...about }) => ({ ...about, part: null, units: units.length, lessons: units.flatMap(unit => unit.lessons).length })) }
+  const found = mathlyCourses.find(entry => entry.id === course)
+  if (!found) return null
+  const { units, ...about } = found
+  return { course: { ...about, part: null }, units }
+}
+
+async function askMathly(msg: any) {
+  if (msg.op === "status") return out({ type: "mathly", state: mathlyIn ? "signed_in" : "signed_out" })
+  if (msg.op === "signout") {
+    mathlyIn = false
+    return out({ type: "mathly", state: "signed_out" })
+  }
+  if (msg.op === "signin") {
+    await sleep(1500)
+    mathlyIn = true
+    return out({ type: "mathly", state: "signed_in" })
+  }
+  if (msg.op === "catalog") {
+    await sleep(600)
+    const catalog = mathlyCatalog(msg.course || undefined)
+    out({ type: "mathly", id: msg.id, ...(catalog ? { catalog } : { problem: "unknown" }) })
+  }
+}
+
+const slope = await compileScene(`scene plane {
+  x: [-1, 5]
+  y: [-1, 5]
+  grid
+  param m = 1 { range: [-2, 2], step: 0.5 }
+  slider m
+  curve line = m * x
+  point step = (1, m) { label: "\${fixed(m, 1)}" }
+}`)
+
+const slopeQuiz = await compileExercise(`quiz {
+  ask "A line rises **6** for every **2** to the right. What is its slope?"
+  * "3"
+  - "12" { why: "That is rise times run. Which one do you divide by?" }
+  - "1/3" { why: "That is run over rise. Slope is rise over run." }
+  skill: "Slope"
+}`, false)
+
+const arabicSlopeQuiz = await compileExercise(`quiz {
+  ask "يرتفع مستقيم **6** وحدات لكل **2** إلى اليمين. ما ميله؟"
+  * "3"
+  - "12" { why: "هذا الارتفاع ضرب الإزاحة. على أيهما تقسم؟" }
+  - "1/3" { why: "هذا الإزاحة على الارتفاع. الميل هو الارتفاع على الإزاحة." }
+  skill: "الميل"
+}`, false)
+
+async function mathlyLesson(chat: string, turn: { stopped: boolean }, inArabic: boolean) {
+  await stream(chat, turn, inArabic
+    ? "يبدأ درس Mathly بتعريف الميل. لنبدأ بالصورة بدلاً من ذلك. حرّك المنزلق وراقب كيف يميل المستقيم كلما تغيّر $m$."
+    : "Mathly's lesson opens with the definition. Let's start with the picture instead. Move the slider and watch the line tilt as $m$ changes.")
+  if (turn.stopped || !("scene" in slope)) return
+  out({ type: "drawing", chat })
+  await sleep(600)
+  out({ type: "scene", chat, scene: slope.scene, title: inArabic ? "الارتفاع على الإزاحة" : "Rise over run" })
+  await sleep(300)
+  await stream(chat, turn, inArabic
+    ? "عند $m = 2$ يرتفع المستقيم وحدتين لكل خطوة إلى اليمين. هذا العدد هو الميل. جرّب هذا السؤال، وهو من Mathly كما هو."
+    : "At $m = 2$ the line goes up 2 for every step to the right. That number is the slope. Try this one, straight from Mathly.")
+  const compiled = inArabic ? arabicSlopeQuiz : slopeQuiz
+  if (turn.stopped || "error" in compiled) return
+  out({ type: "drawing", chat })
+  await sleep(500)
+  out({ type: "exercise", chat, exercise: compiled.exercise })
+}
+
 const exercises: [RegExp, typeof guess, Pose][] = [
   [/\bplace flow\b/i, placeFlow, {}],
   [/\bplace\b/i, place, {}],
@@ -485,6 +583,7 @@ async function reply(chat: string, text: string) {
   if (handoff) await stream(chat, turn, `${opened.get(chat)?.provider} here. The app told me: "${handoff}" Then it handed me ${text.split("</handoff>")[0].split("\n\n").length - 1} more parts.`)
   else if (text.includes('"plan_complete":true')) await wrapUp(chat, turn)
   else if (text.includes("<exercise_result>")) await react(chat, turn, text)
+  else if (text.includes("<mathly_start>")) await mathlyLesson(chat, turn, /[؀-ۿ]/.test(bound.get(chat)?.title ?? ""))
   else if (folders.has(chat) && (text.includes("<next_lesson>") || /\b(re)?plan\b/.test(text))) await plan(chat, turn, text)
   else if (asked) await quizOn(chat, turn, asked)
   else if (/\bfigure\b/i.test(text)) await showFigure(chat, turn)
@@ -609,12 +708,15 @@ for await (const line of console) {
     console.error("[fake] open", JSON.stringify(msg))
     if (msg.folder) folders.set(msg.chat, msg.folder)
     else folders.delete(msg.chat)
+    if (msg.bound) bound.set(msg.chat, JSON.parse(msg.bound))
+    else bound.delete(msg.chat)
     if (msg.plan) plans.set(msg.chat, msg.plan.concepts.filter((c: any) => !c.dropped).map((c: any) => c.name))
     const provider = msg.provider ?? "claude"
     opened.set(msg.chat, { provider, session: msg.resume ?? `fake-${provider}-${msg.chat}` })
     out({ type: "ready", chat: msg.chat, session: sessionOf(msg.chat), model: "fake" })
   }
   if (msg.type === "send") reply(msg.chat, msg.text)
+  if (msg.type === "mathly") askMathly(msg)
   if (msg.type === "title") out({ type: "title", chat: msg.chat, title: process.env.SKYRA_FAKE_TITLE ?? "" })
   if (msg.type === "stop") { const t = running.get(msg.chat); if (t) t.stopped = true }
   if (msg.type === "steer") running.get(msg.chat)?.steers?.push({ id: msg.id, text: msg.text })
