@@ -1,3 +1,4 @@
+import { tool, z } from "../vendor/agent.js"
 import { fileList, teacher, type Field } from "./teacher.ts"
 import type { Listing } from "./providers/pages.ts"
 
@@ -8,11 +9,72 @@ type Difficulty = (typeof difficulties)[number]
 type Result = (typeof results)[number]
 type Mark = { number: number; result: Result; concept: string }
 export type Exam = { difficulty: Difficulty; scope: string; count: number; marks: Mark[]; finished: boolean }
+type Asker = { id: unknown; folder: string | null; wrote: boolean; posed: boolean; stopping: boolean }
 
 export function examFrom(value: any): Exam | null {
   if (!difficulties.includes(value?.difficulty) || !Number.isInteger(value.count) || value.count < 1) return null
   const marks = Array.isArray(value.marks) ? value.marks.filter((mark: any) => results.includes(mark?.result)) : []
   return { difficulty: value.difficulty, scope: typeof value.scope === "string" ? value.scope.trim() : "", count: value.count, marks, finished: false }
+}
+
+const refuse = (text: string) => ({ content: [{ type: "text" as const, text }], isError: true })
+
+function markProblem(exam: Exam, number: number, concept: string) {
+  const next = exam.marks.length + 1
+  if (exam.finished) return "The exam is finished. Answer the learner in a few lines."
+  if (next > exam.count) return `All ${exam.count} questions are marked. Call finish_exam.`
+  if (number > exam.count) return `This exam has ${exam.count} questions. Question ${next} is the one to mark next.`
+  if (number < next) return `Question ${number} is already marked. Question ${next} is the one to mark next.`
+  if (number > next) return `Question ${next} isn't marked yet. Mark each question once, in order, right after its answer.`
+  if (!concept.trim()) return "Name the concept the question tests."
+  return null
+}
+
+function afterMark(exam: Exam, result: Result, folder: boolean) {
+  const next = exam.marks.length + 1
+  const then = next > exam.count ? "That was the last question, so then call finish_exam." : `Then ask question ${next} of ${exam.count}.`
+  if (result === "right") return `Marked. Say it is right in one short line at most. ${then}`
+  return `Marked. Explain the concept they missed${folder ? " from the book, naming its page" : ""}, then solve the question step by step. ${then}`
+}
+
+export function examTools(chat: Asker, exam: Exam, out: (message: object) => void) {
+  const markQuestion = tool(
+    "mark_question",
+    "Mark the learner's answer to an exam question, right after they answer and before you explain anything. Mark each question once, in order. The learner sees the mark under their answer.",
+    {
+      number: z.number().int().positive().describe("The question's number, 1 for the first"),
+      concept: z.string().describe("The concept the question tests, a few words in the exam's language, in plain text with no $...$. For a card, its skill word for word"),
+      result: z.enum(results).describe("right, partly when only part of the working holds, or wrong"),
+      page: z.number().int().positive().optional().describe("The book page that teaches the concept, if there is a book"),
+    },
+    async ({ number, concept, result }) => {
+      const problem = markProblem(exam, number, concept)
+      if (problem) return refuse(problem)
+      exam.marks.push({ number, result, concept: concept.trim() })
+      out({ type: "exam_mark", chat: chat.id, number, total: exam.count, result, concept: concept.trim() })
+      chat.wrote = false
+      return { content: [{ type: "text", text: afterMark(exam, result, !!chat.folder) }] }
+    },
+  )
+  const finishExam = tool(
+    "finish_exam",
+    "End the exam after the last question is marked and explained. The learner sees their results and the concepts to work on. Call it last, it ends your turn.",
+    {
+      weak: z.array(z.string()).describe("The concepts the learner was weak on, in mark_question's words. Empty when every answer was right"),
+    },
+    async ({ weak }) => {
+      if (chat.posed) return refuse("The learner already has an exercise card from this turn. End your turn now.")
+      if (exam.finished) return refuse("The exam is already finished.")
+      if (exam.marks.length < exam.count) return refuse(`${exam.marks.length} of ${exam.count} questions are marked. Call finish_exam after you mark the last one.`)
+      if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
+      const scored = (result: Result) => exam.marks.filter(mark => mark.result === result).length
+      exam.finished = true
+      out({ type: "exam_done", chat: chat.id, right: scored("right"), partly: scored("partly"), total: exam.count, weak: weak.map(name => name.trim()).filter(Boolean) })
+      chat.posed = true
+      return { content: [{ type: "text", text: "The learner sees their results now. Your turn is over: write nothing more." }] }
+    },
+  )
+  return [markQuestion, finishExam]
 }
 
 const levels: Record<Difficulty, string> = {

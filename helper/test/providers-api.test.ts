@@ -405,6 +405,21 @@ test("through main.ts: hello, models, and a lesson turn with a scene and an exer
   expect(h.logs.join("")).not.toContain("sk-good")
 })
 
+test("through main.ts: an exam chat gets the exam prompt and marks its questions", async () => {
+  const h = startHelper(goodConfig())
+  h.write({ type: "open", chat: "c1", cwd: "/tmp", provider: "api", model: "fake-1", exam: { difficulty: "brutal", scope: "Kepler's laws", count: 1 } })
+  await h.waitFor(m => m.chat === "c1" && m.type === "ready")
+  const from = api.requests.length
+  const events = await h.turn({
+    type: "send",
+    text: `replies ${JSON.stringify([{ calls: [{ name: "mark_question", args: { number: 1, concept: "Kepler's third law", result: "wrong" } }] }, { calls: [{ name: "finish_exam", args: { weak: ["Kepler's third law"] } }] }, { say: ["never"] }])}`,
+  })
+  expect(events.map(m => (m.type === "text" ? m.delta : m.type))).toEqual(["exam_mark", "exam_done", "done"])
+  const first = api.requests[from]
+  expect(first.messages[0].content).toStartWith("You are Skyra, a calm examiner.")
+  expect(first.tools.map((t: any) => t.function.name)).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "remember", "set_language", "limn_lines", "mark_question", "finish_exam"])
+})
+
 test("through main.ts: a steer reaches the running turn", async () => {
   const h = startHelper(goodConfig())
   h.write({ type: "open", chat: "c1", cwd: "/tmp", provider: "api", model: "fake-1" })

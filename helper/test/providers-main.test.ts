@@ -301,6 +301,77 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     expect(events.find(m => m.type === "next")).toEqual({ type: "next", chat: "c1", title: "Tides" })
   })
 
+  const exam = { difficulty: "hard", scope: "chapter 1", count: 3 }
+  const mark = (number: number, result: string, concept = `Idea ${number}`) => ({ call: "mark_question", args: { number, concept, result } })
+  const refusal = (text: string) => ({ content: [{ type: "text", text }], isError: true })
+
+  test("an exam chat gets the exam prompt and the exam tools in place of the lesson plan", async () => {
+    const h = startHelper(name)
+    await open(h, { folder: makeSubject(), name: "Chemistry", field: "chemistry", exam })
+    const instructions = name === "codex" ? firstStart(h).developerInstructions : firstStart(h)._meta.antigravity.systemPrompt.append
+    expect(instructions).toStartWith("You are Skyra, a calm examiner.")
+    expect(instructions).toContain(`It covers "chapter 1".`)
+    expect(instructions).toContain("Its level is Hard.")
+    expect(instructions).toContain(`This chat is an exam in the learner's subject "Chemistry". These are the files in its folder:\n- chem lesson.pdf (2 pages)`)
+    expect(instructions).not.toContain("plan_lesson")
+    const listed = await fetch(mcpServer(h).url, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: mcpServer(h).auth },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+    }).then(r => r.json())
+    expect(listed.result.tools.map((t: any) => t.name)).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "remember", "set_language", "limn_lines", "mark_question", "finish_exam", "crop_figure", "read_pages"])
+  })
+
+  test("mark_question takes each question once and in order, and the app hears each mark", async () => {
+    const h = startHelper(name)
+    await open(h, { exam })
+    const tries: [object, string][] = [
+      [mark(2, "right"), "Question 1 isn't marked yet. Mark each question once, in order, right after its answer."],
+      [mark(1, "right", " "), "Name the concept the question tests."],
+    ]
+    for (const [call, text] of tries) {
+      const events = await turn(h, say(tools(call)))
+      expect(events.filter(m => m.type === "exam_mark")).toEqual([])
+      expect(lastResult(h)).toEqual(refusal(text))
+    }
+    const events = await turn(h, say(tools(mark(1, "right", " Ionic bonds "), { say: "Right." })))
+    expect(shape(events)).toEqual(["exam_mark", "Right.", "done"])
+    expect(events[0]).toEqual({ type: "exam_mark", chat: "c1", number: 1, total: 3, result: "right", concept: "Ionic bonds" })
+    expect(lastResult(h).content[0].text).toBe("Marked. Say it is right in one short line at most. Then ask question 2 of 3.")
+    await turn(h, say(tools(mark(1, "wrong"))))
+    expect(lastResult(h)).toEqual(refusal("Question 1 is already marked. Question 2 is the one to mark next."))
+    await turn(h, say(tools(mark(4, "wrong"))))
+    expect(lastResult(h)).toEqual(refusal("This exam has 3 questions. Question 2 is the one to mark next."))
+    await turn(h, say(tools(mark(2, "partly"))))
+    expect(lastResult(h).content[0].text).toBe("Marked. Explain the concept they missed, then solve the question step by step. Then ask question 3 of 3.")
+  })
+
+  test("finish_exam waits for the last mark, then shows the results once and ends the turn", async () => {
+    const h = startHelper(name)
+    await open(h, { folder: makeSubject(), field: "chemistry", exam })
+    await turn(h, say(tools(mark(1, "right"), { call: "finish_exam", args: { weak: [] } })))
+    expect(lastResult(h)).toEqual(refusal("1 of 3 questions are marked. Call finish_exam after you mark the last one."))
+    await turn(h, say(tools(mark(2, "wrong"))))
+    expect(lastResult(h).content[0].text).toBe("Marked. Explain the concept they missed from the book, naming its page, then solve the question step by step. Then ask question 3 of 3.")
+    const events = await turn(h, say(tools(mark(3, "partly"), { say: "Here is the working." }, { call: "finish_exam", args: { weak: [" Idea 2 ", "Idea 3", " "] } }, { say: "This never shows." })))
+    expect(shape(events)).toEqual(["exam_mark", "Here is the working.", "exam_done", "done"])
+    expect(toolResults(h).at(-2).result.content[0].text).toBe("Marked. Explain the concept they missed from the book, naming its page, then solve the question step by step. That was the last question, so then call finish_exam.")
+    expect(events.find(m => m.type === "exam_done")).toEqual({ type: "exam_done", chat: "c1", right: 1, partly: 1, total: 3, weak: ["Idea 2", "Idea 3"] })
+    await turn(h, say(tools({ call: "finish_exam", args: { weak: [] } })))
+    expect(lastResult(h)).toEqual(refusal("The exam is already finished."))
+    await turn(h, say(tools(mark(3, "right"))))
+    expect(lastResult(h)).toEqual(refusal("The exam is finished. Answer the learner in a few lines."))
+  })
+
+  test("a reopened exam goes on from the marks the app kept", async () => {
+    const h = startHelper(name)
+    await open(h, { exam: { ...exam, marks: [{ number: 1, result: "right", concept: "Idea 1" }, { number: 2, result: "wrong", concept: "Idea 2" }] } })
+    await turn(h, say(tools(mark(2, "right"))))
+    expect(lastResult(h)).toEqual(refusal("Question 2 is already marked. Question 3 is the one to mark next."))
+    const events = await turn(h, say(tools(mark(3, "right"), { call: "finish_exam", args: { weak: ["Idea 2"] } })))
+    expect(events.find(m => m.type === "exam_done")).toEqual({ type: "exam_done", chat: "c1", right: 2, partly: 0, total: 3, weak: ["Idea 2"] })
+  })
+
   test("a broken scene goes back to the agent and nothing reaches the app", async () => {
     const h = startHelper(name)
     await open(h)

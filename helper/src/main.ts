@@ -6,7 +6,7 @@ import { teacher, subjectContext, pagesSubjectContext, memoryContext, mathlyLine
 import { readNotes, writeNotes } from "./memory.ts"
 import { compileScene } from "./scene.ts"
 import { compileExercise } from "./exercise.ts"
-import { examFiles, examFrom, examiner, type Exam } from "./exam.ts"
+import { examFiles, examFrom, examiner, examTools, type Exam } from "./exam.ts"
 import { Mathly, MathlyError, boundFrom, slidesFrom, type Bound } from "./mathly.ts"
 import { canRead, folderFiles, isPdf, readPagesTool, type Listing } from "./providers/pages.ts"
 import { cropFigureTool } from "./providers/figure.ts"
@@ -193,7 +193,7 @@ function finish(chat: Chat, m: any) {
 }
 
 const shows = ["mcp__skyra__show_scene", "mcp__skyra__ask_exercise"]
-const allowed = ["mcp__skyra__note_place", "mcp__skyra__mark_pad", "mcp__skyra__remember", "mcp__skyra__set_language", "mcp__skyra__plan_lesson", "mcp__skyra__next_lesson", "mcp__skyra__crop_figure", "mcp__skyra__limn_lines", "mcp__skyra__find_mathly", "mcp__skyra__read_mathly", ...shows]
+const allowed = ["mcp__skyra__note_place", "mcp__skyra__mark_pad", "mcp__skyra__remember", "mcp__skyra__set_language", "mcp__skyra__plan_lesson", "mcp__skyra__next_lesson", "mcp__skyra__crop_figure", "mcp__skyra__limn_lines", "mcp__skyra__find_mathly", "mcp__skyra__read_mathly", "mcp__skyra__mark_question", "mcp__skyra__finish_exam", ...shows]
 
 function handle(chat: Chat, m: any) {
   if (m.type === "stream_event") {
@@ -479,7 +479,7 @@ function skyraTools(chat: Chat) {
     remember,
     setLanguage,
     lines,
-    ...(!chat.exam && (chat.folder || chat.bound) ? [planLesson, nextLesson] : []),
+    ...(chat.exam ? examTools(chat, chat.exam, out) : chat.folder || chat.bound ? [planLesson, nextLesson] : []),
     ...(chat.folder ? [cropFigureTool(chat.folder)] : []),
     ...(chat.mathly ? mathlyTools(chat) : []),
   ]
