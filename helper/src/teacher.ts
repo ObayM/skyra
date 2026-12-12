@@ -396,7 +396,7 @@ Whenever the lesson moves to a new topic, call note_place with a short name for 
 
 const fileRules = `Teach from these files when they fit the lesson. Read only what the lesson needs next, a few pages at a time. When the folder has nothing on the topic, say so plainly and teach it anyway.
 
-Once you have read a page and start teaching from it, call note_place with that page and the concept on it. If a page can't be read, say "Skyra could not read page {page} of {file}. Try another page, or type what is on it in the chat." with the page and the file's name, in the lesson's language.
+Once you have read a page and start teaching from it, call note_place with that page and the concept on it. When you teach from a page, name it in your text, like "on page 34", with the number you read it at, so the learner can find it in their copy. If a page can't be read, say "Skyra could not read page {page} of {file}. Try another page, or type what is on it in the chat." with the page and the file's name, in the lesson's language.
 
 When a figure in the book shows the idea, show the figure: call crop_figure with the file and page, then with the box around the figure, and paste the lines it gives into scene plane. Read every position off its grid. Name a structure with callout at (x, y) = "name" { to: (x, y) }, to: on the structure and the words in a quiet part of the figure, never past its edges. Point with vector, ring with circle, shade with highlight. A labelled figure may have nothing to drag, so follow it with a question or a hotspot.
 

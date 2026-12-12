@@ -83,6 +83,12 @@ test("the file list has relative paths and page counts, skips dot entries and is
   expect(subjectContext("Empty", outside, { files: [], cut: false })).toContain("(none yet, the folder is empty)")
 })
 
+test("both book contexts ask the teacher to name the page it teaches from", () => {
+  for (const context of [subjectContext("Nursing", folder, { files: [], cut: false }), pagesSubjectContext("Nursing", { files: [], cut: false })]) {
+    expect(context).toContain('When you teach from a page, name it in your text, like "on page 34"')
+  }
+})
+
 test("page counts are kept until the file's time or size changes", async () => {
   const pdf = join(tempDir("skyra-pages-count-"), "unit.pdf")
   const then = new Date(2026, 0, 1)
