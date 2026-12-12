@@ -138,6 +138,15 @@ async function play(script: string): Promise<object> {
     record({ fs: answer })
     return { stopReason: "end_turn" }
   }
+  if (script === "die once" || script === "say then die") {
+    if (script === "say then die") chunk("Hal")
+    if (!existsSync(join(home, "died"))) {
+      writeFileSync(join(home, "died"), "")
+      process.exit(0)
+    }
+    chunk("Back")
+    return { stopReason: "end_turn" }
+  }
   if (script === "crash") {
     process.stderr.write("panic: fake agy\n")
     process.exit(2)
@@ -162,6 +171,10 @@ async function handle(message: any) {
   })
   if (method === "initialize") {
     await Bun.sleep(setup.slowStart ?? 0)
+    if (setup.dieOnStart && !existsSync(join(home, "died"))) {
+      writeFileSync(join(home, "died"), "")
+      process.exit(0)
+    }
     return reply({
       protocolVersion: 1,
       agentCapabilities: {

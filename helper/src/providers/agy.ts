@@ -9,6 +9,7 @@ import type { Block, Model, SessionOptions, Status } from "./types.ts"
 const appData = "antigravity-acp"
 const lockSettings = { toolPermission: "strict", enableTerminalSandbox: true, allowNonWorkspaceAccess: false }
 const errorStep = 17
+const restartWait = 2000
 const greeting = {
   protocolVersion: 1,
   clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
@@ -33,6 +34,8 @@ export function skyraTool(call: { title?: unknown; rawInput?: unknown }, tools: 
   if (raw && ("ServerName" in raw || "ToolName" in raw) && (raw.ServerName !== "skyra" || raw.ToolName !== direct)) return null
   return direct
 }
+
+const died = (error: unknown) => error instanceof RpcError && error.code === -32099
 
 export function unknownTool(update: any) {
   const name = typeof update?.name === "string" ? update.name : null
@@ -158,7 +161,7 @@ export class AgySession {
     }))
   }
 
-  async send(blocks: Block[]) {
+  async send(blocks: Block[], again = false): Promise<void> {
     const turn = this.opts.turn
     turn.wrote = turn.posed = turn.stopping = false
     this.gap = false
@@ -184,6 +187,11 @@ export class AgySession {
       this.onPromptEnd(result?.stopReason, errorStepAfter(log, before))
     } catch (error) {
       const e = error as RpcError
+      if (!again && died(e) && !turn.stopping && !this.closed && !turn.wrote && !turn.posed && !this.approved.size) {
+        await this.wait(e)
+        if (sent === this.sends && this.busy) return this.send(blocks, true)
+        return
+      }
       if (!turn.stopping && !this.closed) this.report(agyKind(`${e.message} ${this.rpc?.stderr() ?? ""}`, e.code), e.message)
       this.finish()
     }
@@ -205,7 +213,7 @@ export class AgySession {
     return `${this.opts.instructions}\n\n${toolNames(this.opts.mcp.tools)}`
   }
 
-  private async boot() {
+  private async boot(again = false): Promise<boolean> {
     const { cmd, env } = prepare(this.opts.command, this.opts.home)
     this.cwd ??= mkdtempSync(join(tmpdir(), "skyra-agy-"))
     try {
@@ -235,9 +243,19 @@ export class AgySession {
       return !this.closed
     } catch (error) {
       const e = error as RpcError
+      this.abandon(rpc)
+      if (!again && died(e) && !this.closed) {
+        await this.wait(e)
+        return !this.closed && this.boot(true)
+      }
       if (!this.closed) this.report(agyKind(`${e.message} ${rpc.stderr()}`, e.code), e.message)
-      return this.abandon(rpc)
+      return false
     }
+  }
+
+  private wait(e: RpcError) {
+    this.log("agy closed, starting it again", this.opts.chat, e.message)
+    return Bun.sleep(restartWait)
   }
 
   private async configure(rpc: Rpc, configId: string, value?: string) {

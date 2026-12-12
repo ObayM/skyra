@@ -268,6 +268,31 @@ for (const [script, kind] of [["refusal", "limit"], ["offline", "offline"], ["cr
     expect(of("error").map(e => e.kind)).toEqual([kind])
   })
 
+test("agy closed while starting is started once more after a short wait", async () => {
+  const { session, of, logs } = open({ dieOnStart: true })
+  expect(await session.start()).toBe(true)
+  expect(of("ready")).toHaveLength(1)
+  expect(of("error")).toEqual([])
+  expect(logs.filter(l => l.startsWith("agy closed, starting it again"))).toHaveLength(1)
+})
+
+test("agy closed before it showed anything gets the message again in a resumed session", async () => {
+  const { home, session, of, text, waitFor } = open()
+  await session.send(say("die once"))
+  await waitFor(e => e.type === "done")
+  expect(text()).toBe("Back")
+  expect(of("error")).toEqual([])
+  expect(sent(home, "session/resume")[0].sessionId).toBe("s-1")
+})
+
+test("agy closed after it showed text is not sent the message again", async () => {
+  const { home, session, of, waitFor } = open()
+  await session.send(say("say then die"))
+  await waitFor(e => e.type === "done")
+  expect(of("error").map(e => e.kind)).toEqual(["unknown"])
+  expect(sent(home, "session/prompt")).toHaveLength(1)
+})
+
 test("after a crash the next message starts agy again and resumes", async () => {
   const { home, session, waitFor } = open()
   await session.send(say("crash"))
