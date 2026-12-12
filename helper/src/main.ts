@@ -366,7 +366,7 @@ function skyraTools(chat: Chat) {
       if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
       out({ type: "exercise", chat: chat.id, exercise: compiled.exercise, ...(compiled.scene ? { scene: compiled.scene } : {}), ...(guess ? { guess } : {}), ...(number && total ? { number, total } : {}) })
       chat.posed = true
-      return { content: [{ type: "text", text: `${shownWhere(chat)} Your turn is over: write nothing more until the result comes.` }] }
+      return { content: [{ type: "text", text: `${shownWhere(chat)} The learner sees it now, so don't send it again. Their answer comes back as your next message. End your turn here, one short line at most.` }] }
     },
   )
   const markPad = tool(

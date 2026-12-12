@@ -246,9 +246,9 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     const h = startHelper(name)
     await open(h)
     await turn(h, say(tools({ call: "ask_exercise", args: { limn: quiz } })))
-    expect(lastResult(h).content[0].text).toBe("Shown. Your turn is over: write nothing more until the result comes.")
+    expect(lastResult(h).content[0].text).toBe("Shown. The learner sees it now, so don't send it again. Their answer comes back as your next message. End your turn here, one short line at most.")
     await turn(h, say(tools({ say: "Guess first." }, { call: "ask_exercise", args: { limn: quiz } })))
-    expect(lastResult(h).content[0].text).toBe("Shown under your text. Your turn is over: write nothing more until the result comes.")
+    expect(lastResult(h).content[0].text).toBe("Shown under your text. The learner sees it now, so don't send it again. Their answer comes back as your next message. End your turn here, one short line at most.")
   })
 
   test("a lesson plan reaches the app, and a re-plan keeps earned concepts in their place", async () => {
