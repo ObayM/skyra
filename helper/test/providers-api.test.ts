@@ -2,7 +2,7 @@ import { afterAll, afterEach, expect, test } from "bun:test"
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { tool, z } from "../vendor/agent.js"
-import { ApiSession, apiModels, apiStatus, imagesNote, trim } from "../src/providers/api.ts"
+import { ApiSession, apiModels, apiStatus, imagesNote, oldImage, oldPages, trim } from "../src/providers/api.ts"
 import { collector, removeTempDirs, tempDir } from "./fakes/kit.ts"
 import { startFakeApi } from "./fakes/openai.ts"
 
@@ -160,6 +160,25 @@ test("images go as image_url parts, and a tool's images follow its result in a u
     { role: "tool", tool_call_id: "call-0", content: "Page 1 of a.pdf." },
     { role: "user", content: [{ type: "text", text: imagesNote }, { type: "image_url", image_url: { url: "data:image/png;base64,UEFHRQ==" } }] },
   ])
+})
+
+test("only the latest images are sent again: older page images and learner images become short notes", async () => {
+  const o = open()
+  const read = (file: string) => replies({ calls: [{ name: "read_pages", args: { file, pages: "1" } }] }, { say: ["Read it."] })
+  const pictures = (request: any) => JSON.stringify(request).match(/data:image/g)?.length ?? 0
+  await turnOf(o, [...say("Check this."), { type: "image", data: "UEFE", mimeType: "image/png" }])
+  await turnOf(o, read("a.pdf"))
+  await turnOf(o, say("stream"))
+  await turnOf(o, read("b.pdf"))
+  expect(o.sent().map(pictures)).toEqual([1, 1, 1, 1, 1, 1])
+  const last = o.sent().at(-1).messages
+  expect(last[1].content).toEqual([{ type: "text", text: "Check this." }, { type: "text", text: oldImage }])
+  expect(last.filter((m: any) => m.content?.[0]?.text === imagesNote).map((m: any) => m.content[1])).toEqual([
+    { type: "text", text: oldPages },
+    { type: "image_url", image_url: { url: "data:image/png;base64,UEFHRQ==" } },
+  ])
+  expect(o.sent()[4].messages.at(-5).content[1].type).toBe("image_url")
+  expect(readFileSync(join(o.home, "sessions", `${o.session.session}.json`), "utf8").match(/data:image/g)).toHaveLength(1)
 })
 
 test("401 says signed out and 429 says limit, with the reset time", async () => {

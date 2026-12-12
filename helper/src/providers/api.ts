@@ -28,6 +28,8 @@ export type ApiOptions = {
 export const efforts = ["none", "low", "medium", "high"]
 export const historyBudget = 400_000
 export const imagesNote = "The images from the tool results above."
+export const oldPages = "[They are left out now to save space. Read the pages again if you need them.]"
+export const oldImage = "[An image the learner sent earlier, left out now to save space.]"
 const imageWeight = 20_000
 const maxSteps = 30
 const notChat = /embed|whisper|tts|dall-e|moderation|transcri|realtime|audio|image|sora/i
@@ -93,6 +95,10 @@ const partOf = (block: Block) => (block.type === "text" ? { type: "text", text: 
 const contentOf = (blocks: Block[]) => (blocks.length === 1 && blocks[0].type === "text" ? blocks[0].text : blocks.map(partOf))
 
 const refuse = (text: string) => ({ content: [{ type: "text", text }], isError: true })
+
+const hasImage = (message: any) => Array.isArray(message.content) && message.content.some((p: any) => p.type === "image_url")
+
+const isNote = (message: any) => message.role === "user" && Array.isArray(message.content) && message.content[0]?.text === imagesNote
 
 const refusesImages = (status: number | null, message: string) => status !== null && status >= 400 && ![401, 402, 403, 429].includes(status) && imageRefusal.test(message)
 
@@ -241,6 +247,7 @@ export class ApiSession {
     const turn = this.opts.turn
     for (let step = 0; step < maxSteps && !this.closed; step++) {
       this.takeSteers()
+      this.forgetImages()
       const { text, calls } = await this.step(config)
       if (text || calls.length) this.messages.push(assistant(text, calls))
       if (calls.length) await this.runTools(calls)
@@ -256,6 +263,14 @@ export class ApiSession {
       this.messages.push({ role: "user", content: contentOf(blocks) })
       turn.wrote = turn.posed = false
       this.opts.emit({ type: "steered", chat: this.opts.chat, id })
+    }
+  }
+
+  private forgetImages() {
+    const turn = this.messages.findLastIndex(m => m.role === "user" && !isNote(m))
+    const last = this.messages.findLastIndex(hasImage)
+    for (const message of this.messages.slice(0, Math.min(turn, last)).filter(hasImage)) {
+      message.content = isNote(message) ? [{ type: "text", text: imagesNote }, { type: "text", text: oldPages }] : message.content.map((p: any) => (p.type === "image_url" ? { type: "text", text: oldImage } : p))
     }
   }
 
@@ -340,7 +355,7 @@ export class ApiSession {
 
   private async asText() {
     const calls = this.pictured.splice(0)
-    const note = this.messages.findLastIndex(m => m.role === "user" && Array.isArray(m.content) && m.content[0]?.text === imagesNote)
+    const note = this.messages.findLastIndex(m => isNote(m) && hasImage(m))
     if (!calls.length || note < 0) return false
     this.messages.splice(note, 1)
     for (const call of calls) this.messages.findLast(m => m.tool_call_id === call.id).content = toolText(await this.call(call), false)
