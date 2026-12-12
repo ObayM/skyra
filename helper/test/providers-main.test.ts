@@ -681,6 +681,20 @@ if [ "$1" = "auth" ] && [ "$2" = "status" ]; then echo '{"loggedIn":true}'; fi`)
   expect(h.logs.join("")).toContain("start c1 haiku effort low")
 })
 
+const talkingClaude = `if [ "$1" = "--version" ]; then echo "2.1.99 (Claude Code)"; exit 0; fi
+if [ "$1" = "auth" ] && [ "$2" = "status" ]; then echo '{"loggedIn":true}'; exit 0; fi
+exec "${process.execPath}" "${join(import.meta.dir, "fakes/claude.ts")}" "$@"`
+
+for (const [script, kind, resetsAt] of [["limit", "limit", new Date(1797096000 * 1000).toISOString()], ["signed out", "signed_out", undefined]])
+  test(`a Claude reply that stops on ${script} keeps its text, then one ${kind} note and one done`, async () => {
+    const h = startHelper(null, {}, fakeClaude(talkingClaude).env)
+    await h.waitFor(m => m.type === "hello")
+    h.write({ type: "open", chat: "c1", cwd: "/tmp", provider: "claude", model: "haiku" })
+    await h.waitFor(m => m.chat === "c1" && m.type === "ready")
+    expect(shape(await turn(h, say(script!)))).toEqual(["Part of a reply", "error", "done"])
+    expect(chatErrors(h)).toEqual([{ type: "error", chat: "c1", kind, message: expect.any(String), ...(resetsAt ? { resetsAt } : {}) }])
+  })
+
 test("with Claude signed in, Haiku names every chat, whatever agent the chat uses", async () => {
   const { claude, env } = fakeClaude(`if [ "$1" = "--version" ]; then echo "2.1.99 (Claude Code)"; fi
 if [ "$1" = "auth" ] && [ "$2" = "status" ]; then echo '{"loggedIn":true}'; fi`)
