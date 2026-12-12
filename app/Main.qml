@@ -134,6 +134,7 @@ Window {
         property alias width: window.width
         property alias height: window.height
         property alias lastChat: library.lastChat
+        property alias draft: composer.text
         property alias introduced: window.introduced
         property alias padOpen: window.padOpen
         property alias padSide: window.padSide

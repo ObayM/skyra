@@ -11,6 +11,7 @@ Item {
     property bool busy
     property string blocked
     property string fixLabel
+    property alias text: input.text
 
     signal submitted(string text)
     signal steered(string text)
