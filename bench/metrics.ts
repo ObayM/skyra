@@ -138,8 +138,9 @@ export function measure(dir: string, s: Scenario) {
     .filter(e => e.role === "learner" && (e.side || e.steer))
     .map(e => {
       const send = sends.find(x => x.turn === e.turn)!
-      const after = inTurn(e.turn).slice(inTurn(e.turn).indexOf(e) + 1).filter(x => x.role === "agent")
-      return { turn: e.turn, kind: e.steer ? "steer" : e.side, text: e.text, replyWords: words(after.map(x => x.text).join(" ")), ...(e.steer ? { steerMs: send.steer!.taken! - send.steer!.at! } : {}) }
+      const after = inTurn(e.turn).slice(inTurn(e.turn).indexOf(e) + 1)
+      const reply = after.filter(x => x.role === "agent").map(x => x.text).join(" ")
+      return { turn: e.turn, kind: e.steer ? "steer" : e.side, text: e.text, replyWords: words(reply), replyCard: after.some(x => x.role === "exercise"), ...(e.steer ? { steerMs: send.steer!.taken! - send.steer!.at! } : {}) }
     })
   const missedSteers = sends.filter(x => x.steer?.missed).map(x => ({ turn: x.turn, text: x.steer!.text, sent: x.steer!.at !== undefined }))
 
