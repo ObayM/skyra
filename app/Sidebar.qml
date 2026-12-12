@@ -503,12 +503,15 @@ Rectangle {
             required property string topic
             required property string provider
             required property bool unseen
+            required property string difficulty
+            required property string examDetail
             readonly property var progress: Sky.progress(row.chatId, sidebar.library.plans[row.chatId] ?? null)
 
             width: chats.width
             heading: Prose.isolated(row.title)
             name: row.title
-            detail: row.subject ? sidebar.library.placeText(row.page, row.topic) : sidebar.library.ago(row.updated)
+            detail: row.difficulty ? row.examDetail : row.subject ? sidebar.library.placeText(row.page, row.topic) : sidebar.library.ago(row.updated)
+            exam: row.difficulty !== ""
             stars: row.progress.lit
             planned: row.progress.total
             selected: sidebar.library.current?.chatId === row.chatId && !sidebar.library.browsing
@@ -539,6 +542,7 @@ Rectangle {
     function subjectActions(id) {
         return [
             { label: qsTr("New lesson"), act: () => sidebar.library.newLesson(id) },
+            { label: qsTr("Start exam"), act: () => sidebar.library.askExam(id, "") },
             { label: qsTr("Rename"), act: () => rowMenu.renames = id },
             { label: qsTr("Open folder"), act: () => sidebar.library.openFolder(id) },
             { label: qsTr("Open notes"), act: () => sidebar.library.openNotes(id) }

@@ -13,6 +13,7 @@ Pressable {
     property bool working
     property bool unread
     property bool editing
+    property bool exam
     required property bool pinned
     required property bool archived
 
@@ -202,11 +203,20 @@ Pressable {
         }
     }
 
-    Text {
+    Icon {
+        visible: row.exam
         anchors.left: parent.left
         anchors.leftMargin: 10
+        y: 35
+        size: 14
+        path: Exam.icon
+    }
+
+    Text {
+        anchors.left: parent.left
+        anchors.leftMargin: row.exam ? 30 : 10
         y: 34
-        width: parent.width - 20 - (count.visible ? count.width + 8 : 0) - (logo.visible ? logo.width + 8 : 0)
+        width: parent.width - (row.exam ? 40 : 20) - (count.visible ? count.width + 8 : 0) - (logo.visible ? logo.width + 8 : 0)
         text: row.detail
         elide: Text.ElideRight
         horizontalAlignment: Text.AlignLeft
