@@ -130,6 +130,19 @@ test("read_pages refuses bad ranges, a PDF without pages, and anything outside t
   }
 })
 
+test("a PDF without pages gets its page count and a call to copy, then a firm no after a couple of repeats", async () => {
+  const pages = readPagesTool(folder)
+  const text = async (args: object) => JSON.stringify((await pages.handler(args, {})).content)
+  const first = await text({ file: "book.pdf" })
+  expect(first).toContain("book.pdf is a PDF of 3 pages")
+  expect(first).toContain(`{\\"file\\": \\"book.pdf\\", \\"pages\\": \\"1-2\\"}`)
+  expect(await text({ file: "book.pdf", pages: " " })).toBe(first)
+  expect(await text({ file: "book.pdf" })).toContain("That is 3 calls in a row")
+  expect(await text({ file: "book.pdf" })).toContain("Don't call it without pages again")
+  await pages.handler({ file: "book.pdf", pages: "1" }, {})
+  expect(await text({ file: "book.pdf" })).toBe(first)
+})
+
 const server = startMcpServer()
 afterAll(() => {
   server.stop()

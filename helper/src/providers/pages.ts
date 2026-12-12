@@ -125,19 +125,29 @@ function readWhole(path: string, name: string) {
   return { content: [{ type: "text" as const, text: bytes.toString("utf8") }] }
 }
 
+async function noPages(path: string, name: string, times: number) {
+  const call = `{"file": ${JSON.stringify(name)}, "pages": "1-2"}`
+  if (times > 2) return `That is ${times} calls in a row to read_pages for ${name} without pages, and it can't work that way. Don't call it without pages again. Either call it with the pages you need, like ${call}, or answer the learner without the book.`
+  const count = await pageCount(path)
+  return `${name} is a PDF${count ? ` of ${count} pages` : ""}, and read_pages needs the pages you want from it. Call it again with pages, like ${call}. If you don't know where the topic is, the contents pages near the start say.`
+}
+
 export function readPagesTool(folder: string, onRead: (first: number) => void = () => {}) {
+  let unpaged = 0
   return tool(
     "read_pages",
     `Read a file in the learner's subject folder. For a PDF give pages, one page ("3") or a short range ("3-5"), at most ${maxPages} pages a call, and you get the page images. A plain text file comes back as its text and an image as the image. Only read what the lesson needs next.`,
     {
       file: z.string().describe('The file\'s path in the subject folder, as listed, like "chem/lesson 1.pdf"'),
-      pages: z.string().optional().describe('For a PDF: one page like "3" or a range like "3-5", counting from 1'),
+      pages: z.string().optional().describe('Needed for a PDF: one page like "3" or a range like "3-5", counting from 1'),
     },
     async ({ file, pages }) => {
       const path = resolve(folder, file)
       if (!canRead(folder, path)) return refuse(`There is no file "${file}" in the subject folder.`)
       const name = relative(folder, path)
-      if (isPdf(path)) return readPdf(path, name, pages ?? "", onRead)
+      if (isPdf(path) && !pages?.trim()) return refuse(await noPages(path, name, ++unpaged))
+      unpaged = 0
+      if (isPdf(path)) return readPdf(path, name, pages!, onRead)
       try {
         return readWhole(path, name)
       } catch (error) {
