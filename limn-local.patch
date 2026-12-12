@@ -18,6 +18,209 @@ index 44cca02..d658df3 100644
 -target_compile_options(limnview PRIVATE -Wall -Wextra -Wpedantic)
 +target_compile_options(limnview PRIVATE "$<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall;-Wextra;-Wpedantic>")
  target_link_libraries(limnview PRIVATE Qt6::Quick limnplugin)
+diff --git a/render-qt/SceneLabel.qml b/render-qt/SceneLabel.qml
+index d6de6d1..9710576 100644
+--- a/render-qt/SceneLabel.qml
++++ b/render-qt/SceneLabel.qml
+@@ -48,6 +48,7 @@ Item {
+         x: label.inside(label.model.at.x - implicitWidth * label.model.anchor / 2, implicitWidth)
+         y: label.model.at.y - baselineOffset
+         text: label.model.label
++        horizontalAlignment: [Text.AlignLeft, Text.AlignHCenter, Text.AlignRight][label.model.anchor]
+         color: label.model.ink
+         font.family: SceneTheme.font
+         font.pixelSize: label.pixels
+diff --git a/render-qt/artex.cpp b/render-qt/artex.cpp
+index 37f1952..43e9778 100644
+--- a/render-qt/artex.cpp
++++ b/render-qt/artex.cpp
+@@ -115,8 +115,8 @@ public:
+     explicit Mapper(const QString &tex)
+         : s(tex)
+     {
+-        static const QRegularExpression countingMarks(QStringLiteral(R"(\\[dt]?binom|(?<![A-Za-z\\])[CPT]_)"));
+-        static const QRegularExpression indexMarks(QStringLiteral(R"(\\sum|\\prod|_\{?i)"));
++        static const QRegularExpression countingMarks(QStringLiteral(R"(\\[dt]?binom|\^\s*(\{[^{}]*\}|\w)\s*[CP]_|(?<![A-Za-z\\])T_\{?r)"));
++        static const QRegularExpression indexMarks(QStringLiteral(R"(\\sum|\\prod|_\{?i|\\mathbf\{?i(?![a-z]))"));
+         counting = s.contains(countingMarks);
+         indexed = s.contains(indexMarks);
+     }
+@@ -334,8 +334,11 @@ QString mappedLetters(const QString &text, const QRegularExpression &pattern)
+     qsizetype from = 0;
+     for (const QRegularExpressionMatch &match : pattern.globalMatch(text)) {
+         out += text.mid(from, match.capturedStart() - from);
+-        for (QChar c : match.capturedView())
+-            out += letters().value(c, QString(c));
++        const QStringView run = match.capturedView();
++        const bool word = std::count_if(run.begin(), run.end(), isLatin) > 2
++                          && std::any_of(run.begin(), run.end(), [](QChar c) { return isLatin(c) && !letters().contains(c); });
++        for (QChar c : run)
++            out += word ? QString(c) : letters().value(c, QString(c));
+         from = match.capturedEnd();
+     }
+     return out + text.mid(from);
+@@ -368,7 +371,7 @@ QString arabicSceneText(const QString &text)
+         if (w.size() > 1 && w != w.toUpper())
+             return text;
+     }
+-    QString out = mappedLetters(text, latin);
++    QString out = mappedLetters(text, word);
+     out.replace(u',', QChar(0x060C));
+     return rightToLeftIsolate + isolatedNumbers(out) + popIsolate;
+ }
+diff --git a/render-qt/frame.cpp b/render-qt/frame.cpp
+index 4058410..8587a56 100644
+--- a/render-qt/frame.cpp
++++ b/render-qt/frame.cpp
+@@ -14,7 +14,8 @@ namespace {
+ 
+ const double plotPad = 16;
+ const double linePad = 24;
+-const double categoryLeft = 40;
++const double chartLeft = 28;
++const double chartTop = 42;
+ const double categoryBelow = 28;
+ const double categoryRow = 14;
+ const double categoryTitle = 18;
+@@ -31,7 +32,7 @@ const QFontMetricsF &tickMetrics()
+ 
+ double categorySlot(const Frame &f)
+ {
+-    return (f.W - categoryLeft - plotPad) / (f.xMax - f.xMin);
++    return (f.W - f.left - plotPad) / (f.xMax - f.xMin);
+ }
+ 
+ QString categoryText(const Frame &f, const QString &label)
+@@ -62,6 +63,16 @@ double niceStep(double lo, double hi, double most)
+     return 100 * pow;
+ }
+ 
++double xStep(const Frame &f)
++{
++    return niceStep(f.xMin, f.xMax, f.W < 420 ? 4 : 6);
++}
++
++double yStep(const Frame &f)
++{
++    return niceStep(f.yMin, f.yMax, f.H < 260 ? 4 : 6);
++}
++
+ double crisp(double v)
+ {
+     return std::round(v - 0.5) + 0.5;
+@@ -146,7 +157,7 @@ Axes axes3(const Frame &f, bool numbered)
+ }
+ 
+ Frame Frame::plane(double W, double H, double xMin, double xMax, double yMin, double yMax, bool equal, bool grid,
+-                   const std::vector<CategoryTick> &categories, bool xTitled)
++                   const std::vector<CategoryTick> &categories, bool chart, bool xTitled, bool yTitled)
+ {
+     Frame f;
+     f.W = W;
+@@ -156,13 +167,18 @@ Frame Frame::plane(double W, double H, double xMin, double xMax, double yMin, do
+     f.yMin = yMin;
+     f.yMax = yMax;
+     f.categories = categories;
++    f.chart = chart || !categories.empty();
++    const double sy = yStep(f);
++    double widest = 0;
++    for (double t : stops(yMin, yMax, sy))
++        widest = std::max(widest, tickMetrics().horizontalAdvance(tickText(t, sy)));
++    f.left = f.chart ? std::max(chartLeft, std::ceil(widest) + 14) : grid && xMin >= 0 ? 40 : plotPad;
+     const double slot = categorySlot(f);
+     f.categoryRows = std::any_of(categories.begin(), categories.end(), [&](const CategoryTick &t) { return tickMetrics().horizontalAdvance(t.label) > slot - 6; }) ? 2 : 1;
+-    const double categoryRoom = categoryBelow + (f.categoryRows - 1) * categoryRow + (xTitled ? categoryTitle : 0);
+-    f.left = !categories.empty() ? categoryLeft : grid && xMin >= 0 ? 40 : plotPad;
+-    f.top = plotPad;
++    const double chartRoom = categoryBelow + (f.categoryRows - 1) * categoryRow + (xTitled ? categoryTitle : 0);
++    f.top = f.chart && yTitled ? chartTop : plotPad;
+     f.right = W - plotPad;
+-    f.bottom = H - (!categories.empty() ? categoryRoom : grid && yMin >= 0 ? 28 : plotPad);
++    f.bottom = H - (f.chart ? chartRoom : grid && yMin >= 0 ? 28 : plotPad);
+     const double innerW = f.right - f.left, innerH = f.bottom - f.top;
+     f.sx = equal ? std::min(innerW / (xMax - xMin), innerH / (yMax - yMin)) : innerW / (xMax - xMin);
+     f.sy = equal ? f.sx : innerH / (yMax - yMin);
+@@ -264,37 +280,42 @@ Axes drawAxes(const Frame &f, bool grid, bool axes, const QString &xTitle, const
+ 
+     const double top = f.top, bottom = f.bottom, left = f.left, right = f.right;
+     const double ax = f.axisX(), ay = f.axisY();
+-    if (grid) {
+-        const double sx = niceStep(f.xMin, f.xMax, f.W < 420 ? 4 : 6);
+-        const double sy = niceStep(f.yMin, f.yMax, f.H < 260 ? 4 : 6);
++    if (grid || f.chart) {
++        const double sx = xStep(f), sy = yStep(f);
+         const bool xBelow = ay <= f.H - 22;
+-        const bool yRight = ax < 30;
++        const bool yRight = !f.chart && ax < 30;
++        const double xAt = f.chart ? bottom + 18 : xBelow ? ay + 18 : ay - 8;
++        const double yAt = f.chart ? left - 8 : yRight ? ax + 8 : ax - 8;
+         for (double t : f.categories.empty() ? stops(f.xMin, f.xMax, sx) : std::vector<double>{}) {
+             const double X = f.toX(t);
+-            out.grid.append(QPolygonF{{crisp(X), top}, {crisp(X), bottom}});
+-            if (t != 0)
+-                out.ticks.push_back({{X, xBelow ? ay + 18 : ay - 8}, tickText(t, sx), 1, false});
++            if (grid)
++                out.grid.append(QPolygonF{{crisp(X), top}, {crisp(X), bottom}});
++            if (t != 0 || f.chart)
++                out.ticks.push_back({{X, xAt}, tickText(t, sx), 1, false});
+         }
+         for (double t : stops(f.yMin, f.yMax, sy)) {
+             const double Y = f.toY(t);
+-            out.grid.append(QPolygonF{{left, crisp(Y)}, {right, crisp(Y)}});
+-            if (t != 0)
+-                out.ticks.push_back({{yRight ? ax + 8 : ax - 8, Y + 4}, tickText(t, sy), yRight ? 0 : 2, false});
++            if (grid)
++                out.grid.append(QPolygonF{{left, crisp(Y)}, {right, crisp(Y)}});
++            if (t != 0 || f.chart)
++                out.ticks.push_back({{yAt, Y + 4}, tickText(t, sy), yRight ? 0 : 2, false});
+         }
+     }
+     if (axes) {
+-        if (f.xMin <= 0 && f.xMax >= 0)
+-            out.lines.append(QPolygonF{{crisp(f.toX(0)), bottom}, {crisp(f.toX(0)), top}});
+-        if (f.yMin <= 0 && f.yMax >= 0)
+-            out.lines.append(QPolygonF{{left, crisp(f.toY(0))}, {right, crisp(f.toY(0))}});
++        if (f.chart || (f.xMin <= 0 && f.xMax >= 0))
++            out.lines.append(QPolygonF{{crisp(ax), bottom}, {crisp(ax), top}});
++        if (f.chart || (f.yMin <= 0 && f.yMax >= 0))
++            out.lines.append(QPolygonF{{left, crisp(ay)}, {right, crisp(ay)}});
+     }
+     for (size_t k = 0; k < f.categories.size(); k++)
+         out.ticks.push_back({{f.toX(f.categories[k].x), f.toY(f.yMin) + 17 + double(k % f.categoryRows) * categoryRow}, categoryText(f, f.categories[k].label), 1, false});
+-    if (!xTitle.isEmpty() && !f.categories.empty())
++    if (!xTitle.isEmpty() && f.chart)
+         out.ticks.push_back({{(left + right) / 2, f.H - 6}, xTitle, 1, true});
+     else if (!xTitle.isEmpty())
+         out.ticks.push_back({{right - 4, ay - top >= 24 ? ay - 10 : ay + 24}, xTitle, 2, true});
+-    if (!yTitle.isEmpty()) {
++    if (!yTitle.isEmpty() && f.chart)
++        out.ticks.push_back({{8, 22}, yTitle, 0, true});
++    else if (!yTitle.isEmpty()) {
+         const bool titleRight = ax < right - 80;
+         out.ticks.push_back({{titleRight ? ax + 12 : ax - 12, top + 10}, yTitle, titleRight ? 0 : 2, true});
+     }
+diff --git a/render-qt/frame.h b/render-qt/frame.h
+index 4c44e64..18dbb19 100644
+--- a/render-qt/frame.h
++++ b/render-qt/frame.h
+@@ -25,6 +25,7 @@ using Vec3 = std::array<double, 3>;
+ struct Frame {
+     bool numberline = false;
+     bool space3 = false;
++    bool chart = false;
+     double W = 0, H = 0;
+     double xMin = 0, xMax = 1, yMin = 0, yMax = 1;
+     double padX = 0, padY = 0, sx = 1, sy = 1;
+@@ -37,7 +38,8 @@ struct Frame {
+     int categoryRows = 1;
+ 
+     static Frame plane(double W, double H, double xMin, double xMax, double yMin, double yMax, bool equal, bool grid,
+-                       const std::vector<CategoryTick> &categories = {}, bool xTitled = false);
++                       const std::vector<CategoryTick> &categories = {}, bool chart = false, bool xTitled = false,
++                       bool yTitled = false);
+     static Frame line(double W, double H, double xMin, double xMax);
+     static Frame space(double W, double H, const Vec3 &lo, const Vec3 &hi, double azimuth, double elevation);
+ 
 diff --git a/render-qt/microtex/CMakeLists.txt b/render-qt/microtex/CMakeLists.txt
 index c46aec1..1429236 100644
 --- a/render-qt/microtex/CMakeLists.txt
@@ -45,3 +248,887 @@ index 71bcd41..c96a353 100644
  #       define MICROTEX_EXPORT __declspec(dllexport)
  #   else
  #       define MICROTEX_EXPORT __declspec(dllimport)
+diff --git a/render-qt/objects.cpp b/render-qt/objects.cpp
+index 2683439..9d868c0 100644
+--- a/render-qt/objects.cpp
++++ b/render-qt/objects.cpp
+@@ -23,6 +23,7 @@ const double defaultFill = 0.15;
+ const double fitGlyph = 0.62;
+ const double fitGap = 4;
+ const double fitMin = 8;
++const double labelEdge = 3;
+ 
+ QString kindOf(const QString &type)
+ {
+@@ -251,12 +252,30 @@ void polygon(const Object &o, const Context &c, Item &it)
+     outline(it, shape, o);
+ }
+ 
++QPolygonF roundedBox(const QRectF &r)
++{
++    const double radius = std::min(4.0, std::min(r.width(), r.height()) * 0.12);
++    const QPointF centres[] = {r.topRight() + QPointF(-radius, radius), r.bottomRight() + QPointF(-radius, -radius),
++                               r.bottomLeft() + QPointF(radius, -radius), r.topLeft() + QPointF(radius, radius)};
++    QPolygonF out;
++    for (int k = 0; k < 4; k++)
++        for (int i = 0; i <= 4; i++) {
++            const double a = (k - 1 + i / 4.0) * std::numbers::pi / 2;
++            out.append(centres[k] + radius * QPointF(std::cos(a), std::sin(a)));
++        }
++    return out;
++}
++
+ void rect(const Object &o, const Context &c, Item &it)
+ {
+     const Frame &f = c.frame;
+     const double x = o.x.number(c.scope), y = o.y.number(c.scope);
+     const double w = o.w.number(c.scope), h = o.h.number(c.scope);
+     const double turn = o.rotate.valid() ? o.rotate.number(c.scope) : 0;
++    if (turn == 0) {
++        outline(it, roundedBox(QRectF(QPointF(f.toX(x), f.toY(y + h)), QPointF(f.toX(x + w), f.toY(y))).normalized()), o);
++        return;
++    }
+     QPolygonF shape;
+     for (const QPointF &p : {QPointF(x, y), QPointF(x + w, y), QPointF(x + w, y + h), QPointF(x, y + h)}) {
+         const QPointF q = rotateAbout(p, {x, y}, turn);
+@@ -923,13 +942,37 @@ const QFontMetricsF &metricsFor(double size, bool medium)
+ QRectF textBox(const QString &text, bool tex, QPointF baseline, double size, int anchor, bool medium)
+ {
+     const QFontMetricsF &metrics = metricsFor(size, medium);
+-    const double width = metrics.horizontalAdvance(tex ? texGlyphs(text) : text);
+-    return {baseline.x() - width * anchor / 2, baseline.y() - metrics.ascent(), width, metrics.ascent() + metrics.descent()};
++    const QStringList lines = (tex ? texGlyphs(text) : text).split(u'\n');
++    double width = 0;
++    for (const QString &line : lines)
++        width = std::max(width, metrics.horizontalAdvance(line));
++    return {baseline.x() - width * anchor / 2, baseline.y() - metrics.ascent(), width,
++            metrics.ascent() + metrics.descent() + double(lines.size() - 1) * metrics.lineSpacing()};
++}
++
++QString wrapped(const QString &text, double size, double room)
++{
++    const QFontMetricsF &metrics = metricsFor(size, true);
++    if (metrics.horizontalAdvance(text) <= room)
++        return text;
++    QStringList lines;
++    QString line;
++    for (const QString &word : text.split(u' ', Qt::SkipEmptyParts)) {
++        const QString next = line.isEmpty() ? word : line + u' ' + word;
++        if (!line.isEmpty() && metrics.horizontalAdvance(next) > room) {
++            lines.append(line);
++            line = word;
++        } else {
++            line = next;
++        }
++    }
++    lines.append(line);
++    return lines.join(u'\n');
+ }
+ 
+ QRectF bounds(const Item &it)
+ {
+-    if (it.kind == "image")
++    if (it.kind == "image" || it.kind == "tube")
+         return it.box;
+     QRectF box;
+     for (const QPolygonF &p : it.strokes)
+@@ -1176,8 +1219,10 @@ Item buildItem(const Object &o, const Context &c)
+     it.labelShift = o.labelOffset;
+     static const QRegularExpression inlineMath(QStringLiteral("\\$[^$]+\\$"));
+     it.mixed = !it.tex && (it.kind == "text" || it.kind == "mark") && it.text.contains(inlineMath);
+-    if (!it.tex && !it.mixed && it.kind != "image")
+-        it.text = isolated(withMinus(c.arabic && o.type != "atom" ? arabicSceneText(it.text) : it.text));
++    if (!it.tex && !it.mixed && it.kind != "image") {
++        const QString shown = withMinus(c.arabic && o.type != "atom" ? arabicSceneText(it.text) : it.text);
++        it.text = isolated(o.type == "label" ? wrapped(shown, it.size, c.frame.W - 2 * labelEdge) : shown);
++    }
+     it.box = bounds(it);
+     return it;
+ }
+diff --git a/render-qt/scene.cpp b/render-qt/scene.cpp
+index 0cf090a..5fc9543 100644
+--- a/render-qt/scene.cpp
++++ b/render-qt/scene.cpp
+@@ -334,6 +334,7 @@ void LimnScene::load()
+     zMin = zd.at(0).toDouble(-5);
+     zMax = zd.at(1).toDouble(5);
+     showGrid = space["grid"].toBool();
++    chart = space["chart"].toBool();
+     showAxes = space["axes"].toBool(true);
+     equalAspect = space["aspect"].toString() == "equal";
+     altText = space["alt"].toString();
+@@ -440,7 +441,7 @@ void LimnScene::rebuildFrame()
+         frame = Frame::space(w, h, {xMin, yMin, zMin}, {xMax, yMax, zMax}, cameraAngle(cameraAz, scope, 55), cameraAngle(cameraEl, scope, 26));
+     else
+         frame = spaceType == "numberline" ? Frame::line(w, h, xMin, xMax)
+-                                          : Frame::plane(w, h, xMin, xMax, yMin, yMax, equalAspect, showGrid, xTicks, !xTitle.isEmpty());
++                                          : Frame::plane(w, h, xMin, xMax, yMin, yMax, equalAspect, showGrid, xTicks, chart, !xTitle.isEmpty(), !yTitle.isEmpty());
+     frameAxes = drawAxes(frame, showGrid, showAxes, xTitle, yTitle);
+     emit frameChanged();
+ }
+diff --git a/render-qt/scene.h b/render-qt/scene.h
+index 4b5da31..c5ddd39 100644
+--- a/render-qt/scene.h
++++ b/render-qt/scene.h
+@@ -183,6 +183,7 @@ private:
+     QJsonArray controlJson;
+     double xMin = -5, xMax = 5, yMin = -5, yMax = 5, zMin = -5, zMax = 5;
+     bool showGrid = false;
++    bool chart = false;
+     bool showAxes = true;
+     bool equalAspect = false;
+     QString xTitle, yTitle;
+diff --git a/render-qt/tube.cpp b/render-qt/tube.cpp
+index 0a85784..e561ee4 100644
+--- a/render-qt/tube.cpp
++++ b/render-qt/tube.cpp
+@@ -426,8 +426,11 @@ void tube(const Object &o, const Context &c, Item &it)
+         parts = delivery(o, t);
+     else if (o.piece == "dropper")
+         parts = dropper(o, c.scope, t);
+-    for (const Part &p : parts)
++    for (const Part &p : parts) {
+         it.parts.append(toMap(p));
++        for (const QPolygonF &shape : p.fill + p.strokes)
++            it.box |= shape.boundingRect();
++    }
+ }
+ 
+ }
+diff --git a/src/components/limn/MiniPlayer.tsx b/src/components/limn/MiniPlayer.tsx
+index d58c1d9..3b6170a 100644
+--- a/src/components/limn/MiniPlayer.tsx
++++ b/src/components/limn/MiniPlayer.tsx
+@@ -7,12 +7,14 @@ import { instantiate, randomSeed } from '@/engine/runtime/variant';
+ import { evalGoals } from '@/engine/runtime/goals';
+ import type { Scope } from '@/engine/ir/types';
+ import type { LessonIR } from '@/engine/ir/lesson';
++import { useT } from '@/components/i18n/LocaleProvider';
+ import { LimnRoot } from './root';
+ 
+ // a trimmed-down LessonPlayer for docs/cookbook/playground previews — slide
+ // nav if there's more than one slide, Check/Continue for the one exercise a
+ // slide can have, no progress bar/tutor/backend calls.
+ export default function MiniPlayer({ lesson }: { lesson: LessonIR }) {
++  const t = useT();
+   const [idx, setIdx] = useState(0);
+   const [seed, setSeed] = useState(randomSeed);
+   const slide = instantiate(lesson.slides[Math.min(idx, lesson.slides.length - 1)], seed);
+@@ -88,7 +90,7 @@ export default function MiniPlayer({ lesson }: { lesson: LessonIR }) {
+                 disabled={!checker.isComplete(slide, value)}
+                 onClick={() => setChecked(true)}
+               >
+-                Check
++                {t('exercise.check')}
+               </button>
+             )
+           ) : (
+@@ -99,7 +101,7 @@ export default function MiniPlayer({ lesson }: { lesson: LessonIR }) {
+                 setSeed(randomSeed());
+               }}
+             >
+-              Try again
++              {t('exercise.tryAgain')}
+             </button>
+           )}
+         </div>
+diff --git a/src/engine/artex/emit.ts b/src/engine/artex/emit.ts
+index 23ba6ef..8034c89 100644
+--- a/src/engine/artex/emit.ts
++++ b/src/engine/artex/emit.ts
+@@ -102,9 +102,9 @@ function appliesFunction(n: PNode): boolean {
+   return n.type === 'supsub' && n.base?.type === 'op' && !n.base.symbol;
+ }
+ 
+-export function toMathML(nodes: PNode[], report: Report): string {
++export function toMathML(nodes: PNode[], report: Report, letters = LETTERS): string {
+   const letter = (latin: string): string => {
+-    const ar = LETTERS[latin];
++    const ar = letters[latin];
+     if (!ar) {
+       report.latin.add(latin);
+       return `<mi>${esc(latin)}</mi>`;
+diff --git a/src/engine/artex/index.ts b/src/engine/artex/index.ts
+index 01d4ea0..3478da4 100644
+--- a/src/engine/artex/index.ts
++++ b/src/engine/artex/index.ts
+@@ -1,6 +1,7 @@
+ import katex from 'katex';
+ import { texColors, themeTex } from '@/engine/colors';
+ import { newReport, toMathML, unaryAfter, type PNode, type Report } from './emit';
++import { bookLetters } from './notation';
+ 
+ type Parse = (src: string, settings: Record<string, unknown>) => PNode[];
+ 
+@@ -35,9 +36,12 @@ export function arabicMath(src: string, display: boolean, breakable = false): Ar
+   try {
+     const nodes = parseTex(src);
+     const pieces = breakable ? breakPoints(nodes) : [nodes];
++    const letters = bookLetters(src);
+     const mode = display ? (pieces.length > 1 ? ' displaystyle="true"' : ' display="block"') : '';
+     const html = pieces
+-      .map((piece) => `<math dir="rtl" class="artex"${mode}>${toMathML(piece, report)}</math>`)
++      .map(
++        (piece) => `<math dir="rtl" class="artex"${mode}>${toMathML(piece, report, letters)}</math>`
++      )
+       .join('<wbr>');
+     return { html: themeTex(html), fallback: false, report };
+   } catch {
+diff --git a/src/engine/artex/notation.ts b/src/engine/artex/notation.ts
+index d2ec4a7..ce7a31a 100644
+--- a/src/engine/artex/notation.ts
++++ b/src/engine/artex/notation.ts
+@@ -33,6 +33,18 @@ export const LETTERS: Record<string, string> = {
+   V: 'ح',
+ };
+ 
++const COUNTING = /\\[dt]?binom|\^\s*(\{[^{}]*\}|\w)\s*[CP]_|(?<![A-Za-z\\])T_\{?r/;
++const INDEXED = /\\sum|\\prod|_\{?i|\\mathbf\{?i(?![a-z])/;
++const COUNTING_LETTERS: Record<string, string> = { C: 'ق', P: 'ل', T: 'ح', r: 'ر' };
++
++export function bookLetters(tex: string): Record<string, string> {
++  return {
++    ...LETTERS,
++    ...(!INDEXED.test(tex) && { i: 'ت' }),
++    ...(COUNTING.test(tex) && COUNTING_LETTERS),
++  };
++}
++
+ export const UNIT_VECTORS: Record<string, string> = { i: 'س', j: 'ص', k: 'ع' };
+ export const UNIT_VECTOR_OTHER = 'ى';
+ 
+diff --git a/src/engine/artex/sceneText.ts b/src/engine/artex/sceneText.ts
+index 8af0853..f5272c3 100644
+--- a/src/engine/artex/sceneText.ts
++++ b/src/engine/artex/sceneText.ts
+@@ -16,7 +16,11 @@ const SCENE_LETTERS: Record<string, string> = { ...LETTERS, i: 'ت' };
+ // number is its own run so a minus lands on its reading side, as in the math
+ const number = (n: string) => RLI + indicDigits(n.replace('-', '−')) + PDI;
+ 
+-const pointName = (w: string) => w.replace(/[A-Za-z]/g, (l) => SCENE_LETTERS[l] ?? l);
++const pointName = (w: string) => {
++  const letters = w.match(/[A-Za-z]/g) ?? [];
++  if (letters.length > 2 && letters.some((l) => !SCENE_LETTERS[l])) return w;
++  return w.replace(/[A-Za-z]/g, (l) => SCENE_LETTERS[l] ?? l);
++};
+ 
+ export function arabicSceneText(s: string): string {
+   if (!/[0-9]/.test(s) && !/[A-Za-z]/.test(s)) return s;
+@@ -28,7 +32,7 @@ export function arabicSceneText(s: string): string {
+   const words = s.match(/[A-Za-z]+/g) ?? [];
+   if (words.some((w) => w.length > 1 && w !== w.toUpperCase())) return s;
+   const out = s
+-    .replace(/[A-Za-z]/g, pointName)
++    .replace(/[A-Za-z]+/g, pointName)
+     .replace(/,/g, '،')
+     .replace(NUMBER, number);
+   return RLI + out + PDI;
+diff --git a/src/engine/ir/schema.ts b/src/engine/ir/schema.ts
+index 05ffefe..0b898d2 100644
+--- a/src/engine/ir/schema.ts
++++ b/src/engine/ir/schema.ts
+@@ -65,6 +65,7 @@ const space = z
+     axes: z.boolean().optional(),
+     aspect: z.literal('equal').optional(),
+     fitHeight: z.boolean().optional(),
++    chart: z.boolean().optional(),
+     probe: z.boolean().optional(),
+     height: z.boolean().optional(),
+     carriers: z.union([z.enum(CARRIERS), z.object({ bind: z.string() })]).optional(),
+diff --git a/src/engine/lang/constructs/body/scene.ts b/src/engine/lang/constructs/body/scene.ts
+index ccf8e29..8b3827a 100644
+--- a/src/engine/lang/constructs/body/scene.ts
++++ b/src/engine/lang/constructs/body/scene.ts
+@@ -158,6 +158,7 @@ export function emitSpace(
+         s.ln
+       );
+     ctx.ir.space[`${axis}Axis`] = { name: v.v.trim() };
++    if (!isNumberline) ctx.ir.space.chart = true;
+   }
+   ctx.zoom = { x: xLive, y: Boolean(yLive) };
+   ctx.run(s.children, cScope);
+diff --git a/src/engine/lang/constructs/objects/band.ts b/src/engine/lang/constructs/objects/band.ts
+index cbe5da2..5bddf3d 100644
+--- a/src/engine/lang/constructs/objects/band.ts
++++ b/src/engine/lang/constructs/objects/band.ts
+@@ -81,6 +81,7 @@ export function emitBand(s: Extract<Stmt, { k: 'band' }>, cScope: CompileScope,
+       s.ln
+     );
+   own(ctx, id, s.ln);
++  ctx.ir.space.chart = true;
+   const [lo, hi] = [Math.max(a, onAxis[0]), Math.min(b, onAxis[1])];
+ 
+   const common: any = {};
+diff --git a/src/engine/lang/constructs/objects/bars.ts b/src/engine/lang/constructs/objects/bars.ts
+index 13e23d8..276e83e 100644
+--- a/src/engine/lang/constructs/objects/bars.ts
++++ b/src/engine/lang/constructs/objects/bars.ts
+@@ -149,6 +149,7 @@ export function emitBars(s: Bars, cScope: CompileScope, ctx: EmitCtx) {
+   const cut = outside([0, ...values], yDomain, 'y');
+   if (cut) throw new CompileError(`bars ${id} ${cut}, or leave y: out and the bars set it`, s.ln);
+   own(ctx, id, s.ln);
++  ctx.ir.space.chart = true;
+ 
+   const common: any = {};
+   ctx.applyCommon(common, s.props, cScope, s.ln);
+diff --git a/src/engine/lang/constructs/objects/chart.ts b/src/engine/lang/constructs/objects/chart.ts
+index 2b5ff6a..7ee54e4 100644
+--- a/src/engine/lang/constructs/objects/chart.ts
++++ b/src/engine/lang/constructs/objects/chart.ts
+@@ -104,11 +104,6 @@ export function placeChartLabels(ctx: EmitCtx): void {
+     .map((o) => boxOf(o, { x: o.x, y: o.y, anchor: o.anchor ?? 'start' }));
+   for (const o of objects)
+     if (solids.has(o)) taken.push({ left: o.x, right: o.x + o.w, bottom: o.y, top: o.y + o.h });
+-  const ay = Math.min(y1, Math.max(y0, 0));
+-  const ax = Math.min(x1, Math.max(x0, 0));
+-  const { xAxis, yAxis } = ctx.ir.space;
+-  if (xAxis) taken.push({ left: x1 - (xAxis.name?.length ?? 0) * 8.6 * px, right: x1, bottom: ay, top: ay + 24 * py });
+-  if (yAxis) taken.push({ left: ax, right: ax + (12 + (yAxis.name?.length ?? 0) * 8.6) * px, bottom: y1 - 22 * py, top: y1 });
+   const overlaps = (a: Box, b: Box) =>
+     a.left < b.right && b.left < a.right && a.bottom < b.top && b.bottom < a.top;
+   const crossed = (b: Box) =>
+diff --git a/src/engine/lang/constructs/objects/plot.ts b/src/engine/lang/constructs/objects/plot.ts
+index d134e68..253eb86 100644
+--- a/src/engine/lang/constructs/objects/plot.ts
++++ b/src/engine/lang/constructs/objects/plot.ts
+@@ -151,6 +151,7 @@ export function emitPlot(s: Extract<Stmt, { k: 'plot' }>, cScope: CompileScope,
+     if (miss) throw new CompileError(`plot ${id} ${miss}`, s.ln);
+   }
+   own(ctx, id, s.ln);
++  ctx.ir.space.chart = true;
+ 
+   const common: any = {};
+   ctx.applyCommon(common, s.props, cScope, s.ln);
+diff --git a/src/engine/lang/docs/sections/charts.ts b/src/engine/lang/docs/sections/charts.ts
+index d91a164..f6cc883 100644
+--- a/src/engine/lang/docs/sections/charts.ts
++++ b/src/engine/lang/docs/sections/charts.ts
+@@ -7,7 +7,7 @@ export const chartsSection: DocSection = {
+   tier: 'charts',
+   title: 'Charts',
+   description:
+-    'Charts are a `scene plane` with data in it: `plot` draws measured points joined by straight lines, `bars` draws one bar per category (falls per month, cases per ward), `band` marks a labelled range such as a normal baseline, and `xlabel:`/`ylabel:` say what each axis measures. Use them when the learner should read a value or a pattern off data: a CTG, a partograph, a vitals trend, a growth chart, rate against temperature, a titration curve. Add `grid` so the tick numbers show, and pick `x:` and `y:` to hold every point; `bars` do both for you.',
++    'Charts are a `scene plane` with data in it: `plot` draws measured points joined by straight lines, `bars` draws one bar per category (falls per month, cases per ward), `band` marks a labelled range such as a normal baseline, and `xlabel:`/`ylabel:` say what each axis measures. Use them when the learner should read a value or a pattern off data: a CTG, a partograph, a vitals trend, a growth chart, rate against temperature, a titration curve. Add `grid` to read values across, and pick `x:` and `y:` to hold every point; `bars` do both for you.',
+   entries: [
+     {
+       keyword: 'chart',
+diff --git a/src/engine/renderers/svg/NumberlineRenderer.tsx b/src/engine/renderers/svg/NumberlineRenderer.tsx
+index c073d02..f23b491 100644
+--- a/src/engine/renderers/svg/NumberlineRenderer.tsx
++++ b/src/engine/renderers/svg/NumberlineRenderer.tsx
+@@ -369,7 +369,7 @@ export default function NumberlineRenderer({
+           return null;
+         })}
+         {attention.surround?.map((id) => (
+-          <Surround key={`surround-${id}`} id={id} svgRef={svgRef} scope={scope} />
++          <Surround key={`surround-${id}`} id={id} svgRef={svgRef} />
+         ))}
+       </svg>
+     </div>
+diff --git a/src/engine/renderers/svg/Space3Renderer.tsx b/src/engine/renderers/svg/Space3Renderer.tsx
+index 66b2368..78fdd9f 100644
+--- a/src/engine/renderers/svg/Space3Renderer.tsx
++++ b/src/engine/renderers/svg/Space3Renderer.tsx
+@@ -227,7 +227,7 @@ export default function Space3Renderer({ ir, revealed }: { ir: SceneIR; revealed
+           );
+         })}
+         {attention.surround?.map((id) => (
+-          <Surround key={`surround-${id}`} id={id} svgRef={svgRef} scope={scope} />
++          <Surround key={`surround-${id}`} id={id} svgRef={svgRef} />
+         ))}
+       </svg>
+     </div>
+diff --git a/src/engine/renderers/svg/SvgRenderer.tsx b/src/engine/renderers/svg/SvgRenderer.tsx
+index 8747832..87cbad9 100644
+--- a/src/engine/renderers/svg/SvgRenderer.tsx
++++ b/src/engine/renderers/svg/SvgRenderer.tsx
+@@ -42,8 +42,9 @@ const MIN_H = 220;
+ const ABS_MIN_H = 150;
+ const FIT_MIN_H = 96;
+ const VIEWPORT_SHARE = 0.42;
+-const TICKS_LEFT = 40;
++const TICKS_LEFT = 28;
+ const TICKS_BOTTOM = 28;
++const CHART_TOP = 42;
+ const TICK_ROW = 14;
+ const TICK_CHAR = 7;
+ 
+@@ -116,10 +117,15 @@ export default function SvgRenderer({
+   const yDomain = liveDomain(ir.space.yView, ir.space.yDomain, scope);
+   const [xMin, xMax] = xDomain;
+   const [yMin, yMax] = yDomain;
+-  const { xTicks } = ir.space;
+-  const slot = (W - TICKS_LEFT - PLOT_PAD) / (xMax - xMin);
++  const { xTicks, xAxis, yAxis } = ir.space;
++  const chart = Boolean(ir.space.chart || xTicks);
++  const stepX = niceStep(xMax - xMin, clamp(Math.floor(W / 120), 3, 8));
++  const stepY = niceStep(yMax - yMin, clamp(Math.floor(H / 90), 2, 6));
++  const widestY = Math.max(...stops(yMin, yMax, stepY).map((t) => fmt(t, stepY).length));
++  const yGutter = Math.max(TICKS_LEFT, Math.ceil(widestY * TICK_CHAR) + 14);
++  const slot = (W - yGutter - PLOT_PAD) / (xMax - xMin);
+   const tickRows = xTicks?.some((t) => t.label.length * TICK_CHAR > slot - 6) ? 2 : 1;
+-  const tickRoom = TICKS_BOTTOM + (tickRows - 1) * TICK_ROW + (ir.space.xAxis ? TICK_ROW + 4 : 0);
++  const tickRoom = TICKS_BOTTOM + (tickRows - 1) * TICK_ROW + (xAxis ? TICK_ROW + 4 : 0);
+   const tickText = (label: string) => {
+     const most = Math.max(2, Math.floor((tickRows * slot - 6) / TICK_CHAR));
+     return label.length > most ? `${label.slice(0, most - 1)}…` : label;
+@@ -132,11 +138,13 @@ export default function SvgRenderer({
+     H,
+     ir.space.aspect,
+     frame ? 0 : PLOT_PAD,
+-    xTicks ? TICKS_LEFT : undefined,
+-    xTicks ? tickRoom : undefined
++    chart ? yGutter : undefined,
++    chart ? tickRoom : undefined,
++    chart && yAxis ? CHART_TOP : undefined
+   );
+-  const plotLeft = xTicks ? TICKS_LEFT : PLOT_PAD;
+-  const plotBottom = H - (xTicks ? tickRoom : PLOT_PAD);
++  const plotLeft = chart ? yGutter : PLOT_PAD;
++  const plotTop = chart && yAxis ? CHART_TOP : PLOT_PAD;
++  const plotBottom = H - (chart ? tickRoom : PLOT_PAD);
+ 
+   const objects = expandObjects(ir.objects, scope);
+   const overlays = drawOverlays.map((draw) => draw(cx));
+@@ -217,18 +225,6 @@ export default function SvgRenderer({
+     setKeyCursor(next);
+   };
+ 
+-  // pick a "nice" tick spacing (1/2/5 × 10^k) so grid + numbers aren't cramped
+-  const niceStep = (range: number, target: number) => {
+-    const raw = range / target;
+-    const pow = Math.pow(10, Math.floor(Math.log10(raw)));
+-    const n = raw / pow;
+-    return (n >= 5 ? 5 : n >= 2 ? 2 : 1) * pow;
+-  };
+-  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+-  const fmt = (v: number, step: number) =>
+-    String(Number(v.toFixed(Math.min(12, Math.max(0, -Math.floor(Math.log10(step)) + 1)))));
+-
+-  const { xAxis, yAxis } = ir.space;
+   const axisXpx = cx.toX(clamp(0, xMin, xMax));
+   const axisYpx = cx.toY(clamp(0, yMin, yMax));
+   const xTitleAbove = axisYpx - PLOT_PAD >= 24;
+@@ -238,25 +234,32 @@ export default function SvgRenderer({
+ 
+   const grid: React.ReactNode[] = [];
+   const ticks: React.ReactNode[] = [];
+-  if (ir.space.grid) {
+-    // fewer ticks on narrow screens so labels never crowd
+-    const sx = niceStep(xMax - xMin, clamp(Math.floor(W / 120), 3, 8));
+-    const sy = niceStep(yMax - yMin, clamp(Math.floor(H / 90), 2, 6));
+-    const xLabelY = axisYpx <= H - PLOT_PAD - 22 ? axisYpx + 17 : axisYpx - 10;
+-    const yLabelRight = axisXpx <= PLOT_PAD + 22;
++  if (ir.space.grid || chart) {
++    const xLabelY = chart
++      ? plotBottom + 17
++      : axisYpx <= H - PLOT_PAD - 22
++        ? axisYpx + 17
++        : axisYpx - 10;
++    const yLabelRight = !chart && axisXpx <= PLOT_PAD + 22;
+     const xClear =
+-      xAxis && xLabelY < axisYpx === xTitleAbove
++      !chart && xAxis && xLabelY < axisYpx === xTitleAbove
+         ? W - PLOT_PAD - 4 - titleWidth(xAxis) - 12
+         : Infinity;
+-    const yClear = yAxis && yLabelRight === yTitleRight ? PLOT_PAD + 28 : -Infinity;
+-    const yLabelX = yLabelRight ? axisXpx + 9 : axisXpx - 9;
++    const yClear = !chart && yAxis && yLabelRight === yTitleRight ? PLOT_PAD + 28 : -Infinity;
++    const yLabelX = chart ? plotLeft - 9 : yLabelRight ? axisXpx + 9 : axisXpx - 9;
+     const yLabelAnchor = yLabelRight ? 'start' : 'end';
+-    for (let t = Math.ceil(xMin / sx) * sx, k = 0; !xTicks && t <= xMax + 1e-9; t += sx, k++) {
++    const numbered = (t: number, step: number) => chart || Math.abs(t) > step * 1e-6;
++    for (
++      let t = Math.ceil(xMin / stepX) * stepX, k = 0;
++      !xTicks && t <= xMax + 1e-9;
++      t += stepX, k++
++    ) {
+       const X = cx.toX(t);
+-      grid.push(
+-        <line key={`gx${k}`} x1={X} y1={PLOT_PAD} x2={X} y2={H - PLOT_PAD} stroke={GRID_LINE} />
+-      );
+-      if (Math.abs(t) > sx * 1e-6 && X <= xClear)
++      if (ir.space.grid)
++        grid.push(
++          <line key={`gx${k}`} x1={X} y1={plotTop} x2={X} y2={plotBottom} stroke={GRID_LINE} />
++        );
++      if (numbered(t, stepX) && X <= xClear)
+         ticks.push(
+           <text
+             key={`tx${k}`}
+@@ -271,16 +274,17 @@ export default function SvgRenderer({
+             paintOrder="stroke"
+             style={{ fontVariantNumeric: 'tabular-nums', fontFamily: SCENE_FONT }}
+           >
+-            {sceneText(fmt(t, sx))}
++            {sceneText(fmt(t, stepX))}
+           </text>
+         );
+     }
+-    for (let t = Math.ceil(yMin / sy) * sy, k = 0; t <= yMax + 1e-9; t += sy, k++) {
++    for (let t = Math.ceil(yMin / stepY) * stepY, k = 0; t <= yMax + 1e-9; t += stepY, k++) {
+       const Y = cx.toY(t);
+-      grid.push(
+-        <line key={`gy${k}`} x1={plotLeft} y1={Y} x2={W - PLOT_PAD} y2={Y} stroke={GRID_LINE} />
+-      );
+-      if (Math.abs(t) > sy * 1e-6 && Y >= yClear)
++      if (ir.space.grid)
++        grid.push(
++          <line key={`gy${k}`} x1={plotLeft} y1={Y} x2={W - PLOT_PAD} y2={Y} stroke={GRID_LINE} />
++        );
++      if (numbered(t, stepY) && Y >= yClear)
+         ticks.push(
+           <text
+             key={`ty${k}`}
+@@ -296,7 +300,7 @@ export default function SvgRenderer({
+             paintOrder="stroke"
+             style={{ fontVariantNumeric: 'tabular-nums', fontFamily: SCENE_FONT }}
+           >
+-            {sceneText(fmt(t, sy))}
++            {sceneText(fmt(t, stepY))}
+           </text>
+         );
+     }
+@@ -322,7 +326,7 @@ export default function SvgRenderer({
+   const titles: React.ReactNode[] = [];
+   if (xAxis)
+     titles.push(
+-      xTicks ? (
++      chart ? (
+         <AxisTitle
+           key="xt"
+           title={xAxis}
+@@ -342,39 +346,50 @@ export default function SvgRenderer({
+     );
+   if (yAxis)
+     titles.push(
+-      <AxisTitle
+-        key="yt"
+-        title={yAxis}
+-        x={yTitleRight ? axisXpx + 12 : axisXpx - 12}
+-        y={PLOT_PAD - 2}
+-        anchor={yTitleRight ? 'start' : 'end'}
+-        baseline="hanging"
+-      />
++      chart ? (
++        <AxisTitle
++          key="yt"
++          title={yAxis}
++          x={8}
++          y={PLOT_PAD - 6}
++          anchor="start"
++          baseline="hanging"
++        />
++      ) : (
++        <AxisTitle
++          key="yt"
++          title={yAxis}
++          x={yTitleRight ? axisXpx + 12 : axisXpx - 12}
++          y={PLOT_PAD - 2}
++          anchor={yTitleRight ? 'start' : 'end'}
++          baseline="hanging"
++        />
++      )
+     );
+ 
+   const axes: React.ReactNode[] = [];
+   if (ir.space.axes !== false) {
+-    if (xMin <= 0 && xMax >= 0)
++    if (chart || (xMin <= 0 && xMax >= 0))
+       axes.push(
+         <line
+           key="ay"
+-          x1={cx.toX(0)}
++          x1={axisXpx}
+           y1={plotBottom}
+-          x2={cx.toX(0)}
+-          y2={PLOT_PAD}
++          x2={axisXpx}
++          y2={plotTop}
+           stroke={AXIS_LINE}
+           strokeWidth={1.5}
+           markerEnd="url(#limn-axis-arrow)"
+         />
+       );
+-    if (yMin <= 0 && yMax >= 0)
++    if (chart || (yMin <= 0 && yMax >= 0))
+       axes.push(
+         <line
+           key="ax"
+           x1={plotLeft}
+-          y1={cx.toY(0)}
++          y1={axisYpx}
+           x2={W - PLOT_PAD}
+-          y2={cx.toY(0)}
++          y2={axisYpx}
+           stroke={AXIS_LINE}
+           strokeWidth={1.5}
+           markerEnd="url(#limn-axis-arrow)"
+@@ -513,7 +528,7 @@ export default function SvgRenderer({
+         })}
+         {overlays.map((o, i) => o.over && <Fragment key={i}>{o.over}</Fragment>)}
+         {attention.surround?.map((id) => (
+-          <Surround key={`surround-${id}`} id={id} svgRef={svgRef} scope={scope} />
++          <Surround key={`surround-${id}`} id={id} svgRef={svgRef} />
+         ))}
+         {marker && (
+           <g pointerEvents="none">
+@@ -546,6 +561,27 @@ export default function SvgRenderer({
+   );
+ }
+ 
++function niceStep(range: number, target: number) {
++  const raw = range / target;
++  const pow = Math.pow(10, Math.floor(Math.log10(raw)));
++  const n = raw / pow;
++  return (n >= 5 ? 5 : n >= 2 ? 2 : 1) * pow;
++}
++
++function clamp(v: number, lo: number, hi: number) {
++  return Math.max(lo, Math.min(hi, v));
++}
++
++function fmt(v: number, step: number) {
++  return String(Number(v.toFixed(Math.min(12, Math.max(0, -Math.floor(Math.log10(step)) + 1)))));
++}
++
++function stops(lo: number, hi: number, step: number) {
++  const out: number[] = [];
++  for (let t = Math.ceil(lo / step) * step; t <= hi + 1e-9; t += step) out.push(t);
++  return out;
++}
++
+ function liveDomain(
+   view: [unknown, unknown] | undefined,
+   fallback: [number, number],
+diff --git a/src/engine/renderers/svg/attention.tsx b/src/engine/renderers/svg/attention.tsx
+index 1a1205a..57c1d91 100644
+--- a/src/engine/renderers/svg/attention.tsx
++++ b/src/engine/renderers/svg/attention.tsx
+@@ -3,7 +3,6 @@ import React, { useRef, useState, useEffect, useLayoutEffect } from 'react';
+ import type { Attention } from '@/engine/runtime/SceneProvider';
+ import { ROLE_EVENT } from '@/engine/runtime/roleEvent';
+ import { resolveColor } from '@/engine/colors';
+-import type { Scope } from '@/engine/ir/types';
+ 
+ export function useHoveredRole(svgRef: React.RefObject<SVGSVGElement | null>) {
+   const [hoveredRole, setHoveredRole] = useState<string | null>(null);
+@@ -33,36 +32,47 @@ export function attentionOf(
+   return undefined;
+ }
+ 
++const MEASURED =
++  'path, circle, ellipse, rect, line, polyline, polygon, text, image, [data-label-box]';
++
++function drawnBoxes(target: Element) {
++  return [target, ...target.querySelectorAll(MEASURED)]
++    .filter(
++      (e) => e.matches(MEASURED) && (e.matches('[data-label-box]') || !e.closest('foreignObject'))
++    )
++    .map((e) => e.getBoundingClientRect())
++    .filter((b) => b.width || b.height);
++}
++
+ export function Surround({
+   id,
+   svgRef,
+-  scope,
+ }: {
+   id: string;
+   svgRef: React.RefObject<SVGSVGElement | null>;
+-  scope: Scope;
+ }) {
+   const ref = useRef<SVGRectElement>(null);
+   useLayoutEffect(() => {
+     const rect = ref.current;
+-    const found = svgRef.current?.querySelectorAll<SVGGraphicsElement>(
++    const svg = svgRef.current;
++    if (!rect || !svg) return;
++    const found = svg.querySelectorAll(
+       `[data-obj="${CSS.escape(id)}"], [data-group~="${CSS.escape(id)}"]`
+     );
+-    const targets = [...(found ?? [])].filter(
+-      (t) => typeof t.getBBox === 'function' && !t.hasAttribute('data-absent')
+-    );
+-    if (!rect || !targets.length) return;
+-    const boxes = targets.map((t) => t.getBBox());
+-    const left = Math.min(...boxes.map((b) => b.x));
+-    const top = Math.min(...boxes.map((b) => b.y));
+-    const right = Math.max(...boxes.map((b) => b.x + b.width));
+-    const bottom = Math.max(...boxes.map((b) => b.y + b.height));
++    const boxes = [...found].filter((t) => !t.hasAttribute('data-absent')).flatMap(drawnBoxes);
++    const frame = svg.getBoundingClientRect();
++    if (!frame.width || !boxes.length) return;
++    const k = svg.viewBox.baseVal.width / frame.width;
++    const left = (Math.min(...boxes.map((b) => b.left)) - frame.left) * k;
++    const top = (Math.min(...boxes.map((b) => b.top)) - frame.top) * k;
++    const right = (Math.max(...boxes.map((b) => b.right)) - frame.left) * k;
++    const bottom = (Math.max(...boxes.map((b) => b.bottom)) - frame.top) * k;
+     const pad = 8;
+     rect.setAttribute('x', String(left - pad));
+     rect.setAttribute('y', String(top - pad));
+     rect.setAttribute('width', String(right - left + 2 * pad));
+     rect.setAttribute('height', String(bottom - top + 2 * pad));
+-  }, [id, svgRef, scope]);
++  });
+   return (
+     <rect
+       ref={ref}
+diff --git a/src/engine/renderers/svg/coords.ts b/src/engine/renderers/svg/coords.ts
+index a282538..f5f1424 100644
+--- a/src/engine/renderers/svg/coords.ts
++++ b/src/engine/renderers/svg/coords.ts
+@@ -14,12 +14,13 @@ export function planeCoords(
+   aspect?: 'equal',
+   pad = PLOT_PAD,
+   left = pad,
+-  bottom = pad
++  bottom = pad,
++  top = pad
+ ): CoordSystem {
+   const [xMin, xMax] = xDomain;
+   const [yMin, yMax] = yDomain;
+   const innerW = W - left - pad;
+-  const innerH = H - pad - bottom;
++  const innerH = H - top - bottom;
+   const equal = aspect === 'equal';
+   const sx = equal
+     ? Math.min(innerW / (xMax - xMin), innerH / (yMax - yMin))
+diff --git a/src/lib/i18n/ar.ts b/src/lib/i18n/ar.ts
+index c3b3908..05cf35e 100644
+--- a/src/lib/i18n/ar.ts
++++ b/src/lib/i18n/ar.ts
+@@ -14,6 +14,8 @@ const ar: Dictionary = {
+   'exercise.movesMissed': 'وصلت. في المرة القادمة حاول بدون أي خطوة خاطئة.',
+   'exercise.movesChoices': 'الخطوات الممكنة',
+   'exercise.startOver': 'ابدأ من جديد',
++  'exercise.check': 'تحقق',
++  'exercise.tryAgain': 'حاول مرة أخرى',
+   'exercise.slotEmpty': 'الخانة {n}، فارغة',
+   'exercise.slotFilled': 'الخانة {n}، ممتلئة، اضغط للإزالة',
+   'exercise.positionEmpty': 'الموضع {n}، فارغ',
+diff --git a/src/lib/i18n/en.ts b/src/lib/i18n/en.ts
+index fb8577a..38d8ed2 100644
+--- a/src/lib/i18n/en.ts
++++ b/src/lib/i18n/en.ts
+@@ -12,6 +12,8 @@ const en = {
+   'exercise.movesMissed': 'You got there. Next time, see if you can do it with no wrong turns.',
+   'exercise.movesChoices': 'Possible next moves',
+   'exercise.startOver': 'Start over',
++  'exercise.check': 'Check',
++  'exercise.tryAgain': 'Try again',
+   'exercise.slotEmpty': 'slot {n}, empty',
+   'exercise.slotFilled': 'slot {n}, filled, tap to remove',
+   'exercise.positionEmpty': 'position {n}, empty',
+diff --git a/tests/artex.test.ts b/tests/artex.test.ts
+index d8f0ef0..1552377 100644
+--- a/tests/artex.test.ts
++++ b/tests/artex.test.ts
+@@ -110,6 +110,25 @@ describe('arabic notation', () => {
+     expect(body('\\pi r^2')).toBe('<mi>ط</mi><msup><mi>نق</mi><mn>٢</mn></msup>');
+   });
+ 
++  it('writes counting formulas with ق ل ح and ر, as render-qt does', () => {
++    expect(body('{}^{n}C_{r}')).toBe(
++      '<msup><mrow></mrow><mi>ن</mi></msup><msub><mi>ق</mi><mi>ر</mi></msub>'
++    );
++    expect(body('^5P_3')).toContain('<mi>ل</mi>');
++    expect(body('T_{r+1} = {}^{n}C_{r} a^{n-r}')).toContain('<msub><mi>ح</mi>');
++    expect(body('\\vec{C} = C_x + C_y')).not.toContain('ق');
++    expect(body('\\binom{n}{r}')).toContain('<mi>ر</mi>');
++    expect(body('\\binom{n}{r}')).not.toContain('نق');
++    expect(body('2\\pi r')).toContain('<mi>نق</mi>');
++  });
++
++  it('writes a plain i as ت unless it counts', () => {
++    expect(body('i^2 = -1')).toContain('<msup><mi>ت</mi>');
++    expect(body('\\sum_{i=1}^{n} i')).not.toContain('ت');
++    expect(body('a_i + i')).not.toContain('ت');
++    expect(body('4\\mathbf{i} + 3\\mathbf{j}')).not.toContain('ت');
++  });
++
+   it('leaves arabic already in the source alone', () => {
+     expect(body('ص = 2')).toBe('<mi>ص</mi><mo>=</mo><mn>٢</mn>');
+     expect(body('5\\text{ سم}')).toBe('<mn>٥</mn><mtext> سم</mtext>');
+@@ -203,6 +222,10 @@ describe('scene labels in arabic', () => {
+ 
+   it('leaves words alone', () => {
+     expect(arabicSceneText('max')).toBe('max');
++    expect(arabicSceneText('ATP')).toBe(n('ATP'));
++    expect(arabicSceneText('ADP + P')).toBe(n('ADP + P'));
++    expect(arabicSceneText('ATP في الميتوكوندريا')).toBe('ATP في الميتوكوندريا');
++    expect(arabicSceneText('AP')).toBe(n('أP'));
+     expect(arabicSceneText('')).toBe('');
+   });
+ 
+diff --git a/tests/chart-axes.test.tsx b/tests/chart-axes.test.tsx
+new file mode 100644
+index 0000000..5b6d662
+--- /dev/null
++++ b/tests/chart-axes.test.tsx
+@@ -0,0 +1,39 @@
++import React from 'react';
++import { renderToStaticMarkup } from 'react-dom/server';
++import { describe, it, expect } from 'vitest';
++import { compile } from '@/engine/lang';
++import { Scene } from '@/engine';
++
++const plane = (body: string) => compile(`scene plane {\n${body}\n}`) as any;
++const POPULATION = plane(
++  '  x: [0, 10]\n  y: [0, 20000]\n  xlabel: "hours"\n  ylabel: "bacteria"\n  plot n = [(0, 500), (5, 6000), (10, 19000)]'
++);
++const numbers = (ir: unknown) =>
++  [...renderToStaticMarkup(<Scene ir={ir as never} />).matchAll(/>(-?[\d.]+)<\/text>/g)].map(
++    (m) => m[1]
++  );
++
++describe('charts', () => {
++  it('are marked by xlabel, ylabel, plot, band or bars', () => {
++    expect(plane('  x: [0, 10]\n  y: [0, 10]\n  xlabel: "t"').space.chart).toBe(true);
++    expect(plane('  x: [0, 10]\n  y: [0, 10]\n  ylabel: "rate"').space.chart).toBe(true);
++    expect(plane('  x: [0, 10]\n  y: [0, 10]\n  plot p = [(0, 1), (2, 3)]').space.chart).toBe(true);
++    expect(plane('  x: [0, 10]\n  y: [0, 10]\n  band b { y: [1, 2] }').space.chart).toBe(true);
++    expect(plane('  bars b { "A": 1, "B": 2 }').space.chart).toBe(true);
++  });
++
++  it('leave a graph with named axes as it was', () => {
++    const graph = plane('  x: [0, 8] { name: "V", unit: "V" }\n  y: [0, 4] { name: "I" }\n  grid');
++    expect(graph.space.chart).toBeUndefined();
++    expect(
++      compile('scene numberline {\n  x: [0, 10]\n  xlabel: "days"\n}').space.chart
++    ).toBeUndefined();
++  });
++
++  it('number their axes without grid, from zero', () => {
++    expect(numbers(POPULATION)).toEqual(
++      expect.arrayContaining(['0', '5000', '10000', '20000', '2', '10'])
++    );
++    expect(numbers(plane('  x: [0, 8] { name: "V" }\n  y: [0, 4]'))).toEqual([]);
++  });
++});
+diff --git a/tests/components/mini-player.test.tsx b/tests/components/mini-player.test.tsx
+index 5508818..be8d58c 100644
+--- a/tests/components/mini-player.test.tsx
++++ b/tests/components/mini-player.test.tsx
+@@ -4,6 +4,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
+ import { compileLesson } from '@/engine/lang';
+ import { lessonSchema } from '@/engine/ir/lesson';
+ import MiniPlayer from '@/components/limn/MiniPlayer';
++import { LocaleProvider } from '@/components/i18n/LocaleProvider';
+ 
+ const lesson = lessonSchema.parse(
+   compileLesson(`lesson "L" {
+@@ -59,4 +60,13 @@ describe('MiniPlayer', () => {
+     fireEvent.click(container.querySelectorAll('.mini-player-tab')[1]);
+     expect(container.textContent).toContain('k is 0');
+   });
++
++  it("speaks the lesson's language on its buttons", () => {
++    const { container } = render(
++      <LocaleProvider lang="ar">
++        <MiniPlayer lesson={lesson} />
++      </LocaleProvider>
++    );
++    expect(container.querySelector('.mini-player-check')?.textContent).toBe('تحقق');
++  });
+ });
