@@ -94,6 +94,7 @@ Window {
 
         teaching: window.language
         onSubjectWanted: subjectDialog.ask("", false)
+        onExamWanted: (subject, scope) => examDialog.ask(subject, scope)
     }
 
     Binding {
@@ -165,6 +166,14 @@ Window {
         }
     }
 
+    ExamDialog {
+        id: examDialog
+
+        x: (window.width - width) / 2
+        y: (window.height - height) / 2
+        library: library
+    }
+
     FolderDialog {
         id: folderDialog
 
@@ -209,7 +218,7 @@ Window {
             mathlyShown: library.mathlyOn
             padOpen: window.padOpen
             sidebarOpen: window.sidebarOpen
-            scrolled: chatView.visible && !chatView.atYBeginning
+            scrolled: chatView.visible && !chatView.atYBeginning && !examBar.visible
             onPadToggled: window.padOpen = !window.padOpen
             onSidebarToggled: window.sidebarOpen = !window.sidebarOpen
         }
@@ -235,11 +244,24 @@ Window {
             library: library
         }
 
+        ExamBar {
+            id: examBar
+
+            anchors.top: topBar.bottom
+            width: parent.width
+            chat: chatView.visible ? library.current : null
+            scrolled: !chatView.atYBeginning
+
+            transform: Translate {
+                x: window.padShift
+            }
+        }
+
         ChatView {
             id: chatView
 
             visible: library.current !== null && !library.settingsOpen && !library.browsing
-            anchors.top: topBar.bottom
+            anchors.top: examBar.bottom
             anchors.bottom: parent.bottom
             anchors.bottomMargin: composer.height - composer.boxHeight
             bottomMargin: composer.boxHeight + 32
@@ -249,6 +271,8 @@ Window {
             onPadWanted: window.padOpen = true
             onSettingsWanted: library.openSettings("agents")
             onNextWanted: index => library.startNext(index)
+            onWeakWanted: index => library.learnWeak(index)
+            onAgainWanted: index => library.anotherExam(index)
 
             transform: Translate {
                 x: window.padShift
@@ -344,6 +368,7 @@ Window {
             anchors.horizontalCenter: parent.horizontalCenter
             width: Math.min(parent.width, Theme.columnWidth + 2 * Theme.sideGutter)
             placeholder: library.current?.busy ? (library.current.canSteer ? qsTr("Steer this reply, or press Ctrl+Enter to queue") : qsTr("Queue a message. This agent finishes its reply first."))
+                       : library.current?.exam ? qsTr("Answer here, or work it out on the pad")
                        : library.current ? qsTr("Ask anything, or work it out on the pad") : qsTr("What do you want to learn today?")
             library: window.library
             chat: window.composing

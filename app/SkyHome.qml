@@ -92,7 +92,7 @@ Item {
 
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(implicitWidth, parent.width - count.width - go.width - 36)
+            width: Math.min(implicitWidth, parent.width - count.width - go.width - examButton.width - 44)
             elide: Text.ElideRight
             horizontalAlignment: Text.AlignLeft
             text: Prose.isolated(home.lastLesson?.title ?? "")
@@ -123,6 +123,17 @@ Item {
             small: true
             label: qsTr("Continue")
             onClicked: home.library.openChat(home.lastLesson.id)
+        }
+
+        Button {
+            id: examButton
+
+            anchors.left: go.right
+            anchors.leftMargin: Theme.chipGap
+            kind: "second"
+            small: true
+            label: qsTr("Start exam")
+            onClicked: home.library.askExam(home.library.latest?.subject ?? home.library.lastSubject, "")
         }
     }
 

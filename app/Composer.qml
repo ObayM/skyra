@@ -288,6 +288,53 @@ Item {
                 lift: tools.y + y
             }
 
+            Pressable {
+                id: examChip
+
+                visible: composer.chat !== null && !composer.chat.exam
+                anchors.verticalCenter: parent.verticalCenter
+                implicitWidth: examRow.width + 20
+                implicitHeight: Theme.minPressable
+                Accessible.role: Accessible.Button
+                Accessible.name: qsTr("Start exam")
+                onClicked: composer.library.askExam(composer.chat.subject, composer.chat.started ? composer.chat.title : "")
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: Theme.radiusChip
+                    color: examChip.containsMouse ? Theme.hover : "transparent"
+
+                    Behavior on color {
+                        ColorAnimation {
+                            duration: Theme.hoverDuration
+                        }
+                    }
+                }
+
+                Row {
+                    id: examRow
+
+                    anchors.left: parent.left
+                    anchors.leftMargin: 10
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 7
+
+                    Icon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        size: 16
+                        color: examChip.containsMouse ? Theme.text : Theme.secondText
+                        path: Exam.icon
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: qsTr("Exam")
+                        color: examChip.containsMouse ? Theme.text : Theme.secondText
+                        font.pixelSize: Theme.sizeSecond
+                    }
+                }
+            }
+
             Text {
                 visible: composer.blocked !== ""
                 anchors.verticalCenter: parent.verticalCenter
