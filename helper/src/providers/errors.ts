@@ -31,7 +31,7 @@ export function codexResetsAt(limits: any) {
 
 export function agyKind(text: string, code?: number | null): Kind {
   if (code === -32000 || /authentication required|not logged into antigravity|no browser is available|UNAUTHENTICATED|Error 401|\(code 401\)/i.test(text)) return "signed_out"
-  if (/QUOTA_EXHAUSTED|RESOURCE_EXHAUSTED|Error 429|\(code 429\)/.test(text)) return "limit"
+  if (/QUOTA_EXHAUSTED|RESOURCE_EXHAUSTED|[Qq]uota reached|Error 429|\(code 429\)/.test(text)) return "limit"
   if (offline.test(text)) return "offline"
   return "unknown"
 }

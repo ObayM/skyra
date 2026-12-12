@@ -260,6 +260,27 @@ test("a quota error found in agy's session log is a limit with its reset time", 
   expect(of("error")).toMatchObject([{ kind: "limit", resetsAt: "2026-12-11T00:00:00.000Z" }])
 })
 
+test("agy's own quota warning in the reply becomes the limit note, with or without an error step", async () => {
+  for (const errorStep of [true, false]) {
+    const { session, of, waitFor } = open({ errorStep })
+    const before = Date.now()
+    await session.send(say("quota notice"))
+    await waitFor(e => e.type === "done")
+    expect(of("text")).toEqual([])
+    const [error] = of("error")
+    expect(error.kind).toBe("limit")
+    expect(Date.parse(error.resetsAt) - before).toBeWithin(171_172_000, 171_182_000)
+  }
+})
+
+test("a reply that only starts with a warning sign is shown whole", async () => {
+  const { session, of, waitFor } = open()
+  await session.send(say("warning first"))
+  await waitFor(e => e.type === "done")
+  expect(of("text").map(e => e.delta).join("")).toBe("⚠ Careful with signs here. Minus times minus is plus.")
+  expect(of("error")).toEqual([])
+})
+
 for (const [script, kind] of [["refusal", "limit"], ["offline", "offline"], ["crash", "unknown"]])
   test(`${script} is ${kind}`, async () => {
     const { session, of, waitFor } = open()

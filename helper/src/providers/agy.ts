@@ -145,6 +145,7 @@ export class AgySession {
   private prompts = 0
   private steers: string[] = []
   private replying = false
+  private notice = ""
   private gap = false
   private images = false
   private primed = true
@@ -185,6 +186,7 @@ export class AgySession {
       prompt.unshift({ type: "text", text: `<instructions>\n${this.instructions}\n</instructions>` })
       this.primed = true
     }
+    this.notice = ""
     this.replying = true
     await this.prompt(prompt, again ? undefined : async () => {
       if (sent === this.sends && this.busy) await this.send(blocks, true)
@@ -346,10 +348,12 @@ export class AgySession {
   private onPromptEnd(stopReason: string, errorText: string | null) {
     if (--this.prompts > 0) return
     const stopping = this.opts.turn.stopping
+    const problem = errorText ?? (this.notice || null)
+    this.notice = ""
     if (this.broken) this.report("unknown", `lock breach: ${this.broken}`)
-    else if (errorText && !stopping) {
-      const kind = agyKind(errorText)
-      this.report(kind, errorText.slice(0, 500), kind === "limit" ? agyResetsAt(errorText) : null)
+    else if (problem && !stopping) {
+      const kind = agyKind(problem)
+      this.report(kind, problem.slice(0, 500), kind === "limit" ? agyResetsAt(problem) : null)
     } else if (stopReason === "refusal" && !stopping) this.report("limit", "agy stopped the turn with refusal")
     else if (stopReason && !["end_turn", "cancelled"].includes(stopReason) && !stopping) this.report("unknown", `agy stopped: ${stopReason}`)
     this.finish()
@@ -377,8 +381,12 @@ export class AgySession {
   private onText(text: unknown) {
     const turn = this.opts.turn
     if (typeof text !== "string" || turn.stopping || turn.posed || this.broken) return
-    if (!turn.wrote) text = text.trimStart()
+    if (!turn.wrote && !this.notice) text = text.trimStart()
     if (!text) return
+    // agy streams its own quota and account warnings as reply text, starting with ⚠
+    if (!turn.wrote && !this.notice && text.startsWith("⚠")) return void (this.notice = text)
+    text = this.notice + text
+    this.notice = ""
     if (this.gap && turn.wrote) this.opts.emit({ type: "text", chat: this.opts.chat, delta: "\n\n" })
     this.gap = false
     turn.wrote = true

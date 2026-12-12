@@ -149,6 +149,16 @@ async function play(script: string): Promise<object> {
     writeErrorStep("Error 429, Message: Resource has been exhausted reason:QUOTA_EXHAUSTED quotaResetTimeStamp:2026-12-11T00:00:00Z, Status: RESOURCE_EXHAUSTED")
     return { stopReason: "end_turn" }
   }
+  if (script === "quota notice") {
+    chunk("\n⚠ Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 47h32m52s.\n")
+    if (setup.errorStep !== false) writeErrorStep("RESOURCE_EXHAUSTED (code 429): Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 47h32m52s.")
+    return { stopReason: "end_turn" }
+  }
+  if (script === "warning first") {
+    chunk("⚠ Careful with signs here.")
+    chunk(" Minus times minus is plus.")
+    return { stopReason: "end_turn" }
+  }
   if (script === "refusal") return { stopReason: "refusal" }
   if (script === "offline") throw { code: -32603, message: "dial tcp: lookup cloudcode-pa.googleapis.com: no such host" }
   if (script === "fs") {
