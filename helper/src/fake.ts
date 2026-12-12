@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs"
 import { compileScene } from "./scene.ts"
 import { compileExercise } from "./exercise.ts"
 
@@ -522,6 +523,156 @@ async function mathlyLesson(chat: string, turn: { stopped: boolean }, inArabic: 
   out({ type: "exercise", chat, exercise: compiled.exercise })
 }
 
+type ExamQuestion = { concept: string; kind: "card" | "pad" | "text"; ask: string; card?: any; answer?: RegExp; explain: string }
+type ExamRun = { count: number; difficulty: string; asked: number; marks: { concept: string; result: string }[]; pending?: ExamQuestion }
+const exams = new Map<string, ExamRun>()
+const languages = new Map<string, string>()
+
+const examCards = {
+  first: await compileExercise(`quiz {
+  ask "Where does the sun sit in a planet's orbit?"
+  - "At the centre of the ellipse"
+  * "At one focus of the ellipse"
+  - "On the ellipse itself"
+  skill: "Kepler's first law"
+}`, false),
+  third: await compileExercise(`numeric {
+  ask "A probe orbits the sun at **4 AU**. How long is its year?"
+  answer: 8
+  expect: 4^1.5
+  tolerance: 0.05
+  unit: "years"
+  skill: "Kepler's third law"
+}`, false),
+  escape: await compileExercise(`quiz {
+  ask "How does escape speed compare with the speed of a circular orbit at the same height?"
+  * "About 1.41 times faster"
+  - "The same speed"
+  - "Twice as fast"
+  skill: "Escape velocity"
+}`, false),
+  arFirst: await compileExercise(`quiz {
+  ask "أين تقع الشمس في مدار الكوكب؟"
+  - "في مركز القطع الناقص"
+  * "في إحدى بؤرتي القطع الناقص"
+  - "على القطع الناقص نفسه"
+  skill: "قانون كبلر الأول"
+}`, false),
+  arThird: await compileExercise(`numeric {
+  ask "يدور مسبار حول الشمس على بعد $4$ وحدات فلكية. كم طول سنته؟"
+  answer: 8
+  expect: 4^1.5
+  tolerance: 0.05
+  unit: "سنوات"
+  skill: "قانون كبلر الثالث"
+}`, false),
+  arEscape: await compileExercise(`quiz {
+  ask "كيف تقارن سرعة الإفلات بسرعة المدار الدائري على الارتفاع نفسه؟"
+  * "أسرع بنحو 1.41 مرة"
+  - "السرعة نفسها"
+  - "أسرع بمرتين"
+  skill: "سرعة الإفلات"
+}`, false),
+}
+
+const examQuestions: ExamQuestion[] = [
+  { concept: "Kepler's first law", kind: "card", ask: "", card: examCards.first, explain: "The idea here is Kepler's first law (page 82): an orbit is an ellipse, and the sun sits at one of its two foci, not at the centre.\n\nStep by step:\n1. An ellipse has two foci on its long axis.\n2. The sun takes one focus, the other one is empty.\n3. So the planet's distance from the sun changes along the orbit." },
+  { concept: "Orbital period", kind: "pad", ask: "A planet orbits at $9$ AU. How long is its year? Work it out on the pad, then press Check my work.", explain: "Your setup is right, $T^2 = r^3$. Line 2 is where it goes off.\n\nStep by step:\n1. $T^2 = 9^3 = 729$\n2. $T = \\sqrt{729} = 27$\n3. Its year is $27$ Earth years." },
+  { concept: "Kepler's third law", kind: "card", ask: "", card: examCards.third, explain: "The idea is Kepler's third law (page 84): $T^2 = r^3$, with $T$ in years and $r$ in AU.\n\nStep by step:\n1. Cube the distance: $4^3 = 64$.\n2. That is $T^2$, so $T = \\sqrt{64}$.\n3. $T = 8$ years." },
+  { concept: "Kepler's second law", kind: "text", ask: "In one sentence: why does a planet move faster when it is close to the sun?", answer: /area|equal/i, explain: "The idea is Kepler's second law (page 83): the line from the sun to the planet sweeps equal areas in equal times.\n\nStep by step:\n1. Near the sun that line is short.\n2. To sweep the same area in the same time, the planet has to cover more of its orbit.\n3. So it moves faster there." },
+  { concept: "Escape velocity", kind: "card", ask: "", card: examCards.escape, explain: "The idea is escape speed (page 91): $v_{esc} = \\sqrt{2}\\,v_{orbit}$ at the same height.\n\nStep by step:\n1. A circular orbit needs $v = \\sqrt{GM/r}$.\n2. Escaping needs $v = \\sqrt{2GM/r}$.\n3. The ratio is $\\sqrt{2} \\approx 1.41$." },
+]
+
+const arabicExamQuestions: ExamQuestion[] = [
+  { concept: "قانون كبلر الأول", kind: "card", ask: "", card: examCards.arFirst, explain: "الفكرة هنا قانون كبلر الأول (صفحة 82): المدار قطع ناقص، والشمس في إحدى بؤرتيه لا في مركزه.\n\nخطوة بخطوة:\n1. للقطع الناقص بؤرتان على محوره الأكبر.\n2. تشغل الشمس إحداهما وتبقى الأخرى فارغة.\n3. لذلك يتغير بعد الكوكب عن الشمس على طول المدار." },
+  { concept: "زمن الدورة", kind: "pad", ask: "يدور كوكب على بعد $9$ وحدات فلكية. كم طول سنته؟ حلّها على اللوح، ثم اضغط تحقق من حلي.", explain: "بدايتك صحيحة، $T^2 = r^3$. السطر 2 هو حيث يبتعد الحل.\n\nخطوة بخطوة:\n1. $T^2 = 9^3 = 729$\n2. $T = \\sqrt{729} = 27$\n3. سنته $27$ سنة أرضية." },
+  { concept: "قانون كبلر الثالث", kind: "card", ask: "", card: examCards.arThird, explain: "الفكرة قانون كبلر الثالث (صفحة 84): $T^2 = r^3$ حيث $T$ بالسنوات و $r$ بالوحدات الفلكية.\n\nخطوة بخطوة:\n1. ارفع البعد للقوة الثالثة: $4^3 = 64$.\n2. هذا هو $T^2$، إذن $T = \\sqrt{64}$.\n3. $T = 8$ سنوات." },
+  { concept: "قانون كبلر الثاني", kind: "text", ask: "في جملة واحدة: لماذا يتحرك الكوكب أسرع عندما يقترب من الشمس؟", answer: /مساح|متساوي/, explain: "الفكرة قانون كبلر الثاني (صفحة 83): الخط بين الشمس والكوكب يمسح مساحات متساوية في أزمنة متساوية.\n\nخطوة بخطوة:\n1. قرب الشمس يكون هذا الخط قصيراً.\n2. ليمسح المساحة نفسها في الزمن نفسه، يقطع الكوكب جزءاً أكبر من مداره.\n3. لذلك يتحرك أسرع هناك." },
+  { concept: "سرعة الإفلات", kind: "card", ask: "", card: examCards.arEscape, explain: "الفكرة سرعة الإفلات (صفحة 91): $v_{esc} = \\sqrt{2}\\,v_{orbit}$ على الارتفاع نفسه.\n\nخطوة بخطوة:\n1. المدار الدائري يحتاج $v = \\sqrt{GM/r}$.\n2. الإفلات يحتاج $v = \\sqrt{2GM/r}$.\n3. النسبة $\\sqrt{2} \\approx 1.41$." },
+]
+
+const inArabicExam = (chat: string) => languages.get(chat) === "ar"
+
+function resumeExam(chat: string, exam: { count: number; difficulty: string }): ExamRun {
+  let messages: any[] = []
+  try {
+    messages = JSON.parse(readFileSync(`${process.env.SKYRA_DATA}/chats/${chat}.json`, "utf8")).messages ?? []
+  } catch {}
+  const marks = messages.filter(message => message.role === "mark").map(message => ({ concept: message.concept, result: message.result }))
+  const run: ExamRun = { count: exam.count, difficulty: exam.difficulty, asked: marks.length, marks }
+  if (messages.some(message => message.role === "agent") && marks.length < exam.count && !messages.some(message => message.role === "exam_done")) {
+    run.pending = (inArabicExam(chat) ? arabicExamQuestions : examQuestions)[marks.length % examQuestions.length]
+    run.asked += 1
+  }
+  return run
+}
+
+async function askExamQuestion(chat: string, turn: { stopped: boolean }, run: ExamRun) {
+  const number = run.asked + 1
+  const arabic = inArabicExam(chat)
+  const question = (arabic ? arabicExamQuestions : examQuestions)[run.asked % examQuestions.length]
+  run.asked = number
+  run.pending = question
+  const heading = arabic ? `السؤال ${number} من ${run.count}.` : `Question ${number} of ${run.count}.`
+  await stream(chat, turn, question.ask ? `${heading} ${question.ask}` : heading)
+  if (turn.stopped || question.kind !== "card" || "error" in question.card) return
+  out({ type: "drawing", chat })
+  await sleep(500)
+  out({ type: "exercise", chat, exercise: question.card.exercise, number, total: run.count })
+}
+
+async function startExam(chat: string, turn: { stopped: boolean }, run: ExamRun) {
+  await stream(chat, turn, inArabicExam(chat)
+    ? "بحثت عن امتحانات سابقة في مجلدك ولم أجد شيئاً، فالأسئلة من الكتاب. سؤال واحد في كل مرة."
+    : "I looked for past papers in your folder and found none, so the questions come from the book. One question at a time.")
+  if (turn.stopped) return
+  out({ type: "text", chat, delta: "\n\n" })
+  await askExamQuestion(chat, turn, run)
+}
+
+async function markExam(chat: string, turn: { stopped: boolean }, run: ExamRun, result: "right" | "partly" | "wrong") {
+  const question = run.pending
+  if (!question) return
+  run.pending = undefined
+  run.marks.push({ concept: question.concept, result })
+  out({ type: "exam_mark", chat, number: run.asked, total: run.count, result, concept: question.concept })
+  await sleep(400)
+  const arabic = inArabicExam(chat)
+  if (result !== "right") await stream(chat, turn, question.explain)
+  if (turn.stopped) return
+  if (run.asked < run.count) {
+    if (result !== "right") out({ type: "text", chat, delta: "\n\n" })
+    return askExamQuestion(chat, turn, run)
+  }
+  const weak = [...new Set(run.marks.filter(mark => mark.result !== "right").map(mark => mark.concept))]
+  if (result !== "right") out({ type: "text", chat, delta: "\n\n" })
+  await stream(chat, turn, arabic ? "كان هذا آخر سؤال. دوّنت المفاهيم التي تحتاج إلى مراجعة للمرة القادمة." : "That was the last question. I noted the concepts that need another look for next time.")
+  if (turn.stopped) return
+  await sleep(300)
+  out({ type: "exam_done", chat, right: run.marks.filter(mark => mark.result === "right").length, partly: run.marks.filter(mark => mark.result === "partly").length, total: run.count, weak })
+}
+
+async function answerExam(chat: string, turn: { stopped: boolean }, run: ExamRun, text: string) {
+  const question = run.pending!
+  if (text.includes("<exercise_result>")) return markExam(chat, turn, run, /"result":"right"/.test(text) ? "right" : "wrong")
+  if (question.kind === "text") return markExam(chat, turn, run, question.answer!.test(text) ? "right" : "wrong")
+  if (question.kind === "pad" && /=/.test(text)) return markExam(chat, turn, run, /\b27\b/.test(text) ? "right" : "partly")
+  await stream(chat, turn, inArabicExam(chat) ? `سؤال جيد، نعود إليه بعد الامتحان. السؤال ${run.asked} ما زال ينتظرك.` : `A fair question. We can come back to it after the exam. Question ${run.asked} is still waiting for you.`)
+}
+
+async function examCheck(chat: string, lines: number, run: ExamRun) {
+  const turn = { stopped: false }
+  running.set(chat, turn)
+  await sleep(2000)
+  const wrong = lines >= 2 ? 2 : null
+  await stream(chat, turn, inArabicExam(chat) ? "قرأت حلك على اللوح." : "I read your working on the pad.")
+  if (!turn.stopped) out({ type: "pad", chat, wrong })
+  await sleep(300)
+  if (!turn.stopped) await markExam(chat, turn, run, wrong ? "partly" : "right")
+  running.delete(chat)
+  out({ type: "done", chat, session: sessionOf(chat) })
+}
+
 const exercises: [RegExp, typeof guess, Pose][] = [
   [/\bplace flow\b/i, placeFlow, {}],
   [/\bplace\b/i, place, {}],
@@ -577,10 +728,15 @@ async function reply(chat: string, text: string) {
     await sleep(1500)
   }
   const inArabic = /[؀-ۿ]/.test(text)
+  const exam = exams.get(chat)
+  const examAsked = !exam && /\bexam\b|امتحان/i.test(text) && !text.startsWith("<")
+  if (examAsked) exams.set(chat, { count: 5, difficulty: "hard", asked: 0, marks: [] })
   const picked = exercises.find(([pattern]) => pattern.test(text))
   const asked = /\bask (\d+|off)\b/.exec(text)?.[1]
   const handoff = /<handoff>\n(.*)\n[\s\S]*<\/handoff>/.exec(text)?.[1]
-  if (handoff) await stream(chat, turn, `${opened.get(chat)?.provider} here. The app told me: "${handoff}" Then it handed me ${text.split("</handoff>")[0].split("\n\n").length - 1} more parts.`)
+  if (text.includes("<start_exam>") || examAsked) await startExam(chat, turn, exams.get(chat)!)
+  else if (exam?.pending) await answerExam(chat, turn, exam, text)
+  else if (handoff) await stream(chat, turn, `${opened.get(chat)?.provider} here. The app told me: "${handoff}" Then it handed me ${text.split("</handoff>")[0].split("\n\n").length - 1} more parts.`)
   else if (text.includes('"plan_complete":true')) await wrapUp(chat, turn)
   else if (text.includes("<exercise_result>")) await react(chat, turn, text)
   else if (text.includes("<mathly_start>")) await mathlyLesson(chat, turn, /[؀-ۿ]/.test(bound.get(chat)?.title ?? ""))
@@ -589,7 +745,7 @@ async function reply(chat: string, text: string) {
   else if (/\bfigure\b/i.test(text)) await showFigure(chat, turn)
   else if (picked) await pose(chat, turn, inArabic, picked[1], picked[2])
   else await lesson(chat, turn, inArabic)
-  if (folders.has(chat)) out({ type: "place", chat, page: 2, topic: "Kepler's laws" })
+  if (folders.has(chat) && !exams.has(chat)) out({ type: "place", chat, page: 2, topic: "Kepler's laws" })
   for (let steer; !turn.stopped && (steer = turn.steers.shift()); ) {
     out({ type: "steered", chat, id: steer.id })
     await sleep(700)
@@ -703,18 +859,22 @@ for await (const line of console) {
     if (msg.type === "signin") agents[msg.provider ?? "claude"] = undefined
     hello()
   }
-  if (msg.type === "check_pad") checkReply(msg.chat, msg.lines)
+  if (msg.type === "check_pad" && exams.get(msg.chat)?.pending?.kind === "pad") examCheck(msg.chat, msg.lines, exams.get(msg.chat)!)
+  else if (msg.type === "check_pad") checkReply(msg.chat, msg.lines)
   if (msg.type === "open") {
     console.error("[fake] open", JSON.stringify(msg))
     if (msg.folder) folders.set(msg.chat, msg.folder)
     else folders.delete(msg.chat)
     if (msg.bound) bound.set(msg.chat, JSON.parse(msg.bound))
     else bound.delete(msg.chat)
+    if (msg.language) languages.set(msg.chat, msg.language)
+    if (msg.exam && !exams.has(msg.chat)) exams.set(msg.chat, resumeExam(msg.chat, msg.exam))
     if (msg.plan) plans.set(msg.chat, msg.plan.concepts.filter((c: any) => !c.dropped).map((c: any) => c.name))
     const provider = msg.provider ?? "claude"
     opened.set(msg.chat, { provider, session: msg.resume ?? `fake-${provider}-${msg.chat}` })
     out({ type: "ready", chat: msg.chat, session: sessionOf(msg.chat), model: "fake" })
   }
+  if (msg.type === "send" || msg.type === "check_pad") languages.set(msg.chat, msg.language ?? "")
   if (msg.type === "send") reply(msg.chat, msg.text)
   if (msg.type === "mathly") askMathly(msg)
   if (msg.type === "title") out({ type: "title", chat: msg.chat, title: process.env.SKYRA_FAKE_TITLE ?? "" })
