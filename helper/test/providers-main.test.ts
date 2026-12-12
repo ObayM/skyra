@@ -753,6 +753,19 @@ if [ "$1" = "auth" ] && [ "$2" = "status" ]; then echo '{"loggedIn":true}'; fi`)
   expect(sent(join(h.home, "../codex"), "turn/start")).toEqual([])
 })
 
+test("a chat whose folder is gone says so when the learner sends, and opens again once it is back", async () => {
+  const h = startHelper("codex")
+  await h.waitFor(m => m.type === "hello" && m.providers.length === 4)
+  const folder = join(tempDir("skyra-main-gone-"), "Chemistry")
+  h.write({ type: "open", chat: "c1", cwd: folder, folder, provider: "codex" })
+  expect(shape(await turn(h, say("hi")))).toEqual(["error", "done"])
+  expect(h.of("error").at(-1)).toMatchObject({ chat: "c1", kind: "folder_gone" })
+  mkdirSync(folder)
+  const from = h.events.length
+  h.write({ type: "open", chat: "c1", cwd: folder, folder, provider: "codex" })
+  expect(await h.since(from, m => m.chat === "c1" && (m.type === "ready" || m.type === "error"))).toMatchObject({ type: "ready" })
+})
+
 test("a look notices an agent installed after start, and checks it only then", async () => {
   const home = tempDir("skyra-main-home-")
   const h = startHelper(null, {}, { HOME: home, PATH: tempDir("skyra-main-path-") })

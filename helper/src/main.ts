@@ -17,7 +17,7 @@ import { findDesktopClaude, searchPath, spot, type Found } from "./providers/fin
 import type { McpHttp } from "./providers/mcp-http.ts"
 import type { Block, Model } from "./providers/types.ts"
 
-type Kind = "no_claude" | "no_codex" | "no_agy" | "signed_out" | "limit" | "offline" | "unknown"
+type Kind = "no_claude" | "no_codex" | "no_agy" | "signed_out" | "limit" | "offline" | "folder_gone" | "unknown"
 
 type Id = "claude" | "codex" | "agy" | "api"
 type AgentId = "codex" | "agy"
@@ -640,6 +640,10 @@ function open(msg: any) {
   if (old) close(old)
   absent.delete(msg.chat)
   if (provider === "claude" && !claude) return unavailable(msg.chat, "claude")
+  if (msg.cwd && !existsSync(msg.cwd)) {
+    log("folder gone", msg.chat, msg.cwd)
+    return void absent.set(msg.chat, "folder_gone")
+  }
   const chat: Chat = {
     id: msg.chat,
     provider,
