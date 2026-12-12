@@ -363,6 +363,17 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     expect(lastResult(h)).toEqual(refusal("The exam is finished. Answer the learner in a few lines."))
   })
 
+  test("an exam card gets one place in the exam, no hints and no guess", async () => {
+    const h = startHelper(name)
+    await open(h, { exam })
+    const hinted = quiz.replace("  * \"3\"", "  hint \"Count them.\"\n  * \"3\"")
+    const events = await turn(h, say(tools({ call: "ask_exercise", args: { limn: hinted, number: 5, total: 9 } })))
+    expect(events.find(m => m.type === "exercise")).toMatchObject({ exercise: { hints: [] }, number: 1, total: 3 })
+    const guessed = await turn(h, say(tools({ call: "ask_exercise", args: { limn: quiz, guess: true } })))
+    expect(guessed.filter(m => m.type === "exercise")).toEqual([])
+    expect(lastResult(h)).toEqual(refusal("An exam has no guesses. Ask the question as a card without guess."))
+  })
+
   test("a reopened exam goes on from the marks the app kept", async () => {
     const h = startHelper(name)
     await open(h, { exam: { ...exam, marks: [{ number: 1, result: "right", concept: "Idea 1" }, { number: 2, result: "wrong", concept: "Idea 2" }] } })

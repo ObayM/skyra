@@ -6,7 +6,7 @@ import { teacher, subjectContext, pagesSubjectContext, memoryContext, mathlyLine
 import { readNotes, writeNotes } from "./memory.ts"
 import { compileScene } from "./scene.ts"
 import { compileExercise } from "./exercise.ts"
-import { examFiles, examFrom, examiner, examTools, type Exam } from "./exam.ts"
+import { examFiles, examFrom, examiner, examTools, questionAt, type Exam } from "./exam.ts"
 import { Mathly, MathlyError, boundFrom, slidesFrom, type Bound } from "./mathly.ts"
 import { canRead, folderFiles, isPdf, readPagesTool, type Listing } from "./providers/pages.ts"
 import { cropFigureTool } from "./providers/figure.ts"
@@ -366,13 +366,16 @@ function skyraTools(chat: Chat) {
     },
     async ({ limn, scene, guess, number, total }) => {
       if (chat.posed) return turnOver(chat, "ask_exercise")
+      if (chat.exam && guess) return refuse("An exam has no guesses. Ask the question as a card without guess.")
       const compiled = await compileExercise(limn, !!guess, scene)
       if ("error" in compiled) {
         log("exercise refused", chat.id, compiled.error.replaceAll("\n", " / "))
         return { content: [{ type: "text", text: compiled.error }], isError: true }
       }
       if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
-      out({ type: "exercise", chat: chat.id, exercise: compiled.exercise, ...(compiled.scene ? { scene: compiled.scene } : {}), ...(guess ? { guess } : {}), ...(number && total ? { number, total } : {}) })
+      if (chat.exam) compiled.exercise.hints = []
+      const counted = chat.exam ? questionAt(chat.exam) : number && total ? { number, total } : {}
+      out({ type: "exercise", chat: chat.id, exercise: compiled.exercise, ...(compiled.scene ? { scene: compiled.scene } : {}), ...(guess ? { guess } : {}), ...counted })
       chat.posed = true
       return { content: [{ type: "text", text: `${shownWhere(chat)} The learner sees it now, so don't send it again. Their answer comes back as your next message. End your turn here, one short line at most.` }] }
     },

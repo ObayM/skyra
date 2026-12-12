@@ -17,6 +17,8 @@ export function examFrom(value: any): Exam | null {
   return { difficulty: value.difficulty, scope: typeof value.scope === "string" ? value.scope.trim() : "", count: value.count, marks, finished: false }
 }
 
+export const questionAt = (exam: Exam) => (exam.marks.length < exam.count ? { number: exam.marks.length + 1, total: exam.count } : {})
+
 const refuse = (text: string) => ({ content: [{ type: "text" as const, text }], isError: true })
 
 function markProblem(exam: Exam, number: number, concept: string) {
