@@ -283,7 +283,10 @@ async function guardRead(chat: Chat, input: Record<string, unknown>) {
 }
 
 const refuse = (text: string) => ({ content: [{ type: "text" as const, text }], isError: true })
-const turnOver = refuse("The learner already has an exercise card from this turn. End your turn now.")
+function turnOver(chat: Chat, name: string) {
+  log("turn over", chat.id, name)
+  return refuse("The learner already has an exercise card from this turn. End your turn now.")
+}
 const conceptKey = (name: string) => name.trim().toLowerCase().replace(/\s+/g, " ")
 
 function planProblem(plan: Plan | null, title: string, names: string[]) {
@@ -335,7 +338,7 @@ function skyraTools(chat: Chat) {
       title: z.string().optional().describe("A short caption above the scene, in the language of your reply, in plain text with no $...$"),
     },
     async ({ limn, title }) => {
-      if (chat.posed) return turnOver
+      if (chat.posed) return turnOver(chat, "show_scene")
       const compiled = await compileScene(limn)
       if ("error" in compiled) {
         log("scene refused", chat.id, compiled.error.replaceAll("\n", " / "))
@@ -358,7 +361,7 @@ function skyraTools(chat: Chat) {
       total: z.number().int().positive().optional().describe("How many exercises the set has"),
     },
     async ({ limn, scene, guess, number, total }) => {
-      if (chat.posed) return turnOver
+      if (chat.posed) return turnOver(chat, "ask_exercise")
       const compiled = await compileExercise(limn, !!guess, scene)
       if ("error" in compiled) {
         log("exercise refused", chat.id, compiled.error.replaceAll("\n", " / "))
@@ -377,7 +380,7 @@ function skyraTools(chat: Chat) {
       line: z.number().int().optional().describe("The first wrong line, as numbered in grey on the pad. Leave it out when every line is right."),
     },
     async ({ line }) => {
-      if (chat.posed) return turnOver
+      if (chat.posed) return turnOver(chat, "mark_pad")
       if (!chat.padLines) return refuse("There is no pad to mark. Only call mark_pad in your reply to Check my work.")
       if (line !== undefined && (line < 1 || line > chat.padLines))
         return refuse(`The pad has ${chat.padLines} lines. Give a line from 1 to ${chat.padLines}, or no line if every line is right.`)
@@ -423,7 +426,7 @@ function skyraTools(chat: Chat) {
       concepts: z.array(z.string()).describe("3 to 12 concepts in the order you will teach them, a few words each, in the lesson's language, in plain text with no $...$"),
     },
     async ({ title, concepts }) => {
-      if (chat.posed) return turnOver
+      if (chat.posed) return turnOver(chat, "plan_lesson")
       const refused = planProblem(chat.plan, title, concepts)
       if (refused) return refuse(refused)
       if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
@@ -442,7 +445,7 @@ function skyraTools(chat: Chat) {
       ...(chat.bound ? { mathly: z.boolean().optional().describe("true to offer Mathly's next lesson or unit named in your instructions") } : {}),
     },
     async ({ title, mathly: offered }: { title: string; mathly?: boolean }) => {
-      if (chat.posed) return turnOver
+      if (chat.posed) return turnOver(chat, "next_lesson")
       if (!chat.plan) return refuse("This chat has no lesson plan, so there is no next lesson to start. Suggest what to learn next in words.")
       if (!title.trim()) return refuse("Give the next lesson a short title.")
       if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
