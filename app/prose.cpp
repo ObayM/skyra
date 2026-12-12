@@ -112,8 +112,10 @@ static void dropIsolates(QTextCursor &cursor, const QTextBlock &block)
     const QString text = block.text();
     for (qsizetype i = text.size() - 1; i >= 0; --i) {
         if (text[i] == leftToRightIsolate || text[i] == popIsolate) {
+            // deleteChar re-lays out the whole paragraph on every call, which made long replies quadratic.
             cursor.setPosition(block.position() + i);
-            cursor.deleteChar();
+            cursor.setPosition(block.position() + i + 1, QTextCursor::KeepAnchor);
+            cursor.removeSelectedText();
         }
     }
 }
