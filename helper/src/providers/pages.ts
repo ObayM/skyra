@@ -96,18 +96,30 @@ export async function folderFiles(folder: string) {
 
 export type Listing = Awaited<ReturnType<typeof folderFiles>>
 
-async function readPdf(path: string, name: string, pages: string, onRead: (first: number) => void) {
+async function pageTexts(path: string, first: number, last: number) {
+  const { bytes, error, code } = await output(["pdftotext", "-f", String(first), "-l", String(last), "-enc", "UTF-8", resolve(path), "-"])
+  if (code !== 0) throw new Error(`pages ${first}-${last}: ${error.trim() || `pdftotext exited with ${code}`}`)
+  return new TextDecoder().decode(bytes).split("\f").slice(0, last - first + 1).map(text => text.trim())
+}
+
+async function readPdf(path: string, name: string, pages: string, onRead: (first: number) => void, images: boolean) {
   const range = parseRange(pages, await pageCount(path))
   if (typeof range === "string") return refuse(range)
   onRead(range.first)
   const numbers = Array.from({ length: range.last - range.first + 1 }, (_, i) => range.first + i)
+  const label = `${range.first === range.last ? `Page ${range.first}` : `Pages ${range.first}-${range.last}`} of ${name}`
   try {
-    const images = await Promise.all(numbers.map(page => renderPage(path, page)))
-    const label = range.first === range.last ? `Page ${range.first}` : `Pages ${range.first}-${range.last}`
+    if (!images) {
+      const texts = await pageTexts(path, range.first, range.last)
+      if (!texts.some(Boolean)) return refuse(`${label} has no text layer, it is a scan, and this model can't take page images.`)
+      const body = texts.map((text, i) => `[page ${numbers[i]}]\n${text || "(no text layer on this page)"}`).join("\n\n")
+      return { content: [{ type: "text" as const, text: `${label}, as text, since this model can't take page images:\n\n${body}` }] }
+    }
+    const rendered = await Promise.all(numbers.map(page => renderPage(path, page)))
     return {
       content: [
-        { type: "text" as const, text: `${label} of ${name}.` },
-        ...images.map(data => ({ type: "image" as const, data, mimeType: "image/png" })),
+        { type: "text" as const, text: `${label}.` },
+        ...rendered.map(data => ({ type: "image" as const, data, mimeType: "image/png" })),
       ],
     }
   } catch (error) {
@@ -141,13 +153,13 @@ export function readPagesTool(folder: string, onRead: (first: number) => void = 
       file: z.string().describe('The file\'s path in the subject folder, as listed, like "chem/lesson 1.pdf"'),
       pages: z.string().optional().describe('Needed for a PDF: one page like "3" or a range like "3-5", counting from 1'),
     },
-    async ({ file, pages }) => {
+    async ({ file, pages }, extra) => {
       const path = resolve(folder, file)
       if (!canRead(folder, path)) return refuse(`There is no file "${file}" in the subject folder.`)
       const name = relative(folder, path)
       if (isPdf(path) && !pages?.trim()) return refuse(await noPages(path, name, ++unpaged))
       unpaged = 0
-      if (isPdf(path)) return readPdf(path, name, pages!, onRead)
+      if (isPdf(path)) return readPdf(path, name, pages!, onRead, (extra as { images?: boolean } | undefined)?.images !== false)
       try {
         return readWhole(path, name)
       } catch (error) {

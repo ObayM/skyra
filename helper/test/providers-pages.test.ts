@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test"
-import { mkdirSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
+import { mkdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { startMcpServer } from "../src/providers/mcp-http.ts"
 import { canRead, folderFiles, listLimit, maxPages, pageCount, parseRange, readPagesTool } from "../src/providers/pages.ts"
@@ -109,6 +109,21 @@ test("read_pages renders a PDF's pages from the file it names", async () => {
   expect(images(one)[0]).toBe(await render(book, 2))
   expect(images(await pages.handler({ file: "book.pdf", pages: "1-3" }, {}))).toHaveLength(3)
   expect(reads).toEqual([2, 1])
+})
+
+test("for a model without images read_pages gives each page's text instead", async () => {
+  const reads: number[] = []
+  const pages = readPagesTool(folder, first => reads.push(first))
+  const one = await pages.handler({ file: "book.pdf", pages: "2-3" }, { images: false })
+  expect(one.isError).toBeUndefined()
+  expect(one.content).toEqual([{ type: "text", text: "Pages 2-3 of book.pdf, as text, since this model can't take page images:\n\n[page 2]\nBOOK PAGE TWO\n\n[page 3]\nBOOK PAGE THREE" }])
+  expect(reads).toEqual([2])
+  const scan = join(folder, "scan.pdf")
+  writeFileSync(scan, makePdf([""]))
+  const blank = await pages.handler({ file: "scan.pdf", pages: "1" }, { images: false })
+  expect(blank.isError).toBe(true)
+  expect(blank.content[0].text).toContain("no text layer")
+  rmSync(scan)
 })
 
 test("read_pages returns a text file's text and an image as an image", async () => {

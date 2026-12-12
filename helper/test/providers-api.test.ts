@@ -200,6 +200,29 @@ test("a model that refuses images: one clear error, the images are dropped, and 
   }
 })
 
+test("a text-only model is learned from its first refusal: that read is redone as text, and later reads come as text", async () => {
+  const picky = startFakeApi({ noImages: true })
+  try {
+    const asked: unknown[] = []
+    const read = tool("read_pages", "Read pages.", { file: z.string(), pages: z.string().optional() }, async (_, extra: any) => {
+      asked.push(extra.images)
+      if (extra.images === false) return { content: [{ type: "text" as const, text: "Page 1 of a.pdf, as text: oxytocin." }] }
+      return { content: [{ type: "text" as const, text: "Page 1 of a.pdf." }, { type: "image" as const, data: "UEFHRQ==", mimeType: "image/png" }] }
+    })
+    const o = open({ tools: [read] }, picky.url)
+    const call = { calls: [{ name: "read_pages", args: { file: "a.pdf", pages: "1" } }] }
+    expect(shape(await turnOf(o, replies(call, { say: ["Read it."] })))).toEqual(["Read it.", "done"])
+    expect(asked).toEqual([true, false])
+    expect(picky.requests.at(-1).messages.at(-1)).toEqual({ role: "tool", tool_call_id: "call-0", content: "Page 1 of a.pdf, as text: oxytocin." })
+    expect(o.logs.filter(l => l.startsWith("api model takes text only"))).toHaveLength(1)
+    expect(shape(await turnOf(o, replies(call, { say: ["Again."] })))).toEqual(["Again.", "done"])
+    expect(asked).toEqual([true, false, false])
+    expect(picky.requests.filter(r => JSON.stringify(r).includes("image_url"))).toHaveLength(1)
+  } finally {
+    picky.stop()
+  }
+})
+
 test("an endpoint that refuses reasoning_effort gets one retry without it", async () => {
   const plain = startFakeApi({ noReasoning: true })
   try {

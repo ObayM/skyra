@@ -94,6 +94,16 @@ const contentOf = (blocks: Block[]) => (blocks.length === 1 && blocks[0].type ==
 
 const refuse = (text: string) => ({ content: [{ type: "text", text }], isError: true })
 
+const refusesImages = (status: number | null, message: string) => status !== null && status >= 400 && ![401, 402, 403, 429].includes(status) && imageRefusal.test(message)
+
+function toolText(result: any, images: boolean) {
+  const content: any[] = result?.content ?? []
+  const text = content.filter(p => p.type === "text").map(p => p.text).join("\n")
+  const pictures = content.some(p => p.type === "image")
+  const unseen = pictures && !images ? " It gave an image too, which this model can't see." : ""
+  return `${result?.isError ? "Error: " : ""}${text || (pictures && images ? "The images follow." : "Done.")}${unseen}`
+}
+
 function functionOf(tool: Tool) {
   const { $schema, ...parameters } = z.toJSONSchema(z.object(tool.inputSchema)) as Record<string, unknown>
   return { type: "function", function: { name: tool.name, description: tool.description, parameters } }
@@ -163,6 +173,8 @@ export class ApiSession {
   private closed = false
   private readied = false
   private reasoning = true
+  private images = true
+  private pictured: Call[] = []
   private abort: AbortController | null = null
   private steers: { id: string; blocks: Block[] }[] = []
   private usage = { input: 0, cached: 0, output: 0, cost: null as number | null }
@@ -284,6 +296,11 @@ export class ApiSession {
       this.log("api retry without reasoning_effort", this.opts.chat, error.message)
       return this.post(config, signal)
     }
+    if (this.images && refusesImages(response.status, error.message)) {
+      this.images = false
+      this.log("api model takes text only", this.opts.chat, error.message)
+      if (await this.asText()) return this.post(config, signal)
+    }
     throw error
   }
 
@@ -310,15 +327,24 @@ export class ApiSession {
 
   private async runTools(calls: Call[]) {
     const images: object[] = []
+    this.pictured = []
     for (const call of calls) {
       const result = await this.call(call)
-      const content: any[] = result?.content ?? []
-      const text = content.filter(p => p.type === "text").map(p => p.text).join("\n")
-      const pictures = content.filter(p => p.type === "image")
+      const pictures = this.images ? (result?.content ?? []).filter((p: any) => p.type === "image") : []
+      if (pictures.length) this.pictured.push(call)
       images.push(...pictures.map(partOf))
-      this.messages.push({ role: "tool", tool_call_id: call.id, content: `${result?.isError ? "Error: " : ""}${text || (pictures.length ? "The images follow." : "Done.")}` })
+      this.messages.push({ role: "tool", tool_call_id: call.id, content: toolText(result, this.images) })
     }
     if (images.length) this.messages.push({ role: "user", content: [{ type: "text", text: imagesNote }, ...images] })
+  }
+
+  private async asText() {
+    const calls = this.pictured.splice(0)
+    const note = this.messages.findLastIndex(m => m.role === "user" && Array.isArray(m.content) && m.content[0]?.text === imagesNote)
+    if (!calls.length || note < 0) return false
+    this.messages.splice(note, 1)
+    for (const call of calls) this.messages.findLast(m => m.tool_call_id === call.id).content = toolText(await this.call(call), false)
+    return true
   }
 
   private async call(call: Call) {
@@ -333,7 +359,7 @@ export class ApiSession {
     const parsed = z.object(tool.inputSchema).safeParse(args)
     if (!parsed.success) return refuse(z.prettifyError(parsed.error))
     try {
-      return await tool.handler(parsed.data, {})
+      return await tool.handler(parsed.data, { images: this.images })
     } catch (error) {
       return refuse(`The tool failed: ${(error as Error).message}`)
     }
@@ -349,7 +375,7 @@ export class ApiSession {
   private fail(error: unknown) {
     const status = error instanceof ApiError ? error.status : null
     const message = (error as Error)?.message ?? String(error)
-    const refused = status !== null && status >= 400 && ![401, 402, 403, 429].includes(status) && imageRefusal.test(message) && this.dropImages()
+    const refused = refusesImages(status, message) && this.dropImages()
     const kind = refused ? "images" : apiKind(status, message)
     const resetsAt = kind === "limit" && error instanceof ApiError ? resetsFrom(error.retryAfter) : null
     this.opts.emit({ type: "error", chat: this.opts.chat, kind, message, ...(resetsAt ? { resetsAt } : {}) })
