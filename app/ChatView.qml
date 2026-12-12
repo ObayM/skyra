@@ -12,7 +12,7 @@ ListView {
     property Item anchor
     readonly property real anchorGap: 24
     readonly property real anchorEnd: anchor ? anchor.y - anchorGap + height - bottomMargin : 0
-    readonly property real endY: Math.max(originY - topMargin, originY + contentHeight + bottomMargin - height)
+    readonly property real endY: contentEnd()
     readonly property bool atEnd: contentY >= endY - 48
     readonly property real columnWidth: Math.min(Theme.columnWidth, width - 2 * Theme.sideGutter)
 
@@ -30,10 +30,15 @@ ListView {
     currentIndex: -1
     keyNavigationEnabled: false
 
+    function contentEnd() {
+        return Math.max(originY - topMargin, originY + contentHeight + bottomMargin - height)
+    }
+
     function pin() {
         pinning = true
         positionViewAtEnd()
-        contentY = endY
+        // endY still holds the old estimate here: the view signals its new origin and height later.
+        contentY = contentEnd()
         pinning = false
     }
 
