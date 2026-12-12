@@ -20,6 +20,8 @@ Item {
     property string chatId
     property string subject
     property var plan: null
+    property var exam: null
+    property var marks: []
     property string notation
     property real gap
     property real inset
@@ -32,6 +34,8 @@ Item {
     signal padWanted
     signal settingsWanted
     signal nextWanted
+    signal weakWanted
+    signal againWanted
 
     readonly property bool card: !["learner", "check", "agent"].includes(role)
 
@@ -64,6 +68,10 @@ Item {
                 return planCard
             case "next":
                 return nextCard
+            case "mark":
+                return examMark
+            case "exam_done":
+                return examSummary
             case "result":
                 return null
             case "added":
@@ -195,6 +203,7 @@ Item {
             subject: message.subject
             plan: message.plan
             notation: message.notation
+            exam: message.exam !== null
             onRecorded: progress => message.recorded(progress)
             onFinished: result => message.finished(result)
         }
@@ -218,6 +227,37 @@ Item {
             started: message.text !== ""
             notation: message.notation
             onOpened: message.nextWanted()
+        }
+    }
+
+    Component {
+        id: examMark
+
+        ExamMark {
+            readonly property var noted: JSON.parse(message.progress || "{}")
+
+            number: message.number
+            result: message.kind
+            concept: message.text
+            star: !!noted.star
+            lights: message.rises
+            chatId: message.chatId
+            subject: message.subject
+            notation: message.notation
+        }
+    }
+
+    Component {
+        id: examSummary
+
+        ExamSummary {
+            result: JSON.parse(message.text)
+            marks: message.marks
+            exam: message.exam
+            chatId: message.chatId
+            notation: message.notation
+            onWeakWanted: message.weakWanted()
+            onAgainWanted: message.againWanted()
         }
     }
 

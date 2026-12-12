@@ -13,6 +13,7 @@ Item {
     property string subject
     property var plan: null
     property string notation
+    property bool exam
     property bool flying
     property bool settled
 
@@ -30,7 +31,7 @@ Item {
     readonly property string outcome: progress.outcome ?? ""
     readonly property bool done: outcome !== ""
     readonly property int misses: stepping ? Answers.wrongPicks(exercise, draft) : tries.filter(given => !isRight(given)).length
-    readonly property int allowed: quiz ? Math.min(2, exercise.options.length - 1) : 3
+    readonly property int allowed: exam ? 1 : quiz ? Math.min(2, exercise.options.length - 1) : 3
     readonly property int hintsSeen: progress.hints ?? 0
     readonly property var draft: progress.draft ?? Answers.emptyPlacement(exercise)
     readonly property bool revealed: placing && done && outcome !== "right" && outcome !== "with_misses"
@@ -44,7 +45,8 @@ Item {
     readonly property Item figure: sceneLoader.item
     readonly property var note: outcome === "right" ? null : progress.note ?? null
     readonly property string feedback: outcome === "right" ? "right" : noteWording(note)
-    readonly property string heading: pose.number && pose.total ? qsTr("Exercise %1 of %2").arg(pose.number).arg(pose.total) : qsTr("Exercise")
+    readonly property string heading: exam ? (pose.number && pose.total ? Exam.question(pose.number, pose.total) : qsTr("Question"))
+                                    : pose.number && pose.total ? qsTr("Exercise %1 of %2").arg(pose.number).arg(pose.total) : qsTr("Exercise")
     readonly property string rightLine: {
         if (placing)
             return progress.star ? qsTr("Right. That one is yours now") : qsTr("Right.")
@@ -525,7 +527,7 @@ Item {
             }
 
             Button {
-                visible: !card.done && card.exercise.hints.length > 0
+                visible: !card.done && !card.exam && card.exercise.hints.length > 0
                 kind: "ghost"
                 label: qsTr("Hint")
                 onClicked: card.hint()
@@ -540,7 +542,7 @@ Item {
         }
 
         Row {
-            visible: card.quiz && !card.guess && !card.done && (card.exercise.hints.length > 0 || card.misses > 0)
+            visible: card.quiz && !card.guess && !card.done && !card.exam && (card.exercise.hints.length > 0 || card.misses > 0)
             anchors.left: parent.left
             anchors.leftMargin: -18
 

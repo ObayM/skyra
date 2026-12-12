@@ -20,6 +20,8 @@ ListView {
     signal padWanted
     signal settingsWanted
     signal nextWanted(int index)
+    signal weakWanted(int index)
+    signal againWanted(int index)
 
     model: chat?.messages ?? null
     clip: true
@@ -111,12 +113,16 @@ ListView {
         chatId: view.chat?.chatId ?? ""
         subject: view.chat?.subject ?? ""
         plan: view.chat?.plan ?? null
+        exam: view.chat?.exam ?? null
+        marks: view.chat?.marks ?? []
         notation: view.chat?.notation ?? ""
         onRose: view.chat.settled = Math.max(view.chat.settled, message.index + 1)
         onRetry: view.chat.retry()
         onPadWanted: view.padWanted()
         onSettingsWanted: view.settingsWanted()
         onNextWanted: view.nextWanted(message.index)
+        onWeakWanted: view.weakWanted(message.index)
+        onAgainWanted: view.againWanted(message.index)
         onRecorded: progress => view.chat.record(message.index, progress)
         onSceneMoved: values => view.chat.keepScene(message.index, values)
         onFinished: result => {

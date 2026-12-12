@@ -30,6 +30,9 @@ QtObject {
     property var oldBook: ({})
     property var plan: null
     property var mathly: null
+    property var exam: null
+    property var marks: []
+    property var examEnd: null
     property int page
     property string topic
     property int reading
@@ -80,6 +83,7 @@ QtObject {
         oldBook = book ? { book, bookTitle, pages } : {}
         plan = data.plan ?? null
         mathly = data.mathly ?? null
+        exam = data.exam ?? null
         page = data.page ?? 0
         topic = data.topic ?? ""
         created = data.created
@@ -95,6 +99,10 @@ QtObject {
                 messages.append(entry("pad", "", "", "", "", "", message.wrong))
             else if (message.role === "next")
                 messages.append(entry("next", message.chat, "", "", message.title, "", 0, "", message.mathly ? JSON.stringify(message.mathly) : ""))
+            else if (message.role === "mark")
+                addMark(message)
+            else if (message.role === "exam_done")
+                addExamEnd(message)
             else
                 messages.append(entry(message.role, message.text))
         }
@@ -105,7 +113,7 @@ QtObject {
     }
 
     function open() {
-        Agent.open(chatId, cwd, session, { folder, name: subjectName, field: subjectEntry?.field ?? "", memory: ChatStore.notesFile(folder), bound: mathly ? JSON.stringify(mathly) : "" }, { provider, model, effort })
+        Agent.open(chatId, cwd, session, { folder, name: subjectName, field: subjectEntry?.field ?? "", memory: ChatStore.notesFile(folder), bound: mathly ? JSON.stringify(mathly) : "", exam }, { provider, model, effort })
         tellLesson()
         tellPlan()
     }
@@ -372,6 +380,53 @@ QtObject {
         save()
     }
 
+    function addMark(mark) {
+        marks = marks.concat([{ number: mark.number, total: mark.total, result: mark.result, concept: mark.concept }])
+        messages.append(entry("mark", mark.concept, mark.result, "", "", JSON.stringify(mark.star ? { total: mark.total, star: true } : { total: mark.total }), mark.number))
+    }
+
+    function addExamEnd(result) {
+        examEnd = { right: result.right, partly: result.partly, total: result.total, weak: result.weak ?? [] }
+        messages.append(entry("exam_done", JSON.stringify(Object.assign({}, examEnd, result.lesson ? { lesson: result.lesson } : {}, result.again ? { again: result.again } : {}))))
+    }
+
+    function askedOnCard() {
+        for (let i = messages.count - 1; i >= 0; i--) {
+            const message = messages.get(i)
+            if (message.role === "mark")
+                return false
+            if (message.role === "exercise" && !JSON.parse(message.text).guess)
+                return true
+        }
+        return false
+    }
+
+    function examMark(mark) {
+        flush()
+        reading = 0
+        checking = false
+        addMark(Object.assign({}, mark, { star: mark.result === "right" && !!mark.concept && !askedOnCard() && !Sky.has(mark.concept) }))
+        waiting = busy
+        save()
+    }
+
+    function examDone(result) {
+        flush()
+        reading = 0
+        checking = false
+        addExamEnd(result)
+        waiting = busy
+        save()
+    }
+
+    function lightMarks() {
+        for (let i = turnStart; i < messages.count; i++) {
+            const message = messages.get(i)
+            if (message.role === "mark" && JSON.parse(message.progress).star && !Sky.has(message.text))
+                Sky.light(message.text, chatId, subject, null)
+        }
+    }
+
     function suggest(title, bound) {
         flush()
         reading = 0
@@ -431,6 +486,7 @@ QtObject {
         streaming = false
         if (newSession)
             keepSession(newSession)
+        lightMarks()
         if (!failed())
             seen = Object.assign({}, seen, { [provider]: saved().length })
         save()
@@ -489,6 +545,10 @@ QtObject {
                 kept.push({ role: "pad", wrong: message.number })
             else if (message.role === "next")
                 kept.push(Object.assign({ role: "next", title: message.title }, message.text ? { chat: message.text } : {}, message.bound ? { mathly: JSON.parse(message.bound) } : {}))
+            else if (message.role === "mark")
+                kept.push(Object.assign({ role: "mark", number: message.number, result: message.kind, concept: message.text }, JSON.parse(message.progress)))
+            else if (message.role === "exam_done")
+                kept.push(Object.assign({ role: "exam_done" }, JSON.parse(message.text)))
             else if (message.role !== "error")
                 kept.push({ role: message.role, text: message.text })
         }
@@ -501,7 +561,7 @@ QtObject {
             return
         if (!quietly)
             touch()
-        ChatStore.save(Object.assign({ id: chatId, provider, model, effort, title, named, unseen, pinned, archived, session, sessions, seen, cwd, subject, page, topic, created, updated, messages: kept }, language ? { language } : {}, plan ? { plan } : {}, mathly ? { mathly } : {}, oldBook))
+        ChatStore.save(Object.assign({ id: chatId, provider, model, effort, title, named, unseen, pinned, archived, session, sessions, seen, cwd, subject, page, topic, created, updated, messages: kept }, language ? { language } : {}, plan ? { plan } : {}, mathly ? { mathly } : {}, exam ? { exam } : {}, oldBook))
     }
 
     function titleFrom(text) {

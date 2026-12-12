@@ -2,7 +2,7 @@ find_package(Qt6 REQUIRED COMPONENTS GuiPrivate)
 
 qt_add_executable(skyra main.cpp)
 
-set_source_files_properties(Theme.qml Sky.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(Theme.qml Sky.qml Exam.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
 qt_add_qml_module(skyra
     URI Skyra
@@ -55,6 +55,11 @@ qt_add_qml_module(skyra
         PlaceBoard.qml
         PlanCard.qml
         NextCard.qml
+        Exam.qml
+        ExamDialog.qml
+        ExamBar.qml
+        ExamMark.qml
+        ExamSummary.qml
         Chip.qml
         StarFlight.qml
         PadPanel.qml

@@ -55,6 +55,23 @@ QString ChatStore::newId() const
     return freshId();
 }
 
+static QVariantMap examOf(const QVariantMap &chat)
+{
+    QVariantMap exam = chat["exam"].toMap();
+    if (exam.isEmpty())
+        return {};
+    int marked = 0;
+    for (const QVariant &message : chat["messages"].toList()) {
+        const QVariantMap entry = message.toMap();
+        if (entry["role"].toString() == QLatin1String("mark"))
+            ++marked;
+        else if (entry["role"].toString() == QLatin1String("exam_done"))
+            exam["done"] = entry;
+    }
+    exam["marked"] = marked;
+    return exam;
+}
+
 static QVariantMap header(const QVariantMap &chat)
 {
     return {{"chatId", chat["id"]}, {"title", chat["title"]}, {"created", chat["created"]}, {"updated", chat["updated"]},
@@ -62,7 +79,7 @@ static QVariantMap header(const QVariantMap &chat)
             {"provider", chat.value("provider", QStringLiteral("claude")).toString()},
             {"unseen", chat["unseen"].toBool()}, {"pinned", chat["pinned"].toBool()}, {"archived", chat["archived"].toBool()},
             {"named", chat["named"].toBool()}, {"plan", chat["plan"]}, {"language", chat["language"].toString()},
-            {"mathly", chat.contains(QStringLiteral("mathly"))}};
+            {"mathly", chat.contains(QStringLiteral("mathly"))}, {"exam", examOf(chat)}};
 }
 
 QVariantList ChatStore::list()
