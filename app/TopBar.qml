@@ -7,18 +7,53 @@ Item {
     property bool padOpen
     property bool scrolled
     property bool mathlyShown
+    property bool sidebarOpen
 
     signal padToggled
+    signal sidebarToggled
 
     readonly property string group: chat ? chat.subjectName || (mathlyShown && chat.mathly ? "Mathly" : qsTr("Free study")) : ""
-    readonly property real room: width - 2 * Theme.sideGutter - (padToggle.visible ? padToggle.width + 10 : 0)
+    readonly property real room: width - 2 * Theme.sideGutter - sidebarToggle.width - (padToggle.visible ? padToggle.width + 10 : 0)
 
     height: Theme.topBarHeight
 
+    Pressable {
+        id: sidebarToggle
+
+        width: 36
+        height: 36
+        anchors.left: parent.left
+        anchors.leftMargin: Theme.sideGutter / 2
+        anchors.verticalCenter: parent.verticalCenter
+        cursorShape: Qt.ArrowCursor
+        Accessible.role: Accessible.Button
+        Accessible.name: bar.sidebarOpen ? qsTr("Hide sidebar") : qsTr("Show sidebar")
+        onClicked: bar.sidebarToggled()
+
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.radiusRow
+            color: sidebarToggle.containsMouse ? Theme.hover : "transparent"
+
+            Behavior on color {
+                ColorAnimation {
+                    duration: Theme.hoverDuration
+                }
+            }
+        }
+
+        Icon {
+            anchors.centerIn: parent
+            color: sidebarToggle.containsMouse ? Theme.text : Theme.secondText
+            path: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM9 3v18"
+            directional: true
+        }
+    }
+
     Row {
         visible: bar.group !== ""
-        anchors.left: parent.left
-        anchors.leftMargin: Theme.sideGutter
+        anchors.left: sidebarToggle.right
+        anchors.leftMargin: 6
         anchors.verticalCenter: parent.verticalCenter
         spacing: 10
 

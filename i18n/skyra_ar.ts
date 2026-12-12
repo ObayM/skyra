@@ -1158,6 +1158,10 @@ Two things and you&apos;re in.</source>
         <translation>البحث في المحادثات</translation>
     </message>
     <message>
+        <source>Show or hide the sidebar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Send, or steer a running reply</source>
         <translation>إرسال، أو توجيه ردّ جارٍ</translation>
     </message>
@@ -1420,6 +1424,14 @@ Two things and you&apos;re in.</source>
     <message>
         <source>Free study</source>
         <translation>الدراسة الحرة</translation>
+    </message>
+    <message>
+        <source>Hide sidebar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show sidebar</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 </TS>

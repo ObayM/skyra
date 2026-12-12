@@ -20,6 +20,8 @@ Window {
     property string padEdge
     property bool guessFirst: true
     property bool motion: true
+    property bool sidebarOpen: true
+    property real sidebarShown: sidebarOpen ? 1 : 0
     property int zoom: 125
     readonly property var zoomSteps: [100, 110, 125, 150]
     readonly property bool padShown: padOpen && introduced && library.current !== null && !library.settingsOpen && !library.browsing
@@ -28,13 +30,14 @@ Window {
     readonly property string agentStatus: library.statusOf(composing?.provider ?? library.defaultProvider)
     readonly property bool onApi: (composing?.provider ?? library.defaultProvider) === "api"
     readonly property string agentBlock: agentStatus !== "signed_out" && agentStatus !== "missing" ? "" : onApi ? qsTr("Add an API key first") : qsTr("Sign in to an agent first")
-    readonly property real room: width - sidebar.width
+    readonly property real sidebarSpace: sidebar.width * sidebarShown
+    readonly property real room: width - sidebarSpace
     readonly property real padSpace: PadTheme.padWidth + Theme.padGap
     readonly property bool padOverlays: room - padSpace < Theme.mainMinimum
     readonly property bool skyShown: library.latest !== null
     readonly property bool padOnRight: (padEdge || (Language.rightToLeft ? "left" : "right")) === "right"
     readonly property bool padBySidebar: padOnRight === Language.rightToLeft
-    readonly property real areaLeft: Language.rightToLeft ? 0 : sidebar.width
+    readonly property real areaLeft: Language.rightToLeft ? 0 : sidebarSpace
     readonly property real padShift: padOverlays || !Theme.motion ? 0 : (padOnRight ? 1 : -1) * (padShown ? 1 - pad.slide : -pad.slide) * padSpace / 2
 
     width: 1280
@@ -55,6 +58,23 @@ Window {
             composer.focusInput()
     }
     onPadShownChanged: if (!padShown && pad.activeFocus) composer.focusInput()
+    onSidebarOpenChanged: {
+        if (sidebarOpen)
+            return
+        for (let item = activeFocusItem; item; item = item.parent)
+            if (item === sidebar)
+                return sidebar.searchLeft()
+    }
+
+    Behavior on sidebarShown {
+        enabled: window.settled && Theme.motion
+
+        NumberAnimation {
+            duration: Theme.arriveDuration * (window.sidebarOpen ? 1 : Theme.leaveFactor)
+            easing.type: Easing.Bezier
+            easing.bezierCurve: Theme.ease
+        }
+    }
 
     function setZoom(next) {
         if (next === zoom)
@@ -119,6 +139,7 @@ Window {
         property alias language: window.language
         property alias guessFirst: window.guessFirst
         property alias motion: window.motion
+        property alias sidebarOpen: window.sidebarOpen
         property alias zoom: window.zoom
         property alias defaultProvider: library.defaultProvider
         property alias defaultModel: library.defaultModel
@@ -164,8 +185,9 @@ Window {
         id: sidebar
 
         z: 1
-        visible: window.introduced
+        visible: window.introduced && (window.sidebarOpen || window.sidebarShown > 0)
         anchors.left: parent.left
+        anchors.leftMargin: window.sidebarSpace - width
         height: parent.height
         library: library
         onSearchLeft: library.settingsOpen ? settingsView.item.forceActiveFocus() : composer.focusInput()
@@ -185,8 +207,10 @@ Window {
             chat: library.settingsOpen || library.browsing ? null : library.current
             mathlyShown: library.mathlyOn
             padOpen: window.padOpen
+            sidebarOpen: window.sidebarOpen
             scrolled: chatView.visible && !chatView.atYBeginning
             onPadToggled: window.padOpen = !window.padOpen
+            onSidebarToggled: window.sidebarOpen = !window.sidebarOpen
         }
 
         Home {
@@ -450,7 +474,16 @@ Window {
     Shortcut {
         sequence: "/"
         enabled: window.introduced
-        onActivated: sidebar.focusSearch()
+        onActivated: {
+            window.sidebarOpen = true
+            sidebar.focusSearch()
+        }
+    }
+
+    Shortcut {
+        sequence: "Ctrl+B"
+        enabled: window.introduced
+        onActivated: window.sidebarOpen = !window.sidebarOpen
     }
 
     Shortcut {

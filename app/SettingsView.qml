@@ -312,6 +312,7 @@ Flickable {
                 model: [
                     { label: qsTr("New chat"), keys: ["Ctrl", "N"] },
                     { label: qsTr("Search chats"), keys: ["/"] },
+                    { label: qsTr("Show or hide the sidebar"), keys: ["Ctrl", "B"] },
                     { label: qsTr("Send, or steer a running reply"), keys: ["Enter"] },
                     { label: qsTr("Queue a message to send after the reply"), keys: ["Ctrl", "Enter"] },
                     { label: qsTr("New line"), keys: ["Shift", "Enter"] },
