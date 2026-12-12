@@ -731,7 +731,7 @@ if [ "$1" = "auth" ] && [ "$2" = "status" ]; then echo '{"loggedIn":true}'; fi`)
 
 test("a look notices an agent installed after start, and checks it only then", async () => {
   const home = tempDir("skyra-main-home-")
-  const h = startHelper(null, {}, { HOME: home })
+  const h = startHelper(null, {}, { HOME: home, PATH: tempDir("skyra-main-path-") })
   await h.waitFor(m => m.type === "hello" && m.providers.length === 4)
   const before = h.events.length
   h.write({ type: "look" })
