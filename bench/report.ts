@@ -174,12 +174,19 @@ function chart() {
   const x = (v: number) => L + (v / maxX) * (W - L - R)
   const y = (v: number) => T + ((5 - v) / 4) * (H - T - B)
   const ticks = [0, maxX / 4, maxX / 2, (3 * maxX) / 4, maxX]
+  const placed: { lx: number; ly: number; w: number }[] = []
+  const labelled = [...points].sort((a, b) => a.y === b.y ? a.x - b.x : b.y - a.y).map(p => {
+    const label = { lx: x(p.x) + 10, ly: y(p.y) + 4, w: p.t.length * 7 }
+    while (placed.some(o => Math.abs(o.ly - label.ly) < 14 && label.lx < o.lx + o.w && o.lx < label.lx + label.w)) label.ly += 14
+    placed.push(label)
+    return { ...p, ...label }
+  })
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Cost per lesson against mean judge score">
   ${[1, 2, 3, 4, 5].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="grid"/><text x="${L - 8}" y="${y(v) + 4}" class="tick" text-anchor="end">${v}</text>`).join("")}
-  ${ticks.map(v => `<text x="${x(v)}" y="${H - B + 18}" class="tick" text-anchor="middle">${usd(v)}</text>`).join("")}
+  ${ticks.map(v => `<text x="${x(v)}" y="${H - B + 18}" class="tick" text-anchor="middle">${v ? usd(v) : "$0"}</text>`).join("")}
   <text x="${(L + W - R) / 2}" y="${H - 4}" class="axis" text-anchor="middle">$ per lesson</text>
   <text x="14" y="${(T + H - B) / 2}" class="axis" text-anchor="middle" transform="rotate(-90 14 ${(T + H - B) / 2})">mean judge score</text>
-  ${points.map(p => `<g><circle cx="${x(p.x)}" cy="${y(p.y)}" r="12" class="hit"><title>${esc(p.t)}: ${usd(p.x)} per lesson, judge mean ${p.y.toFixed(2)}</title></circle><circle cx="${x(p.x)}" cy="${y(p.y)}" r="5" class="dot"/><text x="${x(p.x) + 10}" y="${y(p.y) + 4}" class="label">${esc(p.t)}</text></g>`).join("")}
+  ${labelled.map(p => `<g><circle cx="${x(p.x)}" cy="${y(p.y)}" r="12" class="hit"><title>${esc(p.t)}: ${usd(p.x)} per lesson, judge mean ${p.y.toFixed(2)}</title></circle><circle cx="${x(p.x)}" cy="${y(p.y)}" r="5" class="dot"/><text x="${p.lx}" y="${p.ly}" class="label">${esc(p.t)}</text></g>`).join("")}
 </svg><p class="note">Judge means come only from the scenarios that were judged (${esc([...new Set(judged.map(v => v.scenario))].join(", "))}); cost is the mean over all lessons.</p>`
 }
 
