@@ -52,7 +52,8 @@ function spent(provider: string) {
 }
 
 const key = chosen.some(t => t.provider === "api") ? gatewayKey() : null
-writeFileSync(join(runDir, "run.json"), JSON.stringify({ run: runId, teachers: chosen.map(t => t.id), scenarios: [...new Set(lessons.map(l => l.s.id))], started: new Date().toISOString() }, null, 1))
+const before = existsSync(join(runDir, "run.json")) ? JSON.parse(readFileSync(join(runDir, "run.json"), "utf8")) : {}
+writeFileSync(join(runDir, "run.json"), JSON.stringify({ run: runId, teachers: [...new Set([...(before.teachers ?? []), ...chosen.map(t => t.id)])], scenarios: [...new Set([...(before.scenarios ?? []), ...lessons.map(l => l.s.id)])], started: before.started ?? new Date().toISOString() }, null, 1))
 console.log(`run ${runId}: ${lessons.length} lessons in ${runDir}`)
 
 const queue = [...lessons]
