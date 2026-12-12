@@ -39,27 +39,43 @@ static QImage onWhite(const QImage &image)
     return flat;
 }
 
-static QImage renderPdf(const QString &path, int page, const Box &box, QString &error)
+static bool openPdf(QPdfDocument &document, const QString &path, QString &error)
 {
-    QPdfDocument document;
-    if (document.load(path) != QPdfDocument::Error::None) {
-        error = QStringLiteral("the PDF could not be opened");
-        return {};
-    }
-    if (page < 1 || page > document.pageCount()) {
-        error = QStringLiteral("the PDF has %1 pages").arg(document.pageCount());
-        return {};
-    }
+    if (document.load(path) == QPdfDocument::Error::None)
+        return true;
+    error = QStringLiteral("the PDF could not be opened");
+    return false;
+}
+
+static bool hasPages(const QPdfDocument &document, int first, int last, QString &error)
+{
+    if (first >= 1 && first <= last && last <= document.pageCount())
+        return true;
+    error = QStringLiteral("the PDF has %1 pages").arg(document.pageCount());
+    return false;
+}
+
+static QImage renderPage(QPdfDocument &document, int page, const Box &box, int side)
+{
     const QSizeF points = document.pagePointSize(page - 1);
     const double cropWidth = points.width() * (box.right - box.left);
     const double cropHeight = points.height() * (box.bottom - box.top);
-    const double scale = longSide / std::max(cropWidth, cropHeight);
+    const double scale = side / std::max(cropWidth, cropHeight);
     const QSize whole(qRound(points.width() * scale), qRound(points.height() * scale));
     const QRect clip(qRound(whole.width() * box.left), qRound(whole.height() * box.top), std::max(1, qRound(cropWidth * scale)), std::max(1, qRound(cropHeight * scale)));
     QPdfDocumentRenderOptions options;
+    options.setRenderFlags(QPdfDocumentRenderOptions::RenderFlag::Annotations);
     options.setScaledSize(whole);
     options.setScaledClipRect(clip);
     return onWhite(document.render(page - 1, clip.size(), options));
+}
+
+static QImage renderPdf(const QString &path, int page, const Box &box, QString &error)
+{
+    QPdfDocument document;
+    if (!openPdf(document, path, error) || !hasPages(document, page, page, error))
+        return {};
+    return renderPage(document, page, box, longSide);
 }
 
 static QImage cropImage(const QString &path, const Box &box, QString &error)
@@ -135,6 +151,44 @@ static QImage withGrid(const QImage &image, Axis across, Axis down, bool upward)
     return view;
 }
 
+static int fail(const QString &error)
+{
+    QTextStream(stderr) << error << "\n";
+    return 1;
+}
+
+struct Look {
+    int side;
+    int quality;
+};
+
+static int readBook(const QString &path, int first, int last, bool count, const QString &pages, Look look)
+{
+    QString error;
+    QPdfDocument document;
+    if (!openPdf(document, path, error))
+        return fail(error);
+    QTextStream out(stdout);
+    if (count) {
+        out << document.pageCount() << "\n";
+        return 0;
+    }
+    if (!hasPages(document, first, last, error))
+        return fail(error);
+    for (int page = first; page <= last; ++page) {
+        if (pages.isEmpty()) {
+            out << document.getAllText(page - 1).text() << (page < last ? "\f" : "");
+            continue;
+        }
+        const QImage image = renderPage(document, page, {}, look.side);
+        const bool jpeg = look.quality > 0;
+        const QString file = QStringLiteral("%1/%2.%3").arg(pages).arg(page).arg(jpeg ? QStringLiteral("jpg") : QStringLiteral("png"));
+        if (!image.save(file, jpeg ? "JPG" : "PNG", jpeg ? look.quality : -1))
+            return fail(QStringLiteral("page %1 could not be written").arg(page));
+    }
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
 #ifndef Q_OS_WIN
@@ -148,15 +202,30 @@ int main(int argc, char **argv)
     const QCommandLineOption gridOption("grid", "page or scene", "grid", "page");
     const QCommandLineOption saveOption("save", "where to write the clean image", "png");
     const QCommandLineOption viewOption("view", "where to write the image with its grid", "png");
-    parser.addOptions({pageOption, boxOption, gridOption, saveOption, viewOption});
+    const QCommandLineOption countOption("count", "print the PDF's page count");
+    const QCommandLineOption textOption("text", "print the text of pages --page to --last, split by form feeds");
+    const QCommandLineOption pagesOption("pages", "write pages --page to --last into this folder as <page>.png", "dir");
+    const QCommandLineOption lastOption("last", "last PDF page for --text and --pages", "n");
+    const QCommandLineOption sideOption("side", "long side of a page in pixels", "px", "1600");
+    const QCommandLineOption qualityOption("quality", "write pages as <page>.jpg at this JPEG quality", "q", "0");
+    parser.addOptions({pageOption, boxOption, gridOption, saveOption, viewOption, countOption, textOption, pagesOption, lastOption, sideOption, qualityOption});
     parser.addPositionalArgument("file", "a PDF, PNG or JPEG");
     parser.process(app);
 
     QTextStream err(stderr);
     const QStringList files = parser.positionalArguments();
+    if (files.size() == 1 && (parser.isSet(countOption) || parser.isSet(textOption) || parser.isSet(pagesOption))) {
+        const int first = parser.value(pageOption).toInt();
+        const int last = parser.isSet(lastOption) ? parser.value(lastOption).toInt() : first;
+        const Look look{parser.value(sideOption).toInt(), parser.value(qualityOption).toInt()};
+        return readBook(files.first(), first, last, parser.isSet(countOption), parser.value(pagesOption), look);
+    }
     Box box;
     if (files.size() != 1 || !parseBox(parser.value(boxOption), box) || !parser.isSet(viewOption)) {
-        err << "usage: skyra-figure [--page n] [--box l,t,r,b] [--grid page|scene] [--save clean.png] --view grid.png file\n";
+        err << "usage: skyra-figure [--page n] [--box l,t,r,b] [--grid page|scene] [--save clean.png] --view grid.png file\n"
+               "       skyra-figure --count file.pdf\n"
+               "       skyra-figure --text --page n [--last n] file.pdf\n"
+               "       skyra-figure --pages dir --page n [--last n] [--side px] [--quality q] file.pdf\n";
         return 2;
     }
     QString error;
