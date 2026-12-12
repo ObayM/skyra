@@ -68,16 +68,16 @@ export function measure(dir: string, s: Scenario) {
   })
   const num = (xs: (number | null)[]) => xs.filter((x): x is number => x !== null)
 
-  const shows = events.filter(e => e.chat === chat && (e.type === "scene" || e.type === "exercise"))
   const refusals = mine.filter(l => /(exercise|scene) refused/.test(l.line)).map(l => ({ at: l.at, kind: /exercise refused/.test(l.line) ? "exercise" : "scene" }))
   const firstTry = { exercise: 0, scene: 0 }
   let retried = 0
   let broken = 0
   for (const x of sends) {
-    const done = events.slice(x.from, x.to).find(e => e.chat === chat && e.type === "done")?.at ?? Infinity
+    const seen = events.slice(x.from, x.to).filter(e => e.chat === chat)
+    const end = seen.at(-1)?.at ?? x.at
     for (const kind of ["exercise", "scene"] as const) {
-      const shown = shows.filter(e => e.type === kind && e.at >= x.at && e.at <= done)
-      const failed = refusals.filter(r => r.kind === kind && r.at >= x.at && r.at <= done)
+      const shown = seen.filter(e => e.type === kind)
+      const failed = refusals.filter(r => r.kind === kind && r.at >= x.at && r.at <= end)
       let since = x.at
       for (const e of shown) {
         if (!failed.some(r => r.at >= since && r.at <= e.at)) firstTry[kind]++
