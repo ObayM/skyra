@@ -81,6 +81,7 @@ qt_add_qml_module(skyra
         agent.h agent.cpp
         app.h app.cpp
         chatstore.h chatstore.cpp
+        crash.h crash.cpp
         language.h language.cpp
         prose.h prose.cpp
     RESOURCES

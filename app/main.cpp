@@ -1,8 +1,11 @@
 #include "app.h"
+#include "chatstore.h"
+#include "crash.h"
 #include "ink.h"
 #include "input.h"
 #include "latency.h"
 
+#include <QFileInfo>
 #include <QFontDatabase>
 #include <QGuiApplication>
 #include <QInputDevice>
@@ -105,6 +108,7 @@ static void playWhenSet(QQmlApplicationEngine &engine)
 int main(int argc, char *argv[])
 {
     QCoreApplication::setApplicationName(QStringLiteral("skyra"));
+    keepCrashLogs(QFileInfo(ChatStore::settingsPath()).path() + QStringLiteral("/crashes"));
     App::useZoom();
     QGuiApplication app(argc, argv);
     QGuiApplication::setDesktopFileName(QStringLiteral("skyra"));
