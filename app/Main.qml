@@ -368,7 +368,7 @@ Window {
             anchors.horizontalCenter: parent.horizontalCenter
             width: Math.min(parent.width, Theme.columnWidth + 2 * Theme.sideGutter)
             placeholder: library.current?.busy ? (library.current.canSteer ? qsTr("Steer this reply, or press Ctrl+Enter to queue") : qsTr("Queue a message. This agent finishes its reply first."))
-                       : library.current?.exam ? qsTr("Answer here, or work it out on the pad")
+                       : library.current?.exam && !library.current.examEnd ? qsTr("Answer here, or work it out on the pad")
                        : library.current ? qsTr("Ask anything, or work it out on the pad") : qsTr("What do you want to learn today?")
             library: window.library
             chat: window.composing
