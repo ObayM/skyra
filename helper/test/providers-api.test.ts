@@ -162,23 +162,18 @@ test("images go as image_url parts, and a tool's images follow its result in a u
   ])
 })
 
-test("only the latest images are sent again: older page images and learner images become short notes", async () => {
+test("images go only with the turn that brought them: the learner's, and only the latest read", async () => {
   const o = open()
-  const read = (file: string) => replies({ calls: [{ name: "read_pages", args: { file, pages: "1" } }] }, { say: ["Read it."] })
+  const read = (file: string) => ({ calls: [{ name: "read_pages", args: { file, pages: "1" } }] })
   const pictures = (request: any) => JSON.stringify(request).match(/data:image/g)?.length ?? 0
-  await turnOf(o, [...say("Check this."), { type: "image", data: "UEFE", mimeType: "image/png" }])
-  await turnOf(o, read("a.pdf"))
+  await turnOf(o, [...replies(read("a.pdf"), { say: ["Seen."] }), { type: "image", data: "UEFE", mimeType: "image/png" }])
+  await turnOf(o, replies(read("b.pdf"), read("c.pdf"), { say: ["Read it."] }))
   await turnOf(o, say("stream"))
-  await turnOf(o, read("b.pdf"))
-  expect(o.sent().map(pictures)).toEqual([1, 1, 1, 1, 1, 1])
+  expect(o.sent().map(pictures)).toEqual([1, 2, 0, 1, 1, 0])
   const last = o.sent().at(-1).messages
-  expect(last[1].content).toEqual([{ type: "text", text: "Check this." }, { type: "text", text: oldImage }])
-  expect(last.filter((m: any) => m.content?.[0]?.text === imagesNote).map((m: any) => m.content[1])).toEqual([
-    { type: "text", text: oldPages },
-    { type: "image_url", image_url: { url: "data:image/png;base64,UEFHRQ==" } },
-  ])
-  expect(o.sent()[4].messages.at(-5).content[1].type).toBe("image_url")
-  expect(readFileSync(join(o.home, "sessions", `${o.session.session}.json`), "utf8").match(/data:image/g)).toHaveLength(1)
+  expect(last[1].content[1]).toEqual({ type: "text", text: oldImage })
+  expect(last.filter((m: any) => m.content?.[0]?.text === imagesNote).map((m: any) => m.content[1])).toEqual(Array(3).fill({ type: "text", text: oldPages }))
+  expect(readFileSync(join(o.home, "sessions", `${o.session.session}.json`), "utf8")).not.toContain("data:image")
 })
 
 test("401 says signed out and 429 says limit, with the reset time", async () => {

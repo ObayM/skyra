@@ -268,8 +268,8 @@ export class ApiSession {
 
   private forgetImages() {
     const turn = this.messages.findLastIndex(m => m.role === "user" && !isNote(m))
-    const last = this.messages.findLastIndex(hasImage)
-    for (const message of this.messages.slice(0, Math.min(turn, last)).filter(hasImage)) {
+    const read = this.messages.findLastIndex(m => isNote(m) && hasImage(m))
+    for (const message of this.messages.filter((m, i) => hasImage(m) && (i < turn || (isNote(m) && i !== read)))) {
       message.content = isNote(message) ? [{ type: "text", text: imagesNote }, { type: "text", text: oldPages }] : message.content.map((p: any) => (p.type === "image_url" ? { type: "text", text: oldImage } : p))
     }
   }
