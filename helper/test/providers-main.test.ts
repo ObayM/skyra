@@ -542,6 +542,31 @@ test("a codex steer joins the running turn, the app hears when codex takes it, a
   expect(sent(h.home, "turn/steer")).toEqual([{ threadId: "thread-1", expectedTurnId: "turn-1", clientUserMessageId: "s1", input: [{ type: "text", text: "Use apples instead" }] }])
 })
 
+test("an agy steer goes in as a second prompt, is taken where the reply in flight ends, and done comes once", async () => {
+  const h = startHelper("agy")
+  await open(h)
+  const from = h.events.length
+  h.write({ chat: "c1", ...say("steerable") })
+  await h.since(from, m => m.delta === "Hel")
+  h.write({ type: "steer", chat: "c1", id: "s1", text: "Use apples instead" })
+  await h.since(from, m => m.type === "done")
+  expect(shape(h.events.slice(from))).toEqual(["Hel", "lo", "steered", "Use apples instead", "done"])
+  expect(h.events.find(m => m.type === "steered")).toEqual({ type: "steered", chat: "c1", id: "s1" })
+  expect(prompts(h).at(-1)).toEqual([{ type: "text", text: "Use apples instead" }])
+  expect(chatErrors(h)).toEqual([])
+})
+
+test("an agy steer while the turn still boots is dropped, so the app sends it as the next turn", async () => {
+  const h = startHelper("agy", { slowStart: 300 })
+  h.write({ type: "open", chat: "c1", cwd: "/tmp", provider: "agy" })
+  const from = h.events.length
+  h.write({ chat: "c1", ...say("stream") })
+  h.write({ type: "steer", chat: "c1", id: "s1", text: "too early" })
+  await h.since(from, m => m.type === "done")
+  expect(h.events.slice(from).some(m => m.type === "steered")).toBe(false)
+  expect(prompts(h).flat().map((b: any) => b.text)).not.toContain("too early")
+})
+
 test("a steer that comes after its turn is dropped, so the app sends it as the next turn", async () => {
   const h = startHelper("codex")
   await open(h)

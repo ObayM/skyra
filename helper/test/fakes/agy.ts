@@ -16,12 +16,14 @@ if (argv.includes("--login")) {
 let nextId = 1000
 let sessionId = "s-1"
 let cancelled: (() => void) | null = null
+let steering: ((text: string) => Promise<object>) | null = null
 let skyra: Server | null = null
 const replies = new Map<number, (message: any) => void>()
 
 const send = (message: object) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\n")
 const update = (value: object) => send({ method: "session/update", params: { sessionId, update: value } })
 const chunk = (text: string) => update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text } })
+const replyEnds = () => update({ sessionUpdate: "usage_update", used: 10, size: 100, _meta: { antigravity: { turnUsage: { totalTokens: 10 } } } })
 const ask = (method: string, params: object) =>
   new Promise<any>(resolve => {
     const id = ++nextId
@@ -120,6 +122,22 @@ async function play(script: string): Promise<object> {
     await waitCancel()
     return { stopReason: "cancelled" }
   }
+  if (script === "steerable") {
+    chunk("Hel")
+    await new Promise<void>(answerFirst => {
+      steering = async text => {
+        steering = null
+        answerFirst()
+        await Bun.sleep(20)
+        chunk("lo")
+        replyEnds()
+        chunk(`\n\n${text}`)
+        replyEnds()
+        return { stopReason: "end_turn" }
+      }
+    })
+    return { stopReason: "end_turn" }
+  }
   if (script === "slow") {
     chunk("Hel")
     await waitCancel()
@@ -200,6 +218,7 @@ async function handle(message: any) {
   if (method === "session/cancel") return cancelled?.()
   if (method === "session/prompt") {
     const script = params.prompt.find((b: any) => b.type === "text" && !b.text.startsWith("<instructions>"))?.text ?? ""
+    if (steering) return reply(await steering(script))
     try {
       return reply(await play(script))
     } catch (error: any) {

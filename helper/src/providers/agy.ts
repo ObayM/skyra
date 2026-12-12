@@ -63,6 +63,8 @@ function prepare(command: string[], home: string) {
   }
 }
 
+const promptOf = (blocks: Block[]): object[] => blocks.map(b => (b.type === "text" ? { type: "text", text: b.text } : { type: "image", data: b.data, mimeType: b.mimeType }))
+
 export function agyModels(session: any): Model[] {
   const options: any[] = Array.isArray(session?.configOptions) ? session.configOptions : []
   const model = options.find(o => o?.id === "model")
@@ -140,6 +142,9 @@ export class AgySession {
   private busy = false
   private closed = false
   private sends = 0
+  private prompts = 0
+  private steers: string[] = []
+  private replying = false
   private gap = false
   private images = false
   private primed = true
@@ -175,26 +180,52 @@ export class AgySession {
       this.report("unknown", "agy did not offer image input")
       return this.finish()
     }
-    const prompt = blocks.map(b => (b.type === "text" ? { type: "text", text: b.text } : { type: "image", data: b.data, mimeType: b.mimeType }))
+    const prompt = promptOf(blocks)
     if (!this.primed) {
       prompt.unshift({ type: "text", text: `<instructions>\n${this.instructions}\n</instructions>` })
       this.primed = true
     }
+    this.replying = true
+    await this.prompt(prompt, again ? undefined : async () => {
+      if (sent === this.sends && this.busy) await this.send(blocks, true)
+    })
+  }
+
+  steer(id: string, blocks: Block[]) {
+    if (!this.busy || !this.ready || this.opts.turn.stopping || this.broken) return this.log("agy steer dropped", this.opts.chat)
+    this.steers.push(id)
+    if (!this.replying) this.takeSteer()
+    void this.prompt(promptOf(blocks))
+  }
+
+  private async prompt(prompt: object[], retry?: () => Promise<void>) {
     const log = conversationLog(this.opts.home, this.session)
     const before = lastStep(log)
+    this.prompts++
     try {
       const result = await this.rpc!.request("session/prompt", { sessionId: this.session, prompt })
       this.onPromptEnd(result?.stopReason, errorStepAfter(log, before))
     } catch (error) {
       const e = error as RpcError
-      if (!again && died(e) && !turn.stopping && !this.closed && !turn.wrote && !turn.posed && !this.approved.size) {
+      if (--this.prompts > 0) return
+      const turn = this.opts.turn
+      if (retry && died(e) && !turn.stopping && !this.closed && !turn.wrote && !turn.posed && !this.approved.size) {
         await this.wait(e)
-        if (sent === this.sends && this.busy) return this.send(blocks, true)
-        return
+        return retry()
       }
       if (!turn.stopping && !this.closed) this.report(agyKind(`${e.message} ${this.rpc?.stderr() ?? ""}`, e.code), e.message)
       this.finish()
     }
+  }
+
+  private takeSteer() {
+    const id = this.steers.shift()
+    if (id === undefined) return
+    const turn = this.opts.turn
+    turn.wrote = turn.posed = false
+    this.gap = false
+    this.replying = true
+    this.opts.emit({ type: "steered", chat: this.opts.chat, id })
   }
 
   stop() {
@@ -296,6 +327,9 @@ export class AgySession {
     if (!this.busy) return
     this.busy = false
     this.opts.turn.stopping = false
+    this.prompts = 0
+    this.steers = []
+    this.replying = false
     this.approved.clear()
     this.rejected.clear()
     this.opts.emit({ type: "done", chat: this.opts.chat, session: this.session })
@@ -310,6 +344,7 @@ export class AgySession {
   }
 
   private onPromptEnd(stopReason: string, errorText: string | null) {
+    if (--this.prompts > 0) return
     const stopping = this.opts.turn.stopping
     if (this.broken) this.report("unknown", `lock breach: ${this.broken}`)
     else if (errorText && !stopping) {
@@ -327,15 +362,23 @@ export class AgySession {
     if (kind === "agent_message_chunk" && update.content?.type === "text") this.onText(update.content.text)
     else if (kind === "agent_thought_chunk") this.gap = true
     else if (kind === "tool_call" || kind === "tool_call_update") this.onTool(update)
+    else if (kind === "usage_update" && update._meta?.antigravity?.turnUsage) this.onReplyEnd()
     else if (kind === "current_mode_update" && update.currentModeId !== "default") {
       this.breach(`mode switched to ${update.currentModeId}`)
       this.rpc?.request("session/set_mode", { sessionId: this.session, modeId: "default" }).catch(() => {})
     }
   }
 
+  private onReplyEnd() {
+    this.replying = false
+    this.takeSteer()
+  }
+
   private onText(text: unknown) {
     const turn = this.opts.turn
     if (typeof text !== "string" || turn.stopping || turn.posed || this.broken) return
+    if (!turn.wrote) text = text.trimStart()
+    if (!text) return
     if (this.gap && turn.wrote) this.opts.emit({ type: "text", chat: this.opts.chat, delta: "\n\n" })
     this.gap = false
     turn.wrote = true

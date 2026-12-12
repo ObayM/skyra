@@ -768,8 +768,7 @@ function send(chat: Chat, content: string | object[], claude: string) {
 
 function steer(chat: Chat, id: string, text: string) {
   if (!chat.busy || chat.stopping) return log("steer after its turn", chat.id)
-  if (chat.provider === "codex" || chat.provider === "api") return (chat.agent as CodexSession | ApiSession).steer(id, asBlocks(text))
-  if (chat.agent) return log("no steer for", chat.provider)
+  if (chat.agent) return chat.agent.steer(id, asBlocks(text))
   const uuid = crypto.randomUUID()
   chat.steers.set(uuid, id)
   chat.inbox.push(text, { priority: "next", uuid })
