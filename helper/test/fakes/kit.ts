@@ -2,6 +2,8 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+export const figureBinary = process.env.SKYRA_FIGURE ?? join(import.meta.dir, "../../../build/app/skyra-figure")
+
 export const fakeCodex = [process.execPath, join(import.meta.dir, "codex.ts")]
 export const fakeAgy = [process.execPath, join(import.meta.dir, "agy.ts")]
 

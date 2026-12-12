@@ -1,11 +1,13 @@
 import { afterAll, expect, test } from "bun:test"
-import { mkdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { startMcpServer } from "../src/providers/mcp-http.ts"
 import { canRead, folderFiles, listLimit, maxPages, pageCount, parseRange, readPagesTool } from "../src/providers/pages.ts"
 import { pagesSubjectContext, subjectContext } from "../src/teacher.ts"
-import { removeTempDirs, tempDir } from "./fakes/kit.ts"
+import { figureBinary, removeTempDirs, tempDir } from "./fakes/kit.ts"
 import { makePdf } from "./pdf.ts"
+
+process.env.SKYRA_FIGURE = figureBinary
 
 const outside = tempDir("skyra-pages-outside-")
 const folder = tempDir("skyra-pages-test-")
@@ -25,8 +27,9 @@ writeFileSync(join(folder, ".env"), "TOKEN SECRET")
 symlinkSync(join(folder, ".env"), join(folder, "settings.txt"))
 
 async function render(path: string, page: number) {
-  const proc = Bun.spawn(["pdftoppm", "-png", "-scale-to", "1600", "-f", String(page), "-l", String(page), "-singlefile", path], { stdout: "pipe" })
-  return Buffer.from(await new Response(proc.stdout).bytes()).toString("base64")
+  const dir = tempDir("skyra-pages-render-")
+  await Bun.spawn([figureBinary, "--pages", dir, "--page", String(page), path]).exited
+  return readFileSync(join(dir, `${page}.png`)).toString("base64")
 }
 
 const images = (result: any) => result.content.filter((c: any) => c.type === "image").map((c: any) => c.data)

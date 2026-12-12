@@ -1,4 +1,5 @@
-import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs"
+import { mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { extname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { tool, z } from "../../vendor/agent.js"
 
@@ -6,6 +7,10 @@ export const maxPages = 4
 export const listLimit = 200
 export const maxTextBytes = 256_000
 export const maxImageBytes = 5_000_000
+
+export type Look = { side: number; quality: number }
+const fullPage: Look = { side: 1600, quality: 0 }
+export const smallPage: Look = { side: 1100, quality: 80 }
 
 const imageTypes: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp" }
 
@@ -34,9 +39,11 @@ export function parseRange(text: string, count: number) {
   return { first, last }
 }
 
-async function output(cmd: string[]) {
+export const figureTool = () => process.env.SKYRA_FIGURE || "skyra-figure"
+
+async function figure(args: string[]) {
   try {
-    const proc = Bun.spawn(cmd, { stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 30_000, windowsHide: true })
+    const proc = Bun.spawn([figureTool(), ...args], { stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 30_000, windowsHide: true })
     const [bytes, error, code] = await Promise.all([new Response(proc.stdout).bytes(), new Response(proc.stderr).text(), proc.exited])
     return { bytes, error, code }
   } catch (error) {
@@ -52,17 +59,21 @@ export async function pageCount(path: string) {
   const stamp = stat ? `${stat.mtimeMs}:${stat.size}` : ""
   const known = counted.get(full)
   if (known && known.stamp === stamp) return known.pages
-  const { bytes, code } = await output(["pdfinfo", full])
-  const match = /^Pages:\s+(\d+)/m.exec(new TextDecoder().decode(bytes))
-  const pages = code === 0 && match ? Number(match[1]) : 0
+  const { bytes, code } = await figure(["--count", full])
+  const pages = code === 0 ? Number.parseInt(new TextDecoder().decode(bytes), 10) || 0 : 0
   counted.set(full, { stamp, pages })
   return pages
 }
 
-async function renderPage(path: string, page: number) {
-  const { bytes, error, code } = await output(["pdftoppm", "-png", "-scale-to", "1600", "-f", String(page), "-l", String(page), "-singlefile", resolve(path)])
-  if (code !== 0 || bytes.length === 0) throw new Error(`page ${page}: ${error.trim() || `pdftoppm exited with ${code}`}`)
-  return Buffer.from(bytes).toString("base64")
+async function renderPages(path: string, numbers: number[], look: Look) {
+  const work = mkdtempSync(join(tmpdir(), "skyra-pages-"))
+  try {
+    const { error, code } = await figure(["--pages", work, "--page", String(numbers[0]), "--last", String(numbers.at(-1)), "--side", String(look.side), "--quality", String(look.quality), resolve(path)])
+    if (code !== 0) throw new Error(error.trim() || `the page tool exited with ${code}`)
+    return numbers.map(page => readFileSync(join(work, `${page}.${look.quality ? "jpg" : "png"}`)).toString("base64"))
+  } finally {
+    rmSync(work, { recursive: true, force: true })
+  }
 }
 
 function walk(folder: string, at: string, found: string[]) {
@@ -97,12 +108,12 @@ export async function folderFiles(folder: string) {
 export type Listing = Awaited<ReturnType<typeof folderFiles>>
 
 async function pageTexts(path: string, first: number, last: number) {
-  const { bytes, error, code } = await output(["pdftotext", "-f", String(first), "-l", String(last), "-enc", "UTF-8", resolve(path), "-"])
-  if (code !== 0) throw new Error(`pages ${first}-${last}: ${error.trim() || `pdftotext exited with ${code}`}`)
+  const { bytes, error, code } = await figure(["--text", "--page", String(first), "--last", String(last), resolve(path)])
+  if (code !== 0) throw new Error(error.trim() || `the page tool exited with ${code}`)
   return new TextDecoder().decode(bytes).split("\f").slice(0, last - first + 1).map(text => text.trim())
 }
 
-async function readPdf(path: string, name: string, pages: string, onRead: (first: number, last: number) => void, images: boolean) {
+async function readPdf(path: string, name: string, pages: string, onRead: (first: number, last: number) => void, images: boolean, look: Look) {
   const range = parseRange(pages, await pageCount(path))
   if (typeof range === "string") return refuse(range)
   onRead(range.first, range.last)
@@ -115,11 +126,11 @@ async function readPdf(path: string, name: string, pages: string, onRead: (first
       const body = texts.map((text, i) => `[page ${numbers[i]}]\n${text || "(no text layer on this page)"}`).join("\n\n")
       return { content: [{ type: "text" as const, text: `${label}, as text, since this model can't take page images:\n\n${body}` }] }
     }
-    const rendered = await Promise.all(numbers.map(page => renderPage(path, page)))
+    const rendered = await renderPages(path, numbers, look)
     return {
       content: [
         { type: "text" as const, text: `${label}.` },
-        ...rendered.map(data => ({ type: "image" as const, data, mimeType: "image/png" })),
+        ...rendered.map(data => ({ type: "image" as const, data, mimeType: look.quality ? "image/jpeg" : "image/png" })),
       ],
     }
   } catch (error) {
@@ -159,7 +170,8 @@ export function readPagesTool(folder: string, onRead: (first: number, last: numb
       const name = relative(folder, path)
       if (isPdf(path) && !pages?.trim()) return refuse(await noPages(path, name, ++unpaged))
       unpaged = 0
-      if (isPdf(path)) return readPdf(path, name, pages!, onRead, (extra as { images?: boolean } | undefined)?.images !== false)
+      const { images, look } = (extra ?? {}) as { images?: boolean; look?: Look }
+      if (isPdf(path)) return readPdf(path, name, pages!, onRead, images !== false, look ?? fullPage)
       try {
         return readWhole(path, name)
       } catch (error) {

@@ -1,14 +1,13 @@
 import { afterAll, afterEach, describe, expect, test } from "bun:test"
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
-import { dirname, join } from "node:path"
+import { join } from "node:path"
 import { callTool } from "./fakes/mcp.ts"
-import { collector, fakeBinary, fakeLog, removeTempDirs, sent, tempDir } from "./fakes/kit.ts"
+import { collector, fakeBinary, fakeLog, figureBinary, removeTempDirs, sent, tempDir } from "./fakes/kit.ts"
 import { makePdf } from "./pdf.ts"
 
 type Name = "codex" | "agy"
 
 const main = join(import.meta.dir, "../src/main.ts")
-const systemPath = `${dirname(Bun.which("pdftoppm") ?? "/usr/bin/pdftoppm")}:/usr/bin:/bin`
 const running: ReturnType<typeof startHelper>[] = []
 afterEach(async () => {
   for (const h of running.splice(0)) {
@@ -31,11 +30,12 @@ function startHelper(name: Name | null, setup: object = {}, env: Record<string, 
     stdout: "pipe",
     stderr: "pipe",
     env: {
-      PATH: systemPath,
+      PATH: "/usr/bin:/bin",
       HOME: tempDir("skyra-main-home-"),
       XDG_DATA_HOME: data,
       SKYRA_CODEX: codex,
       SKYRA_AGY: agy,
+      SKYRA_FIGURE: figureBinary,
       ...(process.env.LIMN ? { LIMN: process.env.LIMN } : {}),
       ...env,
     },
@@ -630,7 +630,7 @@ function fakeClaude(script: string) {
   const claude = join(bin, "claude")
   writeFileSync(claude, `#!/bin/sh\necho "$@" >> "$0.calls"\n${script}\nexit 0\n`)
   chmodSync(claude, 0o755)
-  return { claude, env: { PATH: `${bin}:${systemPath}` } }
+  return { claude, env: { PATH: `${bin}:/usr/bin:/bin` } }
 }
 
 test("with Claude, hello comes first and sign in runs claude's own login", async () => {

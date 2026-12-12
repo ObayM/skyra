@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { extname, join, relative, resolve } from "node:path"
 import { tool, z } from "../../vendor/agent.js"
 import { apiData } from "./api.ts"
-import { canRead, isPdf } from "./pages.ts"
+import { canRead, figureTool, isPdf } from "./pages.ts"
 
 const croppable = [".pdf", ".png", ".jpg", ".jpeg"]
 const smallestSide = 0.03
@@ -12,8 +12,6 @@ const smallestSide = 0.03
 const refuse = (text: string) => ({ content: [{ type: "text" as const, text }], isError: true })
 
 export const figuresDir = () => join(apiData(), "figures")
-
-const figureTool = () => process.env.SKYRA_FIGURE || "skyra-figure"
 
 export function parseBox(box: unknown) {
   const shape = "Give box as [left, top, right, bottom], fractions of the page from 0 to 1, read off the grid."
