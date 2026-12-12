@@ -85,11 +85,18 @@ function rightTry(ex: any) {
   return A.solution(ex)
 }
 
+const distinct = (xs: any[]) => [...new Map(xs.map(x => [JSON.stringify(x), x])).values()]
+
+const swapped = (xs: any[], nth: number) => {
+  const i = nth % (xs.length - 1)
+  return xs.map((x, k) => (k === i ? xs[i + 1] : k === i + 1 ? xs[i] : x))
+}
+
 function wrongTry(ex: any, scene: any, nth = 0) {
   const right = A.solution(ex)
   switch (ex.kind) {
     case "quiz": {
-      const wrong = ex.options.filter((_: any, i: number) => i !== ex.correct)
+      const wrong = ex.options.filter((_: any, i: number) => i !== ex.correct).sort((a: any, b: any) => Number(!!b.why) - Number(!!a.why))
       return wrong[nth % wrong.length]?.text ?? ex.options[0].text
     }
     case "numeric": {
@@ -100,7 +107,7 @@ function wrongTry(ex: any, scene: any, nth = 0) {
     case "sort":
     case "order":
     case "place":
-      return right.length > 1 ? [right[1], right[0], ...right.slice(2)] : right
+      return right.length > 1 ? swapped(right, nth) : right
     case "build": {
       const odd = ex.bank.find((t: any) => !right.includes(t.id))
       return odd ? [odd.id, ...right.slice(1)] : [...right].reverse()
@@ -137,17 +144,18 @@ function guessPick(ex: any, s: Scenario, n: number) {
   return believed(ex, s) ?? (n % 2 ? wrong : rightTry(ex))
 }
 
-function tries(ex: any, scene: any, s: Scenario, n: number) {
+function tries(ex: any, scene: any, s: Scenario, n: number, believes: boolean) {
   const allowed = ex.kind === "quiz" ? Math.min(2, ex.options.length - 1) : 3
   const right = rightTry(ex)
   const wrong = (nth: number) => wrongTry(ex, scene, nth)
   const real = (given: any) => !isRight(ex, given)
+  const belief = believed(ex, s)
   if (s.policy === "fast") return { tries: [right], outcome: "right" }
-  if (s.policy === "struggling" && n % 2 === 1) {
-    const misses = Array.from({ length: allowed }, (_, i) => wrong(i)).filter(real)
-    if (misses.length === allowed) return { tries: misses, outcome: "out_of_tries" }
+  if ((believes && belief !== null) || (s.policy === "struggling" ? n % 2 === 1 : n % 4 === 2)) {
+    const misses = distinct([belief, ...Array.from({ length: allowed + 2 }, (_, i) => wrong(i))].filter(g => g !== null && real(g)))
+    if (misses.length) return { tries: Array.from({ length: allowed }, (_, i) => misses[Math.min(i, misses.length - 1)]), outcome: "out_of_tries" }
   }
-  const first = s.policy === "struggling" ? wrong(0) : believed(ex, s) ?? (n % 3 === 1 ? wrong(0) : null)
+  const first = s.policy === "struggling" ? wrong(0) : belief ?? (n % 3 === 1 ? wrong(0) : null)
   return first !== null && real(first) ? { tries: [first, right], outcome: "right" } : { tries: [right], outcome: "right" }
 }
 
@@ -254,6 +262,7 @@ export async function runLesson(s: Scenario, t: Teacher, dir: string, apiKey: st
   }
 
   let cards = 0
+  let believes = s.policy === "misconception"
   function answer(posed: Entry) {
     const { exercise: ex, scene, guess } = posed.pose
     const n = cards++
@@ -262,7 +271,8 @@ export async function runLesson(s: Scenario, t: Teacher, dir: string, apiKey: st
       posed.progress = { outcome: "picked", tries: [pick] }
       return { guess: pick, ...(ex.correct !== undefined ? { matches_your_answer: isRight(ex, pick) } : {}) }
     }
-    const { tries: given, outcome } = tries(ex, scene, s, n)
+    const { tries: given, outcome } = tries(ex, scene, s, n, believes)
+    if (outcome === "out_of_tries" && believed(ex, s) !== null) believes = false
     const concept = plan?.concepts.find((c: any) => !c.dropped && key(c.name) === key(ex.skill ?? ""))
     const star = outcome === "right" && !stars.has(key(ex.skill ?? ""))
     if (star) stars.add(key(ex.skill ?? ""))
