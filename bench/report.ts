@@ -149,10 +149,10 @@ const explainRows = covered.filter(s => judged.some(v => v.scenario === s.id)).f
     const marks = scoresFor(t, s.id).map(({ me }) => me?.must_explain ?? [])
     const cells = s.mustExplain.map((_, i) => {
       const said = marks.map(m => m[i]).filter(Boolean)
-      return said.length ? said.map(x => `<span class="${x}">${x}</span>`).join(" ") : "–"
+      return said.length ? said.map(x => `<span class="${x}" title="${x}">${x === "covered" ? "✓" : x === "weak" ? "~" : "✗"}</span>`).join(" ") : "–"
     })
     const skipped = scoresFor(t, s.id).flatMap(({ v, me }) => (me?.skipped ?? []).map((x: string) => `${v.judge}: ${x}`))
-    return [`${esc(s.id)} · ${esc(t)}`, ...cells, `<div class="list">${skipped.map(esc).join("<br>") || "–"}</div>`]
+    return [`${esc(s.id)} · ${esc(t)}`, ...cells, skipped.length ? `<details class="list"><summary>${skipped.length} skipped</summary>${skipped.map(esc).join("<br>")}</details>` : "–"]
   }),
 )
 
@@ -165,6 +165,10 @@ const headRows = taught.map(t => {
   const w = wins(t)
   return [esc(t), ms.length, usd(total / ms.length) + (ms.some(m => m.cost.estimate) ? " (est.)" : ""), secs(median(nums(ms.flatMap(m => m.turns.map((x: any) => x.ms))))), pct(sum(ms.map(m => m.tools.cardsFirstTry)), cards), sum(ms.map(m => m.tools.resent)), ms.find(m => m.pad)?.pad.right ? "yes" : ms.some(m => m.pad) ? "no" : "–", fixed(judgeMean(t), 2), w.of ? `${w.points}/${w.of}` : "–"]
 })
+
+function checklist() {
+  return covered.filter(s => judged.some(v => v.scenario === s.id)).map(s => `<p class="note">${esc(s.id)}: ${s.mustExplain.map((p, i) => `${i + 1}. ${esc(p)}`).join(" ")}</p>`).join("")
+}
 
 function chart() {
   const points = taught.map(t => ({ t, x: sum(of(t).map(m => m.cost.usd)) / of(t).length, y: judgeMean(t) })).filter((p): p is { t: string; x: number; y: number } => p.y !== null)
@@ -283,7 +287,7 @@ ${table("5. Teaching quality", "Automated columns cover all lessons; the score c
 ${table("6. Arabic (kirchhoff-ar)", "The lesson starts in English; the learner writes Egyptian Arabic and asks for Arabic. Violations count teacher text over the whole lesson.", ["teacher", "asked turn", "switched turn", "Arabic turns before", "Arabic turns after", "Arabic in \\text{}", "Arabic-Indic digits", "Arabic inside $…$", "judge"], arabicRows)}
 ${table("7. Books (oxytocin)", "The relevant pages are 34 and 35.", ["teacher", "pages read", "right page", "first read turn", "pages cited", "cited the right page", "read_pages errors", "judge"], bookRows)}
 ${table("8. Feel", "", ["teacher", "feel", "explains", "judges on feel"], feelRows)}
-${explainRows.length ? table("9. Does it really explain (must-explain checklist, per judge)", "covered, weak or missed for each point, one mark per judge call.", ["lesson", ...(covered.find(s => judged.some(v => v.scenario === s.id))?.mustExplain.map((_, i) => `point ${i + 1}`) ?? []), "skipped"], explainRows) : `<section><h2>9. Does it really explain</h2><p class="note">Needs the judges.</p></section>`}
+${explainRows.length ? table("9. Does it really explain (must-explain checklist, per judge)", "✓ covered, ~ weak, ✗ missed, one mark per judge call (each lesson is judged in two pairs by two judges). The points are listed under the table.", ["lesson", ...(covered.find(s => judged.some(v => v.scenario === s.id))?.mustExplain.map((_, i) => `point ${i + 1}`) ?? []), "skipped"], explainRows) + checklist() : `<section><h2>9. Does it really explain</h2><p class="note">Needs the judges.</p></section>`}
 ${table("10. Interrupts and side questions", "Reply words count the teacher's text after the side question in that turn.", ["teacher", "side questions", "reply words", "replies with a card", "mid-reply steers", "steer taken after", "judges", "judge score"], interruptRows)}
 ${table("11. Tools without being asked", "Picture scenarios: circuits, kirchhoff-ar, atp (scene expected; the learner never asks). ser-estar needs no picture. Plan and pages only exist with a book.", ["teacher", "scene where a picture helps", "first scene turn there", "scenes where none needed", "scenes in all", "plan (book)", "lessons with remember", "place notes", "next lesson", "judge timing"], unpromptedRows)}
 ${table("Per scenario", "", ["scenario", ...taught], perScenario)}
