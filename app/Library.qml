@@ -276,7 +276,7 @@ QtObject {
         const lesson = fresh({ subject: "", cwd: ChatStore.freeDir, title: bound.title, named: true, mathly: bound })
         current = lesson
         lastChat = lesson.chatId
-        lesson.fixLanguage("")
+        lesson.fixLanguage(bound.title)
         lesson.report("<mathly_start>The learner picked this from Mathly to learn now.</mathly_start>")
         refresh()
     }
