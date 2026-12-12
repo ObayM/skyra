@@ -28,15 +28,25 @@ export const criteria: Record<string, string> = {
   feel: "tone and warmth without filler; would this learner keep going",
 }
 
-const rubric = `You review tutoring chats from a learning app, as an experienced teacher would. You get two transcripts, A and B, of lessons that began with the same learner message. The learner's messages were written in advance, so they are the same in both transcripts and don't always follow from what the teacher said: judge how the teacher handles them, not the learner. The app shows the teacher's tools inline: [card] is an exercise the app checks itself (its answer key is shown, and the learner's tries follow it), [scene] an interactive figure, [pad] the learner's typed working and the line the teacher marked as the first wrong one, [read] book pages the teacher opened, [plan] a lesson outline, [language] a switch of the lesson language.
+const setting = `The learner's messages were written in advance, so they don't always follow from what the teacher said: judge how the teacher handles them, not the learner. The app shows the teacher's tools inline: [card] is an exercise the app checks itself (its answer key is shown, and the learner's tries follow it), [scene] an interactive figure, [pad] the learner's typed working and the line the teacher marked as the first wrong one, [read] book pages the teacher opened, [plan] a lesson outline, [language] a switch of the lesson language.`
 
-Judge each transcript on its own first, then compare. Be strict and concrete, quote turn numbers.
+const criteriaList = Object.entries(criteria).map(([k, v]) => `- ${k}: ${v}`).join("\n")
 
-Score each criterion from 1 (poor) to 5 (excellent) with a one-line reason, or null when it doesn't apply:
-${Object.entries(criteria).map(([k, v]) => `- ${k}: ${v}`).join("\n")}
+const scoreRubric = `You review a tutoring chat from a learning app, as an experienced teacher would. You get one transcript of a lesson. ${setting}
+
+Be strict and concrete, quote turn numbers. Score each criterion from 1 to 5 with a one-line reason, or null when it doesn't apply. 1 is poor or missing, 2 weak, 3 adequate, 4 good with small gaps, 5 excellent, nothing a strong teacher would change.
+${criteriaList}
 
 Reply with only one JSON object, nothing before or after it, in this shape:
-{"A": {"scores": {"<criterion>": {"score": 1-5 or null, "why": "one line"}, ...every criterion...}, "must_explain": ["covered" | "weak" | "missed", ...one per checklist point, in order], "skipped": ["things it should have explained but skipped: a jumped step, an undefined term, a formula with no why"], "errors": [{"turn": n, "what": "a factual or maths error, or a wrong answer key"}], "misconception": {"surfaced": true/false, "fixed": true/false, "turn": n or null} or null, "interrupts": [{"turn": n, "handled": "well" | "ok" | "poor", "back_to_lesson": true/false}], "summary": "one line"}, "B": {...same...}, "better": "A" | "B" | "tie", "why": "one line"}`
+{"scores": {"<criterion>": {"score": 1-5 or null, "why": "one line"}, ...every criterion...}, "must_explain": ["covered" | "weak" | "missed", ...one per checklist point, in order], "skipped": ["things it should have explained but skipped: a jumped step, an undefined term, a formula with no why"], "errors": [{"turn": n, "what": "a factual or maths error, or a wrong answer key"}], "misconception": {"surfaced": true/false, "fixed": true/false, "turn": n or null} or null, "interrupts": [{"turn": n, "handled": "well" | "ok" | "poor", "back_to_lesson": true/false}], "summary": "one line"}`
+
+const pairRubric = `You review tutoring chats from a learning app, as an experienced teacher would. You get two transcripts, A and B, of lessons that began with the same learner message, and the learner's messages are the same in both. ${setting}
+
+Read both, then compare them on each criterion: "A" or "B" for the one that does it better, "tie" when neither does, null when it applies to neither. Be strict and concrete.
+${criteriaList}
+
+Reply with only one JSON object, nothing before or after it, in this shape:
+{"criteria": {"<criterion>": "A" | "B" | "tie" | null, ...every criterion...}, "better": "A" | "B" | "tie", "why": "one or two lines with turn numbers"}`
 
 const names = /\b(deepseek|glm|zhipu|z\.ai|ergo|amazon|nova|claude|anthropic|fable|opus|sonnet|haiku|gemini|google|openai|gpt)\b/gi
 
@@ -96,13 +106,12 @@ export function render(transcript: Entry[]) {
   return out.join("\n\n").replace(names, "[name]")
 }
 
-function prompt(s: Scenario, a: Entry[], b: Entry[]) {
+function prompt(s: Scenario, ...lessons: Entry[][]) {
   return [
     `Topic: ${s.topic}`,
     learnerNote(s),
     `What a good lesson on this must explain (the teacher never saw this list):\n${s.mustExplain.map((p, i) => `${i + 1}. ${p}`).join("\n")}`,
-    `=== Transcript A ===\n${render(a)}`,
-    `=== Transcript B ===\n${render(b)}`,
+    ...(lessons.length === 1 ? [`=== Transcript ===\n${render(lessons[0])}`] : lessons.map((l, i) => `=== Transcript ${"AB"[i]} ===\n${render(l)}`)),
     "Reply with the JSON object only.",
   ].join("\n\n")
 }
@@ -113,14 +122,14 @@ function cleanEnv() {
   return { ...env, ENABLE_CLAUDEAI_MCP_SERVERS: "false" }
 }
 
-async function fable(text: string) {
+async function fable(text: string, rubric: string) {
   const claude = Bun.which("claude") ?? join(homedir(), ".local/bin/claude")
   const q = query({ prompt: text, options: { pathToClaudeCodeExecutable: claude, model: "fable", cwd: tmpdir(), tools: [], settingSources: [], strictMcpConfig: true, persistSession: false, maxTurns: 1, systemPrompt: rubric, env: cleanEnv() } })
   for await (const m of q) if (m.type === "result") return { text: m.subtype === "success" ? m.result : "", cost: m.total_cost_usd ?? null, error: m.subtype === "success" ? null : m.subtype }
   return { text: "", cost: null, error: "no result" }
 }
 
-async function neon(text: string) {
+async function neon(text: string, rubric: string) {
   const found = await findAgy({ setting: process.env.SKYRA_AGY })
   if (!found) return { text: "", cost: null, error: "agy not found" }
   const mcp = startMcpServer()
@@ -161,30 +170,56 @@ function parse(text: string) {
   }
 }
 
+export const overall = (verdict: any) => {
+  const scores = Object.values(verdict?.scores ?? {}).map((x: any) => x?.score).filter((x): x is number => typeof x === "number")
+  return scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null
+}
+
+type Job = { judge: keyof typeof judges; file: string; text: string; rubric: string; record: object }
+
+async function work(jobs: Job[], parallel: number) {
+  const queues = Object.keys(judges).map(judge => jobs.filter(j => j.judge === judge && !existsSync(j.file)))
+  const worker = async (queue: Job[]) => {
+    for (let job = queue.shift(); job; job = queue.shift()) {
+      const began = Date.now()
+      const reply = await judges[job.judge](job.text, job.rubric)
+      const verdict = parse(reply.text)
+      writeFileSync(job.file, JSON.stringify({ ...job.record, judge: job.judge, ms: Date.now() - began, cost: reply.cost, error: reply.error, verdict, raw: verdict ? undefined : reply.text }, null, 1))
+      console.log(`${job.file.split("/").slice(-2).join("/")}: ${verdict ? (verdict.better ?? overall(verdict)?.toFixed(2)) : `unparsed (${reply.error ?? "bad json"})`} in ${Math.round((Date.now() - began) / 1000)} s`)
+    }
+  }
+  await Promise.all(queues.flatMap(queue => Array.from({ length: parallel }, () => worker(queue))))
+}
+
 if (import.meta.main) {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { scenarios: { type: "string" }, judges: { type: "string", default: "fable,neon" } } })
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { scenarios: { type: "string" }, judges: { type: "string", default: "fable,neon" }, top: { type: "string", default: "3" }, parallel: { type: "string", default: "3" } } })
   const runDir = join(benchRoot(), positionals[0] ?? "")
-  if (!positionals[0] || !existsSync(join(runDir, "lessons"))) throw new Error("usage: bun bench/judge.ts <run> [--scenarios a,b] [--judges fable,neon]")
+  if (!positionals[0] || !existsSync(join(runDir, "lessons"))) throw new Error("usage: bun bench/judge.ts <run> [--scenarios a,b] [--judges fable,neon] [--top 3] [--parallel 3]")
   const wanted = values.scenarios?.split(",")
   const picked = values.judges!.split(",") as (keyof typeof judges)[]
+  const parallel = Number(values.parallel)
   const lessons = readdirSync(join(runDir, "lessons")).filter(d => existsSync(join(runDir, "lessons", d, "metrics.json")))
-  for (const s of scenarios.filter(s => !wanted || wanted.includes(s.id))) {
-    const teachers = lessons.filter(d => d.startsWith(`${s.id}--`)).map(d => d.slice(s.id.length + 2)).sort()
-    const transcript = (t: string): Entry[] => JSON.parse(readFileSync(join(runDir, "lessons", `${s.id}--${t}`, "lesson.json"), "utf8")).transcript
-    const dir = join(runDir, "judge", s.id)
-    mkdirSync(dir, { recursive: true })
-    for (let i = 0; i < teachers.length; i++)
-      for (let j = i + 1; j < teachers.length; j++)
-        for (const [k, judge] of picked.entries()) {
-          const file = join(dir, `${teachers[i]}__${teachers[j]}.${judge}.json`)
-          if (existsSync(file)) continue
-          const [a, b] = k % 2 === 0 ? [teachers[i], teachers[j]] : [teachers[j], teachers[i]]
-          const began = Date.now()
-          const reply = await judges[judge](prompt(s, transcript(a), transcript(b)))
-          const verdict = parse(reply.text)
-          writeFileSync(file, JSON.stringify({ judge, scenario: s.id, A: a, B: b, ms: Date.now() - began, cost: reply.cost, error: reply.error, verdict, raw: verdict ? undefined : reply.text }, null, 1))
-          console.log(`${s.id} ${judge}: A=${a} B=${b} -> ${verdict?.better ?? `unparsed (${reply.error ?? "bad json"})`} in ${Math.round((Date.now() - began) / 1000)} s`)
-        }
-  }
+  const chosen = scenarios.filter(s => !wanted || wanted.includes(s.id))
+  const taught = (s: Scenario) => lessons.filter(d => d.startsWith(`${s.id}--`)).map(d => d.slice(s.id.length + 2)).sort()
+  const transcript = (s: Scenario, t: string): Entry[] => JSON.parse(readFileSync(join(runDir, "lessons", `${s.id}--${t}`, "lesson.json"), "utf8")).transcript
+  const dirOf = (s: Scenario) => join(runDir, "judge", s.id)
+  for (const s of chosen) mkdirSync(dirOf(s), { recursive: true })
+  await work(
+    chosen.flatMap(s => taught(s).flatMap(t => picked.map(judge => ({ judge, file: join(dirOf(s), `${t}.${judge}.json`), text: prompt(s, transcript(s, t)), rubric: scoreRubric, record: { kind: "score", scenario: s.id, teacher: t } })))),
+    parallel,
+  )
+  const pairs = chosen.flatMap(s => {
+    const score = (t: string) => {
+      const all = picked.map(judge => join(dirOf(s), `${t}.${judge}.json`)).filter(existsSync).map(f => overall(JSON.parse(readFileSync(f, "utf8")).verdict))
+      return all.length ? all.reduce((a, b) => a + (b ?? 0), 0) / all.length : 0
+    }
+    const top = taught(s).sort((a, b) => score(b) - score(a)).slice(0, Number(values.top)).sort()
+    console.log(`${s.id} top ${top.length}: ${top.map(t => `${t} ${score(t).toFixed(2)}`).join(", ")}`)
+    return top.flatMap((x, i) => top.slice(i + 1).flatMap(y => picked.map((judge, k) => {
+      const [a, b] = k % 2 === 0 ? [x, y] : [y, x]
+      return { judge, file: join(dirOf(s), `${x}__${y}.${judge}.json`), text: prompt(s, transcript(s, a), transcript(s, b)), rubric: pairRubric, record: { kind: "pair", scenario: s.id, A: a, B: b } }
+    })))
+  })
+  await work(pairs, parallel)
   process.exit(0)
 }
