@@ -103,6 +103,9 @@ QtObject {
         function onReading(chat, page) {
             library.live[chat]?.read(page)
         }
+        function onLanguageSet(chat, language) {
+            library.live[chat]?.setLanguage(language)
+        }
         function onPlaced(chat, page, topic) {
             const target = library.live[chat]
             if (!target)

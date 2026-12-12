@@ -47,6 +47,7 @@ signals:
     void ready(const QString &chat, const QString &session);
     void reading(const QString &chat, int page);
     void placed(const QString &chat, int page, const QString &topic);
+    void languageSet(const QString &chat, const QString &language);
     void delta(const QString &chat, const QString &text);
     void steered(const QString &chat, const QString &id);
     void drawing(const QString &chat);

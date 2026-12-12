@@ -190,7 +190,7 @@ function finish(chat: Chat, m: any) {
 }
 
 const shows = ["mcp__skyra__show_scene", "mcp__skyra__ask_exercise"]
-const allowed = ["mcp__skyra__note_place", "mcp__skyra__mark_pad", "mcp__skyra__remember", "mcp__skyra__plan_lesson", "mcp__skyra__next_lesson", "mcp__skyra__crop_figure", "mcp__skyra__limn_lines", "mcp__skyra__find_mathly", "mcp__skyra__read_mathly", ...shows]
+const allowed = ["mcp__skyra__note_place", "mcp__skyra__mark_pad", "mcp__skyra__remember", "mcp__skyra__set_language", "mcp__skyra__plan_lesson", "mcp__skyra__next_lesson", "mcp__skyra__crop_figure", "mcp__skyra__limn_lines", "mcp__skyra__find_mathly", "mcp__skyra__read_mathly", ...shows]
 
 function handle(chat: Chat, m: any) {
   if (m.type === "stream_event") {
@@ -401,6 +401,19 @@ function skyraTools(chat: Chat) {
       return { content: [{ type: "text", text: "Saved." }] }
     },
   )
+  const setLanguage = tool(
+    "set_language",
+    "Switch this lesson to the language the learner asked to be taught in. Only when they ask, not because they wrote a word in it. Teach in it from then on.",
+    {
+      language: z.enum(["en", "ar"]).describe("en for English, ar for Arabic"),
+    },
+    async ({ language }) => {
+      chat.language = language
+      out({ type: "language", chat: chat.id, language })
+      log("language", chat.id, language)
+      return { content: [{ type: "text", text: `Switched. Teach in ${languageNames.of(language)} from now on.` }] }
+    },
+  )
   const planLesson = tool(
     "plan_lesson",
     "Plan a lesson you teach from the subject's files, after reading what it covers and before teaching it. The learner sees the concepts as an outline and as faint stars that light one by one. Call it again to add or drop concepts the learner hasn't earned yet.",
@@ -454,6 +467,7 @@ function skyraTools(chat: Chat) {
     askExercise,
     markPad,
     remember,
+    setLanguage,
     lines,
     ...(chat.folder || chat.bound ? [planLesson, nextLesson] : []),
     ...(chat.folder ? [cropFigureTool(chat.folder)] : []),

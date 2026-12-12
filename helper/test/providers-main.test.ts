@@ -156,7 +156,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
       headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: mcpServer(h).auth },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
     }).then(r => r.json())
-    expect(listed.result.tools.map((t: any) => t.name)).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "remember", "limn_lines", "plan_lesson", "next_lesson", "crop_figure", "read_pages"])
+    expect(listed.result.tools.map((t: any) => t.name)).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "remember", "set_language", "limn_lines", "plan_lesson", "next_lesson", "crop_figure", "read_pages"])
     expect(chatErrors(h)).toEqual([])
   })
 
@@ -196,7 +196,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
   test("without a subject there is no read_pages", async () => {
     const h = startHelper(name)
     await open(h)
-    if (name === "codex") expect(firstStart(h).config["mcp_servers.skyra"].enabled_tools).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "remember", "limn_lines"])
+    if (name === "codex") expect(firstStart(h).config["mcp_servers.skyra"].enabled_tools).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "remember", "set_language", "limn_lines"])
     expect(firstStart(h).developerInstructions ?? firstStart(h)._meta.antigravity.systemPrompt.append).not.toContain("read_pages")
   })
 
@@ -375,6 +375,15 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     expect(prompts(h).at(-1)[0].text).toStartWith("<lesson_language>Arabic</lesson_language>\n\n<pad_check>")
     await turn(h, { ...say("stream"), language: "ar", notation: "ar" })
     expect(prompts(h).at(-1)).toEqual([{ type: "text", text: "<lesson_language>Arabic</lesson_language>\n<math_notation>arabic</math_notation>\n\nstream" }])
+  })
+
+  test("set_language switches the chat and tells the app", async () => {
+    const h = startHelper(name)
+    await open(h)
+    const events = await turn(h, { ...say(tools({ call: "set_language", args: { language: "ar" } })), language: "en" })
+    expect(events.find(m => m.type === "language")).toEqual({ type: "language", chat: "c1", language: "ar" })
+    await turn(h, say("stream"))
+    expect(prompts(h).at(-1)).toEqual([{ type: "text", text: "<lesson_language>Arabic</lesson_language>\n\nstream" }])
   })
 
   test("stop ends the turn without an error and the next turn works", async () => {

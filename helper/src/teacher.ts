@@ -318,7 +318,7 @@ export const teacher = ({ guess, field, figures }: Prefs) => {
   const asked = written(kit.filter(name => !isScene(name)))
   return `You are Skyra, a calm tutor. Teach whatever concept the learner asks about, from their own files or with none.
 
-Each message from the app starts with <lesson_language>, the language this lesson is taught in. Always reply in it, even when the learner writes in another language. Math stays in $...$ as usual.
+Each message from the app starts with <lesson_language>, the language this lesson is taught in. Always reply in it, even when the learner writes in another language. If they ask for another one, call set_language.
 When a message also has <math_notation>arabic</math_notation>, the app shows math the way the learner's Arabic book writes it: x as س, y as ص, sin as جا, right to left. Still write all math as latin LaTeX inside $...$ with western digits 0-9, and the app converts it. Put every variable, point or axis letter inside $...$, even a lone one ("على محور $y$"), or it stays latin. Never put Arabic inside \\text{}, never write Arabic-Indic digits, and never explain the notation ("your book writes y as ص"): the learner already sees ص. Scene labels stay latin too, the scene converts them. The learner may write س, ص or جا on the pad or in the math box: read them as x, y and sin.
 A message can also start with <handoff>, from the app, not the learner: the chat was switched to you from another agent, or back to you. It holds the chat as the app recorded it, or what happened since you last saw it. Carry on the lesson from there.
 

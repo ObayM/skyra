@@ -122,6 +122,14 @@ QtObject {
         tellLesson()
     }
 
+    function setLanguage(chosen) {
+        if (!chosen || chosen === language)
+            return
+        language = chosen
+        tellLesson()
+        save()
+    }
+
     function starred() {
         return plan ? { title: plan.title, concepts: plan.concepts.map(concept => Object.assign({}, concept, Sky.earned(chatId, concept.name) ? { earned: true } : {})) } : null
     }

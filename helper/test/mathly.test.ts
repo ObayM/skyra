@@ -212,7 +212,7 @@ test("through main.ts: a chat bound to a Mathly unit gets its lessons, the plan 
   expect(prompt).toContain("- slope-1: Slope. How steep a line is.")
   expect(prompt).toContain("Mathly is a reference, never a script")
   expect(prompt).not.toMatch(/Limn has more than is written out here:[^\n]*\b3d \(/)
-  expect(first.tools.map((t: any) => t.function.name)).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "remember", "limn_lines", "plan_lesson", "next_lesson", "find_mathly", "read_mathly"])
+  expect(first.tools.map((t: any) => t.function.name)).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "remember", "set_language", "limn_lines", "plan_lesson", "next_lesson", "find_mathly", "read_mathly"])
   expect(second.messages.find((m: any) => m.role === "tool").content).toContain("```limn\nlesson \"Slope\"")
   expect(h.events.some(m => m.type === "scene" && m.chat === "c1")).toBe(true)
   expect(server.calls.map(c => c.name)).toEqual(["browse_catalog", "get_lesson"])
@@ -230,7 +230,7 @@ test("through main.ts: with Mathly off, a bound chat is a plain chat with no Mat
   await done
   const [first] = api.requests.slice(from)
   expect(first.messages[0].content).not.toContain("Mathly")
-  expect(first.tools.map((t: any) => t.function.name)).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "remember", "limn_lines"])
+  expect(first.tools.map((t: any) => t.function.name)).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "remember", "set_language", "limn_lines"])
   expect(server.calls).toEqual([])
 })
 

@@ -362,6 +362,8 @@ void Agent::handle(const QJsonObject &message)
         emit reading(chat, message["page"].toInt());
     } else if (type == QLatin1String("place")) {
         emit placed(chat, message["page"].toInt(), message["topic"].toString());
+    } else if (type == QLatin1String("language")) {
+        emit languageSet(chat, message["language"].toString());
     } else if (type == QLatin1String("text")) {
         emit delta(chat, message["delta"].toString());
     } else if (type == QLatin1String("steered")) {
