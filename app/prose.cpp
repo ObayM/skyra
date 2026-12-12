@@ -260,10 +260,35 @@ static MathCut cutMath(const QString &markdown, bool live)
     return cut;
 }
 
-static bool typesettable(const QString &tex, bool book)
+static bool hasArabic(const QString &tex)
 {
-    const bool arabic = std::ranges::any_of(tex, [](QChar c) { return c.script() == QChar::Script_Arabic; });
-    return (book || !arabic) && limn::Formula::parsesStrictly(tex, book);
+    return std::ranges::any_of(tex, [](QChar c) { return c.script() == QChar::Script_Arabic; });
+}
+
+static bool hasLatinLetters(const QString &tex)
+{
+    static const QRegularExpression command(QStringLiteral(R"(\\[A-Za-z]+)"));
+    static const QRegularExpression latin(QStringLiteral("[A-Za-z]"));
+    return QString(tex).remove(command).contains(latin);
+}
+
+// MicroTeX lays out the words of a \text left to right, so an Arabic phrase in a left-to-right formula needs them reversed.
+static QString arabicWordsReversed(const QString &tex)
+{
+    static const QRegularExpression text(QStringLiteral(R"(\\text[a-z]*\{([^{}]*)\})"));
+    static const QRegularExpression token(QStringLiteral(R"([\p{Arabic}\p{Mn}]+|[0-9A-Za-z.]+|.)"));
+    QString out;
+    qsizetype from = 0;
+    for (const QRegularExpressionMatch &match : text.globalMatch(tex)) {
+        QString words;
+        for (const QRegularExpressionMatch &part : token.globalMatch(match.captured(1))) {
+            const QString piece = part.captured();
+            words.prepend(piece.size() == 1 ? QString(piece.front().mirroredChar()) : piece);
+        }
+        out += tex.mid(from, match.capturedStart(1) - from) + (hasArabic(words) ? words : match.captured(1));
+        from = match.capturedEnd(1);
+    }
+    return out + tex.mid(from);
 }
 
 ProseText::ProseText(QQuickItem *parent)
@@ -308,9 +333,12 @@ void ProseText::typeset(const QStringList &math)
     for (QTextCursor hit = m_document->find(placeholder); !hit.isNull(); hit = m_document->find(placeholder, hit)) {
         const QString tex = math.value(hit.selectedText().front().unicode() - firstPlaceholder);
         const bool display = alone(hit.block());
-        if (typesettable(tex, book))
-            m_layout->insertFormula(hit, std::make_unique<limn::Formula>(display ? QStringLiteral("\\displaystyle ") + tex : tex,
-                                                                         m_font.pixelSize() * limn::mathBesideInter * (display ? displayScale : 1), m_color, book));
+        const bool arabic = hasArabic(tex);
+        const bool rightToLeft = book || (arabic && !hasLatinLetters(tex));
+        const QString source = arabic && !rightToLeft ? arabicWordsReversed(tex) : tex;
+        if (limn::Formula::parsesStrictly(source, rightToLeft))
+            m_layout->insertFormula(hit, std::make_unique<limn::Formula>(display ? QStringLiteral("\\displaystyle ") + source : source,
+                                                                         m_font.pixelSize() * limn::mathBesideInter * (display ? displayScale : 1), m_color, rightToLeft));
         else
             hit.insertText(tex);
     }
