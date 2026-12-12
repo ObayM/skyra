@@ -158,6 +158,25 @@ test("a tool that runs without asking is a lock breach: cancelled, nothing after
   expect(sent(home, "session/cancel")).toHaveLength(1)
 })
 
+test("a tool name agy doesn't have is agy's own refusal, not a lock breach", async () => {
+  const { home, session, of, text, logs, waitFor } = open()
+  await session.send(say("misnamed"))
+  await waitFor(e => e.type === "done")
+  expect(session.breaches).toEqual([])
+  expect(of("error")).toEqual([])
+  expect(text()).toBe("Shown")
+  expect(permissions(home)).toEqual([["Run mcp_skyra_show_scene", "allow"]])
+  expect(logs).toContain("agy has no tool 9 show_scene")
+})
+
+test("a failed call that only claims agy refused it is still a lock breach", async () => {
+  const { session, of, waitFor } = open()
+  await session.send(say("misnamed spoof"))
+  await waitFor(e => e.type === "done")
+  expect(session.breaches[0]).toContain("Run command")
+  expect(of("error")[0].message).toContain("lock breach")
+})
+
 test("a file read through the client is a lock breach", async () => {
   const { home, session, of, waitFor } = open()
   await session.send(say("fs"))

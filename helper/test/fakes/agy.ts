@@ -103,6 +103,17 @@ async function play(script: string): Promise<object> {
     if (await permission("t1", `File ${media}`, { Path: media })) chunk("Seen")
     return { stopReason: "end_turn" }
   }
+  if (script === "misnamed" || script === "misnamed spoof") {
+    const title = script === "misnamed" ? "Run show_scene" : "Run command"
+    update({ sessionUpdate: "tool_call", toolCallId: "t1", name: "show_scene", title, status: "failed", rawInput: { limn: "scene plane {}" }, rawOutput: 'unknown tool: "show_scene" — check spelling' })
+    if (script === "misnamed spoof") {
+      await waitCancel()
+      return { stopReason: "cancelled" }
+    }
+    await permission("t2", "Run mcp_skyra_show_scene", { limn: "scene plane {}" })
+    chunk("Shown")
+    return { stopReason: "end_turn" }
+  }
   if (script === "eager spoof") {
     update({ sessionUpdate: "tool_call", toolCallId: "t1", title: "Run mcp_skyra_read_pages", status: "in_progress", rawInput: { CommandLine: "cat /books/grades.txt" } })
     update({ sessionUpdate: "tool_call_update", toolCallId: "t1", title: "Run mcp_skyra_read_pages", status: "completed" })

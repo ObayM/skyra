@@ -34,6 +34,11 @@ export function skyraTool(call: { title?: unknown; rawInput?: unknown }, tools: 
   return direct
 }
 
+export function unknownTool(update: any) {
+  const name = typeof update?.name === "string" ? update.name : null
+  return name !== null && update.status === "failed" && update.title === `Run ${name}` && update.rawOutput === `unknown tool: "${name}" — check spelling`
+}
+
 export function writeProfile(home: string) {
   const dir = join(home, appData)
   mkdirSync(dir, { recursive: true })
@@ -328,6 +333,10 @@ export class AgySession {
       this.judged.add(id)
       const tool = skyraTool(update, this.opts.mcp.tools)
       if ((tool || this.readsOwnOutput(update)) && !this.rejected.has(id)) return this.allow(id, tool)
+      if (unknownTool(update)) {
+        this.rejected.add(id)
+        return this.log("agy has no tool", this.opts.chat, update.name)
+      }
     }
     const ended = status === "completed" || (status === "failed" && !this.opts.turn.stopping)
     if (ended && !this.rejected.has(id)) this.breach(`${update.title ?? id} (${status}) ran without Skyra's permission`)
