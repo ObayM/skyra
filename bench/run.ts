@@ -13,13 +13,14 @@ const { values } = parseArgs({
     run: { type: "string" },
     parallel: { type: "string", default: "3" },
     budget: { type: "string", default: "12" },
+    effort: { type: "string" },
   },
 })
 
 process.env.LIMN ??= resolve(import.meta.dir, "../../limn/dist/index.js")
 if (!existsSync(process.env.LIMN)) throw new Error(`Limn not found at ${process.env.LIMN}, set LIMN to Limn's dist/index.js`)
 
-const chosen = pick(teachers, values.models!, t => [t.group, t.provider])
+const chosen = pick(teachers, values.models!, t => [t.group, t.provider]).map(t => (values.effort === undefined ? t : { ...t, effort: values.effort }))
 const lessons = pick(scenarios, values.scenarios!).flatMap(s => chosen.map(t => ({ s, t })))
 const runId = values.run ?? new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")
 const runDir = join(benchRoot(), runId)
@@ -42,10 +43,11 @@ function leaks(dir: string, key: string): string[] {
   })
 }
 
-function spent() {
+function spent(provider: string) {
   return readdirSync(join(runDir, "lessons")).reduce((sum, name) => {
-    const file = join(runDir, "lessons", name, "metrics.json")
-    return sum + (existsSync(file) ? JSON.parse(readFileSync(file, "utf8")).cost.usd : 0)
+    const dir = join(runDir, "lessons", name)
+    if (!existsSync(join(dir, "metrics.json")) || JSON.parse(readFileSync(join(dir, "lesson.json"), "utf8")).provider !== provider) return sum
+    return sum + JSON.parse(readFileSync(join(dir, "metrics.json"), "utf8")).cost.usd
   }, 0)
 }
 
@@ -62,8 +64,8 @@ async function worker() {
       measure(dir, s)
       continue
     }
-    if (spent() >= budget) {
-      console.log(`skip ${s.id} ${t.id}: budget of $${budget} reached`)
+    if (t.provider === "api" && spent("api") >= budget) {
+      console.log(`skip ${s.id} ${t.id}: Token Pass budget of $${budget} reached`)
       continue
     }
     const began = Date.now()
@@ -78,4 +80,4 @@ async function worker() {
   }
 }
 await Promise.all(Array.from({ length: Number(values.parallel) }, worker))
-console.log(`done, $${spent().toFixed(4)} spent in this run`)
+console.log(`done, Token Pass $${spent("api").toFixed(4)}, Claude estimate $${spent("claude").toFixed(4)}`)

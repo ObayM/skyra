@@ -11,6 +11,14 @@ const steerDelay = 500
 export type Entry = { role: string; turn: number; at: number; [key: string]: any }
 export type Send = { turn: number; kind: string; text: string; side?: string; at: number; from: number; logFrom: number; to: number; logTo: number; steer?: { text: string; at?: number; taken?: number; missed?: boolean } }
 
+const appEfforts = ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
+
+function skyraEffort(model: { efforts?: string[]; defaultEffort?: string | null } = {}) {
+  const levels = model.efforts ?? []
+  const distance = (level: string) => Math.abs(appEfforts.indexOf(level) - appEfforts.indexOf(model.defaultEffort || "low"))
+  return levels.reduce((best, level) => (distance(level) < distance(best) ? level : best), levels[0] ?? "")
+}
+
 const key = (name: string) => name.trim().toLowerCase().replace(/\s+/g, " ")
 
 function helperEnv(data: string) {
@@ -272,8 +280,10 @@ export async function runLesson(s: Scenario, t: Teacher, dir: string, apiKey: st
   }
 
   const started = new Date().toISOString()
+  let effort = ""
   try {
-    await waitFor(h, m => m.type === "hello")
+    const models = await waitFor(h, m => m.type === "models" && m.provider === t.provider, 90_000)
+    effort = t.effort ?? skyraEffort(models.models.find((m: any) => m.id === t.model))
     h.write({
       type: "open",
       chat,
@@ -281,7 +291,7 @@ export async function runLesson(s: Scenario, t: Teacher, dir: string, apiKey: st
       guess: true,
       provider: t.provider,
       model: t.model,
-      ...(t.effort ? { effort: t.effort } : {}),
+      ...(effort ? { effort } : {}),
       ...(s.book ? { folder: s.book.folder, name: s.book.name, field: s.book.field } : {}),
       memory: join(data, "memory.md"),
       language,
@@ -332,11 +342,11 @@ export async function runLesson(s: Scenario, t: Teacher, dir: string, apiKey: st
   const messages = transcript.filter(e => shown.has(e.role) || (e.role === "plan" && e === transcript.find(x => x.role === "plan"))).map(({ turn, at, expected, side, steer, ...m }) => m)
   writeFileSync(
     join(data, "chats", `${chat}.json`),
-    JSON.stringify({ id: chat, provider: t.provider, model: t.model, effort: t.effort ?? "", title: `${s.id} · ${t.id}`, named: true, session, sessions: { [t.provider]: session }, cwd, subject: s.book ? subjectId : "", page, topic, created: started, updated: now, language, ...(plan ? { plan } : {}), messages }, null, 1),
+    JSON.stringify({ id: chat, provider: t.provider, model: t.model, effort, title: `${s.id} · ${t.id}`, named: true, session, sessions: { [t.provider]: session }, cwd, subject: s.book ? subjectId : "", page, topic, created: started, updated: now, language, ...(plan ? { plan } : {}), messages }, null, 1),
   )
   writeFileSync(join(dir, "events.jsonl"), h.events.map(e => JSON.stringify(e)).join("\n") + "\n")
   writeFileSync(join(dir, "helper.log"), h.logs.map(l => `${l.at} ${l.line}`).join("\n") + "\n")
-  writeFileSync(join(dir, "lesson.json"), JSON.stringify({ scenario: s.id, teacher: t.id, provider: t.provider, model: t.model, chat, session, started, ended: now, language, sends, transcript }, null, 1))
+  writeFileSync(join(dir, "lesson.json"), JSON.stringify({ scenario: s.id, teacher: t.id, provider: t.provider, model: t.model, effort, chat, session, started, ended: now, language, sends, transcript }, null, 1))
 }
 
 async function waitFor(h: ReturnType<typeof startHelper>, test: (m: any) => boolean, timeout = 60_000) {
