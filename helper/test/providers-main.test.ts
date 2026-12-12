@@ -1,6 +1,6 @@
 import { afterAll, afterEach, describe, expect, test } from "bun:test"
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { callTool } from "./fakes/mcp.ts"
 import { collector, fakeBinary, fakeLog, figureBinary, removeTempDirs, sent, tempDir } from "./fakes/kit.ts"
 import { makePdf } from "./pdf.ts"
