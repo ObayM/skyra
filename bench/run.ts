@@ -58,7 +58,10 @@ async function worker() {
   for (let next = queue.shift(); next; next = queue.shift()) {
     const { s, t } = next
     const dir = join(runDir, "lessons", `${s.id}--${t.id}`)
-    if (existsSync(join(dir, "metrics.json"))) continue
+    if (existsSync(join(dir, "lesson.json"))) {
+      measure(dir, s)
+      continue
+    }
     if (spent() >= budget) {
       console.log(`skip ${s.id} ${t.id}: budget of $${budget} reached`)
       continue
