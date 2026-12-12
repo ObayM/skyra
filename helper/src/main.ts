@@ -12,7 +12,7 @@ import { cropFigureTool } from "./providers/figure.ts"
 import { ApiSession, apiData, apiStatus, readApiConfig } from "./providers/api.ts"
 import type { AgySession } from "./providers/agy.ts"
 import type { CodexSession } from "./providers/codex.ts"
-import { findDesktopClaude, searchPath, type Found } from "./providers/find.ts"
+import { findDesktopClaude, searchPath, spot, type Found } from "./providers/find.ts"
 import type { McpHttp } from "./providers/mcp-http.ts"
 import type { Block, Model } from "./providers/types.ts"
 
@@ -825,6 +825,7 @@ function dispatch(line: string) {
   }
   if (msg?.type === "open") return open(msg)
   if (msg?.type === "check") return check(msg.provider)
+  if (msg?.type === "look") return look()
   if (msg?.type === "signin") return signIn(providerOf(msg.provider))
   if (msg?.type === "mathly") return void askMathly(msg)
   if (msg?.type === "title")
@@ -951,6 +952,15 @@ function check(id?: unknown) {
   return checkClaude().then(() => Promise.all(checkedLater.map(check)))
 }
 
+function look() {
+  for (const id of ["claude", "codex", "agy"] as const) {
+    const seen = id === "claude" ? (findClaude() ?? "") : spot(id, { setting: process.env[id === "codex" ? "SKYRA_CODEX" : "SKYRA_AGY"] })
+    if (seen === (spotted[id] ?? "")) continue
+    spotted[id] = seen
+    if (seen && states.get(id)?.path === null) check(id)
+  }
+}
+
 async function signIn(id: Id) {
   if (id === "claude") {
     if (claude) await run([claude, "auth", "login", "--claudeai"], 300_000)
@@ -1075,6 +1085,7 @@ const asks: Record<Id, number> = { claude: 0, codex: 0, agy: 0, api: 0 }
 const loaded: Partial<Record<AgentId, Promise<Provider>>> = {}
 const finding: Partial<Record<AgentId, Promise<Found | null>>> = {}
 const checking: Partial<Record<Exclude<Id, "claude">, Promise<boolean | null>>> = {}
+const spotted: Partial<Record<Id, string>> = {}
 const load = (id: AgentId) => (loaded[id] ??= loadProvider(id))
 const find = (id: AgentId) => (finding[id] ??= load(id).then(provider => provider.find()))
 let mcp: McpHttp | null = null

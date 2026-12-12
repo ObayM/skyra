@@ -76,8 +76,22 @@ async function newest(kind: "codex" | "agy", paths: string[]) {
   return found[0] ? { path: found[0].path, version: found[0].version } : null
 }
 
-export async function findCodex({ setting, home = homedir(), path = process.env.PATH }: Where = {}): Promise<Found | null> {
-  return (await first("codex", [setting, Bun.which("codex", { PATH: searchPath(path) }), join(home, ".local/bin", exe("codex"))])) ?? (await newest("codex", vscodeCodex(home)))
+const codexPaths = ({ setting, home = homedir(), path = process.env.PATH }: Where) => [setting, Bun.which("codex", { PATH: searchPath(path) }), join(home, ".local/bin", exe("codex"))]
+
+const agyPaths = ({ setting, home = homedir(), path = process.env.PATH, localAppData = process.env.LOCALAPPDATA }: Where) => [
+  setting,
+  Bun.which("agy", { PATH: searchPath(path) }),
+  join(home, ".local/bin", exe("agy")),
+  localAppData && join(localAppData, "agy", "bin", "agy.exe"),
+]
+
+export async function findCodex(where: Where = {}): Promise<Found | null> {
+  return (await first("codex", codexPaths(where))) ?? (await newest("codex", vscodeCodex(where.home ?? homedir())))
+}
+
+export function spot(kind: "codex" | "agy", where: Where = {}) {
+  const paths = kind === "codex" ? [...codexPaths(where), ...vscodeCodex(where.home ?? homedir())] : agyPaths(where)
+  return paths.filter(path => !!path && existsSync(path)).join("\n")
 }
 
 export function findDesktopClaude(localAppData = process.env.LOCALAPPDATA) {
@@ -88,8 +102,8 @@ export function findDesktopClaude(localAppData = process.env.LOCALAPPDATA) {
   return newest ? join(root, newest) : null
 }
 
-export async function findAgy({ setting, home = homedir(), path = process.env.PATH, localAppData = process.env.LOCALAPPDATA }: Where = {}): Promise<Found | null> {
-  return first("agy", [setting, Bun.which("agy", { PATH: searchPath(path) }), join(home, ".local/bin", exe("agy")), localAppData && join(localAppData, "agy", "bin", "agy.exe")])
+export async function findAgy(where: Where = {}): Promise<Found | null> {
+  return first("agy", agyPaths(where))
 }
 
 export function providerHome(name: "codex" | "agy", env = process.env) {

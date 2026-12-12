@@ -622,6 +622,28 @@ if [ "$1" = "auth" ] && [ "$2" = "status" ]; then echo '{"loggedIn":true}'; fi`)
   expect(sent(join(h.home, "../codex"), "turn/start")).toEqual([])
 })
 
+test("a look notices an agent installed after start, and checks it only then", async () => {
+  const home = tempDir("skyra-main-home-")
+  const h = startHelper(null, {}, { HOME: home })
+  await h.waitFor(m => m.type === "hello" && m.providers.length === 4)
+  const before = h.events.length
+  h.write({ type: "look" })
+  await Bun.sleep(200)
+  expect(h.events.slice(before)).toEqual([])
+  const claude = join(home, ".local/bin/claude")
+  mkdirSync(dirname(claude), { recursive: true })
+  writeFileSync(claude, `#!/bin/sh\necho "$@" >> "$0.calls"\nif [ "$1" = "--version" ]; then echo "2.1.99 (Claude Code)"; fi\nexit 0\n`)
+  chmodSync(claude, 0o755)
+  const from = h.events.length
+  h.write({ type: "look" })
+  const found = await h.since(from, m => m.type === "hello")
+  expect(found.providers.find((p: any) => p.id === "claude")).toEqual({ id: "claude", path: claude, version: "2.1.99", signedIn: false })
+  h.write({ type: "look" })
+  h.write({ type: "look" })
+  await Bun.sleep(200)
+  expect(readFileSync(`${claude}.calls`, "utf8").split("\n").filter(line => line === "--version")).toHaveLength(1)
+})
+
 test("a Claude chat gets its model and reasoning level", async () => {
   const { claude, env } = fakeClaude(`if [ "$1" = "--version" ]; then echo "2.1.99 (Claude Code)"; fi
 if [ "$1" = "auth" ] && [ "$2" = "status" ]; then echo '{"loggedIn":true}'; fi`)
