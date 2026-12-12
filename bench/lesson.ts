@@ -214,7 +214,8 @@ export async function runLesson(s: Scenario, t: Teacher, dir: string, apiKey: st
     let i = send.from
     let posed: Entry | null = null
     let steerAt = 0
-    const deadline = h.now() + turnLimit
+    let stopped = false
+    let deadline = h.now() + turnLimit
     for (;;) {
       while (i < h.events.length) {
         const m = h.events[i++]
@@ -230,20 +231,23 @@ export async function runLesson(s: Scenario, t: Teacher, dir: string, apiKey: st
           if (send.steer && !send.steer.taken) send.steer.missed = true
           send.to = i
           send.logTo = h.logs.length
-          return posed
+          return stopped ? null : posed
         }
       }
       if (steerAt && h.now() >= steerAt && send.steer && send.steer.at === undefined) {
         send.steer.at = h.now()
         h.write({ type: "steer", chat, id: crypto.randomUUID(), text: send.steer.text })
       }
+      if (h.now() > deadline && stopped) {
+        send.to = i
+        send.logTo = h.logs.length
+        return null
+      }
       if (h.now() > deadline) {
         add("error", { kind: "bench", message: "no done after 300 s, stopped" })
         h.write({ type: "stop", chat })
-        await h.changed(30_000)
-        send.to = h.events.length
-        send.logTo = h.logs.length
-        return null
+        stopped = true
+        deadline = h.now() + 60_000
       }
       await h.changed(steerAt ? Math.max(50, steerAt - h.now()) : 1000)
     }
