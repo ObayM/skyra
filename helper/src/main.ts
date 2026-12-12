@@ -261,8 +261,10 @@ async function pump(chat: Chat, q: ReturnType<typeof query>) {
   }
 }
 
-function firstPage(pages: unknown) {
-  return Number.parseInt(String(pages ?? "1"), 10) || 1
+function pageSpan(pages: unknown) {
+  const [first, last] = String(pages ?? "1").split("-").map(p => Number.parseInt(p, 10))
+  const page = first || 1
+  return { page, last: Math.max(page, last || page) }
 }
 
 const outsideFolder = "Skyra only allows reading files inside this subject's folder."
@@ -278,7 +280,7 @@ async function guardRead(chat: Chat, input: Record<string, unknown>) {
     log("denied", chat.id, "Read", JSON.stringify(input).slice(0, 200))
     return { hookSpecificOutput: { hookEventName: "PreToolUse" as const, permissionDecision: "deny" as const, permissionDecisionReason: outsideFolder } }
   }
-  if (isPdf(String(input.file_path))) out({ type: "reading", chat: chat.id, page: firstPage(input.pages) })
+  if (isPdf(String(input.file_path))) out({ type: "reading", chat: chat.id, ...pageSpan(input.pages) })
   return {}
 }
 
@@ -725,7 +727,7 @@ async function openApi(chat: Chat, resume?: string) {
 }
 
 function chatTools(chat: Chat) {
-  return [...skyraTools(chat), ...(chat.folder ? [readPagesTool(chat.folder, page => out({ type: "reading", chat: chat.id, page }))] : [])]
+  return [...skyraTools(chat), ...(chat.folder ? [readPagesTool(chat.folder, (page, last) => out({ type: "reading", chat: chat.id, page, last }))] : [])]
 }
 
 function fromAgent(chat: Chat, message: any) {

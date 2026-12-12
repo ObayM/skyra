@@ -102,10 +102,10 @@ async function pageTexts(path: string, first: number, last: number) {
   return new TextDecoder().decode(bytes).split("\f").slice(0, last - first + 1).map(text => text.trim())
 }
 
-async function readPdf(path: string, name: string, pages: string, onRead: (first: number) => void, images: boolean) {
+async function readPdf(path: string, name: string, pages: string, onRead: (first: number, last: number) => void, images: boolean) {
   const range = parseRange(pages, await pageCount(path))
   if (typeof range === "string") return refuse(range)
-  onRead(range.first)
+  onRead(range.first, range.last)
   const numbers = Array.from({ length: range.last - range.first + 1 }, (_, i) => range.first + i)
   const label = `${range.first === range.last ? `Page ${range.first}` : `Pages ${range.first}-${range.last}`} of ${name}`
   try {
@@ -144,7 +144,7 @@ async function noPages(path: string, name: string, times: number) {
   return `${name} is a PDF${count ? ` of ${count} pages` : ""}, and read_pages needs the pages you want from it. Call it again with pages, like ${call}. If you don't know where the topic is, the contents pages near the start say.`
 }
 
-export function readPagesTool(folder: string, onRead: (first: number) => void = () => {}) {
+export function readPagesTool(folder: string, onRead: (first: number, last: number) => void = () => {}) {
   let unpaged = 0
   return tool(
     "read_pages",

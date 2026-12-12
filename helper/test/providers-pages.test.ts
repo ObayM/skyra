@@ -105,8 +105,8 @@ test("page counts are kept until the file's time or size changes", async () => {
 })
 
 test("read_pages renders a PDF's pages from the file it names", async () => {
-  const reads: number[] = []
-  const pages = readPagesTool(folder, first => reads.push(first))
+  const reads: number[][] = []
+  const pages = readPagesTool(folder, (first, last) => reads.push([first, last]))
   const one = await pages.handler({ file: "book.pdf", pages: "2" }, {})
   expect(one.isError).toBeUndefined()
   expect(one.content[0]).toEqual({ type: "text", text: "Page 2 of book.pdf." })
@@ -114,7 +114,7 @@ test("read_pages renders a PDF's pages from the file it names", async () => {
   expect(Buffer.from(images(one)[0], "base64").subarray(0, 4)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47]))
   expect(images(one)[0]).toBe(await render(book, 2))
   expect(images(await pages.handler({ file: "book.pdf", pages: "1-3" }, {}))).toHaveLength(3)
-  expect(reads).toEqual([2, 1])
+  expect(reads).toEqual([[2, 2], [1, 3]])
 })
 
 test("for a model without images read_pages gives each page's text instead", async () => {

@@ -313,7 +313,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     const h = startHelper(name)
     await open(h, { folder: makeSubject(), field: "chemistry" })
     const events = await turn(h, say(tools({ call: "read_pages", args: { file: "chem lesson.pdf", pages: "2" } }, { call: "read_pages", args: { file: "notes.txt" } })))
-    expect(events.filter(m => m.type === "reading")).toEqual([{ type: "reading", chat: "c1", page: 2 }])
+    expect(events.filter(m => m.type === "reading")).toEqual([{ type: "reading", chat: "c1", page: 2, last: 2 }])
     const [first, second] = toolResults(h)
     expect(first.result.content[0]).toEqual({ type: "text", text: "Page 2 of chem lesson.pdf." })
     expect(first.result.content[1].type).toBe("image")
