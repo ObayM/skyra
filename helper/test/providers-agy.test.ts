@@ -81,7 +81,7 @@ test("starts with its own profile, no file or terminal access and Skyra's MCP se
   expect(sent(home, "initialize")[0].clientCapabilities).toEqual({ fs: { readTextFile: false, writeTextFile: false }, terminal: false })
   const [created] = sent(home, "session/new")
   expect(created.mcpServers).toEqual([{ type: "http", name: "skyra", url: "http://127.0.0.1:1/mcp", headers: [{ name: "Authorization", value: "Bearer t0k" }] }])
-  expect(created._meta).toEqual({ antigravity: { systemPrompt: { append: "Teach." } } })
+  expect(created._meta).toEqual({ antigravity: { systemPrompt: { append: "Teach.\n\nYour Skyra tools are named mcp_skyra_read_pages, mcp_skyra_show_scene. Where these instructions name one without mcp_skyra_, call it by that full name." } } })
 })
 
 test("streams text, a blank line between blocks and a drawing for an allowed scene", async () => {

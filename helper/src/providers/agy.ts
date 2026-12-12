@@ -18,6 +18,8 @@ const greeting = {
 const directTitle = /^Run mcp_skyra_([A-Za-z0-9_]+)\??$/
 const proxiedTitle = /^MCP Tool ([A-Za-z0-9_]+)\??$/
 
+const toolNames = (tools: string[]) => `Your Skyra tools are named ${tools.map(name => `mcp_skyra_${name}`).join(", ")}. Where these instructions name one without mcp_skyra_, call it by that full name.`
+
 const record = (value: unknown) => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null)
 
 export function skyraTool(call: { title?: unknown; rawInput?: unknown }, tools: string[]) {
@@ -167,7 +169,7 @@ export class AgySession {
     }
     const prompt = blocks.map(b => (b.type === "text" ? { type: "text", text: b.text } : { type: "image", data: b.data, mimeType: b.mimeType }))
     if (!this.primed) {
-      prompt.unshift({ type: "text", text: `<instructions>\n${this.opts.instructions}\n</instructions>` })
+      prompt.unshift({ type: "text", text: `<instructions>\n${this.instructions}\n</instructions>` })
       this.primed = true
     }
     const log = conversationLog(this.opts.home, this.session)
@@ -192,6 +194,10 @@ export class AgySession {
   close() {
     this.closed = true
     void dispose(this.rpc, this.cwd, this.log)
+  }
+
+  private get instructions() {
+    return `${this.opts.instructions}\n\n${toolNames(this.opts.mcp.tools)}`
   }
 
   private async boot() {
@@ -238,7 +244,7 @@ export class AgySession {
     const params = {
       cwd: this.cwd,
       mcpServers: [{ type: "http", name: "skyra", url, headers: [{ name: "Authorization", value: `Bearer ${token}` }] }],
-      ...(append ? { _meta: { antigravity: { systemPrompt: { append: this.opts.instructions } } } } : {}),
+      ...(append ? { _meta: { antigravity: { systemPrompt: { append: this.instructions } } } } : {}),
     }
     if (this.session && canResume) {
       try {
