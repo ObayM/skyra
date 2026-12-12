@@ -26,7 +26,7 @@ QtObject {
     readonly property var subjectEntry: subjects.find(entry => entry.id === subject) ?? null
     readonly property string folder: subjectEntry?.folder ?? ""
     readonly property string subjectName: subjectEntry?.name ?? ""
-    readonly property string notation: Lesson.mathNotation(language, subjectEntry)
+    readonly property string notation: Lesson.mathNotation(language, subjectEntry ?? (mathly ? { name: mathly.subject ?? "" } : null))
     property var oldBook: ({})
     property var plan: null
     property var mathly: null
