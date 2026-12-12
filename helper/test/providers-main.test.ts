@@ -343,7 +343,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     await turn(h, say(tools(mark(4, "wrong"))))
     expect(lastResult(h)).toEqual(refusal("This exam has 3 questions. Question 2 is the one to mark next."))
     await turn(h, say(tools(mark(2, "partly"))))
-    expect(lastResult(h).content[0].text).toBe("Marked. Explain the concept they missed, then solve the question step by step. Then ask question 3 of 3.")
+    expect(lastResult(h).content[0].text).toBe("Marked. The learner hasn't seen the answer yet, so teach it now in your text, before any card or question: first the concept they missed in a few sentences, then the question solved step by step, numbered, ending with the answer. Only after both, ask question 3 of 3.")
   })
 
   test("finish_exam waits for the last mark, then shows the results once and ends the turn", async () => {
@@ -352,10 +352,10 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     await turn(h, say(tools(mark(1, "right"), { call: "finish_exam", args: { weak: [] } })))
     expect(lastResult(h)).toEqual(refusal("1 of 3 questions are marked. Call finish_exam after you mark the last one."))
     await turn(h, say(tools(mark(2, "wrong"))))
-    expect(lastResult(h).content[0].text).toBe("Marked. Explain the concept they missed from the book, naming its page, then solve the question step by step. Then ask question 3 of 3.")
+    expect(lastResult(h).content[0].text).toBe("Marked. The learner hasn't seen the answer yet, so teach it now in your text, before any card or question: first the concept they missed in a few sentences, from the book, naming the page you read it at, then the question solved step by step, numbered, ending with the answer. Only after both, ask question 3 of 3.")
     const events = await turn(h, say(tools(mark(3, "partly"), { say: "Here is the working." }, { call: "finish_exam", args: { weak: [" Idea 2 ", "Idea 3", " "] } }, { say: "This never shows." })))
     expect(shape(events)).toEqual(["exam_mark", "Here is the working.", "exam_done", "done"])
-    expect(toolResults(h).at(-2).result.content[0].text).toBe("Marked. Explain the concept they missed from the book, naming its page, then solve the question step by step. That was the last question, so then call finish_exam.")
+    expect(toolResults(h).at(-2).result.content[0].text).toBe("Marked. The learner hasn't seen the answer yet, so teach it now in your text, before any card or question: first the concept they missed in a few sentences, from the book, naming the page you read it at, then the question solved step by step, numbered, ending with the answer. Only after both, call finish_exam, since that was the last question.")
     expect(events.find(m => m.type === "exam_done")).toEqual({ type: "exam_done", chat: "c1", right: 1, partly: 1, total: 3, weak: ["Idea 2", "Idea 3"] })
     await turn(h, say(tools({ call: "finish_exam", args: { weak: [] } })))
     expect(lastResult(h)).toEqual(refusal("The exam is already finished."))

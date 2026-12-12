@@ -42,9 +42,10 @@ function markProblem(exam: Exam, number: number, concept: string) {
 
 function afterMark(exam: Exam, result: Result, folder: boolean) {
   const next = exam.marks.length + 1
-  const then = next > exam.count ? "That was the last question, so then call finish_exam." : `Then ask question ${next} of ${exam.count}.`
-  if (result === "right") return `Marked. Say it is right in one short line at most. ${then}`
-  return `Marked. Explain the concept they missed${folder ? " from the book, naming its page" : ""}, then solve the question step by step. ${then}`
+  const last = next > exam.count
+  if (result === "right") return `Marked. Say it is right in one short line at most. ${last ? "That was the last question, so then call finish_exam." : `Then ask question ${next} of ${exam.count}.`}`
+  const after = last ? "call finish_exam, since that was the last question" : `ask question ${next} of ${exam.count}`
+  return `Marked. The learner hasn't seen the answer yet, so teach it now in your text, before any card or question: first the concept they missed in a few sentences${folder ? ", from the book, naming the page you read it at" : ""}, then the question solved step by step, numbered, ending with the answer. Only after both, ${after}.`
 }
 
 export function examTools(chat: Asker, exam: Exam, out: (message: object) => void) {
