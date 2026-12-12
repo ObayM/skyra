@@ -149,6 +149,7 @@ export function measure(dir: string, s: Scenario) {
     scenario: s.id,
     teacher: lesson.teacher,
     provider: lesson.provider,
+    effort: lesson.effort ?? null,
     cost: { usd, estimate: lesson.provider !== "api", missing: costs.some(m => m[1] === "?") || (!costs.length && sends.length > 0), perLearnerTurn: learnerTurns ? usd / learnerTurns : null, input: costs.reduce((a, m) => a + Number(m[3]) + Number(m[5] ?? 0) + Number(m[6] ?? 0), 0), cached: costs.reduce((a, m) => a + Number(m[4] ?? m[5] ?? 0), 0), output: costs.reduce((a, m) => a + Number(m[7]), 0), sends: sends.length, learnerTurns },
     speed: {
       firstText: median(num(turns.map(t => t.firstText))),

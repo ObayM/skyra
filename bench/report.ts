@@ -18,6 +18,9 @@ const verdicts: any[] = existsSync(join(runDir, "judge"))
   ? readdirSync(join(runDir, "judge")).flatMap(s => readdirSync(join(runDir, "judge", s)).map(f => read(join(runDir, "judge", s, f))))
   : []
 const judged = verdicts.filter(v => v.verdict)
+const scored = judged.filter(v => v.kind === "score")
+const paired = judged.filter(v => v.kind === "pair")
+const judgeNames = [...new Set(verdicts.map(v => v.judge))].sort()
 
 const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
@@ -35,23 +38,26 @@ function table(title: string, note: string, columns: string[], rows: (string | n
   return `<section><h2>${esc(title)}</h2>${note ? `<p class="note">${note}</p>` : ""}<div class="scroll"><table><thead><tr>${columns.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => (i ? `<td>${c}</td>` : `<th>${c}</th>`)).join("")}</tr>`).join("")}</tbody></table></div></section>`
 }
 
-function scoresFor(t: string, scenario?: string) {
-  const sides = judged.filter(v => !scenario || v.scenario === scenario).flatMap(v => (["A", "B"] as const).filter(side => v[side] === t).map(side => ({ v, me: v.verdict[side] })))
-  return sides
+function scoresFor(t: string, scenario?: string, judge?: string) {
+  return scored.filter(v => v.teacher === t && (!scenario || v.scenario === scenario) && (!judge || v.judge === judge)).map(v => ({ v, me: v.verdict }))
 }
 
-function criterionMean(t: string, key: string) {
-  return mean(nums(scoresFor(t).map(({ me }) => me?.scores?.[key]?.score)))
+function criterionMean(t: string, key: string, judge?: string) {
+  return mean(nums(scoresFor(t, undefined, judge).map(({ me }) => me?.scores?.[key]?.score)))
 }
 
-function judgeMean(t: string) {
-  return mean(nums(Object.keys(criteria).map(k => criterionMean(t, k))))
+function judgeMean(t: string, judge?: string) {
+  return mean(nums(Object.keys(criteria).map(k => criterionMean(t, k, judge))))
 }
+
+const teaching = ["explains", "guess_first", "one_idea", "learner_doing", "checks", "misconception", "adapts", "feedback", "interrupts", "tool_timing", "plan_recap"]
 
 function wins(t: string) {
-  const mine = judged.filter(v => v.A === t || v.B === t)
+  const mine = paired.filter(v => v.A === t || v.B === t)
   return { points: sum(mine.map(v => (v.verdict.better === "tie" ? 0.5 : v[v.verdict.better] === t ? 1 : 0))), of: mine.length }
 }
+
+const price = (t: string) => (of(t).some(m => m.cost.usd > 0) ? sum(of(t).map(m => m.cost.usd)) / of(t).length : null)
 
 const costRows = taught.map(t => {
   const ms = of(t)
@@ -144,10 +150,14 @@ const correctRows = taught.map(t => {
   return [esc(t), sides.length, errs.length, fixed(criterionMean(t, "correctness")), sum(of(t).map(m => m.tools.kinds.filter((k: string) => k === "numeric").length)), `<div class="list">${errs.map(esc).join("<br>") || "–"}</div>`]
 })
 
-const explainRows = covered.filter(s => judged.some(v => v.scenario === s.id)).flatMap(s =>
+const explained = covered.filter(s => scored.some(v => v.scenario === s.id))
+const points = Math.max(0, ...explained.map(s => s.mustExplain.length))
+
+const explainRows = explained.flatMap(s =>
   taught.filter(t => scoresFor(t, s.id).length).map(t => {
     const marks = scoresFor(t, s.id).map(({ me }) => me?.must_explain ?? [])
-    const cells = s.mustExplain.map((_, i) => {
+    const cells = Array.from({ length: points }, (_, i) => {
+      if (i >= s.mustExplain.length) return ""
       const said = marks.map(m => m[i]).filter(Boolean)
       return said.length ? said.map(x => `<span class="${x}" title="${x}">${x === "covered" ? "✓" : x === "weak" ? "~" : "✗"}</span>`).join(" ") : "–"
     })
@@ -160,26 +170,68 @@ const feelRows = taught.map(t => [esc(t), fixed(criterionMean(t, "feel")), fixed
 
 const headRows = taught.map(t => {
   const ms = of(t)
-  const total = sum(ms.map(m => m.cost.usd))
   const cards = sum(ms.map(m => m.tools.cards))
+  const book = ms.find(m => m.book)?.book
+  const p = price(t)
   const w = wins(t)
-  return [esc(t), ms.length, usd(total / ms.length) + (ms.some(m => m.cost.estimate) ? " (est.)" : ""), secs(median(nums(ms.flatMap(m => m.turns.map((x: any) => x.ms))))), pct(sum(ms.map(m => m.tools.cardsFirstTry)), cards), sum(ms.map(m => m.tools.resent)), ms.find(m => m.pad)?.pad.right ? "yes" : ms.some(m => m.pad) ? "no" : "–", fixed(judgeMean(t), 2), w.of ? `${w.points}/${w.of}` : "–"]
+  return [
+    esc(t),
+    esc(ms[0].effort || "none sent"),
+    ms.length,
+    p === null ? "no price" : usd(p) + (ms.some(m => m.cost.estimate) ? " (est.)" : ""),
+    secs(median(nums(ms.flatMap(m => m.turns.map((x: any) => x.ms))))),
+    pct(sum(ms.map(m => m.tools.cardsFirstTry)), cards),
+    sum(ms.map(m => m.tools.resent)),
+    ms.find(m => m.pad)?.pad.right ? "yes" : ms.some(m => m.pad) ? "no" : "–",
+    book ? `${book.rightPage ? "read" : "not read"}, ${book.citedRight ? "cited" : "not cited"}` : "–",
+    fixed(judgeMean(t), 2),
+    ...judgeNames.map(j => fixed(judgeMean(t, j), 2)),
+    w.of ? `${w.points}/${w.of}` : "–",
+  ]
 })
 
+function ranking(rows: [string, (t: string) => number | null, boolean, (x: number) => string][]) {
+  return rows.map(([name, value, low, show]) => {
+    const ranked = taught.map(t => ({ t, x: value(t) })).filter((r): r is { t: string; x: number } => r.x !== null).sort((a, b) => (low ? a.x - b.x : b.x - a.x))
+    return [esc(name), ...taught.map((_, i) => (ranked[i] ? `${esc(ranked[i].t)} <span class="muted">${show(ranked[i].x)}</span>` : ""))]
+  })
+}
+
+const firstTry = (t: string) => {
+  const ms = of(t)
+  const shown = sum(ms.map(m => m.tools.cards + m.tools.scenes))
+  return shown ? sum(ms.map(m => m.tools.cardsFirstTry + m.tools.scenesFirstTry)) / shown : null
+}
+
+const briefRanks = ranking([
+  ["cost ($ / lesson)", price, true, x => usd(x)],
+  ["speed (median turn)", t => median(nums(of(t).flatMap(m => m.turns.map((x: any) => x.ms)))), true, secs],
+  ["tool reliability (cards and scenes first try)", firstTry, false, x => `${Math.round(100 * x)}%`],
+  ["correctness", t => criterionMean(t, "correctness"), false, x => x.toFixed(2)],
+  ["teaching quality (mean of the teaching criteria)", t => mean(nums(teaching.map(c => criterionMean(t, c)))), false, x => x.toFixed(2)],
+  ["Arabic", t => criterionMean(t, "arabic"), false, x => x.toFixed(2)],
+  ["books", t => criterionMean(t, "book"), false, x => x.toFixed(2)],
+  ["feel", t => criterionMean(t, "feel"), false, x => x.toFixed(2)],
+  ["all judge criteria", t => judgeMean(t), false, x => x.toFixed(2)],
+])
+
+const criterionRanks = ranking(Object.keys(criteria).map(c => [c, (t: string) => criterionMean(t, c), false, (x: number) => x.toFixed(2)] as [string, (t: string) => number | null, boolean, (x: number) => string]))
+
 function checklist() {
-  return covered.filter(s => judged.some(v => v.scenario === s.id)).map(s => `<p class="note">${esc(s.id)}: ${s.mustExplain.map((p, i) => `${i + 1}. ${esc(p)}`).join(" ")}</p>`).join("")
+  return covered.filter(s => scored.some(v => v.scenario === s.id)).map(s => `<p class="note">${esc(s.id)}: ${s.mustExplain.map((p, i) => `${i + 1}. ${esc(p)}`).join(" ")}</p>`).join("")
 }
 
 function chart() {
-  const points = taught.map(t => ({ t, x: sum(of(t).map(m => m.cost.usd)) / of(t).length, y: judgeMean(t) })).filter((p): p is { t: string; x: number; y: number } => p.y !== null)
-  if (!points.length) return `<p class="note">No judge scores yet, so no quality axis. Run <code>bun bench/judge.ts ${esc(runId)}</code>.</p>`
-  const W = 640, H = 300, L = 56, R = 160, T = 16, B = 40
-  const maxX = Math.max(...points.map(p => p.x)) * 1.15
-  const x = (v: number) => L + (v / maxX) * (W - L - R)
+  const all = taught.map(t => ({ t, x: price(t), y: judgeMean(t) })).filter((p): p is { t: string; x: number | null; y: number } => p.y !== null)
+  if (!all.length) return `<p class="note">No judge scores yet, so no quality axis. Run <code>bun bench/judge.ts ${esc(runId)}</code>.</p>`
+  const W = 720, H = 320, L = 56, R = 170, T = 16, B = 40, free = 70
+  const priced = nums(all.map(p => p.x))
+  const lo = Math.log10(Math.min(...priced) / 1.5), hi = Math.log10(Math.max(...priced) * 1.5)
+  const x = (v: number | null) => (v === null ? L + free / 2 : L + free + ((Math.log10(v) - lo) / (hi - lo)) * (W - L - R - free))
   const y = (v: number) => T + ((5 - v) / 4) * (H - T - B)
-  const ticks = [0, maxX / 4, maxX / 2, (3 * maxX) / 4, maxX]
+  const ticks = Array.from({ length: Math.floor(hi) - Math.ceil(lo) + 1 }, (_, i) => 10 ** (Math.ceil(lo) + i))
   const placed: { lx: number; ly: number; w: number }[] = []
-  const labelled = [...points].sort((a, b) => a.y === b.y ? a.x - b.x : b.y - a.y).map(p => {
+  const labelled = [...all].sort((a, b) => (a.y === b.y ? (a.x ?? 0) - (b.x ?? 0) : b.y - a.y)).map(p => {
     const label = { lx: x(p.x) + 10, ly: y(p.y) + 4, w: p.t.length * 7 }
     while (placed.some(o => Math.abs(o.ly - label.ly) < 14 && label.lx < o.lx + o.w && o.lx < label.lx + label.w)) label.ly += 14
     placed.push(label)
@@ -187,24 +239,41 @@ function chart() {
   })
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Cost per lesson against mean judge score">
   ${[1, 2, 3, 4, 5].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="grid"/><text x="${L - 8}" y="${y(v) + 4}" class="tick" text-anchor="end">${v}</text>`).join("")}
-  ${ticks.map(v => `<text x="${x(v)}" y="${H - B + 18}" class="tick" text-anchor="middle">${v ? usd(v) : "$0"}</text>`).join("")}
-  <text x="${(L + W - R) / 2}" y="${H - 4}" class="axis" text-anchor="middle">$ per lesson</text>
+  <line x1="${L + free}" x2="${L + free}" y1="${T}" y2="${H - B}" class="grid"/>
+  <text x="${x(null)}" y="${H - B + 18}" class="tick" text-anchor="middle">no price</text>
+  ${ticks.map(v => `<text x="${x(v)}" y="${H - B + 18}" class="tick" text-anchor="middle">${usd(v)}</text>`).join("")}
+  <text x="${(L + free + W - R) / 2}" y="${H - 4}" class="axis" text-anchor="middle">$ per lesson (log scale)</text>
   <text x="14" y="${(T + H - B) / 2}" class="axis" text-anchor="middle" transform="rotate(-90 14 ${(T + H - B) / 2})">mean judge score</text>
-  ${labelled.map(p => `<g><circle cx="${x(p.x)}" cy="${y(p.y)}" r="12" class="hit"><title>${esc(p.t)}: ${usd(p.x)} per lesson, judge mean ${p.y.toFixed(2)}</title></circle><circle cx="${x(p.x)}" cy="${y(p.y)}" r="5" class="dot"/><text x="${p.lx}" y="${p.ly}" class="label">${esc(p.t)}</text></g>`).join("")}
-</svg><p class="note">Judge means come only from the scenarios that were judged (${esc([...new Set(judged.map(v => v.scenario))].join(", "))}); cost is the mean over all lessons.</p>`
+  ${labelled.map(p => `<g><circle cx="${x(p.x)}" cy="${y(p.y)}" r="12" class="hit"><title>${esc(p.t)}: ${p.x === null ? "no price" : usd(p.x)} per lesson, judge mean ${p.y.toFixed(2)}</title></circle><circle cx="${x(p.x)}" cy="${y(p.y)}" r="5" class="dot"/><text x="${p.lx}" y="${p.ly}" class="label">${esc(p.t)}</text></g>`).join("")}
+</svg><p class="note">Quality is the mean of every judge criterion from both judges over every lesson. Cost is the mean per lesson: Token Pass is billed, Claude is the Agent SDK's figure at API prices (the founder pays a subscription), and agy reports no price.</p>`
 }
 
 function judgeSection() {
   if (!verdicts.length) return `<section><h2>Judges</h2><p class="note">Not run for this run yet.</p></section>`
-  const rows = verdicts.map(v => [esc(v.scenario), esc(v.judge), `A ${esc(v.A)}<br>B ${esc(v.B)}`, v.verdict ? esc(v.verdict.better === "tie" ? "tie" : v[v.verdict.better]) : `<span class="missed">unparsed${v.error ? `: ${esc(v.error)}` : ""}</span>`, esc(v.verdict?.why ?? ""), secs(v.ms), v.cost === null ? "subscription" : `${usd(v.cost)} (est.)`])
-  const pairs = new Map<string, any[]>()
-  for (const v of judged) pairs.set(`${v.scenario} ${[v.A, v.B].sort().join(" vs ")}`, [...(pairs.get(`${v.scenario} ${[v.A, v.B].sort().join(" vs ")}`) ?? []), v])
-  const agree = [...pairs.values()].filter(vs => vs.length > 1)
-  const same = agree.filter(vs => new Set(vs.map(v => (v.verdict.better === "tie" ? "tie" : v[v.verdict.better]))).size === 1).length
-  const scoreRows = taught.filter(t => scoresFor(t).length).map(t => [esc(t), ...Object.keys(criteria).map(c => fixed(criterionMean(t, c))), fixed(judgeMean(t), 2)])
+  const callRows = judgeNames.flatMap(j =>
+    ["score", "pair"].map(kind => {
+      const vs = verdicts.filter(v => v.kind === kind && v.judge === j)
+      return [esc(j), kind === "score" ? "one transcript, scored" : "two transcripts, compared", vs.length, vs.filter(v => v.verdict).length, secs(median(nums(vs.map(v => v.ms)))), vs.some(v => v.cost !== null) ? `${usd(sum(nums(vs.map(v => v.cost))))} (est.)` : "subscription, no price"]
+    }),
+  )
+  const winner = (v: any) => (v.verdict.better === "tie" ? "tie" : v[v.verdict.better])
+  const pairRows = verdicts.filter(v => v.kind === "pair").map(v => [esc(v.scenario), esc(v.judge), `A ${esc(v.A)}<br>B ${esc(v.B)}`, v.verdict ? esc(winner(v)) : `<span class="missed">unparsed${v.error ? `: ${esc(v.error)}` : ""}</span>`, `<div class="list">${esc(v.verdict?.why ?? "")}</div>`, secs(v.ms)])
+  const pairs = Map.groupBy(paired, v => `${v.scenario} ${[v.A, v.B].sort().join(" vs ")}`)
+  const both = [...pairs.values()].filter(vs => vs.length > 1)
+  const same = both.filter(vs => new Set(vs.map(winner)).size === 1).length
+  const gaps = nums(metrics.map(m => {
+    const [a, b] = judgeNames.map(j => mean(nums(scoresFor(m.teacher, m.scenario, j).map(({ me }) => mean(nums(Object.values(me?.scores ?? {}).map((x: any) => x?.score)))))))
+    return a !== null && b !== null ? Math.abs(a - b) : null
+  }))
+  const providers = [...new Set(metrics.map(m => m.provider))]
+  const familyRows = judgeNames.map(j => [esc(j), ...providers.map(p => fixed(mean(nums(taught.filter(t => of(t)[0].provider === p).map(t => judgeMean(t, j)))), 2))])
+  const scoreRows = taught.filter(t => scoresFor(t).length).map(t => [esc(t), ...Object.keys(criteria).map(c => fixed(criterionMean(t, c))), fixed(judgeMean(t), 2), ...judgeNames.map(j => fixed(judgeMean(t, j), 2))])
   return (
-    table("Judges: pairwise calls", `Blind: transcripts relabelled A and B with model names scrubbed, order swapped between the two judges. The two judges agreed on the winner in ${same} of ${agree.length} pairs.`, ["scenario", "judge", "order", "better", "why", "time", "cost"], rows) +
-    table("Judges: scores per criterion (1 to 5, mean over both judges and both positions)", "", ["teacher", ...Object.keys(criteria), "mean"], scoreRows)
+    `<section><h2>How the judging works</h2><p class="note">Both judges, ${esc(judgeNames.join(" and "))}, score every lesson transcript on its own: each criterion from 1 to 5 with a one-line reason, the must-explain checklist, skipped steps, errors and how each side question went. That is two calls a lesson. Scoring each transcript alone keeps the calls linear in the number of teachers (2 a lesson instead of 2 for each of the 36 pairs in a scenario), and every teacher meets the same rubric with the same anchors (1 poor, 3 adequate, 5 nothing a strong teacher would change). Absolute scores can drift from one transcript to the next, so in each scenario the three teachers with the best mean score are also compared head to head by both judges, with the A and B order swapped between them. The rankings use the absolute scores, and the pairwise calls check the order at the top. Transcripts are blind: model names are scrubbed and the judges never see which model taught. One judge is a Claude model and the other a Gemini model, so each could favour its own family; the second table shows the mean each judge gives each provider's teachers.</p></section>` +
+    table("Judges: calls", `The judges' overall scores for the same lesson differ by ${fixed(mean(gaps), 2)} on average (largest ${fixed(gaps.length ? Math.max(...gaps) : null, 2)}).`, ["judge", "call", "made", "parsed", "median time", "cost"], callRows) +
+    table("Judges: mean score each judge gives each provider", "", ["judge", ...providers.map(p => (p === "api" ? "Token Pass" : p))], familyRows) +
+    table("Judges: scores per criterion (1 to 5, mean over both judges)", "", ["teacher", ...Object.keys(criteria), "mean", ...judgeNames.map(j => `${j} mean`)], scoreRows) +
+    (pairRows.length ? table("Judges: head to head among each scenario's top three", `The two judges picked the same winner in ${same} of ${both.length} pairs.`, ["scenario", "judge", "order", "better", "why", "time"], pairRows) : "")
   )
 }
 
@@ -261,7 +330,7 @@ th, td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: le
 thead th { color: var(--muted); font-weight: 500; background: var(--panel); position: sticky; top: 0; }
 tbody th { font-weight: 500; }
 td .list { white-space: normal; min-width: 320px; max-width: 640px; color: var(--muted); }
-.covered { color: var(--good); } .weak { color: var(--weak); } .missed { color: var(--bad); }
+.muted { color: var(--muted); } .covered { color: var(--good); } .weak { color: var(--weak); } .missed { color: var(--bad); }
 svg { width: 100%; max-width: 720px; height: auto; display: block; }
 svg .grid { stroke: var(--line); } svg .tick, svg .axis { fill: var(--muted); font-size: 11px; } svg .label { fill: var(--text); font-size: 12px; }
 svg .dot { fill: var(--blue); stroke: var(--bg); stroke-width: 2; } svg .hit { fill: transparent; }
@@ -277,8 +346,10 @@ code { background: var(--panel); padding: 1px 4px; border-radius: 4px; }
 </style></head><body><main>
 <h1>Skyra teaching bench · ${esc(runId)}</h1>
 <p class="note">${metrics.length} lessons, ${taught.length} teachers, ${covered.length} scenarios. Started ${esc(run.started ?? "")}. Token Pass spend in this run ${usd(sum(metrics.filter(m => m.provider === "api").map(m => m.cost.usd)))}${metrics.some(m => m.cost.estimate) ? "; subscription teachers show the reported cost as an estimate" : ""}. Judge calls: ${verdicts.length} (${judged.length} parsed).</p>
-${table("Headline", "Judge columns use only the judged scenarios.", ["teacher", "lessons", "$ / lesson", "median turn", "cards compiled first try", "re-sent cards", "pad line right", "judge mean", "pairwise wins"], headRows)}
+${table("Headline", "Effort is Skyra's default for each model, as the model picker sets it. Pairwise wins count only the head-to-head calls among each scenario's top three.", ["teacher", "effort", "lessons", "$ / lesson", "median turn", "cards compiled first try", "re-sent cards", "pad line right", "book (oxytocin)", "judge mean", ...judgeNames.map(j => `${j} mean`), "pairwise wins"], headRows)}
 <section><h2>Cost against quality</h2>${chart()}</section>
+${table("Ranking per criterion", "Best first. Cost, speed and tool reliability are measured; the rest are judge means (1 to 5). Claude costs are estimates and agy has no price, so it is left out of the cost row.", ["criterion", ...taught.map((_, i) => `${i + 1}`)], briefRanks)}
+${table("Ranking per judge criterion", "Best first, mean over both judges and every lesson where the criterion applies.", ["criterion", ...taught.map((_, i) => `${i + 1}`)], criterionRanks)}
 ${table("1. Cost", "Tokens are per lesson. Input includes cached input.", ["teacher", "lessons", "total", "$ / lesson", "$ / learner turn", "input", "cached", "output", ""], costRows)}
 ${table("2. Speed", "Per send (a learner message or a card result). Stalls are gaps over 20 s with no event.", ["teacher", "first text", "first card or scene", "median turn", "p90 turn", "longest turn", "stalls", "longest gap"], speedRows)}
 ${table("3. Tool reliability", "First try: shown without a compile refusal before it in that turn. Retried: refusals followed by a shown card or scene. Broken: turns where a refusal was never fixed. Re-sent: tool calls refused because a card was already up. Text after card: turns that kept writing after the card.", ["teacher", "cards", "cards first try", "scenes", "scenes first try", "refusals", "retried", "broken", "re-sent", "text after card", "$$ blocks", "LaTeX outside $", "pad check", "tool errors (api)"], toolRows)}
@@ -287,7 +358,7 @@ ${table("5. Teaching quality", "Automated columns cover all lessons; the score c
 ${table("6. Arabic (kirchhoff-ar)", "The lesson starts in English; the learner writes Egyptian Arabic and asks for Arabic. Violations count teacher text over the whole lesson.", ["teacher", "asked turn", "switched turn", "Arabic turns before", "Arabic turns after", "Arabic in \\text{}", "Arabic-Indic digits", "Arabic inside $…$", "judge"], arabicRows)}
 ${table("7. Books (oxytocin)", "The relevant pages are 34 and 35.", ["teacher", "pages read", "right page", "first read turn", "pages cited", "cited the right page", "read_pages errors", "judge"], bookRows)}
 ${table("8. Feel", "", ["teacher", "feel", "explains", "judges on feel"], feelRows)}
-${explainRows.length ? table("9. Does it really explain (must-explain checklist, per judge)", "✓ covered, ~ weak, ✗ missed, one mark per judge call (each lesson is judged in two pairs by two judges). The points are listed under the table.", ["lesson", ...(covered.find(s => judged.some(v => v.scenario === s.id))?.mustExplain.map((_, i) => `point ${i + 1}`) ?? []), "skipped"], explainRows) + checklist() : `<section><h2>9. Does it really explain</h2><p class="note">Needs the judges.</p></section>`}
+${explainRows.length ? table("9. Does it really explain (must-explain checklist, per judge)", "✓ covered, ~ weak, ✗ missed, one mark per judge. The points are listed under the table.", ["lesson", ...Array.from({ length: points }, (_, i) => `point ${i + 1}`), "skipped"], explainRows) + checklist() : `<section><h2>9. Does it really explain</h2><p class="note">Needs the judges.</p></section>`}
 ${table("10. Interrupts and side questions", "Reply words count the teacher's text after the side question in that turn.", ["teacher", "side questions", "reply words", "replies with a card", "mid-reply steers", "steer taken after", "judges", "judge score"], interruptRows)}
 ${table("11. Tools without being asked", "Picture scenarios: circuits, kirchhoff-ar, atp (scene expected; the learner never asks). ser-estar needs no picture. Plan and pages only exist with a book.", ["teacher", "scene where a picture helps", "first scene turn there", "scenes where none needed", "scenes in all", "plan (book)", "lessons with remember", "place notes", "next lesson", "judge timing"], unpromptedRows)}
 ${table("Per scenario", "", ["scenario", ...taught], perScenario)}
