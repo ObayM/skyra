@@ -23,6 +23,12 @@ const refuse = (text: string) => ({ content: [{ type: "text" as const, text }], 
 
 export const teachFirst = "First explain the concept they missed and solve the question step by step, in your text. The learner hasn't seen that yet."
 
+export function skipsTeaching(exam: Exam, wrote: boolean) {
+  const skips = exam.owed && !wrote
+  exam.owed = false
+  return skips
+}
+
 function markProblem(exam: Exam, number: number, concept: string) {
   const next = exam.marks.length + 1
   if (exam.finished) return "The exam is finished. Answer the learner in a few lines."
@@ -71,7 +77,7 @@ export function examTools(chat: Asker, exam: Exam, out: (message: object) => voi
       if (chat.posed) return refuse("The learner already has an exercise card from this turn. End your turn now.")
       if (exam.finished) return refuse("The exam is already finished.")
       if (exam.marks.length < exam.count) return refuse(`${exam.marks.length} of ${exam.count} questions are marked. Call finish_exam after you mark the last one.`)
-      if (exam.owed && !chat.wrote) return refuse(teachFirst)
+      if (skipsTeaching(exam, chat.wrote)) return refuse(teachFirst)
       if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
       const scored = (result: Result) => exam.marks.filter(mark => mark.result === result).length
       exam.finished = true

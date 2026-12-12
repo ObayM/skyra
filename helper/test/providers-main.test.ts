@@ -385,8 +385,8 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     expect(shape(taught)).toEqual(["Here is why.", "drawing", "scene", "drawing", "exercise", "done"])
     await turn(h, say(tools(mark(2, "partly"), { call: "finish_exam", args: { weak: ["Idea 2"] } })))
     expect(lastResult(h)).toEqual(refusal(teachFirst))
-    const ended = await turn(h, say(tools({ say: "Step 1." }, { call: "finish_exam", args: { weak: ["Idea 2"] } })))
-    expect(shape(ended)).toEqual(["Step 1.", "exam_done", "done"])
+    const ended = await turn(h, say(tools({ call: "finish_exam", args: { weak: ["Idea 2"] } })))
+    expect(shape(ended)).toEqual(["exam_done", "done"])
   })
 
   test("a reopened exam goes on from the marks the app kept", async () => {
