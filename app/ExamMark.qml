@@ -55,7 +55,7 @@ Item {
         stroke: line.result === "right" ? 2 : Theme.iconStroke
         color: line.result === "partly" ? Theme.secondText : Exam.tone(line.result)
         path: line.result === "right" ? "M5 12.5l4.5 4.5L19 7" : "M15 10l5 5-5 5M4 4v7a4 4 0 0 0 4 4h12"
-        directional: true
+        directional: line.result !== "right"
     }
 
     Text {
