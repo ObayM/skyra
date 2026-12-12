@@ -398,6 +398,15 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     expect(events.find(m => m.type === "exam_done")).toEqual({ type: "exam_done", chat: "c1", right: 2, partly: 0, total: 3, weak: ["Idea 2"] })
   })
 
+  test("a reopened finished exam doesn't finish again", async () => {
+    const h = startHelper(name)
+    const marks = [1, 2, 3].map(number => ({ number, result: "right", concept: `Idea ${number}` }))
+    await open(h, { exam: { ...exam, marks, finished: true } })
+    const events = await turn(h, say(tools({ call: "finish_exam", args: { weak: [] } })))
+    expect(lastResult(h)).toEqual(refusal("The exam is already finished."))
+    expect(events.some(m => m.type === "exam_done")).toBe(false)
+  })
+
   test("a broken scene goes back to the agent and nothing reaches the app", async () => {
     const h = startHelper(name)
     await open(h)

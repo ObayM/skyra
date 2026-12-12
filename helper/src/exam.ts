@@ -14,7 +14,7 @@ type Asker = { id: unknown; folder: string | null; wrote: boolean; posed: boolea
 export function examFrom(value: any): Exam | null {
   if (!difficulties.includes(value?.difficulty) || !Number.isInteger(value.count) || value.count < 1) return null
   const marks = Array.isArray(value.marks) ? value.marks.filter((mark: any) => results.includes(mark?.result)) : []
-  return { difficulty: value.difficulty, scope: typeof value.scope === "string" ? value.scope.trim() : "", count: value.count, marks, owed: false, finished: false }
+  return { difficulty: value.difficulty, scope: typeof value.scope === "string" ? value.scope.trim() : "", count: value.count, marks, owed: false, finished: value.finished === true }
 }
 
 export const questionAt = (exam: Exam) => (exam.marks.length < exam.count ? { number: exam.marks.length + 1, total: exam.count } : {})
