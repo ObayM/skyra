@@ -27,6 +27,8 @@ QtObject {
     property var subjects: ChatStore.loadSubjects()
     property var subjectOrder: []
     property string lastSubject
+    property string foldedGroups
+    readonly property var folded: foldedGroups ? foldedGroups.split(",") : []
     property string teaching
     property var live: ({})
     property var plans: ({})
@@ -228,7 +230,7 @@ QtObject {
         refresh()
         unnamed = ChatStore.list().filter(chat => !chat.named).map(chat => chat.chatId)
         nameNext()
-        if (lastChat && updateRow(lastChat, {}))
+        if (lastChat && ChatStore.list().some(chat => chat.chatId === lastChat))
             openChat(lastChat)
         else
             goHome()
@@ -310,24 +312,32 @@ QtObject {
         plans = chats.reduce((found, chat) => chat.plan ? Object.assign(found, { [chat.chatId]: chat.plan }) : found, {})
         recent.clear()
         archived.clear()
-        addGroup(qsTr("Pinned"), "", open.filter(chat => chat.pinned))
+        addGroup(qsTr("Pinned"), "pinned", "", open.filter(chat => chat.pinned))
         for (const subject of subjectOrder)
-            addGroup(subject.name, subject.id, open.filter(chat => !chat.pinned && chat.subject === subject.id), !query.trim())
+            addGroup(subject.name, subject.id, subject.id, open.filter(chat => !chat.pinned && chat.subject === subject.id), !query.trim())
         if (mathlyOn)
-            addGroup("Mathly", "", open.filter(chat => !chat.pinned && chat.mathly && !subjectOf(chat.subject)), !query.trim(), true)
-        addGroup(qsTr("Free study"), "", open.filter(chat => !chat.pinned && !subjectOf(chat.subject) && !(mathlyOn && chat.mathly)))
+            addGroup("Mathly", "mathly", "", open.filter(chat => !chat.pinned && chat.mathly && !subjectOf(chat.subject)), !query.trim(), true)
+        addGroup(qsTr("Free study"), "free", "", open.filter(chat => !chat.pinned && !subjectOf(chat.subject) && !(mathlyOn && chat.mathly)))
         for (const chat of shown.filter(chat => chat.archived))
             archived.append(rowOf(chat))
         latest = newest ? updateRow(newest.chatId, {}) ?? newest : null
     }
 
-    function addGroup(label, subject, chats, always, mathly) {
+    function addGroup(label, key, subject, chats, always, mathly) {
         if (!chats.length && !always)
             return
+        const isFolded = folded.includes(key) && !query.trim()
         // The sidebar only learns the roles of the first rows it gets, and an empty group can come before any chat.
-        recent.append({ kind: "group", group: label, subject, mathly: !!mathly, chatId: "", title: "", created: "", updated: "", page: 0, topic: "", provider: "", unseen: false, pinned: false, archived: false, named: false, language: "" })
+        recent.append({ kind: "group", group: label, key, folded: isFolded, subject, mathly: !!mathly, chatId: "", title: "", created: "", updated: "", page: 0, topic: "", provider: "", unseen: false, pinned: false, archived: false, named: false, language: "" })
+        if (isFolded)
+            return
         for (const chat of chats)
             recent.append(Object.assign({ kind: "chat" }, rowOf(chat)))
+    }
+
+    function fold(key) {
+        foldedGroups = (folded.includes(key) ? folded.filter(known => known !== key) : folded.concat(key)).join(",")
+        refresh()
     }
 
     function rowOf(chat) {

@@ -1253,6 +1253,14 @@ Two things and you&apos;re in.</source>
         <translation>المؤرشفة</translation>
     </message>
     <message>
+        <source>Show %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hide %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>New lesson</source>
         <translation>درس جديد</translation>
     </message>

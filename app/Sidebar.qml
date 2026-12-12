@@ -371,6 +371,8 @@ Rectangle {
             id: header
 
             required property string group
+            required property string key
+            required property bool folded
             required property string subject
             required property bool mathly
             readonly property bool editing: subject !== "" && sidebar.editing === subject
@@ -378,11 +380,14 @@ Rectangle {
             width: chats.width
             height: 40
             hoverEnabled: true
-            acceptedButtons: header.mathly ? Qt.LeftButton : Qt.RightButton
-            cursorShape: header.mathly ? Qt.PointingHandCursor : Qt.ArrowCursor
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            Accessible.role: Accessible.Button
+            Accessible.name: header.folded ? qsTr("Show %1").arg(header.group) : qsTr("Hide %1").arg(header.group)
             onClicked: mouse => {
-                if (header.mathly)
-                    sidebar.library.openMathly()
+                if (header.editing)
+                    return
+                if (mouse.button === Qt.LeftButton)
+                    sidebar.library.fold(header.key)
                 else if (header.subject)
                     sidebar.openMenu(header, mouse.x, mouse.y, sidebar.subjectActions(header.subject))
             }
@@ -394,18 +399,34 @@ Rectangle {
                 field.selectAll()
             }
 
-            Text {
+            Row {
                 visible: !header.editing
                 anchors.left: parent.left
                 anchors.leftMargin: 10
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 4
-                width: parent.width - 20 - (add.visible ? add.width : 0)
-                text: header.group
-                elide: Text.ElideRight
-                horizontalAlignment: Text.AlignLeft
-                color: Theme.faintText
-                font.pixelSize: Theme.sizeSmall
+                spacing: 4
+
+                Text {
+                    id: groupName
+
+                    width: Math.min(implicitWidth, header.width - 20 - add.width - 18)
+                    text: header.group
+                    elide: Text.ElideRight
+                    horizontalAlignment: Text.AlignLeft
+                    color: header.containsMouse ? Theme.secondText : Theme.faintText
+                    font.pixelSize: Theme.sizeSmall
+                }
+
+                Icon {
+                    visible: header.folded || header.containsMouse
+                    anchors.verticalCenter: groupName.verticalCenter
+                    size: 12
+                    color: Theme.faintText
+                    path: "m9 6 6 6-6 6"
+                    directional: true
+                    rotation: header.folded ? 0 : LayoutMirroring.enabled ? -90 : 90
+                }
             }
 
             SidebarRow.RowAction {
@@ -417,7 +438,13 @@ Rectangle {
                 anchors.bottom: parent.bottom
                 path: "M12 5v14M5 12h14"
                 Accessible.name: header.mathly ? qsTr("Browse Mathly") : qsTr("New lesson")
-                onClicked: header.mathly ? sidebar.library.openMathly() : sidebar.library.newLesson(header.subject)
+                onClicked: {
+                    if (header.mathly)
+                        return sidebar.library.openMathly()
+                    if (header.folded)
+                        sidebar.library.fold(header.key)
+                    sidebar.library.newLesson(header.subject)
+                }
             }
 
             Rectangle {

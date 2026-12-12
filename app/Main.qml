@@ -145,6 +145,7 @@ Window {
         property alias defaultModel: library.defaultModel
         property alias defaultEffort: library.defaultEffort
         property alias lastSubject: library.lastSubject
+        property alias foldedGroups: library.foldedGroups
         property alias interfaceLanguage: window.interfaceLanguage
         property alias padEdge: window.padEdge
         property alias mathly: library.mathlyOn
