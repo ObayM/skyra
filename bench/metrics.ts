@@ -52,7 +52,9 @@ export function measure(dir: string, s: Scenario) {
   const said = (turn: number) => inTurn(turn).filter(e => e.role === "agent").map(e => e.text).join("\n\n")
 
   const costs = mine.map(l => /\bturn \S+ \$(\S+) (\d+)ms in (\d+) (?:cached (\d+)|cache read (\d+) write (\d+)) out (\d+)/.exec(l.line)).filter(Boolean) as RegExpExecArray[]
-  const usd = costs.reduce((sum, m) => sum + (Number(m[1]) || 0), 0)
+  const spent = costs.map(m => Number(m[1]) || 0)
+  const cumulative = lesson.provider === "claude"
+  const usd = spent.reduce((sum, c, i) => sum + (cumulative && i && c >= spent[i - 1] ? c - spent[i - 1] : c), 0)
   const learnerTurns = sends.filter(x => x.kind !== "result").length
 
   const turns = sends.map(x => {
