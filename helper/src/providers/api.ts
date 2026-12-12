@@ -3,6 +3,7 @@ import { homedir } from "node:os"
 import { dirname, join } from "node:path"
 import { z } from "../../vendor/agent.js"
 import { apiKind, type Kind } from "./errors.ts"
+import { smallPage } from "./pages.ts"
 import type { Block, Model, Status, Turn } from "./types.ts"
 
 type Tool = { name: string; description: string; inputSchema: Record<string, any>; handler: (args: any, extra: unknown) => Promise<any> }
@@ -374,7 +375,7 @@ export class ApiSession {
     const parsed = z.object(tool.inputSchema).safeParse(args)
     if (!parsed.success) return refuse(z.prettifyError(parsed.error))
     try {
-      return await tool.handler(parsed.data, { images: this.images })
+      return await tool.handler(parsed.data, { images: this.images, look: smallPage })
     } catch (error) {
       return refuse(`The tool failed: ${(error as Error).message}`)
     }
