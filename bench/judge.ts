@@ -178,7 +178,8 @@ export const overall = (verdict: any) => {
 type Job = { judge: keyof typeof judges; file: string; text: string; rubric: string; record: object }
 
 async function work(jobs: Job[], parallel: number) {
-  const queues = Object.keys(judges).map(judge => jobs.filter(j => j.judge === judge && !existsSync(j.file)))
+  const done = (file: string) => existsSync(file) && JSON.parse(readFileSync(file, "utf8")).verdict
+  const queues = Object.keys(judges).map(judge => jobs.filter(j => j.judge === judge && !done(j.file)))
   const worker = async (queue: Job[]) => {
     for (let job = queue.shift(); job; job = queue.shift()) {
       const began = Date.now()
