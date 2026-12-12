@@ -299,7 +299,7 @@ function bubble(e: Entry) {
   if (e.role === "scene") return `<div dir="auto" class="msg tool"><b>scene</b>${esc(e.title || "untitled")} · ${esc(e.scene?.space?.type ?? "")}, ${e.scene?.objects?.length ?? 0} objects</div>`
   if (e.role === "check") return `<div dir="auto" class="msg learner"><b>check my work</b>${body(e.typed)}</div>`
   if (e.role === "pad") return `<div dir="auto" class="msg tool"><b>pad</b>${e.wrong === null ? "marked every line right" : `marked line ${e.wrong}`}</div>`
-  if (e.role === "reading") return `<div dir="auto" class="msg tool"><b>read</b>page ${e.page}</div>`
+  if (e.role === "reading") return `<div dir="auto" class="msg tool"><b>read</b>${(e.last ?? e.page) > e.page ? `pages ${e.page}-${e.last}` : `page ${e.page}`}</div>`
   if (e.role === "plan") return `<div dir="auto" class="msg tool"><b>plan</b>${esc(e.plan.title)}: ${esc(e.plan.concepts.map((c: any) => c.name).join(", "))}</div>`
   if (e.role === "next") return `<div dir="auto" class="msg tool"><b>next lesson</b>${esc(e.title)}</div>`
   if (e.role === "language") return `<div dir="auto" class="msg tool"><b>language</b>${esc(e.language)}</div>`

@@ -108,7 +108,7 @@ export function measure(dir: string, s: Scenario) {
   const marked = check ? transcript.find(e => e.role === "pad" && e.turn === check.turn) : null
   const pad = check ? { expected: check.expected, marked: marked ? marked.wrong : "none", right: marked?.wrong === check.expected, ms: marked ? marked.at - sends.find(x => x.turn === check.turn)!.at : null } : null
 
-  const reading = transcript.filter(e => e.role === "reading").map(e => e.page)
+  const reading = transcript.filter(e => e.role === "reading").flatMap(e => Array.from({ length: (e.last ?? e.page) - e.page + 1 }, (_, i) => e.page + i))
   const agentTexts: string[] = transcript.filter(e => e.role === "agent").map(e => e.text)
   const teacherText = agentTexts.join("\n\n")
   const plainText = agentTexts.map(outsideMath).join("\n\n")

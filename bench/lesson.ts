@@ -191,7 +191,7 @@ export async function runLesson(s: Scenario, t: Teacher, dir: string, apiKey: st
       plan = { ...m.plan, concepts: m.plan.concepts.map((c: any) => (stars.has(key(c.name)) ? { ...c, earned: true } : c)) }
       add("plan", { plan: m.plan })
     } else if (m.type === "next") add("next", { title: m.title })
-    else if (m.type === "reading") add("reading", { page: m.page })
+    else if (m.type === "reading") add("reading", { page: m.page, last: m.last ?? m.page })
     else if (m.type === "place") {
       page = m.page ?? page
       topic = m.topic
