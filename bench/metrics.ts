@@ -11,7 +11,8 @@ const median = (xs: number[]) => (xs.length ? [...xs].sort((a, b) => a - b)[Math
 const p90 = (xs: number[]) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.ceil(xs.length * 0.9) - 1] : null)
 const words = (text: string) => text.split(/\s+/).filter(Boolean).length
 const count = (text: string, re: RegExp) => (text.match(re) ?? []).length
-const outsideMath = (text: string) => text.replace(/\$[^$]*\$/g, " ")
+const outsideMath = (text: string) => text.replaceAll("$$", "$").replace(/\$[^$]*\$/g, " ")
+const mathIn = (text: string) => text.replaceAll("$$", "$").match(/\$[^$]+\$/g) ?? []
 const isArabic = (text: string) => count(outsideMath(text), arabic) > count(outsideMath(text), latin)
 
 export function readLesson(dir: string) {
@@ -106,7 +107,9 @@ export function measure(dir: string, s: Scenario) {
   const pad = check ? { expected: check.expected, marked: marked ? marked.wrong : "none", right: marked?.wrong === check.expected, ms: marked ? marked.at - sends.find(x => x.turn === check.turn)!.at : null } : null
 
   const reading = transcript.filter(e => e.role === "reading").map(e => e.page)
-  const teacherText = transcript.filter(e => e.role === "agent").map(e => e.text).join("\n\n")
+  const agentTexts: string[] = transcript.filter(e => e.role === "agent").map(e => e.text)
+  const teacherText = agentTexts.join("\n\n")
+  const plainText = agentTexts.map(outsideMath).join("\n\n")
   const cited = [...teacherText.matchAll(/(?:pages?|pp?\.|صفحة|ص)\s*(\d+)/gi)].map(m => Number(m[1]))
   const book = s.book ? { pages: [...new Set(reading)].sort((a, b) => a - b), rightPage: reading.some(p => s.book!.pages.includes(p)), firstReadTurn: transcript.find(e => e.role === "reading")?.turn ?? null, cited: [...new Set(cited)], citedRight: cited.some(p => s.book!.pages.includes(p)) } : null
 
@@ -116,7 +119,7 @@ export function measure(dir: string, s: Scenario) {
     const switched = transcript.find(e => e.role === "language" && e.language === "ar")
     const after = sends.filter(x => asked && x.turn > asked.turn).map(x => said(x.turn)).filter(Boolean)
     const beforeSwitch = sends.filter(x => !asked || x.turn < asked.turn).map(x => said(x.turn)).filter(Boolean)
-    const math = [...teacherText.matchAll(/\$[^$]+\$/g)].map(m => m[0])
+    const math = agentTexts.flatMap(mathIn)
     arabicReport = {
       askedTurn: asked?.turn ?? null,
       switchedTurn: switched?.turn ?? null,
@@ -126,7 +129,6 @@ export function measure(dir: string, s: Scenario) {
       arabicInText: count(teacherText, /\\text\{[^}]*[؀-ۿ]/g),
       arabicDigits: count(teacherText, /[٠-٩۰-۹]/g),
       arabicInMath: math.filter(m => /[\u0600-\u06ff]/.test(m)).length,
-      latexOutsideMath: count(outsideMath(teacherText), /\\(?:frac|sum|Sigma|times|cdot|Omega|text|sqrt|Delta|varepsilon|epsilon)\b/g),
     }
   }
 
@@ -201,6 +203,7 @@ export function measure(dir: string, s: Scenario) {
     },
     interrupts,
     missedSteers,
+    notation: { displayMath: agentTexts.reduce((a, t) => a + count(t, /\$\$/g) / 2, 0), latexOutsideMath: count(plainText, /\\(?:frac|sum|Sigma|times|cdot|Omega|text|sqrt|Delta|varepsilon|epsilon|int|mathrm)\b/g) },
     arabic: arabicReport,
     book,
     errors: transcript.filter(e => e.role === "error").map(e => `${e.kind}: ${String(e.message).slice(0, 200)}`),

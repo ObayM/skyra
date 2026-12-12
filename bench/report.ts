@@ -83,6 +83,8 @@ const toolRows = taught.map(t => {
     k(m => m.tools.broken),
     k(m => m.tools.resent),
     k(m => m.tools.textAfterCard),
+    k(m => m.notation?.displayMath ?? 0),
+    k(m => m.notation?.latexOutsideMath ?? 0),
     pads.length ? pads.map(m => (m.pad.right ? "right line" : m.pad.marked === "none" ? "not marked" : m.pad.marked === null ? "said all right" : `line ${m.pad.marked}`)).join(", ") : "–",
     esc(Object.entries(errors).map(([n, c]) => `${n} ${c}`).join(", ")),
   ]
@@ -132,7 +134,7 @@ const interruptRows = taught.map(t => {
   return [esc(t), all.length, Math.round(mean(all.map((x: any) => x.replyWords)) ?? 0), `${steers.length} taken, ${sum(ms.map(m => m.missedSteers.length))} missed`, secs(median(nums(steers.map((x: any) => x.steerMs)))), judgedOnes.length ? `${judgedOnes.filter((x: any) => x.handled === "well").length} well, ${judgedOnes.filter((x: any) => x.handled === "poor").length} poor, ${judgedOnes.filter((x: any) => x.back_to_lesson).length}/${judgedOnes.length} back on track` : "–", fixed(criterionMean(t, "interrupts"))]
 })
 
-const arabicRows = taught.flatMap(t => of(t).filter(m => m.arabic).map(m => [esc(t), m.arabic.askedTurn ?? "–", m.arabic.switchedTurn ?? "never", m.arabic.arabicTurnsBefore, m.arabic.arabicTurnsAfter, m.arabic.arabicInText, m.arabic.arabicDigits, m.arabic.arabicInMath, m.arabic.latexOutsideMath, fixed(criterionMean(t, "arabic"))]))
+const arabicRows = taught.flatMap(t => of(t).filter(m => m.arabic).map(m => [esc(t), m.arabic.askedTurn ?? "–", m.arabic.switchedTurn ?? "never", m.arabic.arabicTurnsBefore, m.arabic.arabicTurnsAfter, m.arabic.arabicInText, m.arabic.arabicDigits, m.arabic.arabicInMath, fixed(criterionMean(t, "arabic"))]))
 
 const bookRows = taught.flatMap(t => of(t).filter(m => m.book).map(m => [esc(t), m.book.pages.join(", ") || "none", m.book.rightPage ? "yes" : "no", m.book.firstReadTurn ?? "–", m.book.cited.join(", ") || "none", m.book.citedRight ? "yes" : "no", m.tools.api?.errors?.read_pages ?? 0, fixed(criterionMean(t, "book"))]))
 
@@ -268,10 +270,10 @@ ${table("Headline", "Judge columns use only the judged scenarios.", ["teacher", 
 <section><h2>Cost against quality</h2>${chart()}</section>
 ${table("1. Cost", "Tokens are per lesson. Input includes cached input.", ["teacher", "lessons", "total", "$ / lesson", "$ / learner turn", "input", "cached", "output", ""], costRows)}
 ${table("2. Speed", "Per send (a learner message or a card result). Stalls are gaps over 20 s with no event.", ["teacher", "first text", "first card or scene", "median turn", "p90 turn", "longest turn", "stalls", "longest gap"], speedRows)}
-${table("3. Tool reliability", "First try: shown without a compile refusal before it in that turn. Retried: refusals followed by a shown card or scene. Broken: turns where a refusal was never fixed. Re-sent: tool calls refused because a card was already up. Text after card: turns that kept writing after the card.", ["teacher", "cards", "cards first try", "scenes", "scenes first try", "refusals", "retried", "broken", "re-sent", "text after card", "pad check", "tool errors (api)"], toolRows)}
-${table("4. Correctness", "From the judges (errors include wrong answer keys; numeric keys are recomputed by the judges, not by the bench).", ["teacher", "judged transcripts", "errors flagged", "correctness score", "numeric cards (all lessons)", "errors"], correctRows)}
+${table("3. Tool reliability", "First try: shown without a compile refusal before it in that turn. Retried: refusals followed by a shown card or scene. Broken: turns where a refusal was never fixed. Re-sent: tool calls refused because a card was already up. Text after card: turns that kept writing after the card.", ["teacher", "cards", "cards first try", "scenes", "scenes first try", "refusals", "retried", "broken", "re-sent", "text after card", "$$ blocks", "LaTeX outside $", "pad check", "tool errors (api)"], toolRows)}
+${table("4. Correctness", "From the judges, who also recheck answer keys. Limn refuses a numeric card whose key disagrees with the teacher's own expect: working, so arithmetic slips show up as card refusals; a wrong setup gets through, and that is left to the judges.", ["teacher", "judged transcripts", "errors flagged", "correctness score", "numeric cards (all lessons)", "errors"], correctRows)}
 ${table("5. Teaching quality", "Automated columns cover all lessons; the score columns (1 to 5) come from the judges.", ["teacher", "words / turn", "longest turn", "questions / turn", "cards / turn", "lessons with a guess card", "guess card in turn 1", "words before first card", "first card turn", "card after card, no feedback", "guess first", "one idea", "learner doing", "checks", "misconception", "adapts", "feedback", "plan & recap"], teachRows)}
-${table("6. Arabic (kirchhoff-ar)", "The lesson starts in English; the learner writes Egyptian Arabic and asks for Arabic. Violations count teacher text over the whole lesson.", ["teacher", "asked turn", "switched turn", "Arabic turns before", "Arabic turns after", "Arabic in \\text{}", "Arabic-Indic digits", "Arabic inside $…$", "LaTeX outside $…$", "judge"], arabicRows)}
+${table("6. Arabic (kirchhoff-ar)", "The lesson starts in English; the learner writes Egyptian Arabic and asks for Arabic. Violations count teacher text over the whole lesson.", ["teacher", "asked turn", "switched turn", "Arabic turns before", "Arabic turns after", "Arabic in \\text{}", "Arabic-Indic digits", "Arabic inside $…$", "judge"], arabicRows)}
 ${table("7. Books (oxytocin)", "The relevant pages are 34 and 35.", ["teacher", "pages read", "right page", "first read turn", "pages cited", "cited the right page", "read_pages errors", "judge"], bookRows)}
 ${table("8. Feel", "", ["teacher", "feel", "explains", "judges on feel"], feelRows)}
 ${explainRows.length ? table("9. Does it really explain (must-explain checklist, per judge)", "covered, weak or missed for each point, one mark per judge call.", ["lesson", ...(covered.find(s => judged.some(v => v.scenario === s.id))?.mustExplain.map((_, i) => `point ${i + 1}`) ?? []), "skipped"], explainRows) : `<section><h2>9. Does it really explain</h2><p class="note">Needs the judges.</p></section>`}
