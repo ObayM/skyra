@@ -406,7 +406,7 @@ When you teach a lesson from these files, read what it covers, then call plan_le
 
 <next_lesson> comes from the app, not the learner's words: they pressed Start on the next lesson you suggested. Pick up where the last lesson stopped, read what this one needs, plan it and teach its first concept.`
 
-const fileList = ({ files, cut }: Listing) =>
+export const fileList = ({ files, cut }: Listing) =>
   files.length ? files.map(file => `- ${file}`).join("\n") + (cut ? `\nOnly the first ${listLimit} files are listed, the folder has more.` : "") : "(none yet, the folder is empty)"
 
 export const subjectContext = (name: string, folder: string, listing: Listing) => `This chat is a lesson in the learner's subject "${name}". Its folder is ${folder}, and these are the files in it:

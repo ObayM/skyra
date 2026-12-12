@@ -6,6 +6,7 @@ import { teacher, subjectContext, pagesSubjectContext, memoryContext, mathlyLine
 import { readNotes, writeNotes } from "./memory.ts"
 import { compileScene } from "./scene.ts"
 import { compileExercise } from "./exercise.ts"
+import { examFiles, examFrom, examiner, type Exam } from "./exam.ts"
 import { Mathly, MathlyError, boundFrom, slidesFrom, type Bound } from "./mathly.ts"
 import { canRead, folderFiles, isPdf, readPagesTool, type Listing } from "./providers/pages.ts"
 import { cropFigureTool } from "./providers/figure.ts"
@@ -39,6 +40,7 @@ type Chat = {
   field: Field | null
   memory: string | null
   plan: Plan | null
+  exam: Exam | null
   mathly: boolean
   bound: Bound | null
   following: Bound | null
@@ -477,7 +479,7 @@ function skyraTools(chat: Chat) {
     remember,
     setLanguage,
     lines,
-    ...(chat.folder || chat.bound ? [planLesson, nextLesson] : []),
+    ...(!chat.exam && (chat.folder || chat.bound) ? [planLesson, nextLesson] : []),
     ...(chat.folder ? [cropFigureTool(chat.folder)] : []),
     ...(chat.mathly ? mathlyTools(chat) : []),
   ]
@@ -558,8 +560,10 @@ async function guessField(chat: Chat, listing: Listing) {
 async function systemPrompt(chat: Chat) {
   const listing = chat.folder ? await folderFiles(chat.folder) : null
   if (chat.folder && listing && (chat.field ?? "other") === "other") chat.field = await subjectField(chat, chat.folder, listing)
-  const parts = [teacher({ guess: chat.guess, field: chat.field ?? "other", figures: !!chat.folder })]
-  if (chat.folder && listing) parts.push(chat.provider === "claude" ? subjectContext(chat.name, chat.folder, listing) : pagesSubjectContext(chat.name, listing))
+  const field = chat.field ?? "other"
+  const parts = [chat.exam ? examiner(chat.exam, field, !!chat.folder) : teacher({ guess: chat.guess, field, figures: !!chat.folder })]
+  if (chat.folder && listing && chat.exam) parts.push(examFiles(chat.name, chat.folder, listing, chat.provider === "claude"))
+  else if (chat.folder && listing) parts.push(chat.provider === "claude" ? subjectContext(chat.name, chat.folder, listing) : pagesSubjectContext(chat.name, listing))
   if (chat.mathly) parts.push(mathlyLines)
   if (chat.bound) {
     const [material, following] = await Promise.all([mathly.material(chat.bound).catch(error => (mathlyTrouble(error), null)), mathly.following(chat.bound).catch(() => null)])
@@ -625,7 +629,8 @@ const subjectFields: Record<string, Field> = { math: "maths", physics: "physics"
 function open(msg: any) {
   const provider = providerOf(msg.provider)
   const learnsMathly = msg.mathly === true && mathly.signedIn()
-  const bound = learnsMathly ? boundFrom(msg.bound) : null
+  const exam = examFrom(msg.exam)
+  const bound = learnsMathly && !exam ? boundFrom(msg.bound) : null
   const old = chats.get(msg.chat)
   if (old) close(old)
   absent.delete(msg.chat)
@@ -642,6 +647,7 @@ function open(msg: any) {
     field: fieldOf(msg.field) ?? (msg.folder ? null : (bound?.subject && subjectFields[bound.subject]) || "other"),
     memory: typeof msg.memory === "string" && msg.memory ? msg.memory : null,
     plan: planFrom(msg.plan),
+    exam,
     mathly: learnsMathly,
     bound,
     following: null,
