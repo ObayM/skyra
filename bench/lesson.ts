@@ -84,8 +84,10 @@ function wrongTry(ex: any, scene: any, nth = 0) {
       const wrong = ex.options.filter((_: any, i: number) => i !== ex.correct)
       return wrong[nth % wrong.length]?.text ?? ex.options[0].text
     }
-    case "numeric":
-      return String(ex.wrong?.find((w: any) => w.value !== undefined)?.value ?? Number(ex.answers[0]) * 2 + 1 + nth)
+    case "numeric": {
+      const named = (ex.wrong ?? []).filter((w: any) => w.value !== undefined)
+      return String(named[nth]?.value ?? Number(ex.answers[0]) * 2 + 1 + nth)
+    }
     case "match":
     case "sort":
     case "order":
