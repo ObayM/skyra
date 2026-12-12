@@ -374,6 +374,21 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     expect(lastResult(h)).toEqual(refusal("An exam has no guesses. Ask the question as a card without guess."))
   })
 
+  test("after a partly or wrong mark the agent teaches before the next card or the end", async () => {
+    const h = startHelper(name)
+    await open(h, { exam: { ...exam, count: 2 } })
+    const teachFirst = "First explain the concept they missed and solve the question step by step, in your text. The learner hasn't seen that yet."
+    const skipped = await turn(h, say(tools(mark(1, "wrong"), { call: "ask_exercise", args: { limn: quiz } })))
+    expect(skipped.filter(m => m.type === "exercise")).toEqual([])
+    expect(lastResult(h)).toEqual(refusal(teachFirst))
+    const taught = await turn(h, say(tools({ say: "Here is why." }, { call: "show_scene", args: { limn: scene } }, { call: "ask_exercise", args: { limn: quiz } })))
+    expect(shape(taught)).toEqual(["Here is why.", "drawing", "scene", "drawing", "exercise", "done"])
+    await turn(h, say(tools(mark(2, "partly"), { call: "finish_exam", args: { weak: ["Idea 2"] } })))
+    expect(lastResult(h)).toEqual(refusal(teachFirst))
+    const ended = await turn(h, say(tools({ say: "Step 1." }, { call: "finish_exam", args: { weak: ["Idea 2"] } })))
+    expect(shape(ended)).toEqual(["Step 1.", "exam_done", "done"])
+  })
+
   test("a reopened exam goes on from the marks the app kept", async () => {
     const h = startHelper(name)
     await open(h, { exam: { ...exam, marks: [{ number: 1, result: "right", concept: "Idea 1" }, { number: 2, result: "wrong", concept: "Idea 2" }] } })

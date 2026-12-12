@@ -8,18 +8,20 @@ const results = ["right", "partly", "wrong"] as const
 type Difficulty = (typeof difficulties)[number]
 type Result = (typeof results)[number]
 type Mark = { number: number; result: Result; concept: string }
-export type Exam = { difficulty: Difficulty; scope: string; count: number; marks: Mark[]; finished: boolean }
+export type Exam = { difficulty: Difficulty; scope: string; count: number; marks: Mark[]; owed: boolean; finished: boolean }
 type Asker = { id: unknown; folder: string | null; wrote: boolean; posed: boolean; stopping: boolean }
 
 export function examFrom(value: any): Exam | null {
   if (!difficulties.includes(value?.difficulty) || !Number.isInteger(value.count) || value.count < 1) return null
   const marks = Array.isArray(value.marks) ? value.marks.filter((mark: any) => results.includes(mark?.result)) : []
-  return { difficulty: value.difficulty, scope: typeof value.scope === "string" ? value.scope.trim() : "", count: value.count, marks, finished: false }
+  return { difficulty: value.difficulty, scope: typeof value.scope === "string" ? value.scope.trim() : "", count: value.count, marks, owed: false, finished: false }
 }
 
 export const questionAt = (exam: Exam) => (exam.marks.length < exam.count ? { number: exam.marks.length + 1, total: exam.count } : {})
 
 const refuse = (text: string) => ({ content: [{ type: "text" as const, text }], isError: true })
+
+export const teachFirst = "First explain the concept they missed and solve the question step by step, in your text. The learner hasn't seen that yet."
 
 function markProblem(exam: Exam, number: number, concept: string) {
   const next = exam.marks.length + 1
@@ -53,6 +55,7 @@ export function examTools(chat: Asker, exam: Exam, out: (message: object) => voi
       const problem = markProblem(exam, number, concept)
       if (problem) return refuse(problem)
       exam.marks.push({ number, result, concept: concept.trim() })
+      exam.owed = result !== "right"
       out({ type: "exam_mark", chat: chat.id, number, total: exam.count, result, concept: concept.trim() })
       chat.wrote = false
       return { content: [{ type: "text", text: afterMark(exam, result, !!chat.folder) }] }
@@ -68,6 +71,7 @@ export function examTools(chat: Asker, exam: Exam, out: (message: object) => voi
       if (chat.posed) return refuse("The learner already has an exercise card from this turn. End your turn now.")
       if (exam.finished) return refuse("The exam is already finished.")
       if (exam.marks.length < exam.count) return refuse(`${exam.marks.length} of ${exam.count} questions are marked. Call finish_exam after you mark the last one.`)
+      if (exam.owed && !chat.wrote) return refuse(teachFirst)
       if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
       const scored = (result: Result) => exam.marks.filter(mark => mark.result === result).length
       exam.finished = true
