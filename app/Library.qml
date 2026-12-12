@@ -99,8 +99,8 @@ QtObject {
             target.planned(plan)
             library.plans = Object.assign({}, library.plans, { [chat]: plan })
         }
-        function onSuggested(chat, title) {
-            library.live[chat]?.suggest(title)
+        function onSuggested(chat, title, mathly) {
+            library.live[chat]?.suggest(title, mathly)
         }
         function onReading(chat, page) {
             library.live[chat]?.read(page)
@@ -498,7 +498,7 @@ QtObject {
         const card = from.messages.get(index)
         if (card.text && ChatStore.load(card.text).id)
             return openChat(card.text)
-        const lesson = fresh({ subject: from.subject, cwd: from.cwd, title: card.title, named: true, picked: true, provider: from.provider, model: from.model, effort: from.effort, language: from.language, mathly: from.mathly })
+        const lesson = fresh({ subject: from.subject, cwd: from.cwd, title: card.title, named: true, picked: true, provider: from.provider, model: from.model, effort: from.effort, language: from.language, mathly: card.bound ? JSON.parse(card.bound) : from.mathly?.kind === "lesson" ? null : from.mathly })
         from.messages.setProperty(index, "text", lesson.chatId)
         from.save(true)
         current = lesson

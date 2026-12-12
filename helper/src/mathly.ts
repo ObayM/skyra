@@ -220,6 +220,21 @@ export class Mathly {
     return text
   }
 
+  async following(bound: Bound): Promise<Bound | null> {
+    if (bound.kind === "course" || !bound.course) return null
+    const { units } = await this.catalog(bound.course)
+    const base = { course: bound.course, courseTitle: bound.courseTitle, subject: bound.subject }
+    if (bound.kind === "unit") {
+      const at = units.findIndex((unit: Unit) => unit.name === bound.unit)
+      const next: Unit | undefined = at < 0 ? undefined : units[at + 1]
+      return next?.name ? { kind: "unit", unit: next.name, title: next.name, ...base } : null
+    }
+    const lessons: Lesson[] = units.flatMap((unit: Unit) => unit.lessons)
+    const at = lessons.findIndex(lesson => lesson.key === bound.key)
+    const next = at < 0 ? undefined : lessons[at + 1]
+    return next ? { kind: "lesson", key: next.key, title: next.title ?? next.key, ...base } : null
+  }
+
   private async fetchMaterial(bound: Bound) {
     if (bound.kind === "lesson") {
       const { text, isError } = await this.call("get_lesson", { key: bound.key ?? "" })

@@ -41,6 +41,7 @@ type Chat = {
   plan: Plan | null
   mathly: boolean
   bound: Bound | null
+  following: Bound | null
   language: string
   notation: string
   guess: boolean
@@ -438,13 +439,15 @@ function skyraTools(chat: Chat) {
     "After you wrap up a finished lesson, suggest the next one. The learner sees its title under your text with a Start button that opens it as a new chat. Call it last, it ends your turn.",
     {
       title: z.string().describe("The next lesson's title, a few words in the lesson's language, in plain text with no $...$"),
+      ...(chat.bound ? { mathly: z.boolean().optional().describe("true to offer Mathly's next lesson or unit named in your instructions") } : {}),
     },
-    async ({ title }) => {
+    async ({ title, mathly: offered }: { title: string; mathly?: boolean }) => {
       if (chat.posed) return turnOver
       if (!chat.plan) return refuse("This chat has no lesson plan, so there is no next lesson to start. Suggest what to learn next in words.")
       if (!title.trim()) return refuse("Give the next lesson a short title.")
       if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
-      out({ type: "next", chat: chat.id, title: title.trim() })
+      const following = offered ? chat.following : null
+      out({ type: "next", chat: chat.id, title: following?.title ?? title.trim(), ...(following ? { mathly: following } : {}) })
       chat.posed = true
       return { content: [{ type: "text", text: `${shownWhere(chat)} Your turn is over: write nothing more.` }] }
     },
@@ -554,9 +557,10 @@ async function systemPrompt(chat: Chat) {
   if (chat.folder && listing) parts.push(chat.provider === "claude" ? subjectContext(chat.name, chat.folder, listing) : pagesSubjectContext(chat.name, listing))
   if (chat.mathly) parts.push(mathlyLines)
   if (chat.bound) {
-    const material = await mathly.material(chat.bound).catch(error => (mathlyTrouble(error), null))
-    log("mathly material", chat.id, chat.bound.kind, material?.length ?? "failed")
-    parts.push(mathlyContext(chat.bound, material))
+    const [material, following] = await Promise.all([mathly.material(chat.bound).catch(error => (mathlyTrouble(error), null)), mathly.following(chat.bound).catch(() => null)])
+    chat.following = following
+    log("mathly material", chat.id, chat.bound.kind, material?.length ?? "failed", "next", following?.title ?? "none")
+    parts.push(mathlyContext(chat.bound, material, following))
   }
   if (chat.memory) {
     const notes = readNotes(chat.memory)
@@ -635,6 +639,7 @@ function open(msg: any) {
     plan: planFrom(msg.plan),
     mathly: learnsMathly,
     bound,
+    following: null,
     language: typeof msg.language === "string" ? msg.language : "",
     notation: typeof msg.notation === "string" ? msg.notation : "",
     guess: msg.guess !== false,

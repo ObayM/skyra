@@ -435,10 +435,16 @@ const boundMaterial = (bound: Bound, material: string | null) => {
   return `Its ${bound.kind === "course" ? "units and lessons" : "lessons"} in Mathly's order, each with its key for read_mathly:\n<mathly_${bound.kind}>\n${material}\n</mathly_${bound.kind}>\nRead each lesson with read_mathly when you come to it.`
 }
 
-export const mathlyContext = (bound: Bound, material: string | null) => `The learner chose to learn ${boundWhat(bound)} in this chat. ${boundMaterial(bound, material)}
+const followingLine = (bound: Bound, following: Bound | null) => {
+  if (!following) return ""
+  if (bound.kind === "unit") return ` When the whole unit is done, Mathly's next unit is "${following.title}": offer it by calling next_lesson with mathly: true.`
+  return ` Mathly's next lesson is "${following.title}". Offer it by calling next_lesson with mathly: true, unless the learner clearly needs something else first.`
+}
+
+export const mathlyContext = (bound: Bound, material: string | null, following: Bound | null = null) => `The learner chose to learn ${boundWhat(bound)} in this chat. ${boundMaterial(bound, material)}
 
 Mathly is your reference here, never your script. Don't walk its slides in order and don't repeat them. Teach the way you always do: find what the learner already knows and skip it, reorder, rewrite in your own words, and add your own scenes and exercises wherever they teach it better, which you are encouraged to do. Show one of its scenes or exercises as it is only when it is the best one for the moment.
 
-Before you teach, call plan_lesson with a short title and 3 to 12 concepts in the order you will teach them, each an idea an exercise can check.${bound.kind === "lesson" ? "" : ` A ${bound.kind} is more than one sitting, so plan only its first lesson here; the next ones follow through next_lesson.`} The learner sees them as an outline and faint stars, so don't list them in your text, go on to the first one. An exercise on a planned concept uses its name word for word as skill. When an exercise result says "plan_complete": true, wrap the lesson up in a few lines, name the next lesson in a sentence, then call next_lesson with its title.
+Before you teach, call plan_lesson with a short title and 3 to 12 concepts in the order you will teach them, each an idea an exercise can check.${bound.kind === "lesson" ? "" : ` A ${bound.kind} is more than one sitting, so plan only its first lesson here; the next ones follow through next_lesson.`} The learner sees them as an outline and faint stars, so don't list them in your text, go on to the first one. An exercise on a planned concept uses its name word for word as skill. When an exercise result says "plan_complete": true, wrap the lesson up in a few lines, name the next lesson in a sentence, then call next_lesson with its title.${followingLine(bound, following)}
 
 <mathly_start> comes from the app, not the learner's words: they just picked this from Mathly. Start the lesson. <next_lesson> comes from the app too: they pressed Start on the next lesson you suggested. Pick up where the last one stopped, plan it and teach its first concept.`

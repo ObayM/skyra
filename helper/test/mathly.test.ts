@@ -215,8 +215,27 @@ test("through main.ts: a chat bound to a Mathly unit gets its lessons, the plan 
   expect(first.tools.map((t: any) => t.function.name)).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "remember", "set_language", "limn_lines", "plan_lesson", "next_lesson", "find_mathly", "read_mathly"])
   expect(second.messages.find((m: any) => m.role === "tool").content).toContain("```limn\nlesson \"Slope\"")
   expect(h.events.some(m => m.type === "scene" && m.chat === "c1")).toBe(true)
-  expect(server.calls.map(c => c.name)).toEqual(["browse_catalog", "get_lesson"])
+  expect(server.calls.map(c => c.name).sort()).toEqual(["browse_catalog", "browse_catalog", "get_lesson"])
+  expect(prompt).not.toContain("Mathly's next")
   expect(h.logs.join("")).not.toMatch(/at-\d|rt-\d/)
+})
+
+test("through main.ts: a Mathly lesson chat offers Mathly's next lesson, across units, as the next card", async () => {
+  const server = fake()
+  const h = startHelper(server, server.grant())
+  const bound = JSON.stringify({ kind: "lesson", key: "lin-2", course: "c-alg", title: "Two-step equations", courseTitle: "Algebra basics", subject: "math" })
+  h.write(opening({ mathly: true, bound }))
+  await h.waitFor(m => m.chat === "c1" && m.type === "ready")
+  const from = api.requests.length
+  const done = h.since(m => m.type === "done")
+  h.write({
+    type: "send",
+    chat: "c1",
+    text: `replies ${JSON.stringify([{ calls: [{ name: "plan_lesson", args: { title: "Two-step equations", concepts: ["Undo addition", "Undo multiplication", "Check the answer"] } }, { name: "next_lesson", args: { title: "Steepness", mathly: true } }] }, { say: ["never"] }])}`,
+  })
+  await done
+  expect(api.requests[from].messages[0].content).toContain(`Mathly's next lesson is "Slope". Offer it by calling next_lesson with mathly: true`)
+  expect(h.events.find(m => m.type === "next")).toEqual({ type: "next", chat: "c1", title: "Slope", mathly: { kind: "lesson", key: "slope-1", title: "Slope", course: "c-alg", courseTitle: "Algebra basics", subject: "math" } })
 })
 
 test("through main.ts: with Mathly off, a bound chat is a plain chat with no Mathly tools or words", async () => {

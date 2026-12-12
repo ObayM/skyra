@@ -382,7 +382,7 @@ void Agent::handle(const QJsonObject &message)
     } else if (type == QLatin1String("planned")) {
         emit planned(chat, message["plan"].toObject().toVariantMap());
     } else if (type == QLatin1String("next")) {
-        emit suggested(chat, message["title"].toString());
+        emit suggested(chat, message["title"].toString(), message.contains(QLatin1String("mathly")) ? QString::fromUtf8(QJsonDocument(message["mathly"].toObject()).toJson(QJsonDocument::Compact)) : QString());
     } else if (type == QLatin1String("done")) {
         remember(chat, session);
         m_replying.remove(chat);

@@ -94,14 +94,14 @@ QtObject {
             else if (message.role === "pad")
                 messages.append(entry("pad", "", "", "", "", "", message.wrong))
             else if (message.role === "next")
-                messages.append(entry("next", message.chat, "", "", message.title))
+                messages.append(entry("next", message.chat, "", "", message.title, "", 0, "", message.mathly ? JSON.stringify(message.mathly) : ""))
             else
                 messages.append(entry(message.role, message.text))
         }
     }
 
-    function entry(role, text, kind, resetsAt, title, progress, number, typed) {
-        return { role, text: text ?? "", kind: kind ?? "", resetsAt: resetsAt ?? "", title: title ?? "", progress: progress ?? "", number: number ?? 0, typed: typed ?? "" }
+    function entry(role, text, kind, resetsAt, title, progress, number, typed, bound) {
+        return { role, text: text ?? "", kind: kind ?? "", resetsAt: resetsAt ?? "", title: title ?? "", progress: progress ?? "", number: number ?? 0, typed: typed ?? "", bound: bound ?? "" }
     }
 
     function open() {
@@ -372,11 +372,11 @@ QtObject {
         save()
     }
 
-    function suggest(title) {
+    function suggest(title, bound) {
         flush()
         reading = 0
         checking = false
-        messages.append(entry("next", "", "", "", title))
+        messages.append(entry("next", "", "", "", title, "", 0, "", bound))
         save()
     }
 
@@ -488,7 +488,7 @@ QtObject {
             else if (message.role === "pad")
                 kept.push({ role: "pad", wrong: message.number })
             else if (message.role === "next")
-                kept.push(Object.assign({ role: "next", title: message.title }, message.text ? { chat: message.text } : {}))
+                kept.push(Object.assign({ role: "next", title: message.title }, message.text ? { chat: message.text } : {}, message.bound ? { mathly: JSON.parse(message.bound) } : {}))
             else if (message.role !== "error")
                 kept.push({ role: message.role, text: message.text })
         }
