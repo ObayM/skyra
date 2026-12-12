@@ -56,6 +56,8 @@ signals:
     void padMarked(const QString &chat, int wrong);
     void planned(const QString &chat, const QVariantMap &plan);
     void suggested(const QString &chat, const QString &title, const QString &mathly);
+    void examMarked(const QString &chat, const QVariantMap &mark);
+    void examDone(const QString &chat, const QVariantMap &result);
     void done(const QString &chat, const QString &session);
     void failed(const QString &chat, const QString &kind, const QString &resetsAt);
     void titled(const QString &chat, const QString &title);
@@ -79,6 +81,7 @@ private:
     void readLines();
     void handle(const QJsonObject &message);
     void remember(const QString &chat, const QString &session);
+    void keepExam(const QString &chat, const QJsonObject &event);
     void writeOpen(const QString &chat);
     void shut(const QString &chat);
     void reopenAll();

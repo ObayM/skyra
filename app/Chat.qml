@@ -113,7 +113,8 @@ QtObject {
     }
 
     function open() {
-        Agent.open(chatId, cwd, session, { folder, name: subjectName, field: subjectEntry?.field ?? "", memory: ChatStore.notesFile(folder), bound: mathly ? JSON.stringify(mathly) : "", exam }, { provider, model, effort })
+        const examSoFar = exam ? Object.assign({}, exam, { marks: marks.map(({ number, result, concept }) => ({ number, result, concept })), finished: examEnd !== null }) : null
+        Agent.open(chatId, cwd, session, { folder, name: subjectName, field: subjectEntry?.field ?? "", memory: ChatStore.notesFile(folder), bound: mathly ? JSON.stringify(mathly) : "", exam: examSoFar }, { provider, model, effort })
         tellLesson()
         tellPlan()
     }

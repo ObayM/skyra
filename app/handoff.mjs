@@ -52,6 +52,10 @@ function lineOf(message) {
         return `[The learner added files: ${message.text.split("\n").join(", ")}]`
     case "switch":
         return `[Switched to ${message.text}]`
+    case "mark":
+        return `[Exam question ${message.number} of ${message.total} marked ${message.result}: ${message.concept}]`
+    case "exam_done":
+        return `[Exam finished: ${message.right} right, ${message.partly} partly right, of ${message.total}. Weak: ${message.weak.join(", ") || "none"}]`
     default:
         return ""
     }

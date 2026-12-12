@@ -383,6 +383,12 @@ void Agent::handle(const QJsonObject &message)
         emit planned(chat, message["plan"].toObject().toVariantMap());
     } else if (type == QLatin1String("next")) {
         emit suggested(chat, message["title"].toString(), message.contains(QLatin1String("mathly")) ? QString::fromUtf8(QJsonDocument(message["mathly"].toObject()).toJson(QJsonDocument::Compact)) : QString());
+    } else if (type == QLatin1String("exam_mark")) {
+        keepExam(chat, message);
+        emit examMarked(chat, message.toVariantMap());
+    } else if (type == QLatin1String("exam_done")) {
+        keepExam(chat, message);
+        emit examDone(chat, message.toVariantMap());
     } else if (type == QLatin1String("done")) {
         remember(chat, session);
         m_replying.remove(chat);
@@ -405,6 +411,19 @@ void Agent::remember(const QString &chat, const QString &session)
         it->resume = session;
 }
 
+void Agent::keepExam(const QString &chat, const QJsonObject &event)
+{
+    const auto it = m_sessions.find(chat);
+    if (it == m_sessions.end())
+        return;
+    QVariantMap exam = it->subject["exam"].toMap();
+    if (event["type"].toString() == QLatin1String("exam_done"))
+        exam["finished"] = true;
+    else
+        exam["marks"] = exam["marks"].toList() << QVariantMap{{"number", event["number"].toInt()}, {"result", event["result"].toString()}, {"concept", event["concept"].toString()}};
+    it->subject["exam"] = exam;
+}
+
 void Agent::writeOpen(const QString &chat)
 {
     const Session &session = m_sessions[chat];
@@ -414,7 +433,9 @@ void Agent::writeOpen(const QString &chat)
     message.insert(QStringLiteral("cwd"), session.cwd);
     for (const QVariantMap &fields : {session.subject, session.choice, session.lesson}) {
         for (auto it = fields.cbegin(); it != fields.cend(); ++it) {
-            if (!it.value().toString().isEmpty())
+            if (it.value().typeId() == QMetaType::QVariantMap)
+                message.insert(it.key(), QJsonObject::fromVariantMap(it.value().toMap()));
+            else if (!it.value().toString().isEmpty())
                 message.insert(it.key(), it.value().toString());
         }
     }

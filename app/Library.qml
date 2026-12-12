@@ -41,6 +41,7 @@ QtObject {
     readonly property var efforts: ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
 
     signal subjectWanted
+    signal examWanted(string subject, string scope)
 
     readonly property Component chatComponent: Component {
         Chat {
@@ -98,6 +99,20 @@ QtObject {
                 library.rename(chat, plan.title)
             target.planned(plan)
             library.plans = Object.assign({}, library.plans, { [chat]: plan })
+        }
+        function onExamMarked(chat, mark) {
+            const target = library.live[chat]
+            if (!target)
+                return
+            target.examMark(mark)
+            library.updateRow(chat, { examDetail: library.examDetailOf(target) })
+        }
+        function onExamDone(chat, result) {
+            const target = library.live[chat]
+            if (!target)
+                return
+            target.examDone(result)
+            library.updateRow(chat, { examDetail: library.examDetailOf(target) })
         }
         function onSuggested(chat, title, mathly) {
             library.live[chat]?.suggest(title, mathly)
@@ -328,7 +343,7 @@ QtObject {
             return
         const isFolded = folded.includes(key) && !query.trim()
         // The sidebar only learns the roles of the first rows it gets, and an empty group can come before any chat.
-        recent.append({ kind: "group", group: label, key, folded: isFolded, subject, mathly: !!mathly, chatId: "", title: "", created: "", updated: "", page: 0, topic: "", provider: "", unseen: false, pinned: false, archived: false, named: false, language: "" })
+        recent.append({ kind: "group", group: label, key, folded: isFolded, subject, mathly: !!mathly, chatId: "", title: "", created: "", updated: "", page: 0, topic: "", provider: "", unseen: false, pinned: false, archived: false, named: false, language: "", difficulty: "", examDetail: "" })
         if (isFolded)
             return
         for (const chat of chats)
@@ -341,9 +356,63 @@ QtObject {
     }
 
     function rowOf(chat) {
-        const row = Object.assign({}, chat)
+        const row = Object.assign({}, chat, { difficulty: chat.exam?.difficulty ?? "", examDetail: chat.exam?.difficulty ? Exam.detail(chat.exam, chat.exam.marked) : "" })
         delete row.plan
         return row
+    }
+
+    function examDetailOf(chat) {
+        return Exam.detail(Object.assign({}, chat.exam, chat.examEnd ? { done: chat.examEnd } : {}), chat.marks.length)
+    }
+
+    function askExam(subject, scope) {
+        examWanted(subject ?? "", scope ?? "")
+    }
+
+    function startExam(settings, from) {
+        const subject = subjectOf(settings.subject)
+        const exam = { difficulty: settings.difficulty, scope: settings.scope.trim(), count: settings.count }
+        const copied = from ? { picked: true, provider: from.provider, model: from.model, effort: from.effort, language: from.language } : {}
+        const lesson = fresh(Object.assign({ subject: subject?.id ?? "", cwd: subject?.folder ?? ChatStore.freeDir, named: true, exam }, copied))
+        lesson.title = Exam.title(exam.difficulty, exam.scope ? lesson.titleFrom(exam.scope) : subject?.name ?? qsTr("Free study"))
+        settingsOpen = false
+        browsing = false
+        current = lesson
+        lastChat = lesson.chatId
+        if (subject)
+            lastSubject = subject.id
+        lesson.fixLanguage(exam.scope || (ChatStore.list().find(chat => chat.subject === lesson.subject)?.title ?? ""))
+        lesson.report("<start_exam>The learner started the exam.</start_exam>")
+        refresh()
+        return lesson.chatId
+    }
+
+    function keepExamLink(from, index, link) {
+        const card = from.messages.get(index)
+        from.messages.setProperty(index, "text", JSON.stringify(Object.assign(JSON.parse(card.text), link)))
+        from.save(true)
+    }
+
+    function learnWeak(index) {
+        const from = current
+        const result = JSON.parse(from.messages.get(index).text)
+        if (result.lesson && ChatStore.load(result.lesson).id)
+            return openChat(result.lesson)
+        const lesson = fresh({ subject: from.subject, cwd: from.cwd, named: true, picked: true, provider: from.provider, model: from.model, effort: from.effort, language: from.language })
+        lesson.title = lesson.titleFrom(result.weak.join(", "))
+        keepExamLink(from, index, { lesson: lesson.chatId })
+        current = lesson
+        lastChat = lesson.chatId
+        lesson.report(`<from_exam>The learner just finished an exam and got these wrong: ${result.weak.join(", ")}. Teach them one at a time from the book, then check each with a card.</from_exam>`)
+        refresh()
+    }
+
+    function anotherExam(index) {
+        const from = current
+        const result = JSON.parse(from.messages.get(index).text)
+        if (result.again && ChatStore.load(result.again).id)
+            return openChat(result.again)
+        keepExamLink(from, index, { again: startExam(Object.assign({ subject: from.subject }, from.exam), from) })
     }
 
     function addSubject(name, folder, notation) {
