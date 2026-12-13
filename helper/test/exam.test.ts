@@ -41,7 +41,6 @@ test("an exam needs a known level and a whole number of questions", () => {
     scope: "",
     count: 10,
     marks: [{ number: 1, result: "right" }],
-    owed: false,
     finished: false,
   })
 })

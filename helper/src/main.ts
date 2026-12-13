@@ -6,7 +6,7 @@ import { teacher, subjectContext, pagesSubjectContext, memoryContext, mathlyLine
 import { readNotes, writeNotes } from "./memory.ts"
 import { compileScene } from "./scene.ts"
 import { compileExercise } from "./exercise.ts"
-import { examFiles, examFrom, examiner, examTools, questionAt, skipsTeaching, teachFirst, type Exam } from "./exam.ts"
+import { examFiles, examFrom, examiner, examTools, questionAt, type Exam } from "./exam.ts"
 import { Mathly, MathlyError, boundFrom, slidesFrom, type Bound } from "./mathly.ts"
 import { canRead, folderFiles, isPdf, readPagesTool, type Listing } from "./providers/pages.ts"
 import { cropFigureTool } from "./providers/figure.ts"
@@ -350,7 +350,6 @@ function skyraTools(chat: Chat) {
       }
       if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
       out({ type: "scene", chat: chat.id, scene: compiled.scene, ...(title ? { title } : {}) })
-      if (chat.exam && chat.wrote) chat.exam.owed = false
       chat.wrote = false
       return { content: [{ type: "text", text: "Shown." }] }
     },
@@ -368,7 +367,6 @@ function skyraTools(chat: Chat) {
     async ({ limn, scene, guess, number, total }) => {
       if (chat.posed) return turnOver(chat, "ask_exercise")
       if (chat.exam && guess) return refuse("An exam has no guesses. Ask the question as a card without guess.")
-      if (chat.exam && skipsTeaching(chat.exam, chat.wrote)) return refuse(teachFirst)
       const compiled = await compileExercise(limn, !!guess, scene)
       if ("error" in compiled) {
         log("exercise refused", chat.id, compiled.error.replaceAll("\n", " / "))

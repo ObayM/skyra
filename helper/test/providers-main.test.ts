@@ -302,7 +302,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
   })
 
   const exam = { difficulty: "hard", scope: "chapter 1", count: 3 }
-  const mark = (number: number, result: string, concept = `Idea ${number}`) => ({ call: "mark_question", args: { number, concept, result } })
+  const mark = (number: number, result: string, concept = `Idea ${number}`, explain = result === "right" ? "" : "Here is why.") => ({ call: "mark_question", args: { number, concept, result, ...(explain ? { explain } : {}) } })
   const refusal = (text: string) => ({ content: [{ type: "text", text }], isError: true })
 
   test("an exam chat gets the exam prompt and the exam tools in place of the lesson plan", async () => {
@@ -343,7 +343,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     await turn(h, say(tools(mark(4, "wrong"))))
     expect(lastResult(h)).toEqual(refusal("This exam has 3 questions. Question 2 is the one to mark next."))
     await turn(h, say(tools(mark(2, "partly"))))
-    expect(lastResult(h).content[0].text).toBe("Marked. The learner hasn't seen the answer yet, so teach it now in your text, before any card or question: first the concept they missed in a few sentences, then the question solved step by step, numbered, ending with the answer. Only after both, ask question 3 of 3.")
+    expect(lastResult(h).content[0].text).toBe("Marked, and the learner sees your explanation under it. A scene can follow if it helps. Then ask question 3 of 3.")
   })
 
   test("finish_exam waits for the last mark, then shows the results once and ends the turn", async () => {
@@ -352,10 +352,10 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     await turn(h, say(tools(mark(1, "right"), { call: "finish_exam", args: { weak: [] } })))
     expect(lastResult(h)).toEqual(refusal("1 of 3 questions are marked. Call finish_exam after you mark the last one."))
     await turn(h, say(tools(mark(2, "wrong"))))
-    expect(lastResult(h).content[0].text).toBe("Marked. The learner hasn't seen the answer yet, so teach it now in your text, before any card or question: first the concept they missed in a few sentences, from the book, naming the page you read it at, then the question solved step by step, numbered, ending with the answer. Only after both, ask question 3 of 3.")
-    const events = await turn(h, say(tools(mark(3, "partly"), { say: "Here is the working." }, { call: "finish_exam", args: { weak: [" Idea 2 ", "Idea 3", " "] } }, { say: "This never shows." })))
-    expect(shape(events)).toEqual(["exam_mark", "Here is the working.", "exam_done", "done"])
-    expect(toolResults(h).at(-2).result.content[0].text).toBe("Marked. The learner hasn't seen the answer yet, so teach it now in your text, before any card or question: first the concept they missed in a few sentences, from the book, naming the page you read it at, then the question solved step by step, numbered, ending with the answer. Only after both, call finish_exam, since that was the last question.")
+    expect(lastResult(h).content[0].text).toBe("Marked, and the learner sees your explanation under it. A scene can follow if it helps. Then ask question 3 of 3.")
+    const events = await turn(h, say(tools(mark(3, "partly"), { call: "finish_exam", args: { weak: [" Idea 2 ", "Idea 3", " "] } }, { say: "This never shows." })))
+    expect(shape(events)).toEqual(["exam_mark", "Here is why.", "exam_done", "done"])
+    expect(toolResults(h).at(-2).result.content[0].text).toBe("Marked, and the learner sees your explanation under it. A scene can follow if it helps. Then call finish_exam, since that was the last question.")
     expect(events.find(m => m.type === "exam_done")).toEqual({ type: "exam_done", chat: "c1", right: 1, partly: 1, total: 3, weak: ["Idea 2", "Idea 3"] })
     await turn(h, say(tools({ call: "finish_exam", args: { weak: [] } })))
     expect(lastResult(h)).toEqual(refusal("The exam is already finished."))
@@ -374,19 +374,14 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     expect(lastResult(h)).toEqual(refusal("An exam has no guesses. Ask the question as a card without guess."))
   })
 
-  test("after a partly or wrong mark the agent teaches before the next card or the end", async () => {
+  test("a partly or wrong mark carries its explanation, shown right under the mark", async () => {
     const h = startHelper(name)
     await open(h, { exam: { ...exam, count: 2 } })
-    const teachFirst = "First explain the concept they missed and solve the question step by step, in your text. The learner hasn't seen that yet."
-    const skipped = await turn(h, say(tools(mark(1, "wrong"), { call: "ask_exercise", args: { limn: quiz } })))
-    expect(skipped.filter(m => m.type === "exercise")).toEqual([])
-    expect(lastResult(h)).toEqual(refusal(teachFirst))
-    const taught = await turn(h, say(tools({ say: "Here is why." }, { call: "show_scene", args: { limn: scene } }, { call: "ask_exercise", args: { limn: quiz } })))
-    expect(shape(taught)).toEqual(["Here is why.", "drawing", "scene", "drawing", "exercise", "done"])
-    await turn(h, say(tools(mark(2, "partly"), { call: "finish_exam", args: { weak: ["Idea 2"] } })))
-    expect(lastResult(h)).toEqual(refusal(teachFirst))
-    const ended = await turn(h, say(tools({ call: "finish_exam", args: { weak: ["Idea 2"] } })))
-    expect(shape(ended)).toEqual(["exam_done", "done"])
+    const bare = await turn(h, say(tools(mark(1, "wrong", "Idea 1", " "))))
+    expect(bare.filter(m => m.type === "exam_mark")).toEqual([])
+    expect(lastResult(h)).toEqual(refusal("A partly or wrong mark needs explain: the concept they missed, then the question solved step by step. The learner sees it under the mark."))
+    const taught = await turn(h, say(tools(mark(1, "wrong", "Idea 1", " The idea, then 1. and 2. "), { call: "show_scene", args: { limn: scene } }, { call: "ask_exercise", args: { limn: quiz } })))
+    expect(shape(taught)).toEqual(["exam_mark", "The idea, then 1. and 2.", "drawing", "scene", "drawing", "exercise", "done"])
   })
 
   test("a reopened exam goes on from the marks the app kept", async () => {

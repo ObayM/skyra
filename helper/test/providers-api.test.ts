@@ -412,7 +412,7 @@ test("through main.ts: an exam chat gets the exam prompt and marks its questions
   const from = api.requests.length
   const events = await h.turn({
     type: "send",
-    text: `replies ${JSON.stringify([{ calls: [{ name: "mark_question", args: { number: 1, concept: "Kepler's third law", result: "wrong" } }] }, { say: ["Square the period."], calls: [{ name: "finish_exam", args: { weak: ["Kepler's third law"] } }] }, { say: ["never"] }])}`,
+    text: `replies ${JSON.stringify([{ calls: [{ name: "mark_question", args: { number: 1, concept: "Kepler's third law", result: "wrong", explain: "Square the period." } }] }, { calls: [{ name: "finish_exam", args: { weak: ["Kepler's third law"] } }] }, { say: ["never"] }])}`,
   })
   expect(events.map(m => (m.type === "text" ? m.delta : m.type))).toEqual(["exam_mark", "Square the period.", "exam_done", "done"])
   const first = api.requests[from]

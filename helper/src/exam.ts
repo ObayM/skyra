@@ -8,28 +8,20 @@ const results = ["right", "partly", "wrong"] as const
 type Difficulty = (typeof difficulties)[number]
 type Result = (typeof results)[number]
 type Mark = { number: number; result: Result; concept: string }
-export type Exam = { difficulty: Difficulty; scope: string; count: number; marks: Mark[]; owed: boolean; finished: boolean }
+export type Exam = { difficulty: Difficulty; scope: string; count: number; marks: Mark[]; finished: boolean }
 type Asker = { id: unknown; folder: string | null; wrote: boolean; posed: boolean; stopping: boolean }
 
 export function examFrom(value: any): Exam | null {
   if (!difficulties.includes(value?.difficulty) || !Number.isInteger(value.count) || value.count < 1) return null
   const marks = Array.isArray(value.marks) ? value.marks.filter((mark: any) => results.includes(mark?.result)) : []
-  return { difficulty: value.difficulty, scope: typeof value.scope === "string" ? value.scope.trim() : "", count: value.count, marks, owed: false, finished: value.finished === true }
+  return { difficulty: value.difficulty, scope: typeof value.scope === "string" ? value.scope.trim() : "", count: value.count, marks, finished: value.finished === true }
 }
 
 export const questionAt = (exam: Exam) => (exam.marks.length < exam.count ? { number: exam.marks.length + 1, total: exam.count } : {})
 
 const refuse = (text: string) => ({ content: [{ type: "text" as const, text }], isError: true })
 
-export const teachFirst = "First explain the concept they missed and solve the question step by step, in your text. The learner hasn't seen that yet."
-
-export function skipsTeaching(exam: Exam, wrote: boolean) {
-  const skips = exam.owed && !wrote
-  exam.owed = false
-  return skips
-}
-
-function markProblem(exam: Exam, number: number, concept: string) {
+function markProblem(exam: Exam, number: number, concept: string, result: Result, explain: string) {
   const next = exam.marks.length + 1
   if (exam.finished) return "The exam is finished. Answer the learner in a few lines."
   if (next > exam.count) return `All ${exam.count} questions are marked. Call finish_exam.`
@@ -37,40 +29,42 @@ function markProblem(exam: Exam, number: number, concept: string) {
   if (number < next) return `Question ${number} is already marked. Question ${next} is the one to mark next.`
   if (number > next) return `Question ${next} isn't marked yet. Mark each question once, in order, right after its answer.`
   if (!concept.trim()) return "Name the concept the question tests."
+  if (result !== "right" && !explain) return "A partly or wrong mark needs explain: the concept they missed, then the question solved step by step. The learner sees it under the mark."
   return null
 }
 
-function afterMark(exam: Exam, result: Result, folder: boolean) {
+function afterMark(exam: Exam, result: Result) {
   const next = exam.marks.length + 1
   const last = next > exam.count
   if (result === "right") return `Marked. Say it is right in one short line at most. ${last ? "That was the last question, so then call finish_exam." : `Then ask question ${next} of ${exam.count}.`}`
-  const after = last ? "call finish_exam, since that was the last question" : `ask question ${next} of ${exam.count}`
-  return `Marked. The learner hasn't seen the answer yet, so teach it now in your text, before any card or question: first the concept they missed in a few sentences${folder ? ", from the book, naming the page you read it at" : ""}, then the question solved step by step, numbered, ending with the answer. Only after both, ${after}.`
+  return `Marked, and the learner sees your explanation under it. A scene can follow if it helps. Then ${last ? "call finish_exam, since that was the last question" : `ask question ${next} of ${exam.count}`}.`
 }
 
 export function examTools(chat: Asker, exam: Exam, out: (message: object) => void) {
   const markQuestion = tool(
     "mark_question",
-    "Mark the learner's answer to an exam question, right after they answer and before you explain anything. Mark each question once, in order. The learner sees the mark under their answer.",
+    "Mark the learner's answer to an exam question, right after they answer. Mark each question once, in order. The learner sees the mark under their answer and your explain under the mark.",
     {
       number: z.number().int().positive().describe("The question's number, 1 for the first"),
       concept: z.string().describe("The concept the question tests, a few words in the exam's language, in plain text with no $...$. For a card, its skill word for word"),
       result: z.enum(results).describe("right, partly when only part of the working holds, or wrong"),
       page: z.number().int().positive().optional().describe("The book page that teaches the concept, if there is a book"),
+      explain: z.string().optional().describe("For partly or wrong, the teaching the learner reads under the mark, in the exam's language and written like your replies: first the concept they missed in a few sentences (from the book, naming the page, when there is one), then the question solved step by step, numbered, ending with the answer. Leave it out for right"),
     },
-    async ({ number, concept, result }) => {
-      const problem = markProblem(exam, number, concept)
+    async ({ number, concept, result, explain }) => {
+      const teaching = explain?.trim() ?? ""
+      const problem = markProblem(exam, number, concept, result, teaching)
       if (problem) return refuse(problem)
       exam.marks.push({ number, result, concept: concept.trim() })
-      exam.owed = result !== "right"
       out({ type: "exam_mark", chat: chat.id, number, total: exam.count, result, concept: concept.trim() })
-      chat.wrote = false
-      return { content: [{ type: "text", text: afterMark(exam, result, !!chat.folder) }] }
+      if (teaching) out({ type: "text", chat: chat.id, delta: teaching })
+      chat.wrote = !!teaching
+      return { content: [{ type: "text", text: afterMark(exam, result) }] }
     },
   )
   const finishExam = tool(
     "finish_exam",
-    "End the exam after the last question is marked and explained. The learner sees their results and the concepts to work on. Call it last, it ends your turn.",
+    "End the exam after the last question is marked. The learner sees their results and the concepts to work on. Call it last, it ends your turn.",
     {
       weak: z.array(z.string()).describe("The concepts the learner was weak on, in mark_question's words. Empty when every answer was right"),
     },
@@ -78,7 +72,6 @@ export function examTools(chat: Asker, exam: Exam, out: (message: object) => voi
       if (chat.posed) return refuse("The learner already has an exercise card from this turn. End your turn now.")
       if (exam.finished) return refuse("The exam is already finished.")
       if (exam.marks.length < exam.count) return refuse(`${exam.marks.length} of ${exam.count} questions are marked. Call finish_exam after you mark the last one.`)
-      if (skipsTeaching(exam, chat.wrote)) return refuse(teachFirst)
       if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
       const scored = (result: Result) => exam.marks.filter(mark => mark.result === result).length
       exam.finished = true
@@ -137,9 +130,9 @@ Asking:
 After each answer:
 - First call mark_question, before any text, after a card and after a pad check alike: its number, the concept it tests (a card's skill, word for word), and right, partly or wrong${folder ? ", with the book page that teaches it" : ""}. A card is right or wrong, never partly. A written answer is right when the answer and the working hold, partly when only part of the working holds, wrong otherwise.
 - Right: one short line at most, then the next question.
-- Partly or wrong: teach before you go on, even when the card already showed a why. Explain the concept they missed${folder ? ` from the book, naming the page you read it at, like "on page 34"` : ""}, in a few sentences. Then solve the question step by step, numbered, ending with the answer, with a scene when it helps. Only then ask the next question, or finish the exam after the last one.
+- Partly or wrong: teach in mark_question's explain, even when the card already showed a why. They read it under the mark: the concept they missed${folder ? ` from the book, naming the page you read it at, like "on page 34"` : ""}, in a few sentences, then the question solved step by step, numbered, ending with the answer. A scene can follow when it helps. Then ask the next question, or finish the exam after the last one.
 - Never say wrong, incorrect or mistake to the learner, and no praise words. Say what holds and what was missing.
-- After the last question is marked and explained, if you keep notes about this learner, call remember with the concepts they were weak on. Then write one short line and call finish_exam with those concepts in mark_question's words. It shows the learner their results and ends your turn. Once the exam is finished, answer anything they ask in a few lines.
+- After the last question is marked, if you keep notes about this learner, call remember with the concepts they were weak on. Then write one short line and call finish_exam with those concepts in mark_question's words. It shows the learner their results and ends your turn. Once the exam is finished, answer anything they ask in a few lines.
 
 ${cut(lesson, "How you write:", "\n\nScenes:")}
 
@@ -157,9 +150,9 @@ ${cut(lesson, "\n\nquiz {", "\n\nChecking the pad:")}
 
 Checking the pad:
 - <pad_check> means the learner pressed Check my work on the question they are on. Their working comes as an image of their handwriting with lines numbered in grey on the left, or as numbered typed lines in the note. Both are their pad.
-- Read it line by line and decide its mark. Call mark_question, then write "I read your working on the pad." and what is right so far, then call mark_pad with the first line that goes off, or with no line when every line is right. Then go on as after any answer.
+- Read it line by line and decide its mark. Partly or wrong: explain opens with "I read your working on the pad." and what holds, then teaches as usual, and after the mark you call mark_pad with the first line that goes off. Right: mark it, write "I read your working on the pad. Every line is right." and call mark_pad with no line. Then go on as after any answer.
 - If part of it can't be read, don't guess and mark nothing: "Skyra could not read {part} on your pad. Write it a little clearer and check again."
-- Write these lines in the exam's language, never the language of the <pad_check> note. In Arabic, say them in Arabic.`
+- Write these lines in the exam's language, never the language of the <pad_check> note. In Arabic, "I read your working on the pad." is "قرأت حلك على اللوح."`
 }
 
 const readWith = (claude: boolean) =>
