@@ -6,6 +6,8 @@
 #include <QJsonObject>
 #include <QNetworkAccessManager>
 #include <QPointer>
+#include <QSet>
+#include <QThreadPool>
 #include <QTimer>
 #include <QUrl>
 #include <QVariant>
@@ -46,11 +48,22 @@ private:
         QJsonObject data;
         QString chat;
     };
+    struct Download
+    {
+        QString sha;
+        QString target;
+        QString key;
+    };
 
     explicit Sync(QObject *parent);
     void run();
-    QList<Change> scan(QHash<QString, QString> &stamps) const;
+    QList<Change> scan(QHash<QString, QString> &stamps);
     void apply(const QJsonArray &changes);
+    void hashNext();
+    void transfer();
+    void upload();
+    void download();
+    QNetworkRequest blobRequest(const QString &sha) const;
     void load();
     void store() const;
     void backUp() const;
@@ -63,10 +76,20 @@ private:
     QHash<QString, Record> m_records;
     QHash<QString, QString> m_files;
     QVariantMap m_arrived;
+    QHash<QString, std::pair<QString, QString>> m_hashes;
+    QSet<QString> m_uploaded;
+    QList<Download> m_downloads;
+    QList<std::pair<QString, QString>> m_toHash;
+    QList<std::pair<QString, QString>> m_uploads;
+    QString m_hashing;
+    bool m_full = false;
     QPointer<QNetworkReply> m_reply;
+    QPointer<QNetworkReply> m_upload;
+    QPointer<QNetworkReply> m_download;
     bool m_again = false;
     bool m_fresh = false;
     QTimer m_tick;
     QTimer m_soon;
     QNetworkAccessManager m_network;
+    QThreadPool m_pool;
 };

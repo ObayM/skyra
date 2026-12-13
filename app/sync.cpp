@@ -3,6 +3,7 @@
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
+#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -20,10 +21,14 @@ static const QStringList localChatKeys = {QStringLiteral("messages"), QStringLit
                                           QStringLiteral("book"),     QStringLiteral("bookTitle"), QStringLiteral("pages")};
 static const QStringList syncedSettings = {QStringLiteral("language"), QStringLiteral("guessFirst"), QStringLiteral("pronouns"),
                                            QStringLiteral("motion"),   QStringLiteral("interfaceLanguage"), QStringLiteral("mathly")};
-static const QStringList kindOrder = {QStringLiteral("subject"), QStringLiteral("chat"), QStringLiteral("message"), QStringLiteral("stroke"),
-                                      QStringLiteral("typed"),   QStringLiteral("star"), QStringLiteral("memory"),  QStringLiteral("setting")};
+static const QStringList kindOrder = {QStringLiteral("subject"), QStringLiteral("file"), QStringLiteral("chat"),   QStringLiteral("message"), QStringLiteral("stroke"),
+                                      QStringLiteral("typed"),   QStringLiteral("star"), QStringLiteral("memory"), QStringLiteral("setting")};
+static const QStringList bookTypes = {QStringLiteral("*.pdf"), QStringLiteral("*.png"), QStringLiteral("*.jpg"),  QStringLiteral("*.jpeg"),
+                                      QStringLiteral("*.gif"), QStringLiteral("*.webp"), QStringLiteral("*.txt"), QStringLiteral("*.md")};
 static const QString gone = QStringLiteral("-");
 static constexpr int perRequest = 1000;
+static constexpr int booksPerSubject = 1000;
+static constexpr qint64 largestBook = 300LL * 1024 * 1024;
 
 static QString hashOf(const QByteArray &bytes)
 {
@@ -78,6 +83,30 @@ static QJsonObject without(QJsonObject object, const QString &key)
 {
     object.remove(key);
     return object;
+}
+
+static bool hidden(const QString &relative)
+{
+    const QStringList parts = relative.split(u'/');
+    return std::any_of(parts.begin(), parts.end(), [](const QString &part) { return part.startsWith(u'.'); });
+}
+
+static bool safe(const QString &relative)
+{
+    return !relative.isEmpty() && QDir::cleanPath(relative) == relative && !QDir::isAbsolutePath(relative) && !relative.contains(u'\\')
+        && !relative.contains(u':') && !relative.split(u'/').contains(QStringLiteral("..")) && !hidden(relative);
+}
+
+static QFileInfoList booksIn(const QDir &folder)
+{
+    QFileInfoList books;
+    QDirIterator it(folder.path(), bookTypes, QDir::Files, QDirIterator::Subdirectories);
+    while (it.hasNext() && books.size() < booksPerSubject) {
+        const QFileInfo book = it.nextFileInfo();
+        if (book.size() <= largestBook && !hidden(folder.relativeFilePath(book.filePath())))
+            books.append(book);
+    }
+    return books;
 }
 
 static void sortByPos(QJsonArray &messages)
@@ -160,13 +189,21 @@ void Sync::forget()
     m_token.clear();
     m_tick.stop();
     m_soon.stop();
-    if (m_reply)
-        m_reply->abort();
+    for (QNetworkReply *reply : {m_reply.data(), m_upload.data(), m_download.data()}) {
+        if (reply)
+            reply->abort();
+    }
     m_email.clear();
     m_cursor = 0;
     m_fresh = false;
+    m_full = false;
     m_records.clear();
     m_files.clear();
+    m_hashes.clear();
+    m_uploaded.clear();
+    m_downloads.clear();
+    m_toHash.clear();
+    m_uploads.clear();
     QFile::remove(m_root.filePath(QStringLiteral("sync/state.json")));
 }
 
@@ -238,10 +275,12 @@ void Sync::run()
         if (!m_arrived.isEmpty())
             emit arrived(std::exchange(m_arrived, {}));
         emit synced(QDateTime::currentDateTimeUtc());
+        transfer();
     });
+    hashNext();
 }
 
-QList<Sync::Change> Sync::scan(QHash<QString, QString> &stamps) const
+QList<Sync::Change> Sync::scan(QHash<QString, QString> &stamps)
 {
     QList<Change> out;
     QSet<QString> offered;
@@ -339,6 +378,35 @@ QList<Sync::Change> Sync::scan(QHash<QString, QString> &stamps) const
         if (changed(path, info))
             offer(QStringLiteral("memory"), id, {{"text", readText(path)}}, info.lastModified().toMSecsSinceEpoch());
     }
+
+    for (const Download &download : std::as_const(m_downloads))
+        offered.insert(download.key);
+    for (const QJsonValue &subject : subjects) {
+        const QString id = subject[u"id"].toString();
+        const QDir folder(subject[u"folder"].toString());
+        if (subject[u"folder"].toString().isEmpty() || !folder.exists())
+            continue;
+        for (const QFileInfo &book : booksIn(folder)) {
+            const QString relative = folder.relativeFilePath(book.filePath());
+            const QString key = QStringLiteral("file/") + id + u'/' + relative;
+            const auto [stamp, sha] = m_hashes.value(book.filePath());
+            if (stamp != stampOf(book)) {
+                offered.insert(key);
+                if (m_hashing != book.filePath() && !m_toHash.contains(std::pair(book.filePath(), stampOf(book))))
+                    m_toHash.append({book.filePath(), stampOf(book)});
+                continue;
+            }
+            if (!m_uploaded.contains(sha)) {
+                offered.insert(key);
+                if (!m_full && std::none_of(m_uploads.begin(), m_uploads.end(), [&](const auto &queued) { return queued.second == sha; }))
+                    m_uploads.append({book.filePath(), sha});
+                continue;
+            }
+            offer(QStringLiteral("file"), id + u'/' + relative, {{"subject", id}, {"path", relative}, {"sha", sha}, {"size", book.size()}},
+                  book.lastModified().toMSecsSinceEpoch(), id);
+        }
+        retire(QStringLiteral("file"), id, QDateTime::currentMSecsSinceEpoch());
+    }
     return out;
 }
 
@@ -399,10 +467,10 @@ void Sync::apply(const QJsonArray &changes)
             const QString hash = deleted ? gone : hashOf(data);
             if (known.hash == hash)
                 continue;
-            QString owner = kind == QLatin1String("message") ? (deleted ? known.chat : data[u"chat"].toString())
-                          : kind == QLatin1String("stroke")  ? id.section(u'/', 0, 0)
-                          : kind == QLatin1String("typed")   ? id
-                                                             : QString();
+            QString owner = kind == QLatin1String("message")                                    ? (deleted ? known.chat : data[u"chat"].toString())
+                          : kind == QLatin1String("stroke") || kind == QLatin1String("file") ? id.section(u'/', 0, 0)
+                          : kind == QLatin1String("typed")                                    ? id
+                                                                                              : QString();
             m_records.insert(key, {hash, owner});
 
             if (kind == QLatin1String("subject")) {
@@ -424,6 +492,20 @@ void Sync::apply(const QJsonArray &changes)
                         subjects.append(entry);
                 }
                 subjectsChanged = true;
+            } else if (kind == QLatin1String("file")) {
+                const QString relative = id.section(u'/', 1);
+                const QString folder = folderOf(owner);
+                if (folder.isEmpty() || !safe(relative))
+                    continue;
+                const QString target = QDir(folder).filePath(relative);
+                m_downloads.removeIf([&](const Download &download) { return download.target == target; });
+                if (deleted) {
+                    if (QFile::exists(target))
+                        QFile::moveToTrash(target);
+                    m_hashes.remove(target);
+                } else if (m_hashes.value(target).second != data[u"sha"].toString() || !QFile::exists(target)) {
+                    m_downloads.append({data[u"sha"].toString(), target, key});
+                }
             } else if (kind == QLatin1String("chat")) {
                 if (deleted)
                     continue;
@@ -531,6 +613,16 @@ void Sync::load()
     m_email = state[u"email"].toString();
     m_cursor = state[u"cursor"].toInteger();
     m_fresh = state[u"fresh"].toBool();
+    m_hashes.clear();
+    m_uploaded.clear();
+    m_downloads.clear();
+    const QJsonObject hashes = state[u"hashes"].toObject();
+    for (auto it = hashes.begin(); it != hashes.end(); ++it)
+        m_hashes.insert(it.key(), {it.value()[0].toString(), it.value()[1].toString()});
+    for (const QJsonValue &sha : state[u"uploaded"].toArray())
+        m_uploaded.insert(sha.toString());
+    for (const QJsonValue &download : state[u"downloads"].toArray())
+        m_downloads.append({download[0].toString(), download[1].toString(), download[2].toString()});
     m_records.clear();
     m_files.clear();
     const QJsonObject records = state[u"records"].toObject();
@@ -551,8 +643,18 @@ void Sync::store() const
     QJsonObject files;
     for (auto it = m_files.cbegin(); it != m_files.cend(); ++it)
         files.insert(it.key(), it.value());
+    QJsonObject hashes;
+    for (auto it = m_hashes.cbegin(); it != m_hashes.cend(); ++it)
+        hashes.insert(it.key(), QJsonArray{it->first, it->second});
+    QJsonArray downloads;
+    for (const Download &download : m_downloads)
+        downloads.append(QJsonArray{download.sha, download.target, download.key});
     m_root.mkpath(QStringLiteral("sync"));
-    writeJson(m_root.filePath(QStringLiteral("sync/state.json")), {{"email", m_email}, {"cursor", m_cursor}, {"fresh", m_fresh}, {"records", records}, {"files", files}});
+    writeJson(m_root.filePath(QStringLiteral("sync/state.json")), {{"email", m_email},   {"cursor", m_cursor},
+                                                                   {"fresh", m_fresh},   {"records", records},
+                                                                   {"files", files},     {"hashes", hashes},
+                                                                   {"uploaded", QJsonArray::fromStringList(QStringList(m_uploaded.begin(), m_uploaded.end()))},
+                                                                   {"downloads", downloads}});
 }
 
 void Sync::backUp() const
@@ -570,3 +672,147 @@ void Sync::backUp() const
             QFile::copy(ChatStore::notesPath(subject[u"folder"].toString()), backup.filePath(QStringLiteral("memory/") + subject[u"id"].toString() + QStringLiteral(".md")));
     }
 }
+
+void Sync::hashNext()
+{
+    if (!m_hashing.isEmpty() || m_toHash.isEmpty())
+        return;
+    const auto [path, stamp] = m_toHash.takeFirst();
+    m_hashing = path;
+    m_pool.start([this, path, stamp] {
+        QFile file(path);
+        QCryptographicHash hash(QCryptographicHash::Sha256);
+        const QString sha = file.open(QIODevice::ReadOnly) && hash.addData(&file) ? QString::fromLatin1(hash.result().toHex()) : QString();
+        QMetaObject::invokeMethod(this, [this, path, stamp, sha] {
+            m_hashing.clear();
+            if (!sha.isEmpty())
+                m_hashes.insert(path, {stamp, sha});
+            if (m_toHash.isEmpty())
+                poke();
+            hashNext();
+        });
+    });
+}
+
+QNetworkRequest Sync::blobRequest(const QString &sha) const
+{
+    QNetworkRequest request(m_server.resolved(QUrl(QStringLiteral("/v1/blobs/") + sha)));
+    request.setRawHeader("Authorization", "Bearer " + m_token.toUtf8());
+    request.setTransferTimeout(60000);
+    return request;
+}
+
+void Sync::transfer()
+{
+    if (m_token.isEmpty())
+        return;
+    if (!m_upload && !m_uploads.isEmpty())
+        upload();
+    if (!m_download && !m_downloads.isEmpty())
+        download();
+}
+
+void Sync::upload()
+{
+    const auto [path, sha] = m_uploads.takeFirst();
+    QNetworkReply *head = m_network.head(blobRequest(sha));
+    m_upload = head;
+    connect(head, &QNetworkReply::finished, this, [this, head, path, sha] {
+        head->deleteLater();
+        m_upload = nullptr;
+        const int status = head->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (status == 401)
+            return emit refused();
+        if (status == 200) {
+            m_uploaded.insert(sha);
+            store();
+            poke();
+            return transfer();
+        }
+        auto *file = new QFile(path);
+        if (status != 404 || !file->open(QIODevice::ReadOnly)) {
+            delete file;
+            return;
+        }
+        QNetworkRequest request = blobRequest(sha);
+        request.setHeader(QNetworkRequest::ContentLengthHeader, file->size());
+        QNetworkReply *put = m_network.put(request, file);
+        file->setParent(put);
+        m_upload = put;
+        connect(put, &QNetworkReply::finished, this, [this, put, sha] {
+            put->deleteLater();
+            m_upload = nullptr;
+            const int status = put->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            if (status == 200) {
+                m_uploaded.insert(sha);
+                store();
+                poke();
+            } else if (status == 413) {
+                m_full = true;
+                m_uploads.clear();
+                return;
+            } else if (status == 0) {
+                return;
+            }
+            transfer();
+        });
+    });
+}
+
+void Sync::download()
+{
+    const Download next = m_downloads.first();
+    for (auto it = m_hashes.cbegin(); it != m_hashes.cend(); ++it) {
+        if (it->second == next.sha && it.key() != next.target && QFileInfo(it.key()).isFile() && stampOf(QFileInfo(it.key())) == it->first) {
+            QDir().mkpath(QFileInfo(next.target).absolutePath());
+            if (QFile::exists(next.target))
+                QFile::moveToTrash(next.target);
+            if (QFile::copy(it.key(), next.target)) {
+                m_hashes.insert(next.target, {stampOf(QFileInfo(next.target)), next.sha});
+                m_downloads.removeIf([&](const Download &download) { return download.target == next.target; });
+                store();
+                return transfer();
+            }
+        }
+    }
+    const QFileInfo target(next.target);
+    QDir().mkpath(target.absolutePath());
+    const QString part = target.dir().filePath(u'.' + target.fileName() + QStringLiteral(".skyra-part"));
+    QNetworkReply *get = m_network.get(blobRequest(next.sha));
+    m_download = get;
+    auto *file = new QFile(part, get);
+    file->open(QIODevice::WriteOnly | QIODevice::Truncate);
+    auto hash = std::make_shared<QCryptographicHash>(QCryptographicHash::Sha256);
+    connect(get, &QNetworkReply::readyRead, file, [get, file, hash] {
+        const QByteArray bytes = get->readAll();
+        hash->addData(bytes);
+        file->write(bytes);
+    });
+    connect(get, &QNetworkReply::finished, this, [this, get, file, hash, next, part] {
+        get->deleteLater();
+        m_download = nullptr;
+        const QByteArray rest = get->readAll();
+        hash->addData(rest);
+        file->write(rest);
+        file->close();
+        const int status = get->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const bool whole = status == 200 && QString::fromLatin1(hash->result().toHex()) == next.sha;
+        if (whole) {
+            if (QFile::exists(next.target))
+                QFile::moveToTrash(next.target);
+            QFile::rename(part, next.target);
+            m_hashes.insert(next.target, {stampOf(QFileInfo(next.target)), next.sha});
+            m_uploaded.insert(next.sha);
+        } else {
+            QFile::remove(part);
+        }
+        if (status == 401)
+            return emit refused();
+        if (whole || status == 404)
+            m_downloads.removeIf([&](const Download &download) { return download.target == next.target && download.sha == next.sha; });
+        store();
+        if (whole || status == 404)
+            transfer();
+    });
+}
+
