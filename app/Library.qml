@@ -174,6 +174,7 @@ QtObject {
         }
         function onAgentsChanged() {
             library.followDefault()
+            library.fallBack()
         }
         function onMathlyAnswered(answer) {
             if (!answer.state)
@@ -253,6 +254,14 @@ QtObject {
         const choice = starting()
         if (choice.provider !== next.provider || choice.model !== next.model || choice.effort !== next.effort)
             next.choose(choice, false)
+    }
+
+    function fallBack() {
+        if (!current || current.busy || statusOf(current.provider) !== "missing")
+            return
+        const choice = starting()
+        if (statusOf(choice.provider) === "ready")
+            current.choose(choice, false, modelName(choice.provider, choice.model))
     }
 
     function setDefault(choice) {
@@ -604,6 +613,7 @@ QtObject {
         current = target
         lastChat = id
         latest = updateRow(id, { updated: target.updated }) ?? latest
+        fallBack()
     }
 
     function startNext(index) {
