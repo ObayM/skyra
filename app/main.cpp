@@ -1,3 +1,4 @@
+#include "agent.h"
 #include "app.h"
 #include "chatstore.h"
 #include "crash.h"
@@ -121,6 +122,7 @@ int main(int argc, char *argv[])
     engine.setInitialProperties({{QStringLiteral("autoSend"), qEnvironmentVariable("SKYRA_SHOT_SEND")},
                                  {QStringLiteral("stylus"), hasStylus()}});
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
+    engine.singletonInstance<Agent *>("Skyra", "Agent");
     engine.loadFromModule("Skyra", "Main");
     shootWhenSet(engine);
     playWhenSet(engine);
