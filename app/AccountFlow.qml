@@ -10,7 +10,9 @@ Column {
     readonly property bool valid: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typed)
     property bool resent
 
+    readonly property bool googling: Account.state === "google"
     readonly property string waiting: !Account.busy ? ""
+        : googling ? qsTr("Finish signing in with Google in your browser")
         : !coding ? qsTr("Sending a code to %1").arg(Account.email)
         : resent ? qsTr("Sending a new code")
         : qsTr("Checking the code")
@@ -19,9 +21,11 @@ Column {
         wrong_code: qsTr("That code does not match. Check the newest email from Skyra, or send a new code."),
         expired: qsTr("That code has run out. Send a new code."),
         too_many: qsTr("Skyra sent too many codes to this email. Try again in an hour."),
-        server: qsTr("Skyra cannot sign you in right now. Try again in a few minutes.")
+        server: qsTr("Skyra cannot sign you in right now. Try again in a few minutes."),
+        google_failed: qsTr("Google did not sign you in. Try again, or use your email.")
     })[Account.problem] ?? ""
-    readonly property string reason: coding ? (code.text.length < 6 ? qsTr("Type the 6-digit code from the email") : "")
+    readonly property string reason: googling ? ""
+        : coding ? (code.text.length < 6 ? qsTr("Type the 6-digit code from the email") : "")
         : !typed ? qsTr("Type your email first")
         : !valid ? qsTr("Type your whole email, like name@example.com")
         : ""
@@ -225,11 +229,13 @@ Column {
 
             kind: "second"
             small: true
-            enabled: false
-            label: qsTr("Continue with Google")
+            enabled: Account.google && (!Account.busy || flow.googling)
+            label: flow.googling ? qsTr("Cancel") : qsTr("Continue with Google")
+            onClicked: flow.googling ? Account.cancel() : Account.signInWithGoogle()
         }
 
         Text {
+            visible: !Account.google
             anchors.verticalCenter: google.verticalCenter
             text: qsTr("Coming soon")
             color: Theme.faintText

@@ -2,21 +2,32 @@
 #include "chatstore.h"
 #include "sync.h"
 
+#include <QCryptographicHash>
+#include <QDesktopServices>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
+#include <QPointer>
+#include <QRandomGenerator>
 #include <QSaveFile>
 #include <QSysInfo>
+#include <QTcpServer>
+#include <QTcpSocket>
 #include <QTimer>
+#include <QUrlQuery>
 #include <functional>
 
 class FakeBackend : public AccountBackend
 {
 public:
-    using AccountBackend::AccountBackend;
+    explicit FakeBackend(QObject *parent)
+        : AccountBackend(parent)
+    {
+        QTimer::singleShot(0, this, &AccountBackend::googleOffered);
+    }
 
     void sendCode(const QString &) override
     {
@@ -36,11 +47,21 @@ public:
             else if (code != QLatin1String("000000") || failing(QStringLiteral("code")))
                 emit failed(QStringLiteral("wrong_code"));
             else
-                emit verified(QStringLiteral("fake"));
+                emit verified(QStringLiteral("fake"), {});
         });
     }
 
     void signOut(const QString &) override {}
+
+    void google(const QString &) override
+    {
+        QTimer::singleShot(delay * 3, this, [this] {
+            if (failing(QStringLiteral("google")))
+                emit failed(QStringLiteral("google_failed"));
+            else
+                emit verified(QStringLiteral("fake"), QStringLiteral("learner@gmail.com"));
+        });
+    }
 
 private:
     static constexpr int delay = 800;
@@ -58,6 +79,15 @@ public:
         : AccountBackend(parent)
         , m_server(server)
     {
+        QNetworkReply *reply = m_network.get(requestTo(QStringLiteral("/v1/google")));
+        connect(reply, &QNetworkReply::finished, this, [this, reply] {
+            reply->deleteLater();
+            const QJsonObject answer = QJsonDocument::fromJson(reply->readAll()).object();
+            m_client = answer[QStringLiteral("client")].toString();
+            m_auth = QUrl(answer[QStringLiteral("auth")].toString());
+            if (reply->error() == QNetworkReply::NoError && !m_client.isEmpty() && m_auth.isValid())
+                emit googleOffered();
+        });
     }
 
     void sendCode(const QString &email) override
@@ -68,7 +98,68 @@ public:
     void verify(const QString &email, const QString &code, const QString &device) override
     {
         const QJsonObject body{{QStringLiteral("email"), email}, {QStringLiteral("code"), code}, {QStringLiteral("device"), device}};
-        post(QStringLiteral("/v1/verify"), body, [this](const QJsonObject &answer) { emit verified(answer[QStringLiteral("token")].toString()); });
+        post(QStringLiteral("/v1/verify"), body, [this](const QJsonObject &answer) { emit verified(answer[QStringLiteral("token")].toString(), {}); });
+    }
+
+    void google(const QString &device) override
+    {
+        stopGoogle();
+        m_listener = new QTcpServer(this);
+        if (!m_listener->listen(QHostAddress::LocalHost))
+            return emit failed(QStringLiteral("server"));
+        const QString redirect = QStringLiteral("http://127.0.0.1:%1/").arg(m_listener->serverPort());
+        const QByteArray verifier = randomText(48);
+        const QString state = QString::fromLatin1(randomText(24));
+        QUrlQuery query;
+        query.addQueryItem(QStringLiteral("client_id"), m_client);
+        query.addQueryItem(QStringLiteral("redirect_uri"), redirect);
+        query.addQueryItem(QStringLiteral("response_type"), QStringLiteral("code"));
+        query.addQueryItem(QStringLiteral("scope"), QStringLiteral("openid email"));
+        query.addQueryItem(QStringLiteral("code_challenge"), QString::fromLatin1(QCryptographicHash::hash(verifier, QCryptographicHash::Sha256).toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals)));
+        query.addQueryItem(QStringLiteral("code_challenge_method"), QStringLiteral("S256"));
+        query.addQueryItem(QStringLiteral("state"), state);
+        query.addQueryItem(QStringLiteral("prompt"), QStringLiteral("select_account"));
+        QUrl url = m_auth;
+        url.setQuery(query);
+        connect(m_listener, &QTcpServer::newConnection, this, [this, verifier, state, redirect, device] {
+            while (QTcpSocket *socket = m_listener ? m_listener->nextPendingConnection() : nullptr) {
+                socket->setParent(this);
+                connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+                connect(socket, &QTcpSocket::readyRead, this, [this, socket, verifier, state, redirect, device] {
+                    const QByteArray head = socket->peek(16384);
+                    if (!head.contains("\r\n\r\n"))
+                        return;
+                    const QUrlQuery asked(QUrl(QString::fromLatin1(head.split(' ').value(1))));
+                    if (!m_listener || asked.queryItemValue(QStringLiteral("state")) != state) {
+                        socket->write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                        return socket->disconnectFromHost();
+                    }
+                    const QByteArray body = "<!doctype html><meta charset=\"utf-8\"><title>Skyra</title><body style=\"background:#000;color:#f5f5f5;font:16px system-ui,sans-serif;display:grid;place-items:center;height:90vh\"><p>"
+                                          + tr("You can close this tab and go back to Skyra.").toUtf8() + "</p></body>";
+                    socket->write("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nConnection: close\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\n\r\n" + body);
+                    socket->disconnectFromHost();
+                    stopGoogle();
+                    const QString code = asked.queryItemValue(QStringLiteral("code"), QUrl::FullyDecoded);
+                    if (code.isEmpty())
+                        return emit failed(QStringLiteral("google_cancelled"));
+                    const QJsonObject sent{{QStringLiteral("code"), code}, {QStringLiteral("verifier"), QString::fromLatin1(verifier)},
+                                           {QStringLiteral("redirect"), redirect}, {QStringLiteral("device"), device}};
+                    post(QStringLiteral("/v1/google"), sent, [this](const QJsonObject &answer) {
+                        emit verified(answer[QStringLiteral("token")].toString(), answer[QStringLiteral("email")].toString());
+                    });
+                });
+            }
+        });
+        QDesktopServices::openUrl(url);
+    }
+
+    void stopGoogle() override
+    {
+        if (!m_listener)
+            return;
+        m_listener->close();
+        m_listener->deleteLater();
+        m_listener = nullptr;
     }
 
     void signOut(const QString &token) override
@@ -97,13 +188,23 @@ private:
                 return done(answer);
             if (!reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).isValid())
                 return emit failed(QStringLiteral("offline"));
-            static const QStringList known{QStringLiteral("wrong_code"), QStringLiteral("expired"), QStringLiteral("too_many")};
+            static const QStringList known{QStringLiteral("wrong_code"), QStringLiteral("expired"), QStringLiteral("too_many"), QStringLiteral("google_failed")};
             const QString error = answer[QStringLiteral("error")].toString();
             emit failed(known.contains(error) ? error : QStringLiteral("server"));
         });
     }
 
+    static QByteArray randomText(int bytes)
+    {
+        QByteArray random(bytes, Qt::Uninitialized);
+        QRandomGenerator::system()->fillRange(reinterpret_cast<quint32 *>(random.data()), bytes / 4);
+        return random.toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals);
+    }
+
     QUrl m_server;
+    QString m_client;
+    QUrl m_auth;
+    QPointer<QTcpServer> m_listener;
     QNetworkAccessManager m_network;
 };
 
@@ -138,9 +239,15 @@ Account::Account(QObject *parent)
         if (m_busy)
             settle(QStringLiteral("signing_in"));
     });
-    connect(m_backend, &AccountBackend::verified, this, [this](const QString &token) {
+    connect(m_backend, &AccountBackend::googleOffered, this, [this] {
+        m_google = true;
+        emit changed();
+    });
+    connect(m_backend, &AccountBackend::verified, this, [this](const QString &token, const QString &email) {
         if (!m_busy)
             return;
+        if (!email.isEmpty())
+            m_email = email;
         m_token = token;
         settle(QStringLiteral("signed_in"));
         save();
@@ -161,7 +268,9 @@ Account::Account(QObject *parent)
         if (!m_busy)
             return;
         m_busy = false;
-        m_problem = problem;
+        if (m_state == QLatin1String("google"))
+            m_state = QStringLiteral("signed_out");
+        m_problem = problem == QLatin1String("google_cancelled") ? QString() : problem;
         emit changed();
     });
 }
@@ -201,6 +310,11 @@ QString Account::problem() const
     return m_problem;
 }
 
+bool Account::google() const
+{
+    return m_google;
+}
+
 void Account::signIn(const QString &email)
 {
     if (!m_backend || m_busy || m_state == QLatin1String("signed_in"))
@@ -222,10 +336,23 @@ void Account::verify(const QString &code)
     m_backend->verify(m_email, code, device());
 }
 
+void Account::signInWithGoogle()
+{
+    if (!m_backend || !m_google || m_busy || m_state == QLatin1String("signed_in"))
+        return;
+    m_state = QStringLiteral("google");
+    m_busy = true;
+    m_problem.clear();
+    emit changed();
+    m_backend->google(device());
+}
+
 void Account::cancel()
 {
     if (m_state == QLatin1String("signed_in"))
         return;
+    if (m_backend)
+        m_backend->stopGoogle();
     settle(QStringLiteral("signed_out"));
 }
 

@@ -13,10 +13,13 @@ public:
     virtual void sendCode(const QString &email) = 0;
     virtual void verify(const QString &email, const QString &code, const QString &device) = 0;
     virtual void signOut(const QString &token) = 0;
+    virtual void google(const QString &device) = 0;
+    virtual void stopGoogle() {}
 
 signals:
     void codeSent();
-    void verified(const QString &token);
+    void verified(const QString &token, const QString &email);
+    void googleOffered();
     void failed(const QString &problem);
 };
 
@@ -32,6 +35,7 @@ class Account : public QObject
     Q_PROPERTY(QString lastSynced READ lastSynced NOTIFY changed)
     Q_PROPERTY(bool busy READ busy NOTIFY changed)
     Q_PROPERTY(QString problem READ problem NOTIFY changed)
+    Q_PROPERTY(bool google READ google NOTIFY changed)
 
 public:
     explicit Account(QObject *parent = nullptr);
@@ -43,9 +47,11 @@ public:
     QString lastSynced() const;
     bool busy() const;
     QString problem() const;
+    bool google() const;
 
     Q_INVOKABLE void signIn(const QString &email);
     Q_INVOKABLE void verify(const QString &code);
+    Q_INVOKABLE void signInWithGoogle();
     Q_INVOKABLE void cancel();
     Q_INVOKABLE void signOut();
 
@@ -65,4 +71,5 @@ private:
     QString m_lastSynced;
     bool m_busy = false;
     QString m_problem;
+    bool m_google = false;
 };
