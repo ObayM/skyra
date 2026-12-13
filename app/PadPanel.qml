@@ -46,6 +46,19 @@ FocusScope {
     }
 
     implicitWidth: PadTheme.padWidth
+
+    Connections {
+        target: ChatStore
+
+        function onArrived(what) {
+            if (!panel.loadedId || !(what.pads ?? []).includes(panel.loadedId))
+                return
+            panel.store()
+            pen.load(ChatStore.loadPad(panel.loadedId))
+            box.load(ChatStore.loadTyped(panel.loadedId))
+        }
+    }
+
     onChatChanged: {
         store()
         loadedId = chat?.chatId ?? ""

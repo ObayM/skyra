@@ -156,6 +156,16 @@ Window {
         property alias mathlySignedIn: library.mathlySignedIn
     }
 
+    Connections {
+        target: ChatStore
+
+        function onSettingArrived(key, value) {
+            const owner = key === "mathly" ? library : window
+            const name = key === "mathly" ? "mathlyOn" : key
+            owner[name] = typeof owner[name] === "boolean" ? value === true || value === "true" : value
+        }
+    }
+
     SubjectDialog {
         id: subjectDialog
 

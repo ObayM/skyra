@@ -17,7 +17,6 @@ public:
 signals:
     void codeSent();
     void verified(const QString &token);
-    void synced(const QDateTime &at);
     void failed(const QString &problem);
 };
 
@@ -56,6 +55,8 @@ signals:
 private:
     void settle(const QString &state);
     void save() const;
+    void startSync();
+    void forget();
 
     AccountBackend *m_backend;
     QString m_state = QStringLiteral("signed_out");

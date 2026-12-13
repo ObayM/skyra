@@ -1,5 +1,6 @@
 #include "account.h"
 #include "chatstore.h"
+#include "sync.h"
 
 #include <QFile>
 #include <QFileInfo>
@@ -143,14 +144,19 @@ Account::Account(QObject *parent)
         m_token = token;
         settle(QStringLiteral("signed_in"));
         save();
+        startSync();
     });
-    connect(m_backend, &AccountBackend::synced, this, [this](const QDateTime &at) {
+    connect(&Sync::instance(), &Sync::synced, this, [this](const QDateTime &at) {
         if (m_state != QLatin1String("signed_in"))
             return;
         m_lastSynced = at.toString(Qt::ISODate);
-        save();
         emit changed();
     });
+    connect(&Sync::instance(), &Sync::refused, this, [this] {
+        if (m_state == QLatin1String("signed_in"))
+            forget();
+    });
+    startSync();
     connect(m_backend, &AccountBackend::failed, this, [this](const QString &problem) {
         if (!m_busy)
             return;
@@ -228,10 +234,23 @@ void Account::signOut()
     if (!m_backend || m_state != QLatin1String("signed_in"))
         return;
     m_backend->signOut(m_token);
+    forget();
+}
+
+void Account::forget()
+{
+    Sync::instance().forget();
     m_token.clear();
     m_lastSynced.clear();
     QFile::remove(accountPath());
     settle(QStringLiteral("signed_out"));
+}
+
+void Account::startSync()
+{
+    const QString server = qEnvironmentVariable("SKYRA_SERVER");
+    if (m_state == QLatin1String("signed_in") && !m_token.isEmpty() && !server.isEmpty())
+        Sync::instance().start(QUrl(server), m_token, m_email);
 }
 
 void Account::settle(const QString &state)

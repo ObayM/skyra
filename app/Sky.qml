@@ -12,6 +12,15 @@ QtObject {
     property string landing
     property string fresh
 
+    property Connections store: Connections {
+        target: ChatStore
+
+        function onArrived(what) {
+            if (what.stars)
+                sky.stars = ChatStore.loadStars()
+        }
+    }
+
     signal flying(string skill, Item from)
     signal landed(string skill)
 

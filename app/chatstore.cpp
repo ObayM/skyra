@@ -1,4 +1,5 @@
 #include "chatstore.h"
+#include "sync.h"
 
 #include <QDateTime>
 #include <QJsonArray>
@@ -13,46 +14,6 @@ static QString dataRoot()
 {
     const QString custom = qEnvironmentVariable("SKYRA_DATA");
     return custom.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) : custom;
-}
-
-ChatStore::ChatStore(QObject *parent)
-    : QObject(parent)
-    , m_root(dataRoot())
-    , m_chats(m_root.filePath(QStringLiteral("chats")))
-{
-    m_root.mkpath(QStringLiteral("chats"));
-    m_root.mkpath(QStringLiteral("free"));
-    adoptBookChats();
-}
-
-QString ChatStore::freeDir() const
-{
-    return m_root.filePath(QStringLiteral("free"));
-}
-
-QUrl ChatStore::settingsFile() const
-{
-    return QUrl::fromLocalFile(settingsPath());
-}
-
-QUrl ChatStore::figures() const
-{
-    return QUrl::fromLocalFile(m_root.filePath(QStringLiteral("figures")));
-}
-
-QString ChatStore::settingsPath()
-{
-    return QDir(dataRoot()).filePath(QStringLiteral("settings.ini"));
-}
-
-static QString freshId()
-{
-    return QUuid::createUuid().toString(QUuid::Id128);
-}
-
-QString ChatStore::newId() const
-{
-    return freshId();
 }
 
 static QVariantMap examOf(const QVariantMap &chat)
@@ -82,6 +43,62 @@ static QVariantMap header(const QVariantMap &chat)
             {"mathly", chat.contains(QStringLiteral("mathly"))}, {"exam", examOf(chat)}};
 }
 
+ChatStore::ChatStore(QObject *parent)
+    : QObject(parent)
+    , m_root(dataRoot())
+    , m_chats(m_root.filePath(QStringLiteral("chats")))
+{
+    m_root.mkpath(QStringLiteral("chats"));
+    m_root.mkpath(QStringLiteral("free"));
+    adoptBookChats();
+    connect(&Sync::instance(), &Sync::settingArrived, this, &ChatStore::settingArrived);
+    connect(&Sync::instance(), &Sync::arrived, this, [this](const QVariantMap &what) {
+        if (m_scanned) {
+            for (const QString &id : what.value(QStringLiteral("chats")).toStringList()) {
+                const QVariantMap chat = load(id);
+                if (!chat.isEmpty())
+                    m_headers.insert(id, header(chat));
+            }
+        }
+        emit arrived(what);
+    });
+}
+
+QString ChatStore::freeDir() const
+{
+    return m_root.filePath(QStringLiteral("free"));
+}
+
+QUrl ChatStore::settingsFile() const
+{
+    return QUrl::fromLocalFile(settingsPath());
+}
+
+QUrl ChatStore::figures() const
+{
+    return QUrl::fromLocalFile(m_root.filePath(QStringLiteral("figures")));
+}
+
+QString ChatStore::settingsPath()
+{
+    return QDir(dataRoot()).filePath(QStringLiteral("settings.ini"));
+}
+
+QString ChatStore::dataPath()
+{
+    return dataRoot();
+}
+
+static QString freshId()
+{
+    return QUuid::createUuid().toString(QUuid::Id128);
+}
+
+QString ChatStore::newId() const
+{
+    return freshId();
+}
+
 QVariantList ChatStore::list()
 {
     if (!m_scanned) {
@@ -101,12 +118,43 @@ QVariantList ChatStore::list()
     return chats;
 }
 
+static QJsonObject readJson(const QString &path)
+{
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object() : QJsonObject();
+}
+
+static bool writeJson(const QString &path, const QJsonObject &json)
+{
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly))
+        return false;
+    file.write(QJsonDocument(json).toJson(QJsonDocument::Compact));
+    return file.commit();
+}
+
+static QSet<QString> idsOf(const QJsonArray &messages)
+{
+    QSet<QString> ids;
+    for (const QJsonValue &message : messages)
+        ids.insert(message[u"id"].toString());
+    return ids;
+}
+
 QVariantMap ChatStore::load(const QString &id) const
 {
-    QFile file(m_chats.filePath(id + ".json"));
-    if (!file.open(QIODevice::ReadOnly))
-        return {};
-    return QJsonDocument::fromJson(file.readAll()).object().toVariantMap();
+    const QString path = m_chats.filePath(id + ".json");
+    QJsonObject chat = readJson(path);
+    if (Sync::giveIds(chat))
+        writeJson(path, chat);
+    return chat.toVariantMap();
+}
+
+QVariantMap ChatStore::open(const QString &id)
+{
+    const QVariantMap chat = load(id);
+    m_known.insert(id, idsOf(QJsonArray::fromVariantList(chat["messages"].toList())));
+    return chat;
 }
 
 static QJsonArray stored(const QVariantList &messages)
@@ -123,18 +171,51 @@ static QJsonArray stored(const QVariantList &messages)
     return out;
 }
 
+static QJsonArray merged(QJsonArray mine, const QJsonArray &file, const QSet<QString> &known)
+{
+    QHash<QString, double> placed;
+    for (const QJsonValue &message : file)
+        placed.insert(message[u"id"].toString(), message[u"pos"].toDouble());
+    const double now = double(QDateTime::currentMSecsSinceEpoch());
+    double last = -1;
+    QSet<QString> kept;
+    for (qsizetype i = 0; i < mine.size(); ++i) {
+        QJsonObject message = mine[i].toObject();
+        if (message.value(u"id").toString().isEmpty())
+            message[u"id"] = freshId();
+        const QString id = message.value(u"id").toString();
+        const double pos = placed.contains(id) ? placed[id] : message.contains(u"pos") ? message.value(u"pos").toDouble() : qMax(now, last + 1);
+        message[u"pos"] = pos;
+        last = pos;
+        kept.insert(id);
+        mine[i] = message;
+    }
+    QList<QJsonValue> all(mine.begin(), mine.end());
+    for (const QJsonValue &message : file) {
+        const QString id = message[u"id"].toString();
+        if (!kept.contains(id) && !known.contains(id))
+            all.append(message);
+    }
+    std::stable_sort(all.begin(), all.end(), [](const QJsonValue &a, const QJsonValue &b) { return a[u"pos"].toDouble() < b[u"pos"].toDouble(); });
+    QJsonArray out;
+    for (const QJsonValue &message : std::as_const(all))
+        out.append(message);
+    return out;
+}
+
 void ChatStore::save(const QVariantMap &chat)
 {
-    QSaveFile file(m_chats.filePath(chat["id"].toString() + ".json"));
-    if (!file.open(QIODevice::WriteOnly))
-        return;
+    const QString id = chat["id"].toString();
+    const QString path = m_chats.filePath(id + ".json");
     QVariantMap fields = chat;
-    const QVariantList messages = fields.take(QStringLiteral("messages")).toList();
+    const QJsonArray mine = stored(fields.take(QStringLiteral("messages")).toList());
     QJsonObject json = QJsonObject::fromVariantMap(fields);
-    json[u"messages"] = stored(messages);
-    file.write(QJsonDocument(json).toJson(QJsonDocument::Compact));
-    if (file.commit())
-        m_headers.insert(chat["id"].toString(), header(chat));
+    json[u"messages"] = merged(mine, readJson(path)[u"messages"].toArray(), m_known.value(id));
+    if (!writeJson(path, json))
+        return;
+    m_known.insert(id, idsOf(mine));
+    m_headers.insert(id, header(json.toVariantMap()));
+    Sync::instance().poke();
 }
 
 void ChatStore::touch(const QString &id, const QString &updated)
@@ -155,17 +236,39 @@ void ChatStore::writeSidecar(const QString &name, const QString &json) const
     if (!file.open(QIODevice::WriteOnly))
         return;
     file.write(json.toUtf8());
-    file.commit();
+    if (file.commit())
+        Sync::instance().poke();
 }
 
-QString ChatStore::loadPad(const QString &id) const
+static QSet<QString> strokesOf(const QJsonArray &strokes)
 {
-    return readSidecar(id + ".pad.json");
+    QSet<QString> keys;
+    for (const QJsonValue &stroke : strokes)
+        keys.insert(Sync::strokeKey(stroke.toObject()));
+    return keys;
 }
 
-void ChatStore::savePad(const QString &id, const QString &json) const
+QString ChatStore::loadPad(const QString &id)
 {
-    writeSidecar(id + ".pad.json", json);
+    const QString json = readSidecar(id + ".pad.json");
+    m_knownStrokes.insert(id, strokesOf(QJsonDocument::fromJson(json.toUtf8()).object()[u"strokes"].toArray()));
+    return json;
+}
+
+void ChatStore::savePad(const QString &id, const QString &json)
+{
+    QJsonObject pad = QJsonDocument::fromJson(json.toUtf8()).object();
+    QJsonArray strokes = pad.value(u"strokes").toArray();
+    const QSet<QString> mine = strokesOf(strokes);
+    const QSet<QString> known = m_knownStrokes.value(id);
+    for (const QJsonValue &stroke : readJson(m_chats.filePath(id + ".pad.json"))[u"strokes"].toArray()) {
+        const QString key = Sync::strokeKey(stroke.toObject());
+        if (!mine.contains(key) && !known.contains(key))
+            strokes.append(stroke);
+    }
+    pad[u"strokes"] = strokes;
+    m_knownStrokes.insert(id, mine);
+    writeSidecar(id + ".pad.json", QString::fromUtf8(QJsonDocument(pad).toJson(QJsonDocument::Compact)));
 }
 
 QString ChatStore::loadTyped(const QString &id) const
@@ -193,7 +296,12 @@ QVariantList ChatStore::loadStars() const
 
 QString ChatStore::notesFile(const QString &folder) const
 {
-    return folder.isEmpty() ? m_root.filePath(QStringLiteral("memory.md")) : QDir(folder).filePath(QStringLiteral(".skyra/memory.md"));
+    return notesPath(folder);
+}
+
+QString ChatStore::notesPath(const QString &folder)
+{
+    return folder.isEmpty() ? QDir(dataRoot()).filePath(QStringLiteral("memory.md")) : QDir(folder).filePath(QStringLiteral(".skyra/memory.md"));
 }
 
 QUrl ChatStore::ensureFile(const QString &path) const
@@ -228,6 +336,11 @@ QString ChatStore::label(const QString &path) const
 }
 
 QString ChatStore::subjectFolder(const QString &name) const
+{
+    return folderFor(name);
+}
+
+QString ChatStore::folderFor(const QString &name)
 {
     QString clean = QString(name).replace(QRegularExpression(QStringLiteral("[\\\\/:*?\"<>|]")), QStringLiteral("-")).trimmed();
     while (clean.startsWith(u'.'))
@@ -279,7 +392,8 @@ void ChatStore::saveStars(const QVariantList &stars) const
     if (!file.open(QIODevice::WriteOnly))
         return;
     file.write(QJsonDocument(QJsonObject{{"stars", QJsonArray::fromVariantList(stars)}}).toJson());
-    file.commit();
+    if (file.commit())
+        Sync::instance().poke();
 }
 
 QVariantList ChatStore::loadSubjects() const
@@ -296,7 +410,8 @@ void ChatStore::saveSubjects(const QVariantList &subjects) const
     if (!file.open(QIODevice::WriteOnly))
         return;
     file.write(QJsonDocument(QJsonObject{{"subjects", QJsonArray::fromVariantList(subjects)}}).toJson());
-    file.commit();
+    if (file.commit())
+        Sync::instance().poke();
 }
 
 static QString subjectFor(QVariantList &subjects, const QString &folder)

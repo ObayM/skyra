@@ -63,6 +63,23 @@ QtObject {
         }
     }
 
+    property Connections store: Connections {
+        target: ChatStore
+
+        function onArrived(what) {
+            if (what.subjects)
+                library.subjects = ChatStore.loadSubjects()
+            for (const id of what.chats ?? []) {
+                const target = library.live[id]
+                if (target?.busy)
+                    target.stale = true
+                else
+                    target?.catchUp()
+            }
+            library.refresh()
+        }
+    }
+
     property Connections agent: Connections {
         target: Agent
 
@@ -565,7 +582,7 @@ QtObject {
     function chat(id) {
         if (!live[id]) {
             const created = chatComponent.createObject(library) as Chat
-            created.load(ChatStore.load(id))
+            created.load(ChatStore.open(id))
             created.open()
             live[id] = created
             liveChanged()

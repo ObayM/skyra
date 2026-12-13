@@ -54,6 +54,11 @@ QtObject {
     property string draft
     readonly property bool canSteer: provider !== "agy"
     readonly property bool busy: waiting || streaming
+    property bool stale
+    onBusyChanged: {
+        if (!busy && stale)
+            catchUp()
+    }
     readonly property string constellation: Sky.constellationOf(chatId)
     readonly property bool started: messages.count > 0
 
@@ -105,13 +110,29 @@ QtObject {
                 addExamEnd(message)
             else
                 messages.append(entry(message.role, message.text))
+            if (message.id)
+                messages.setProperty(messages.count - 1, "key", message.id)
         }
         if (data.replying)
             messages.append(entry("error", "", "cut"))
     }
 
     function entry(role, text, kind, resetsAt, title, progress, number, typed, bound) {
-        return { role, text: text ?? "", kind: kind ?? "", resetsAt: resetsAt ?? "", title: title ?? "", progress: progress ?? "", number: number ?? 0, typed: typed ?? "", bound: bound ?? "" }
+        return { role, text: text ?? "", kind: kind ?? "", resetsAt: resetsAt ?? "", title: title ?? "", progress: progress ?? "", number: number ?? 0, typed: typed ?? "", bound: bound ?? "", key: ChatStore.newId() }
+    }
+
+    function reload(data) {
+        messages.clear()
+        marks = []
+        examEnd = null
+        load(data)
+        settled = messages.count
+    }
+
+    function catchUp() {
+        stale = false
+        save(true)
+        reload(ChatStore.open(chatId))
     }
 
     function open() {
@@ -544,24 +565,31 @@ QtObject {
         const kept = []
         for (let i = 0; i < (end ?? messages.count); i++) {
             const message = messages.get(i)
-            if (message.role === "scene")
-                kept.push({ role: "scene", scene: message.text, title: message.title })
-            else if (message.role === "exercise")
-                kept.push({ role: "exercise", pose: message.text, progress: message.progress })
-            else if (message.role === "check")
-                kept.push(Object.assign({ role: "check", text: message.text, lines: message.number }, message.typed ? { typed: message.typed } : {}))
-            else if (message.role === "pad")
-                kept.push({ role: "pad", wrong: message.number })
-            else if (message.role === "next")
-                kept.push(Object.assign({ role: "next", title: message.title }, message.text ? { chat: message.text } : {}, message.bound ? { mathly: JSON.parse(message.bound) } : {}))
-            else if (message.role === "mark")
-                kept.push(Object.assign({ role: "mark", number: message.number, result: message.kind, concept: message.text }, JSON.parse(message.progress)))
-            else if (message.role === "exam_done")
-                kept.push(Object.assign({ role: "exam_done" }, JSON.parse(message.text)))
-            else if (message.role !== "error")
-                kept.push({ role: message.role, text: message.text })
+            const stored = storedOf(message)
+            if (stored)
+                kept.push(Object.assign({ id: message.key }, stored))
         }
         return kept
+    }
+
+    function storedOf(message) {
+        if (message.role === "scene")
+            return { role: "scene", scene: message.text, title: message.title }
+        if (message.role === "exercise")
+            return { role: "exercise", pose: message.text, progress: message.progress }
+        if (message.role === "check")
+            return Object.assign({ role: "check", text: message.text, lines: message.number }, message.typed ? { typed: message.typed } : {})
+        if (message.role === "pad")
+            return { role: "pad", wrong: message.number }
+        if (message.role === "next")
+            return Object.assign({ role: "next", title: message.title }, message.text ? { chat: message.text } : {}, message.bound ? { mathly: JSON.parse(message.bound) } : {})
+        if (message.role === "mark")
+            return Object.assign({ role: "mark", number: message.number, result: message.kind, concept: message.text }, JSON.parse(message.progress))
+        if (message.role === "exam_done")
+            return Object.assign({ role: "exam_done" }, JSON.parse(message.text))
+        if (message.role !== "error")
+            return { role: message.role, text: message.text }
+        return null
     }
 
     function save(quietly) {

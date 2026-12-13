@@ -2,6 +2,7 @@
 
 #include <QDir>
 #include <QQmlEngine>
+#include <QSet>
 #include <QUrl>
 #include <QVariant>
 
@@ -21,14 +22,18 @@ public:
     QUrl settingsFile() const;
     QUrl figures() const;
     static QString settingsPath();
+    static QString dataPath();
+    static QString notesPath(const QString &folder);
+    static QString folderFor(const QString &name);
 
     Q_INVOKABLE QString newId() const;
     Q_INVOKABLE QVariantList list();
     Q_INVOKABLE QVariantMap load(const QString &id) const;
+    Q_INVOKABLE QVariantMap open(const QString &id);
     Q_INVOKABLE void save(const QVariantMap &chat);
     Q_INVOKABLE void touch(const QString &id, const QString &updated);
-    Q_INVOKABLE QString loadPad(const QString &id) const;
-    Q_INVOKABLE void savePad(const QString &id, const QString &json) const;
+    Q_INVOKABLE QString loadPad(const QString &id);
+    Q_INVOKABLE void savePad(const QString &id, const QString &json);
     Q_INVOKABLE QString loadTyped(const QString &id) const;
     Q_INVOKABLE void saveTyped(const QString &id, const QString &json) const;
     Q_INVOKABLE QString padImage(const QString &id) const;
@@ -46,6 +51,10 @@ public:
     Q_INVOKABLE bool holdsHome(const QString &folder) const;
     Q_INVOKABLE QStringList copyInto(const QList<QUrl> &urls, const QString &folder) const;
 
+signals:
+    void arrived(const QVariantMap &what);
+    void settingArrived(const QString &key, const QVariant &value);
+
 private:
     void adoptBookChats();
     void carryNotes(const QVariantList &subjects) const;
@@ -55,5 +64,7 @@ private:
     QDir m_root;
     QDir m_chats;
     QHash<QString, QVariantMap> m_headers;
+    QHash<QString, QSet<QString>> m_known;
+    QHash<QString, QSet<QString>> m_knownStrokes;
     bool m_scanned = false;
 };
