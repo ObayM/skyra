@@ -4,7 +4,8 @@ import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs"
 import { dirname, join } from "node:path"
 
 export type Mailer = (to: string, code: string) => Promise<void>
-type Options = { db: string; secret: string; mail: Mailer; port?: number; now?: () => number; newCode?: () => string; blobs?: string; quota?: number }
+export type Google = { client: string; auth: string; exchange: (code: string, verifier: string, redirect: string) => Promise<string | null> }
+type Options = { db: string; secret: string; mail: Mailer; port?: number; now?: () => number; newCode?: () => string; blobs?: string; quota?: number; google?: Google }
 
 const minute = 60_000
 const hour = 60 * minute
@@ -31,7 +32,7 @@ const looksLikeEmail = (email: string) => email.length <= 254 && /^[^\s@]+@[^\s@
 
 const randomCode = () => String(randomInt(0, 1_000_000)).padStart(6, "0")
 
-export function serve({ db: path, secret, mail, port = 8787, now = Date.now, newCode = randomCode, blobs = "blobs", quota = 2 * 1024 ** 3 }: Options) {
+export function serve({ db: path, secret, mail, port = 8787, now = Date.now, newCode = randomCode, blobs = "blobs", quota = 2 * 1024 ** 3, google }: Options) {
   const db = new Database(path, { create: true, strict: true })
   db.run("pragma journal_mode = wal")
   db.run("create table if not exists accounts (id text primary key, email text unique not null, created integer not null)")
@@ -74,11 +75,26 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
       return problem(saved.tries + 1 >= triesPerCode ? "expired" : "wrong_code", 400)
     }
     db.run("delete from codes where email = ?", [email])
+    return reply({ token: signInAs(email, device), email })
+  }
+
+  function signInAs(email: string, device: string) {
     db.run("insert or ignore into accounts values (?, ?, ?)", [randomUUID(), email, now()])
     const { id } = db.query("select id from accounts where email = ?").get(email) as { id: string }
     const token = randomBytes(32).toString("base64url")
     db.run("insert into tokens values (?, ?, ?, ?, ?)", [sha256(token), id, device, now(), now()])
-    return reply({ token, email })
+    return token
+  }
+
+  async function withGoogle(request: Request) {
+    if (!google) return problem("no_google", 404)
+    const body = await request.json().catch(() => ({}))
+    const strings = [body?.code, body?.verifier, body?.redirect]
+    if (!strings.every(value => typeof value === "string" && value) || !/^http:\/\/127\.0\.0\.1:\d{1,5}\/?$/.test(body.redirect)) return problem("bad_request", 400)
+    const email = await google.exchange(body.code, body.verifier, body.redirect).catch(() => null)
+    if (!email || !looksLikeEmail(email)) return problem("google_failed", 400)
+    const device = typeof body?.device === "string" && body.device.trim() ? body.device.trim().slice(0, 100) : "Computer"
+    return reply({ token: signInAs(emailOf(email), device), email: emailOf(email) })
   }
 
   function signedIn(request: Request) {
@@ -212,10 +228,43 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
       if (route === "GET /v1/me") return me(request)
       if (route === "POST /v1/signout") return signOut(request)
       if (route === "POST /v1/sync") return sync(request)
+      if (route === "GET /v1/google") return google ? reply({ client: google.client, auth: google.auth }) : problem("no_google", 404)
+      if (route === "POST /v1/google") return withGoogle(request)
       return problem("not_found", 404)
     },
   })
   return { server, db }
+}
+
+export const realGoogle = (client: string, secret: string): Google => ({
+  client,
+  auth: "https://accounts.google.com/o/oauth2/v2/auth",
+  async exchange(code, verifier, redirect) {
+    const response = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ code, code_verifier: verifier, redirect_uri: redirect, client_id: client, client_secret: secret, grant_type: "authorization_code" }),
+    })
+    if (!response.ok) return null
+    const { id_token } = await response.json()
+    const claims = JSON.parse(Buffer.from(String(id_token).split(".")[1] ?? "", "base64url").toString())
+    const issued = ["accounts.google.com", "https://accounts.google.com"].includes(claims.iss)
+    return issued && claims.aud === client && claims.email_verified === true && claims.exp * 1000 > Date.now() ? claims.email : null
+  },
+})
+
+function devGoogle(email: string): Google {
+  const page = Bun.serve({
+    port: 0,
+    fetch(request) {
+      const asked = new URL(request.url).searchParams
+      const back = new URL(asked.get("redirect_uri") ?? "")
+      back.searchParams.set("code", "dev")
+      back.searchParams.set("state", asked.get("state") ?? "")
+      return Response.redirect(back.toString(), 302)
+    },
+  })
+  return { client: "dev", auth: `http://localhost:${page.port}/`, exchange: async code => (code === "dev" ? email : null) }
 }
 
 export const resend = (key: string, from: string): Mailer => async (to, code) => {
@@ -233,12 +282,14 @@ export const resend = (key: string, from: string): Mailer => async (to, code) =>
 }
 
 if (import.meta.main) {
-  const { SKYRA_DB, SKYRA_SECRET, RESEND_API_KEY, SKYRA_MAIL_FROM, SKYRA_DEV, SKYRA_DEV_CODE, SKYRA_BLOBS, SKYRA_QUOTA_MB, PORT } = process.env
+  const { SKYRA_DB, SKYRA_SECRET, RESEND_API_KEY, SKYRA_MAIL_FROM, SKYRA_DEV, SKYRA_DEV_CODE, SKYRA_DEV_GOOGLE, SKYRA_BLOBS, SKYRA_QUOTA_MB, PORT } = process.env
+  const { SKYRA_GOOGLE_CLIENT, SKYRA_GOOGLE_SECRET } = process.env
   if (!SKYRA_SECRET) throw new Error("SKYRA_SECRET is not set")
   if (!RESEND_API_KEY && SKYRA_DEV !== "1") throw new Error("RESEND_API_KEY is not set")
   const mail: Mailer = RESEND_API_KEY ? resend(RESEND_API_KEY, SKYRA_MAIL_FROM ?? "Skyra <sign-in@skyra.obayy.dev>") : async (to, code) => console.log(`code for ${to}: ${code}`)
   const fixed = SKYRA_DEV === "1" && SKYRA_DEV_CODE ? () => SKYRA_DEV_CODE : undefined
   const quota = SKYRA_QUOTA_MB ? Number(SKYRA_QUOTA_MB) * 1024 * 1024 : undefined
-  const { server } = serve({ db: SKYRA_DB ?? "skyra.db", secret: SKYRA_SECRET, mail, port: Number(PORT ?? 8787), newCode: fixed, blobs: SKYRA_BLOBS ?? "blobs", quota })
+  const google = SKYRA_GOOGLE_CLIENT && SKYRA_GOOGLE_SECRET ? realGoogle(SKYRA_GOOGLE_CLIENT, SKYRA_GOOGLE_SECRET) : SKYRA_DEV === "1" && SKYRA_DEV_GOOGLE ? devGoogle(SKYRA_DEV_GOOGLE) : undefined
+  const { server } = serve({ db: SKYRA_DB ?? "skyra.db", secret: SKYRA_SECRET, mail, port: Number(PORT ?? 8787), newCode: fixed, blobs: SKYRA_BLOBS ?? "blobs", quota, google })
   console.log(`skyra server on ${server.port}`)
 }
