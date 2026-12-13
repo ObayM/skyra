@@ -529,6 +529,8 @@ QtObject {
         messages.append(entry("error", "", kind, resetsAt))
         save()
     }
+        if (!started)
+            return
 
     function touch() {
         updated = new Date().toISOString()
