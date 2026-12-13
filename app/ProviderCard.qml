@@ -48,6 +48,7 @@ Rectangle {
             wrapMode: Text.Wrap
             text: card.status === "ready" ? qsTr("Signed in, version %1").arg(card.version)
                 : card.status === "signed_out" ? qsTr("Not signed in, version %1").arg(card.version)
+                : card.status === "stopped" ? qsTr("Not running. Check again.")
                 : qsTr("Not installed. Install %1, then check again.").arg(card.name)
             color: Theme.secondText
             font.pixelSize: Theme.sizeSecond

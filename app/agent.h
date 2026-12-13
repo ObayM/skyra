@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QElapsedTimer>
+#include <QFile>
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -90,6 +92,7 @@ private:
     void list(const QString &provider, const QJsonArray &models);
     void settle(const QString &chat);
     void write(const QJsonObject &message);
+    void note(const QByteArray &text);
     void setStatus(const QString &provider, const QString &status);
 
     QProcess m_process;
@@ -101,5 +104,7 @@ private:
     QSet<QString> m_closing;
     QVariantMap m_profile;
     QHash<QString, QString> m_greeted;
-    bool m_restarted = false;
+    QFile m_log;
+    QElapsedTimer m_running;
+    int m_restarts = 0;
 };

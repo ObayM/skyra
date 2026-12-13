@@ -14,7 +14,7 @@ Rectangle {
     readonly property string signedIn: library.statusOf(library.defaultProvider) === "ready" ? library.defaultProvider : ids.find(id => library.statusOf(id) === "ready") ?? ""
     readonly property string signedOut: library.defaultProvider !== "api" && library.statusOf(library.defaultProvider) === "signed_out" ? library.defaultProvider : ids.find(id => id !== "api" && library.statusOf(id) === "signed_out") ?? ""
     readonly property bool ready: signedIn !== ""
-    readonly property string status: ready ? "ready" : ids.some(id => library.statusOf(id) === "checking") ? "checking" : signedOut ? "signed_out" : "missing"
+    readonly property string status: ready ? "ready" : ids.some(id => library.statusOf(id) === "checking") ? "checking" : library.statusOf(library.defaultProvider) === "stopped" ? "stopped" : signedOut ? "signed_out" : "missing"
 
     color: Theme.night
 
@@ -85,6 +85,8 @@ Rectangle {
                     return qsTr("%1 is signed in on this computer.").arg(first.library.nameOf(first.signedIn))
                 case "signed_out":
                     return qsTr("%1 is not signed in").arg(first.library.nameOf(first.signedOut))
+                case "stopped":
+                    return qsTr("Something went wrong on Skyra's side and your agents stopped.")
                 default:
                     return qsTr("No supported agent installed. Install Claude, Codex or Gemini, then check again.")
                 }
@@ -96,6 +98,7 @@ Rectangle {
                 case "signed_out":
                     return signIn
                 case "missing":
+                case "stopped":
                     return checkAgain
                 default:
                     return null
@@ -137,7 +140,7 @@ Rectangle {
 
                 Button {
                     kind: "second"
-                    label: qsTr("Check again")
+                    label: first.status === "stopped" ? qsTr("Try again") : qsTr("Check again")
                     onClicked: Agent.check()
                 }
             }
@@ -152,7 +155,7 @@ Rectangle {
         }
 
         Text {
-            visible: !first.ready && first.status !== "checking"
+            visible: first.status === "signed_out" || first.status === "missing"
             anchors.left: parent.left
             text: qsTr("Sign in to an agent first")
             color: Theme.secondText
@@ -160,7 +163,7 @@ Rectangle {
         }
 
         Button {
-            visible: !first.ready && first.status !== "checking"
+            visible: first.status === "signed_out" || first.status === "missing"
             kind: "ghost"
             small: true
             label: qsTr("Use API key")

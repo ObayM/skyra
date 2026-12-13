@@ -29,7 +29,7 @@ Window {
     readonly property Chat composing: library.current ?? library.next
     readonly property string agentStatus: library.statusOf(composing?.provider ?? library.defaultProvider)
     readonly property bool onApi: (composing?.provider ?? library.defaultProvider) === "api"
-    readonly property string agentBlock: agentStatus !== "signed_out" && agentStatus !== "missing" ? "" : onApi ? qsTr("Add an API key first") : qsTr("Sign in to an agent first")
+    readonly property string agentBlock: agentStatus === "stopped" ? qsTr("Your agents stopped") : agentStatus !== "signed_out" && agentStatus !== "missing" ? "" : onApi ? qsTr("Add an API key first") : qsTr("Sign in to an agent first")
     readonly property real sidebarSpace: sidebar.width * sidebarShown
     readonly property real room: width - sidebarSpace
     readonly property real padSpace: PadTheme.padWidth + Theme.padGap
@@ -375,13 +375,15 @@ Window {
             chat: window.composing
             busy: library.current?.busy ?? false
             blocked: window.agentBlock
-            fixLabel: window.agentStatus === "missing" ? qsTr("Check again") : window.onApi ? qsTr("Open settings") : qsTr("Sign in")
+            fixLabel: window.agentStatus === "stopped" ? qsTr("Try again") : window.agentStatus === "missing" ? qsTr("Check again") : window.onApi ? qsTr("Open settings") : qsTr("Sign in")
             onSubmitted: text => library.send(text)
             onSteered: text => library.current.steer(text)
             onQueued: text => library.current.queue(text)
             onStopped: library.current.stop()
             onFixed: {
-                if (window.agentStatus === "missing")
+                if (window.agentStatus === "stopped")
+                    Agent.check()
+                else if (window.agentStatus === "missing")
                     Agent.check(window.composing.provider)
                 else if (window.onApi)
                     library.openSettings("agents")

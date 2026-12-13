@@ -1,12 +1,15 @@
 #include "agent.h"
 
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QSaveFile>
 #include <QStandardPaths>
+#include <QTimer>
 #include <QUrl>
+#include <cstdio>
 
 static const QStringList agentIds = {QStringLiteral("claude"), QStringLiteral("codex"), QStringLiteral("agy"), QStringLiteral("api")};
 
@@ -71,6 +74,8 @@ static QString apiFile()
     return QDir(dataDir()).filePath(QStringLiteral("api.json"));
 }
 
+static constexpr int restartsAllowed = 3;
+
 Agent::Agent(QObject *parent)
     : QObject(parent)
 {
@@ -79,18 +84,19 @@ Agent::Agent(QObject *parent)
     for (const QString &id : agentIds)
         m_agents.insert(id, QVariantMap{{"id", id}, {"name", displayName(id)}, {"status", "checking"}, {"version", ""}, {"models", cached[id].toArray().toVariantList()}});
 
-#ifdef Q_OS_WIN
-    m_process.setStandardErrorFile(dataDir() + QStringLiteral("/helper.log"));
-#else
-    m_process.setProcessChannelMode(QProcess::ForwardedErrorChannel);
-#endif
+    QDir().mkpath(dataDir());
+    m_log.setFileName(QDir(dataDir()).filePath(QStringLiteral("helper.log")));
+    m_log.open(m_log.size() > 1'000'000 ? QIODevice::WriteOnly : QIODevice::Append);
     m_process.setWorkingDirectory(helperDir());
     m_process.setProcessEnvironment(helperEnvironment());
     connect(&m_process, &QProcess::readyReadStandardOutput, this, &Agent::readLines);
+    connect(&m_process, &QProcess::readyReadStandardError, this, [this] { note(m_process.readAllStandardError()); });
     connect(&m_process, &QProcess::finished, this, &Agent::exited);
     connect(&m_process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
-        if (error == QProcess::FailedToStart)
-            exited();
+        if (error != QProcess::FailedToStart)
+            return;
+        note(QStringLiteral("[app] helper did not start: %1\n").arg(m_process.errorString()).toUtf8());
+        exited();
     });
     start();
 }
@@ -263,6 +269,7 @@ void Agent::title(const QString &chat, const QString &text, const QVariantMap &c
 
 void Agent::check(const QString &provider)
 {
+    m_restarts = 0;
     for (const QString &id : agentIds) {
         if (provider.isEmpty() || provider == id)
             setStatus(id, QStringLiteral("checking"));
@@ -316,6 +323,7 @@ bool Agent::start()
     if (m_process.state() != QProcess::NotRunning)
         return false;
     m_stale.clear();
+    m_running.start();
     m_process.start(bunPath(), {helperScript()});
     for (auto it = m_sessions.cbegin(); it != m_sessions.cend(); ++it) {
         if (!m_closed.contains(it.key()))
@@ -328,9 +336,19 @@ void Agent::exited()
 {
     m_closed.unite(std::exchange(m_closing, {}));
     const QSet<QString> replying = std::exchange(m_replying, {});
-    if (!m_restarted) {
-        m_restarted = true;
-        start();
+    if (m_running.elapsed() > 60'000)
+        m_restarts = 0;
+    const QString how = m_process.exitStatus() == QProcess::CrashExit ? QStringLiteral("crashed") : QStringLiteral("exit code %1").arg(m_process.exitCode());
+    const QString ended = QStringLiteral("[app] %1 helper ended, %2").arg(QDateTime::currentDateTime().toString(Qt::ISODate), how);
+    if (m_restarts < restartsAllowed) {
+        const int delay = 500 << m_restarts++;
+        note(QStringLiteral("%1, starting it again in %2 ms\n").arg(ended).arg(delay).toUtf8());
+        QTimer::singleShot(delay, this, [this] { start(); });
+    } else {
+        note(QStringLiteral("%1, stopped after %2 restarts\n").arg(ended).arg(restartsAllowed).toUtf8());
+        for (const QString &id : agentIds)
+            setStatus(id, QStringLiteral("stopped"));
+        emit agentsChanged();
     }
     for (const QString &chat : replying) {
         emit failed(chat, QStringLiteral("unknown"), {});
@@ -351,7 +369,6 @@ void Agent::handle(const QJsonObject &message)
     const QString session = message["session"].toString();
 
     if (type == QLatin1String("hello")) {
-        m_restarted = false;
         greet(message["providers"].toArray());
     } else if (type == QLatin1String("models")) {
         list(message["provider"].toString(), message["models"].toArray());
@@ -487,6 +504,13 @@ void Agent::list(const QString &provider, const QJsonArray &models)
         file.write(QJsonDocument(cache).toJson(QJsonDocument::Compact));
         file.commit();
     }
+}
+
+void Agent::note(const QByteArray &text)
+{
+    m_log.write(text);
+    m_log.flush();
+    std::fwrite(text.constData(), 1, size_t(text.size()), stderr);
 }
 
 void Agent::setStatus(const QString &provider, const QString &status)
