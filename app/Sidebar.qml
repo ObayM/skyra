@@ -147,12 +147,13 @@ Rectangle {
 
         Repeater {
             model: [
+                { id: "account", label: qsTr("Account"), icon: "M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2M12 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8z" },
                 { id: "general", label: qsTr("General"), icon: "M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4" },
                 { id: "appearance", label: qsTr("Appearance"), icon: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6z" },
                 { id: "agents", label: qsTr("Agents"), icon: "M12 8V4H8M6 8h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zM2 14h2M20 14h2M15 13v2M9 13v2" },
                 { id: "keyboard", label: qsTr("Keyboard"), icon: "M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8" },
                 { id: "experimental", label: qsTr("Experimental"), icon: "M10 2v7.5L4.7 20.5a1 1 0 0 0 .9 1.5h12.8a1 1 0 0 0 .9-1.5L14 9.5V2M8.5 2h7M7 16h10" }
-            ]
+            ].filter(section => section.id !== "account" || Account.available)
 
             NavRow {
                 required property var modelData

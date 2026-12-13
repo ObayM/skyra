@@ -8,7 +8,7 @@ Flickable {
 
     required property Library library
     required property var prefs
-    readonly property bool menuOpen: interfaceLanguage.open || language.open || zoom.open || padEdge.open || defaultChip.picking || apiCard.menuOpen
+    readonly property bool menuOpen: interfaceLanguage.open || language.open || zoom.open || padEdge.open || defaultChip.picking || apiCard.menuOpen || account.confirming
     readonly property string section: library.settingsTab
 
     component Group: Column {
@@ -79,11 +79,19 @@ Flickable {
         Text {
             anchors.left: parent.left
             topPadding: 28
-            text: ({ general: qsTr("General"), appearance: qsTr("Appearance"), agents: qsTr("Agents"), keyboard: qsTr("Keyboard"), experimental: qsTr("Experimental") })[view.section] ?? ""
+            text: ({ account: qsTr("Account"), general: qsTr("General"), appearance: qsTr("Appearance"), agents: qsTr("Agents"), keyboard: qsTr("Keyboard"), experimental: qsTr("Experimental") })[view.section] ?? ""
             color: Theme.text
             font.pixelSize: Theme.sizeTitle
             font.weight: Font.DemiBold
             font.letterSpacing: Theme.trackingTitle
+        }
+
+        AccountSettings {
+            id: account
+
+            visible: view.section === "account"
+            width: parent.width
+            library: view.library
         }
 
         Group {

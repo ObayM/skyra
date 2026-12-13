@@ -1,0 +1,67 @@
+#pragma once
+
+#include <QDateTime>
+#include <QQmlEngine>
+
+class AccountBackend : public QObject
+{
+    Q_OBJECT
+
+public:
+    using QObject::QObject;
+
+    virtual void sendCode(const QString &email) = 0;
+    virtual void verify(const QString &email, const QString &code, const QString &device) = 0;
+    virtual void signOut(const QString &token) = 0;
+
+signals:
+    void codeSent();
+    void verified(const QString &token);
+    void synced(const QDateTime &at);
+    void failed(const QString &problem);
+};
+
+class Account : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+    Q_PROPERTY(bool available READ available CONSTANT)
+    Q_PROPERTY(QString state READ state NOTIFY changed)
+    Q_PROPERTY(QString email READ email NOTIFY changed)
+    Q_PROPERTY(QString device READ device CONSTANT)
+    Q_PROPERTY(QString lastSynced READ lastSynced NOTIFY changed)
+    Q_PROPERTY(bool busy READ busy NOTIFY changed)
+    Q_PROPERTY(QString problem READ problem NOTIFY changed)
+
+public:
+    explicit Account(QObject *parent = nullptr);
+
+    bool available() const;
+    QString state() const;
+    QString email() const;
+    QString device() const;
+    QString lastSynced() const;
+    bool busy() const;
+    QString problem() const;
+
+    Q_INVOKABLE void signIn(const QString &email);
+    Q_INVOKABLE void verify(const QString &code);
+    Q_INVOKABLE void cancel();
+    Q_INVOKABLE void signOut();
+
+signals:
+    void changed();
+
+private:
+    void settle(const QString &state);
+    void save() const;
+
+    AccountBackend *m_backend;
+    QString m_state = QStringLiteral("signed_out");
+    QString m_email;
+    QString m_token;
+    QString m_lastSynced;
+    bool m_busy = false;
+    QString m_problem;
+};

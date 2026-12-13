@@ -1,4 +1,4 @@
-find_package(Qt6 REQUIRED COMPONENTS GuiPrivate)
+find_package(Qt6 REQUIRED COMPONENTS GuiPrivate Network)
 
 qt_add_executable(skyra main.cpp)
 
@@ -75,10 +75,14 @@ qt_add_qml_module(skyra
         ModelPicker.qml
         ProviderCard.qml
         ApiCard.qml
+        AccountSettings.qml
+        AccountFlow.qml
+        AccountDialog.qml
         answers.mjs
         lesson.mjs
         handoff.mjs
     SOURCES
+        account.h account.cpp
         agent.h agent.cpp
         app.h app.cpp
         chatstore.h chatstore.cpp
@@ -102,4 +106,4 @@ qt_add_qml_module(skyra
 set_target_properties(skyra PROPERTIES WIN32_EXECUTABLE TRUE MACOSX_BUNDLE TRUE)
 target_compile_definitions(skyra PRIVATE SKYRA_HELPER_DIR="${PROJECT_SOURCE_DIR}/helper")
 target_compile_options(skyra PRIVATE "$<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall;-Wextra;-Wpedantic>")
-target_link_libraries(skyra PRIVATE Qt6::Quick Qt6::GuiPrivate limn limnplugin padplugin padprobe mathboxplugin)
+target_link_libraries(skyra PRIVATE Qt6::Quick Qt6::GuiPrivate Qt6::Network limn limnplugin padplugin padprobe mathboxplugin)
