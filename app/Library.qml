@@ -456,6 +456,13 @@ QtObject {
         }
     }
 
+    function moveSubject(id, folder) {
+        subjects = subjects.map(subject => subject.id === id ? Object.assign({}, subject, { folder }) : subject)
+        ChatStore.saveSubjects(subjects)
+        for (const chat of ChatStore.list().filter(chat => chat.subject === id))
+            change(chat.chatId, Object.assign({ cwd: folder, sessions: {}, seen: {} }, live[chat.chatId] ? {} : { session: "" }))
+    }
+
     function removeSubject(id) {
         subjects = subjects.filter(subject => subject.id !== id)
         ChatStore.saveSubjects(subjects)

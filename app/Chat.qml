@@ -287,6 +287,10 @@ QtObject {
     function retry() {
         if (busy)
             return
+        if (failed() && messages.get(messages.count - 1).kind === "folder_gone") {
+            Agent.close(chatId)
+            open()
+        }
         for (let i = messages.count - 1; i >= 0; i--) {
             const message = messages.get(i)
             if (!["learner", "result", "check"].includes(message.role))
@@ -525,12 +529,12 @@ QtObject {
     }
 
     function fail(kind, resetsAt) {
+        if (!started)
+            return
         flush()
         messages.append(entry("error", "", kind, resetsAt))
         save()
     }
-        if (!started)
-            return
 
     function touch() {
         updated = new Date().toISOString()

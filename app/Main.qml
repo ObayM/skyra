@@ -192,6 +192,20 @@ Window {
         }
     }
 
+    FolderDialog {
+        id: relocateDialog
+
+        title: qsTr("Choose folder")
+        currentFolder: StandardPaths.writableLocation(StandardPaths.HomeLocation)
+        onAccepted: {
+            const folder = ChatStore.localPath(selectedFolder)
+            if (ChatStore.holdsHome(folder) || !library.current)
+                return
+            library.moveSubject(library.current.subject, folder)
+            library.current.retry()
+        }
+    }
+
     Sidebar {
         id: sidebar
 
@@ -271,6 +285,7 @@ Window {
             onExerciseFinished: composer.focusInput()
             onPadWanted: window.padOpen = true
             onSettingsWanted: library.openSettings("agents")
+            onFolderWanted: relocateDialog.open()
             onNextWanted: index => library.startNext(index)
             onWeakWanted: index => library.learnWeak(index)
             onAgainWanted: index => library.anotherExam(index)

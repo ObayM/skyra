@@ -19,6 +19,7 @@ ListView {
     signal exerciseFinished
     signal padWanted
     signal settingsWanted
+    signal folderWanted
     signal nextWanted(int index)
     signal weakWanted(int index)
     signal againWanted(int index)
@@ -112,6 +113,7 @@ ListView {
         live: !!view.chat?.streaming && message.index === view.count - 1
         chatId: view.chat?.chatId ?? ""
         subject: view.chat?.subject ?? ""
+        folder: view.chat?.cwd ?? ""
         plan: view.chat?.plan ?? null
         exam: view.chat?.exam ?? null
         marks: view.chat?.marks ?? []
@@ -120,6 +122,7 @@ ListView {
         onRetry: view.chat.retry()
         onPadWanted: view.padWanted()
         onSettingsWanted: view.settingsWanted()
+        onFolderWanted: view.folderWanted()
         onNextWanted: view.nextWanted(message.index)
         onWeakWanted: view.weakWanted(message.index)
         onAgainWanted: view.againWanted(message.index)

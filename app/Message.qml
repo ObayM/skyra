@@ -19,6 +19,7 @@ Item {
     property bool live
     property string chatId
     property string subject
+    property string folder
     property var plan: null
     property var exam: null
     property var marks: []
@@ -33,6 +34,7 @@ Item {
     signal finished(string result)
     signal padWanted
     signal settingsWanted
+    signal folderWanted
     signal nextWanted
     signal weakWanted
     signal againWanted
@@ -281,6 +283,8 @@ Item {
             agent: Agent.agents[message.agent]?.name ?? ""
             provider: message.agent
             resetsAt: message.resetsAt
+            folder: message.folder
+            onMoveWanted: message.folderWanted()
             onRetry: {
                 if (message.kind === "signed_out" && message.agent === "api")
                     message.settingsWanted()

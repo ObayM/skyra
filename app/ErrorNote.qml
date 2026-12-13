@@ -7,8 +7,10 @@ Rectangle {
     property string agent
     property string provider
     property string resetsAt
+    property string folder
 
     signal retry
+    signal moveWanted
 
     readonly property string action: {
         switch (kind) {
@@ -39,6 +41,8 @@ Rectangle {
         case "no_codex":
         case "no_agy":
             return qsTr("Skyra cannot find %1 on this computer. Install %1, then check again.").arg(agent)
+        case "folder_gone":
+            return qsTr("Skyra cannot find %1. Put the folder back, then try again.").arg(ChatStore.label(folder))
         case "images":
             return qsTr("This model cannot see images, so it cannot read the pad or book pages. Pick another model, then try again.")
         case "cut":
@@ -80,7 +84,7 @@ Rectangle {
         anchors.left: parent.left
         anchors.leftMargin: 14
         anchors.verticalCenter: parent.verticalCenter
-        width: parent.width - 28 - retryButton.width - 14
+        width: parent.width - 28 - retryButton.width - 14 - (moveButton.visible ? moveButton.width + 8 : 0)
         horizontalAlignment: Text.AlignLeft
         wrapMode: Text.Wrap
         text: note.wording
@@ -88,6 +92,19 @@ Rectangle {
         font.pixelSize: Theme.sizeNote
         lineHeightMode: Text.FixedHeight
         lineHeight: Theme.sizeNote * 1.55
+    }
+
+    Button {
+        id: moveButton
+
+        visible: note.kind === "folder_gone"
+        anchors.right: retryButton.left
+        anchors.rightMargin: 8
+        anchors.verticalCenter: parent.verticalCenter
+        kind: "second"
+        small: true
+        label: qsTr("Choose new location")
+        onClicked: note.moveWanted()
     }
 
     Button {
