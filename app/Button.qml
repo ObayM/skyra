@@ -32,7 +32,7 @@ Pressable {
 
         anchors.centerIn: parent
         text: root.label
-        color: root.kind === "primary" ? (root.enabled ? "white" : Theme.secondText) : root.kind === "ghost" && !root.containsMouse ? Theme.secondText : Theme.text
+        color: !root.enabled ? Theme.secondText : root.kind === "primary" ? "white" : root.kind === "ghost" && !root.containsMouse ? Theme.secondText : Theme.text
         font.pixelSize: root.fontSize
         font.weight: Font.Medium
         font.letterSpacing: Theme.tracking
