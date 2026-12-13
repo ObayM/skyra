@@ -147,6 +147,18 @@ Flickable {
                     onPicked: value => view.prefs.language = value
                 }
             }
+
+            SettingsRow {
+                width: parent.width
+                label: qsTr("Pronouns")
+
+                Select {
+                    name: qsTr("Pronouns")
+                    value: view.prefs.pronouns
+                    options: [{ value: "", label: qsTr("Not set") }, { value: "he", label: qsTr("He/him") }, { value: "she", label: qsTr("She/her") }, { value: "they", label: qsTr("They/them") }]
+                    onPicked: value => view.prefs.pronouns = value
+                }
+            }
         }
 
         Group {

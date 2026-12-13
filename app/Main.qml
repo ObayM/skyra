@@ -19,6 +19,7 @@ Window {
     property string interfaceLanguage: "en"
     property string padEdge
     property bool guessFirst: true
+    property string pronouns
     property bool motion: true
     property bool sidebarOpen: true
     property real sidebarShown: sidebarOpen ? 1 : 0
@@ -100,7 +101,7 @@ Window {
     Binding {
         target: Agent
         property: "profile"
-        value: ({ guess: window.guessFirst, mathly: library.mathlyOn && library.mathlySignedIn })
+        value: ({ guess: window.guessFirst, pronouns: window.pronouns, mathly: library.mathlyOn && library.mathlySignedIn })
     }
 
     Binding {
@@ -140,6 +141,7 @@ Window {
         property alias padSide: window.padSide
         property alias language: window.language
         property alias guessFirst: window.guessFirst
+        property alias pronouns: window.pronouns
         property alias motion: window.motion
         property alias sidebarOpen: window.sidebarOpen
         property alias zoom: window.zoom
