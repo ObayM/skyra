@@ -10,6 +10,13 @@ const codeLife = 10 * minute
 const triesPerCode = 5
 const codesPerEmail = 5
 const codesPerAddress = 20
+const kinds = new Set(["chat", "message", "stroke", "typed", "star", "subject", "setting", "memory"])
+const changesPerSync = 5000
+const recordSize = 1_000_000
+const page = 500
+
+type Change = { kind: string; id: string; at: number; deleted: boolean; data: unknown }
+type Row = { kind: string; id: string; seq: number; at: number; deleted: number; data: string | null }
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex")
 const reply = (body: object, status = 200) => Response.json(body, { status })
@@ -26,6 +33,8 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
   db.run("create table if not exists codes (email text primary key, hash text not null, expires integer not null, tries integer not null)")
   db.run("create table if not exists tokens (hash text primary key, account text not null, device text not null, created integer not null, used integer not null)")
   db.run("create table if not exists sends (key text not null, at integer not null)")
+  db.run("create table if not exists records (account text not null, kind text not null, id text not null, seq integer not null, at integer not null, device text not null, deleted integer not null, data text, primary key (account, kind, id))")
+  db.run("create index if not exists records_seq on records (account, seq)")
 
   const codeHash = (email: string, code: string) => createHmac("sha256", secret).update(`${email}:${code}`).digest("hex")
   const sentSince = (key: string) => (db.query("select count(*) as n from sends where key = ? and at > ?").get(key, now() - hour) as { n: number }).n
@@ -89,8 +98,58 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
     return reply({})
   }
 
+  function changeOf(value: any): Change | null {
+    if (!value || !kinds.has(value.kind) || typeof value.id !== "string" || !value.id || value.id.length > 200 || !Number.isSafeInteger(value.at)) return null
+    const deleted = value.deleted === true
+    if (!deleted && (value.data === undefined || JSON.stringify(value.data).length > recordSize)) return null
+    return { kind: value.kind, id: value.id, at: value.at, deleted, data: deleted ? null : value.data }
+  }
+
+  const sent = (row: Row) => ({ kind: row.kind, id: row.id, at: row.at, deleted: !!row.deleted, data: row.data === null ? null : JSON.parse(row.data) })
+
+  async function sync(request: Request) {
+    const account = signedIn(request)
+    if (!account) return problem("signed_out", 401)
+    const body = await request.json().catch(() => null)
+    const since = Number.isSafeInteger(body?.since) ? body.since : 0
+    const incoming = Array.isArray(body?.changes) ? body.changes : []
+    if (incoming.length > changesPerSync) return problem("too_large", 413)
+    const changes = incoming.map(changeOf)
+    if (changes.includes(null)) return problem("bad_change", 400)
+    const device = account.hash.slice(0, 16)
+    const written = new Set<string>()
+    const lost = new Set<string>()
+    const current = db.query("select at, device from records where account = ? and kind = ? and id = ?")
+    const lastSeq = () => (db.query("select coalesce(max(seq), 0) as seq from records where account = ?").get(account.id) as { seq: number }).seq
+    db.transaction(() => {
+      let seq = lastSeq()
+      for (const change of changes as Change[]) {
+        const key = `${change.kind}/${change.id}`
+        const kept = current.get(account.id, change.kind, change.id) as { at: number; device: string } | null
+        if (kept && (kept.at > change.at || (kept.at === change.at && kept.device > device))) {
+          lost.add(key)
+          continue
+        }
+        db.run("insert or replace into records values (?, ?, ?, ?, ?, ?, ?, ?)", [account.id, change.kind, change.id, ++seq, change.at, device, change.deleted ? 1 : 0, change.deleted ? null : JSON.stringify(change.data)])
+        written.add(key)
+        lost.delete(key)
+      }
+    })()
+    const rows = db.query("select kind, id, seq, at, deleted, data from records where account = ? and seq > ? order by seq limit ?").all(account.id, since, page + 1) as Row[]
+    const more = rows.length > page
+    const shown = rows.slice(0, page)
+    const back = shown.filter(row => !written.has(`${row.kind}/${row.id}`))
+    for (const key of lost) {
+      if (shown.some(row => `${row.kind}/${row.id}` === key)) continue
+      const [kind, ...id] = key.split("/")
+      back.push(db.query("select kind, id, seq, at, deleted, data from records where account = ? and kind = ? and id = ?").get(account.id, kind, id.join("/")) as Row)
+    }
+    return reply({ changes: back.map(sent), cursor: more ? shown[shown.length - 1].seq : lastSeq(), more })
+  }
+
   const server = Bun.serve({
     port,
+    maxRequestBodySize: 64 * 1024 * 1024,
     async fetch(request, server) {
       const direct = server.requestIP(request)?.address ?? ""
       const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
@@ -101,6 +160,7 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
       if (route === "POST /v1/verify") return verify(request)
       if (route === "GET /v1/me") return me(request)
       if (route === "POST /v1/signout") return signOut(request)
+      if (route === "POST /v1/sync") return sync(request)
       return problem("not_found", 404)
     },
   })
