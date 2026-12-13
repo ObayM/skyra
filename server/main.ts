@@ -114,8 +114,7 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
     const since = Number.isSafeInteger(body?.since) ? body.since : 0
     const incoming = Array.isArray(body?.changes) ? body.changes : []
     if (incoming.length > changesPerSync) return problem("too_large", 413)
-    const changes = incoming.map(changeOf)
-    if (changes.includes(null)) return problem("bad_change", 400)
+    const changes = incoming.map(changeOf).filter((change: Change | null): change is Change => change !== null)
     const device = account.hash.slice(0, 16)
     const written = new Set<string>()
     const lost = new Set<string>()
@@ -123,7 +122,7 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
     const lastSeq = () => (db.query("select coalesce(max(seq), 0) as seq from records where account = ?").get(account.id) as { seq: number }).seq
     db.transaction(() => {
       let seq = lastSeq()
-      for (const change of changes as Change[]) {
+      for (const change of changes) {
         const key = `${change.kind}/${change.id}`
         const kept = current.get(account.id, change.kind, change.id) as { at: number; device: string } | null
         if (kept && (kept.at > change.at || (kept.at === change.at && kept.device > device))) {

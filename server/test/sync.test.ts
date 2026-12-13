@@ -72,11 +72,11 @@ test("a long history comes in pages", async () => {
   expect(pages).toEqual([500, 500, 200])
 })
 
-test("sync needs a signed-in computer and well formed changes", async () => {
+test("sync needs a signed-in computer, and a bad change is skipped without holding up the rest", async () => {
   const { call, computer } = await start()
   expect(await call("/v1/sync", { since: 0, changes: [] }, "made-up")).toEqual({ status: 401, body: { error: "signed_out" } })
   const laptop = await computer("a@b.co")
-  expect(await laptop(0, [{ kind: "password", id: "x", at: 1, data: {} }])).toEqual({ status: 400, body: { error: "bad_change" } })
-  expect(await laptop(0, [{ kind: "star", id: "x", at: 1 }])).toEqual({ status: 400, body: { error: "bad_change" } })
-  expect(await laptop(0, [{ kind: "star", id: "x", at: 1.5, data: {} }])).toEqual({ status: 400, body: { error: "bad_change" } })
+  const bad = [{ kind: "password", id: "x", at: 1, data: {} }, { kind: "star", id: "x", at: 1 }, { kind: "star", id: "y", at: 1.5, data: {} }, { kind: "memory", id: "z", at: 1, data: { text: "x".repeat(1_000_001) } }]
+  expect((await laptop(0, [...bad, star("s1", 10)])).body).toEqual({ changes: [], cursor: 1, more: false })
+  expect((await (await computer("a@b.co"))(0)).body.changes.map((change: { id: string }) => change.id)).toEqual(["s1"])
 })
