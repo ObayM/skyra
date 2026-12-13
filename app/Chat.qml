@@ -106,6 +106,8 @@ QtObject {
             else
                 messages.append(entry(message.role, message.text))
         }
+        if (data.replying)
+            messages.append(entry("error", "", "cut"))
     }
 
     function entry(role, text, kind, resetsAt, title, progress, number, typed, bound) {
@@ -562,7 +564,7 @@ QtObject {
             return
         if (!quietly)
             touch()
-        ChatStore.save(Object.assign({ id: chatId, provider, model, effort, title, named, unseen, pinned, archived, session, sessions, seen, cwd, subject, page, topic, created, updated, messages: kept }, language ? { language } : {}, plan ? { plan } : {}, mathly ? { mathly } : {}, exam ? { exam } : {}, oldBook))
+        ChatStore.save(Object.assign({ id: chatId, provider, model, effort, title, named, unseen, pinned, archived, session, sessions, seen, cwd, subject, page, topic, created, updated, messages: kept }, busy ? { replying: true } : {}, language ? { language } : {}, plan ? { plan } : {}, mathly ? { mathly } : {}, exam ? { exam } : {}, oldBook))
     }
 
     function titleFrom(text) {

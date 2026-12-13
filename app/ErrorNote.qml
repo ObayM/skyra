@@ -41,6 +41,8 @@ Rectangle {
             return qsTr("Skyra cannot find %1 on this computer. Install %1, then check again.").arg(agent)
         case "images":
             return qsTr("This model cannot see images, so it cannot read the pad or book pages. Pick another model, then try again.")
+        case "cut":
+            return qsTr("Skyra closed before this reply finished.")
         default:
             return qsTr("Something went wrong on Skyra's side. Try again, or start a new chat.")
         }
