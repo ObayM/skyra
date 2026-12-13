@@ -12,6 +12,7 @@ Pressable {
     pressScale: 0.94
 
     Shape {
+        visible: send.enabled
         anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer
 
@@ -38,8 +39,8 @@ Pressable {
     Rectangle {
         anchors.fill: parent
         radius: width / 2
-        color: Qt.rgba(1, 1, 1, send.containsMouse ? 0.08 : 0)
-        border.color: Qt.rgba(1, 1, 1, 0.14)
+        color: !send.enabled ? Theme.raised : Qt.rgba(1, 1, 1, send.containsMouse ? 0.08 : 0)
+        border.color: send.enabled ? Qt.rgba(1, 1, 1, 0.14) : Theme.surfaceInputLine
 
         Behavior on color {
             ColorAnimation {
@@ -51,7 +52,7 @@ Pressable {
     Icon {
         visible: !send.stopping
         anchors.centerIn: parent
-        color: "white"
+        color: send.enabled ? "white" : Theme.secondText
         stroke: 2.2
         path: send.path
         directional: true

@@ -364,7 +364,6 @@ Item {
             stopping: composer.busy && !composer.typed
             path: !composer.busy ? "M12 19V5M6 11l6-6 6 6" : composer.queueing ? composer.queueIcon : composer.steerIcon
             enabled: composer.busy || !composer.blocked
-            opacity: enabled ? 1 : 0.4
             Accessible.name: stopping ? qsTr("Stop") : !composer.busy ? composer.blocked || qsTr("Send") : composer.queueing ? qsTr("Queue") : qsTr("Steer")
             onClicked: mouse => stopping ? composer.stopped() : composer.submit((mouse.modifiers & Qt.ControlModifier) !== 0)
         }
