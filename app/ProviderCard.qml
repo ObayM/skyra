@@ -89,6 +89,15 @@ Rectangle {
         }
 
         Button {
+            visible: card.status === "missing" && !!card.library.installPages[card.provider]
+            kind: "second"
+            small: true
+            label: qsTr("Install")
+            Accessible.name: qsTr("Open the %1 install page").arg(card.name)
+            onClicked: Qt.openUrlExternally(card.library.installPages[card.provider])
+        }
+
+        Button {
             visible: card.status !== "checking"
             kind: "ghost"
             small: true

@@ -844,9 +844,12 @@ const models = {
 }
 const agents: Record<string, string | undefined> = { claude: process.env.SKYRA_FAKE_AGENT, codex: process.env.SKYRA_FAKE_CODEX, agy: process.env.SKYRA_FAKE_AGY }
 
+const appearing = process.env.SKYRA_FAKE_APPEAR
+let looks = 0
+
 function hello() {
   const providers = Object.entries(agents).map(([id, state]) => ({ id, path: state === "missing" ? null : "fake", version: state === "missing" ? null : "fake", signedIn: !state }))
-  out({ type: "hello", providers })
+  out({ type: "hello", providers: [...providers, { id: "api", path: "", version: null, signedIn: false }] })
   for (const { id, signedIn } of providers) if (signedIn) out({ type: "models", provider: id, models: models[id as keyof typeof models] })
 }
 
@@ -855,6 +858,10 @@ hello()
 for await (const line of console) {
   if (!line.trim()) continue
   const msg = JSON.parse(line)
+  if (msg.type === "look" && appearing && agents[appearing] === "missing" && ++looks >= 2) {
+    agents[appearing] = "signed_out"
+    hello()
+  }
   if (msg.type === "check" || msg.type === "signin") {
     if (msg.type === "signin") agents[msg.provider ?? "claude"] = undefined
     hello()

@@ -38,6 +38,11 @@ QtObject {
     property ListModel archived: ListModel {}
     readonly property string constellation: current ? current.constellation : latest ? Sky.constellationOf(latest.chatId) : ""
     readonly property var agentIds: ["claude", "codex", "agy", "api"]
+    readonly property var installPages: ({
+        claude: "https://code.claude.com/docs/en/quickstart",
+        codex: "https://learn.chatgpt.com/docs/codex/cli",
+        agy: "https://github.com/google-antigravity/antigravity-cli#installation"
+    })
     readonly property var efforts: ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
 
     signal subjectWanted

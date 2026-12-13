@@ -283,6 +283,11 @@ void Agent::check(const QString &provider)
     write(message);
 }
 
+void Agent::look()
+{
+    write({{"type", "look"}});
+}
+
 QVariantMap Agent::apiSetup() const
 {
     QFile file(apiFile());

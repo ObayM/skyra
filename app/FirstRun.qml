@@ -15,8 +15,20 @@ Rectangle {
     readonly property string signedOut: library.defaultProvider !== "api" && library.statusOf(library.defaultProvider) === "signed_out" ? library.defaultProvider : ids.find(id => id !== "api" && library.statusOf(id) === "signed_out") ?? ""
     readonly property bool ready: signedIn !== ""
     readonly property string status: ready ? "ready" : ids.some(id => library.statusOf(id) === "checking") ? "checking" : library.statusOf(library.defaultProvider) === "stopped" ? "stopped" : signedOut ? "signed_out" : "missing"
+    readonly property var installs: [
+        { id: "claude", name: "Claude", what: qsTr("Claude Code, with your Claude plan") },
+        { id: "codex", name: "Codex", what: qsTr("Codex CLI, with your ChatGPT plan") },
+        { id: "agy", name: "Gemini", what: qsTr("Antigravity CLI, with your Google account") }
+    ]
 
     color: Theme.night
+
+    Timer {
+        interval: 3000
+        repeat: true
+        running: first.status === "missing"
+        onTriggered: Agent.look()
+    }
 
     StarField {
         anchors.fill: parent
@@ -76,34 +88,14 @@ Rectangle {
         }
 
         SetupRow {
+            visible: first.status !== "missing"
             width: parent.width
             heading: qsTr("Your agent")
             loading: first.status === "checking"
-            detail: {
-                switch (first.status) {
-                case "ready":
-                    return qsTr("%1 is signed in on this computer.").arg(first.library.nameOf(first.signedIn))
-                case "signed_out":
-                    return qsTr("%1 is not signed in").arg(first.library.nameOf(first.signedOut))
-                case "stopped":
-                    return qsTr("Something went wrong on Skyra's side and your agents stopped.")
-                default:
-                    return qsTr("No supported agent installed. Install Claude, Codex or Gemini, then check again.")
-                }
-            }
-            trailing: {
-                switch (first.status) {
-                case "ready":
-                    return readyMark
-                case "signed_out":
-                    return signIn
-                case "missing":
-                case "stopped":
-                    return checkAgain
-                default:
-                    return null
-                }
-            }
+            detail: first.status === "ready" ? qsTr("%1 is signed in on this computer.").arg(first.library.nameOf(first.signedIn))
+                  : first.status === "stopped" ? qsTr("Something went wrong on Skyra's side and your agents stopped.")
+                  : qsTr("%1 is not signed in").arg(first.library.nameOf(first.signedOut))
+            trailing: first.status === "ready" ? readyMark : first.status === "signed_out" ? signIn : first.status === "stopped" ? tryAgain : null
 
             Component {
                 id: readyMark
@@ -136,12 +128,118 @@ Rectangle {
             }
 
             Component {
-                id: checkAgain
+                id: tryAgain
 
                 Button {
                     kind: "second"
-                    label: first.status === "stopped" ? qsTr("Try again") : qsTr("Check again")
+                    label: qsTr("Try again")
                     onClicked: Agent.check()
+                }
+            }
+
+        }
+
+        Rectangle {
+            visible: first.status === "missing"
+            width: parent.width
+            height: installs.height + 34
+            radius: Theme.radiusCard
+            color: Theme.surface
+            border.color: Theme.surfaceLine
+
+            Column {
+                id: installs
+
+                x: 18
+                y: 17
+                width: parent.width - 36
+
+                Text {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignLeft
+                    text: qsTr("Your agent")
+                    color: Theme.text
+                    font.pixelSize: Theme.sizeBody
+                    font.weight: Font.Medium
+                    font.letterSpacing: Theme.tracking
+                    lineHeightMode: Text.FixedHeight
+                    lineHeight: Theme.bodyLineHeight
+                }
+
+                Text {
+                    width: parent.width
+                    bottomPadding: 10
+                    horizontalAlignment: Text.AlignLeft
+                    wrapMode: Text.Wrap
+                    text: qsTr("No agent is installed yet. Install one of these and Skyra finds it by itself.")
+                    color: Theme.secondText
+                    font.pixelSize: Theme.sizeSecond
+                    lineHeightMode: Text.FixedHeight
+                    lineHeight: 21
+                }
+
+                Repeater {
+                    model: first.installs
+
+                    Item {
+                        id: install
+
+                        required property var modelData
+
+                        width: installs.width
+                        height: 60
+
+                        Rectangle {
+                            width: parent.width
+                            height: 1
+                            color: Theme.line
+                        }
+
+                        AgentLogo {
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            provider: install.modelData.id
+                            size: 20
+                        }
+
+                        Column {
+                            anchors.left: parent.left
+                            anchors.leftMargin: 34
+                            anchors.right: installButton.left
+                            anchors.rightMargin: 12
+                            anchors.verticalCenter: parent.verticalCenter
+
+                            Text {
+                                width: parent.width
+                                horizontalAlignment: Text.AlignLeft
+                                text: install.modelData.name
+                                color: Theme.text
+                                font.pixelSize: Theme.sizeSecond
+                                font.weight: Font.Medium
+                            }
+
+                            Text {
+                                width: parent.width
+                                horizontalAlignment: Text.AlignLeft
+                                elide: Text.ElideRight
+                                text: install.modelData.what
+                                color: Theme.secondText
+                                font.pixelSize: Theme.sizeSmall
+                            }
+                        }
+
+                        Button {
+                            id: installButton
+
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            kind: "second"
+                            small: true
+                            label: qsTr("Install")
+                            Accessible.name: qsTr("Open the %1 install page").arg(install.modelData.name)
+                            onClicked: Qt.openUrlExternally(first.library.installPages[install.modelData.id])
+                        }
+                    }
                 }
             }
         }
@@ -157,7 +255,7 @@ Rectangle {
         Text {
             visible: first.status === "signed_out" || first.status === "missing"
             anchors.left: parent.left
-            text: qsTr("Sign in to an agent first")
+            text: first.status === "missing" ? qsTr("Install an agent first") : qsTr("Sign in to an agent first")
             color: Theme.secondText
             font.pixelSize: Theme.sizeSecond
         }

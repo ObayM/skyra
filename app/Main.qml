@@ -29,7 +29,7 @@ Window {
     readonly property Chat composing: library.current ?? library.next
     readonly property string agentStatus: library.statusOf(composing?.provider ?? library.defaultProvider)
     readonly property bool onApi: (composing?.provider ?? library.defaultProvider) === "api"
-    readonly property string agentBlock: agentStatus === "stopped" ? qsTr("Your agents stopped") : agentStatus !== "signed_out" && agentStatus !== "missing" ? "" : onApi ? qsTr("Add an API key first") : qsTr("Sign in to an agent first")
+    readonly property string agentBlock: agentStatus === "stopped" ? qsTr("Your agents stopped") : agentStatus !== "signed_out" && agentStatus !== "missing" ? "" : onApi ? qsTr("Add an API key first") : agentStatus === "missing" ? qsTr("Install an agent first") : qsTr("Sign in to an agent first")
     readonly property real sidebarSpace: sidebar.width * sidebarShown
     readonly property real room: width - sidebarSpace
     readonly property real padSpace: PadTheme.padWidth + Theme.padGap
