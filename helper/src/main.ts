@@ -47,6 +47,7 @@ type Chat = {
   language: string
   notation: string
   guess: boolean
+  pronouns: keyof typeof addressing
   wrote: boolean
   taught: boolean
   nudged: boolean
@@ -571,6 +572,13 @@ async function guessField(chat: Chat, listing: Listing) {
   return field
 }
 
+const addressing = {
+  "": "When you write Arabic, address the learner in the masculine (اكتب، أجب), every time, unless they ask otherwise.",
+  he: "The learner's pronouns are he/him. When you write Arabic, address him in the masculine (اكتب، أجب), every time.",
+  she: "The learner's pronouns are she/her. When you write Arabic, address her in the feminine (اكتبي، أجيبي), every time.",
+  they: "The learner's pronouns are they/them. When you write Arabic, address them in the plural (اكتبوا، أجيبوا), every time.",
+}
+
 async function systemPrompt(chat: Chat) {
   const listing = chat.folder ? await folderFiles(chat.folder) : null
   if (chat.folder && listing && (chat.field ?? "other") === "other") chat.field = await subjectField(chat, chat.folder, listing)
@@ -579,6 +587,7 @@ async function systemPrompt(chat: Chat) {
   if (chat.folder && listing && chat.exam) parts.push(examFiles(chat.name, chat.folder, listing, chat.provider === "claude"))
   else if (chat.folder && listing) parts.push(chat.provider === "claude" ? subjectContext(chat.name, chat.folder, listing) : pagesSubjectContext(chat.name, listing))
   if (chat.mathly) parts.push(mathlyLines)
+  parts.push(addressing[chat.pronouns])
   if (chat.bound) {
     const [material, following] = await Promise.all([mathly.material(chat.bound).catch(error => (mathlyTrouble(error), null)), mathly.following(chat.bound).catch(() => null)])
     chat.following = following
@@ -672,6 +681,7 @@ function open(msg: any) {
     language: typeof msg.language === "string" ? msg.language : "",
     notation: typeof msg.notation === "string" ? msg.notation : "",
     guess: msg.guess !== false,
+    pronouns: Object.hasOwn(addressing, msg.pronouns) ? msg.pronouns : "",
     wrote: false,
     taught: false,
     nudged: false,

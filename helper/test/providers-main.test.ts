@@ -148,6 +148,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     expect(instructions).toContain(`This chat is a lesson in the learner's subject "Chemistry". These are the files in its folder:\n- chem lesson.pdf (2 pages)\n- notes.txt\n\nRead a file with read_pages`)
     expect(instructions).not.toContain(folder)
     expect(instructions).not.toContain("Read tool")
+    expect(instructions).toContain("When you write Arabic, address the learner in the masculine (اكتب، أجب), every time, unless they ask otherwise.")
     if (name === "codex") expect(params.model).toBeUndefined()
     else expect(sent(h.home, "session/set_config_option")).toEqual([])
     expect(h.logs.join("")).toContain(`start c1 ${name} default effort default`)
@@ -261,6 +262,13 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     expect(toolResults(h).at(-2).result).toEqual(refusal("The learner can't see your thinking, and nothing was taught since their last message. Teach what this card checks in your reply first, then call ask_exercise again."))
     const shown = await turn(h, say(tools({ call: "show_scene", args: { limn: scene } }, ask)))
     expect(shape(shown)).toEqual(["drawing", "scene", "drawing", "exercise", "done"])
+  })
+
+  test("the learner's pronouns reach the prompt", async () => {
+    const h = startHelper(name)
+    await open(h, { pronouns: "they" })
+    const instructions = name === "codex" ? firstStart(h).developerInstructions : firstStart(h)._meta.antigravity.systemPrompt.append
+    expect(instructions).toContain("The learner's pronouns are they/them. When you write Arabic, address them in the plural (اكتبوا، أجيبوا), every time.")
   })
 
   test("a lesson plan reaches the app, and a re-plan keeps earned concepts in their place", async () => {
