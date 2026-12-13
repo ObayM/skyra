@@ -456,6 +456,21 @@ QtObject {
         }
     }
 
+    function removeSubject(id) {
+        subjects = subjects.filter(subject => subject.id !== id)
+        ChatStore.saveSubjects(subjects)
+        for (const chat of ChatStore.list().filter(chat => chat.subject === id && !chat.archived))
+            change(chat.chatId, { archived: true, pinned: false })
+        if (lastSubject === id)
+            lastSubject = ""
+        if (next?.subject === id)
+            next.useSubject("")
+        foldedGroups = folded.filter(key => key !== id).join(",")
+        if (current?.subject === id)
+            goHome()
+        refresh()
+    }
+
     function openFolder(id) {
         Qt.openUrlExternally(ChatStore.urlOf(subjectOf(id).folder))
     }

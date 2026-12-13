@@ -545,7 +545,8 @@ Rectangle {
             { label: qsTr("Start exam"), act: () => sidebar.library.askExam(id, "") },
             { label: qsTr("Rename"), act: () => rowMenu.renames = id },
             { label: qsTr("Open folder"), act: () => sidebar.library.openFolder(id) },
-            { label: qsTr("Open notes"), act: () => sidebar.library.openNotes(id) }
+            { label: qsTr("Open notes"), act: () => sidebar.library.openNotes(id) },
+            { label: qsTr("Remove"), act: () => removal.ask(id) }
         ]
     }
 
@@ -555,6 +556,14 @@ Rectangle {
         rowMenu.x = LayoutMirroring.enabled ? Math.max(8, at.x - rowMenu.width) : Math.min(at.x, sidebar.width - rowMenu.width - 8)
         rowMenu.y = at.y
         rowMenu.open()
+    }
+
+    RemoveSubjectDialog {
+        id: removal
+
+        parent: Controls.Overlay.overlay
+        anchors.centerIn: parent
+        library: sidebar.library
     }
 
     Controls.Popup {

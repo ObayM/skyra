@@ -15,6 +15,7 @@ qt_add_qml_module(skyra
         Sidebar.qml
         SidebarRow.qml
         SubjectDialog.qml
+        RemoveSubjectDialog.qml
         SubjectChip.qml
         SkyStrip.qml
         Constellation.qml
