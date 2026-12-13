@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite"
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto"
 
 export type Mailer = (to: string, code: string) => Promise<void>
-type Options = { db: string; secret: string; mail: Mailer; port?: number; now?: () => number }
+type Options = { db: string; secret: string; mail: Mailer; port?: number; now?: () => number; newCode?: () => string }
 
 const minute = 60_000
 const hour = 60 * minute
@@ -17,7 +17,9 @@ const problem = (error: string, status: number) => reply({ error }, status)
 const emailOf = (value: unknown) => (typeof value === "string" ? value.trim().toLowerCase() : "")
 const looksLikeEmail = (email: string) => email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
 
-export function serve({ db: path, secret, mail, port = 8787, now = Date.now }: Options) {
+const randomCode = () => String(randomInt(0, 1_000_000)).padStart(6, "0")
+
+export function serve({ db: path, secret, mail, port = 8787, now = Date.now, newCode = randomCode }: Options) {
   const db = new Database(path, { create: true, strict: true })
   db.run("pragma journal_mode = wal")
   db.run("create table if not exists accounts (id text primary key, email text unique not null, created integer not null)")
@@ -32,7 +34,7 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now }: O
     const email = emailOf((await request.json().catch(() => ({})))?.email)
     if (!looksLikeEmail(email)) return problem("bad_email", 400)
     if (sentSince(`email:${email}`) >= codesPerEmail || sentSince(`address:${address}`) >= codesPerAddress) return problem("too_many", 429)
-    const code = String(randomInt(0, 1_000_000)).padStart(6, "0")
+    const code = newCode()
     db.run("insert or replace into codes values (?, ?, ?, 0)", [email, codeHash(email, code), now() + codeLife])
     db.run("insert into sends values (?, ?), (?, ?)", [`email:${email}`, now(), `address:${address}`, now()])
     db.run("delete from sends where at < ?", [now() - hour])
@@ -120,10 +122,11 @@ export const resend = (key: string, from: string): Mailer => async (to, code) =>
 }
 
 if (import.meta.main) {
-  const { SKYRA_DB, SKYRA_SECRET, RESEND_API_KEY, SKYRA_MAIL_FROM, SKYRA_DEV, PORT } = process.env
+  const { SKYRA_DB, SKYRA_SECRET, RESEND_API_KEY, SKYRA_MAIL_FROM, SKYRA_DEV, SKYRA_DEV_CODE, PORT } = process.env
   if (!SKYRA_SECRET) throw new Error("SKYRA_SECRET is not set")
   if (!RESEND_API_KEY && SKYRA_DEV !== "1") throw new Error("RESEND_API_KEY is not set")
   const mail: Mailer = RESEND_API_KEY ? resend(RESEND_API_KEY, SKYRA_MAIL_FROM ?? "Skyra <sign-in@skyra.obayy.dev>") : async (to, code) => console.log(`code for ${to}: ${code}`)
-  const { server } = serve({ db: SKYRA_DB ?? "skyra.db", secret: SKYRA_SECRET, mail, port: Number(PORT ?? 8787) })
+  const fixed = SKYRA_DEV === "1" && SKYRA_DEV_CODE ? () => SKYRA_DEV_CODE : undefined
+  const { server } = serve({ db: SKYRA_DB ?? "skyra.db", secret: SKYRA_SECRET, mail, port: Number(PORT ?? 8787), newCode: fixed })
   console.log(`skyra server on ${server.port}`)
 }
