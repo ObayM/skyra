@@ -1,8 +1,10 @@
 import { Database } from "bun:sqlite"
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto"
+import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs"
+import { dirname, join } from "node:path"
 
 export type Mailer = (to: string, code: string) => Promise<void>
-type Options = { db: string; secret: string; mail: Mailer; port?: number; now?: () => number; newCode?: () => string }
+type Options = { db: string; secret: string; mail: Mailer; port?: number; now?: () => number; newCode?: () => string; blobs?: string; quota?: number }
 
 const minute = 60_000
 const hour = 60 * minute
@@ -10,10 +12,13 @@ const codeLife = 10 * minute
 const triesPerCode = 5
 const codesPerEmail = 5
 const codesPerAddress = 20
-const kinds = new Set(["chat", "message", "stroke", "typed", "star", "subject", "setting", "memory"])
+const kinds = new Set(["chat", "message", "stroke", "typed", "star", "subject", "setting", "memory", "file"])
 const changesPerSync = 5000
 const recordSize = 1_000_000
 const page = 500
+const blobSize = 300 * 1024 * 1024
+const syncSize = 64 * 1024 * 1024
+const smallSize = 64 * 1024
 
 type Change = { kind: string; id: string; at: number; deleted: boolean; data: unknown }
 type Row = { kind: string; id: string; seq: number; at: number; deleted: number; data: string | null }
@@ -26,7 +31,7 @@ const looksLikeEmail = (email: string) => email.length <= 254 && /^[^\s@]+@[^\s@
 
 const randomCode = () => String(randomInt(0, 1_000_000)).padStart(6, "0")
 
-export function serve({ db: path, secret, mail, port = 8787, now = Date.now, newCode = randomCode }: Options) {
+export function serve({ db: path, secret, mail, port = 8787, now = Date.now, newCode = randomCode, blobs = "blobs", quota = 2 * 1024 ** 3 }: Options) {
   const db = new Database(path, { create: true, strict: true })
   db.run("pragma journal_mode = wal")
   db.run("create table if not exists accounts (id text primary key, email text unique not null, created integer not null)")
@@ -35,6 +40,7 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
   db.run("create table if not exists sends (key text not null, at integer not null)")
   db.run("create table if not exists records (account text not null, kind text not null, id text not null, seq integer not null, at integer not null, device text not null, deleted integer not null, data text, primary key (account, kind, id))")
   db.run("create index if not exists records_seq on records (account, seq)")
+  db.run("create table if not exists blobs (account text not null, sha text not null, size integer not null, primary key (account, sha))")
 
   const codeHash = (email: string, code: string) => createHmac("sha256", secret).update(`${email}:${code}`).digest("hex")
   const sentSince = (key: string) => (db.query("select count(*) as n from sends where key = ? and at > ?").get(key, now() - hour) as { n: number }).n
@@ -146,15 +152,61 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
     return reply({ changes: back.map(sent), cursor: more ? shown[shown.length - 1].seq : lastSeq(), more })
   }
 
+  const blobPath = (sha: string) => join(blobs, sha.slice(0, 2), sha)
+  const holds = (account: string, sha: string) => !!db.query("select 1 from blobs where account = ? and sha = ?").get(account, sha)
+  const used = (account: string) => (db.query("select coalesce(sum(size), 0) as n from blobs where account = ?").get(account) as { n: number }).n
+
+  async function putBlob(request: Request, sha: string) {
+    const account = signedIn(request)
+    if (!account) return problem("signed_out", 401)
+    const size = Number(request.headers.get("content-length"))
+    if (!Number.isSafeInteger(size) || size > blobSize) return problem("too_large", 413)
+    if (holds(account.id, sha)) return reply({})
+    if (used(account.id) + size > quota) return problem("full", 413)
+    const temp = join(blobs, "incoming", randomUUID())
+    mkdirSync(dirname(temp), { recursive: true })
+    const hash = createHash("sha256")
+    const writer = Bun.file(temp).writer()
+    let got = 0
+    for await (const chunk of request.body ?? []) {
+      got += chunk.length
+      if (got > size) break
+      hash.update(chunk)
+      writer.write(chunk)
+    }
+    await writer.end()
+    if (got !== size || hash.digest("hex") !== sha) {
+      rmSync(temp, { force: true })
+      return problem("bad_blob", 400)
+    }
+    mkdirSync(dirname(blobPath(sha)), { recursive: true })
+    if (existsSync(blobPath(sha))) rmSync(temp)
+    else renameSync(temp, blobPath(sha))
+    db.run("insert or ignore into blobs values (?, ?, ?)", [account.id, sha, size])
+    return reply({})
+  }
+
+  function getBlob(request: Request, sha: string, head: boolean) {
+    const account = signedIn(request)
+    if (!account) return problem("signed_out", 401)
+    if (!holds(account.id, sha)) return problem("not_found", 404)
+    return head ? new Response(null) : new Response(Bun.file(blobPath(sha)))
+  }
+
   const server = Bun.serve({
     port,
-    maxRequestBodySize: 64 * 1024 * 1024,
+    maxRequestBodySize: blobSize + 1024,
     async fetch(request, server) {
       const direct = server.requestIP(request)?.address ?? ""
       const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
       const address = (direct === "127.0.0.1" || direct === "::1" || direct === "::ffff:127.0.0.1") && forwarded ? forwarded : direct
       const { pathname } = new URL(request.url)
       const route = `${request.method} ${pathname}`
+      const blob = /^\/v1\/blobs\/([0-9a-f]{64})$/.exec(pathname)?.[1]
+      const limit = blob ? blobSize : pathname === "/v1/sync" ? syncSize : smallSize
+      if (Number(request.headers.get("content-length") ?? 0) > limit) return problem("too_large", 413)
+      if (blob && request.method === "PUT") return putBlob(request, blob)
+      if (blob && (request.method === "GET" || request.method === "HEAD")) return getBlob(request, blob, request.method === "HEAD")
       if (route === "POST /v1/code") return sendCode(request, address)
       if (route === "POST /v1/verify") return verify(request)
       if (route === "GET /v1/me") return me(request)
@@ -181,11 +233,12 @@ export const resend = (key: string, from: string): Mailer => async (to, code) =>
 }
 
 if (import.meta.main) {
-  const { SKYRA_DB, SKYRA_SECRET, RESEND_API_KEY, SKYRA_MAIL_FROM, SKYRA_DEV, SKYRA_DEV_CODE, PORT } = process.env
+  const { SKYRA_DB, SKYRA_SECRET, RESEND_API_KEY, SKYRA_MAIL_FROM, SKYRA_DEV, SKYRA_DEV_CODE, SKYRA_BLOBS, SKYRA_QUOTA_MB, PORT } = process.env
   if (!SKYRA_SECRET) throw new Error("SKYRA_SECRET is not set")
   if (!RESEND_API_KEY && SKYRA_DEV !== "1") throw new Error("RESEND_API_KEY is not set")
   const mail: Mailer = RESEND_API_KEY ? resend(RESEND_API_KEY, SKYRA_MAIL_FROM ?? "Skyra <sign-in@skyra.obayy.dev>") : async (to, code) => console.log(`code for ${to}: ${code}`)
   const fixed = SKYRA_DEV === "1" && SKYRA_DEV_CODE ? () => SKYRA_DEV_CODE : undefined
-  const { server } = serve({ db: SKYRA_DB ?? "skyra.db", secret: SKYRA_SECRET, mail, port: Number(PORT ?? 8787), newCode: fixed })
+  const quota = SKYRA_QUOTA_MB ? Number(SKYRA_QUOTA_MB) * 1024 * 1024 : undefined
+  const { server } = serve({ db: SKYRA_DB ?? "skyra.db", secret: SKYRA_SECRET, mail, port: Number(PORT ?? 8787), newCode: fixed, blobs: SKYRA_BLOBS ?? "blobs", quota })
   console.log(`skyra server on ${server.port}`)
 }
