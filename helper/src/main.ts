@@ -51,6 +51,7 @@ type Chat = {
   taught: boolean
   nudged: boolean
   posed: boolean
+  card: object | null
   padLines: number
   inbox: Inbox
   query: ReturnType<typeof query> | null
@@ -370,7 +371,7 @@ function skyraTools(chat: Chat) {
     async ({ limn, scene, guess, number, total }) => {
       if (chat.posed) return turnOver(chat, "ask_exercise")
       if (chat.exam && guess) return refuse("An exam has no guesses. Ask the question as a card without guess.")
-      if (!chat.exam && !guess && !chat.wrote && !chat.taught && !chat.nudged) {
+      if (!chat.exam && !guess && chat.provider !== "codex" && !chat.wrote && !chat.taught && !chat.nudged) {
         chat.nudged = true
         return refuse("The learner can't see your thinking, and nothing was taught since their last message. Teach what this card checks in your reply first, then call ask_exercise again.")
       }
@@ -382,7 +383,9 @@ function skyraTools(chat: Chat) {
       if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
       if (chat.exam) compiled.exercise.hints = []
       const counted = chat.exam ? questionAt(chat.exam) : number && total ? { number, total } : {}
-      out({ type: "exercise", chat: chat.id, exercise: compiled.exercise, ...(compiled.scene ? { scene: compiled.scene } : {}), ...(guess ? { guess } : {}), ...counted })
+      const card = { type: "exercise", chat: chat.id, exercise: compiled.exercise, ...(compiled.scene ? { scene: compiled.scene } : {}), ...(guess ? { guess } : {}), ...counted }
+      if (chat.provider === "codex") chat.card = card
+      else out(card)
       chat.posed = true
       return { content: [{ type: "text", text: `${shownWhere(chat)} The learner sees it now, so don't send it again. Their answer comes back as your next message. End your turn here, one short line at most.` }] }
     },
@@ -673,6 +676,7 @@ function open(msg: any) {
     taught: false,
     nudged: false,
     posed: false,
+    card: null,
     padLines: 0,
     inbox: createInbox(),
     query: null,
@@ -755,6 +759,10 @@ function chatTools(chat: Chat) {
 
 function fromAgent(chat: Chat, message: any) {
   if (chat.closed) return
+  if (chat.card && (message.type === "done" || message.type === "steered")) {
+    out(chat.card)
+    chat.card = null
+  }
   if (message.type !== "done") return out(message)
   resetTurn(chat)
   out(message)

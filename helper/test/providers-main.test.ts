@@ -222,11 +222,12 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
           { call: "note_place", args: { topic: "Slopes" } },
           { call: "remember", args: { notes: "Likes pictures." } },
           { call: "ask_exercise", args: { limn: quiz } },
-          { say: "This never shows." },
+          { say: "Codex teaches here." },
         ),
       ),
     )
-    expect(shape(events)).toEqual(["Drag the point.", "drawing", "scene", "Now guess.", "place", "drawing", "exercise", "done"])
+    const after = name === "codex" ? ["\n\n", "Codex teaches here.", "exercise"] : ["exercise"]
+    expect(shape(events)).toEqual(["Drag the point.", "drawing", "scene", "Now guess.", "place", "drawing", ...after, "done"])
     const shown = events.find(m => m.type === "scene")
     expect(shown).toEqual({ type: "scene", chat: "c1", scene: expect.objectContaining({ space: { type: "plane", xDomain: [-1, 3], yDomain: [-1, 9] } }), title: "Slope" })
     expect(events.find(m => m.type === "place")).toEqual({ type: "place", chat: "c1", topic: "Slopes" })
@@ -251,7 +252,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     expect(lastResult(h).content[0].text).toBe("Shown under your text. The learner sees it now, so don't send it again. Their answer comes back as your next message. End your turn here, one short line at most.")
   })
 
-  test("a lesson card with nothing taught before it in the turn is sent back once", async () => {
+  test.skipIf(name === "codex")("a lesson card with nothing taught before it in the turn is sent back once", async () => {
     const h = startHelper(name)
     await open(h)
     const ask = { call: "ask_exercise", args: { limn: quiz } }

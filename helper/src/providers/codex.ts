@@ -277,7 +277,7 @@ export class CodexSession {
 
   private onDelta(p: any) {
     const turn = this.opts.turn
-    if (!this.busy || turn.stopping || turn.posed || typeof p?.delta !== "string") return
+    if (!this.busy || turn.stopping || (turn.posed && !turn.card) || typeof p?.delta !== "string") return
     if (p.itemId !== this.item) {
       if (turn.wrote) this.opts.emit({ type: "text", chat: this.opts.chat, delta: "\n\n" })
       this.item = p.itemId

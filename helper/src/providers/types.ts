@@ -1,6 +1,6 @@
 export type Block = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string }
 
-export type Turn = { wrote: boolean; posed: boolean; stopping: boolean }
+export type Turn = { wrote: boolean; posed: boolean; stopping: boolean; card?: object | null }
 
 export type SessionOptions = {
   chat: unknown
