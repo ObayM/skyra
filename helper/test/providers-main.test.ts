@@ -245,10 +245,21 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
   test("an exercise is shown under the agent's text only when there is some", async () => {
     const h = startHelper(name)
     await open(h)
-    await turn(h, say(tools({ call: "ask_exercise", args: { limn: quiz } })))
+    await turn(h, say(tools({ call: "ask_exercise", args: { limn: quiz, guess: true } })))
     expect(lastResult(h).content[0].text).toBe("Shown. The learner sees it now, so don't send it again. Their answer comes back as your next message. End your turn here, one short line at most.")
     await turn(h, say(tools({ say: "Guess first." }, { call: "ask_exercise", args: { limn: quiz } })))
     expect(lastResult(h).content[0].text).toBe("Shown under your text. The learner sees it now, so don't send it again. Their answer comes back as your next message. End your turn here, one short line at most.")
+  })
+
+  test("a lesson card with nothing taught before it in the turn is sent back once", async () => {
+    const h = startHelper(name)
+    await open(h)
+    const ask = { call: "ask_exercise", args: { limn: quiz } }
+    const bare = await turn(h, say(tools(ask, ask)))
+    expect(bare.filter(m => m.type === "exercise")).toHaveLength(1)
+    expect(toolResults(h).at(-2).result).toEqual(refusal("The learner can't see your thinking, and nothing was taught since their last message. Teach what this card checks in your reply first, then call ask_exercise again."))
+    const shown = await turn(h, say(tools({ call: "show_scene", args: { limn: scene } }, ask)))
+    expect(shape(shown)).toEqual(["drawing", "scene", "drawing", "exercise", "done"])
   })
 
   test("a lesson plan reaches the app, and a re-plan keeps earned concepts in their place", async () => {

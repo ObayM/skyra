@@ -48,6 +48,8 @@ type Chat = {
   notation: string
   guess: boolean
   wrote: boolean
+  taught: boolean
+  nudged: boolean
   posed: boolean
   padLines: number
   inbox: Inbox
@@ -148,7 +150,7 @@ function report(chat: unknown, kind: Kind, message: string, resetsAt?: string | 
 }
 
 function resetTurn(chat: Chat) {
-  chat.busy = chat.stopping = chat.wrote = chat.posed = false
+  chat.busy = chat.stopping = chat.wrote = chat.taught = chat.nudged = chat.posed = false
   chat.steers.clear()
   chat.held = null
   chat.padLines = 0
@@ -350,6 +352,7 @@ function skyraTools(chat: Chat) {
       }
       if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
       out({ type: "scene", chat: chat.id, scene: compiled.scene, ...(title ? { title } : {}) })
+      chat.taught = true
       chat.wrote = false
       return { content: [{ type: "text", text: "Shown." }] }
     },
@@ -367,6 +370,10 @@ function skyraTools(chat: Chat) {
     async ({ limn, scene, guess, number, total }) => {
       if (chat.posed) return turnOver(chat, "ask_exercise")
       if (chat.exam && guess) return refuse("An exam has no guesses. Ask the question as a card without guess.")
+      if (!chat.exam && !guess && !chat.wrote && !chat.taught && !chat.nudged) {
+        chat.nudged = true
+        return refuse("The learner can't see your thinking, and nothing was taught since their last message. Teach what this card checks in your reply first, then call ask_exercise again.")
+      }
       const compiled = await compileExercise(limn, !!guess, scene)
       if ("error" in compiled) {
         log("exercise refused", chat.id, compiled.error.replaceAll("\n", " / "))
@@ -394,6 +401,7 @@ function skyraTools(chat: Chat) {
       if (line && !chat.wrote) return refuse("Write your first sentence before you point at the line.")
       if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
       out({ type: "pad", chat: chat.id, wrong: line ?? null })
+      if (line) chat.taught = true
       if (line) chat.wrote = false
       return { content: [{ type: "text", text: line ? `Line ${line} is marked on the pad, and the learner sees a pointer to it under your text.` : "Every line is marked right on the pad." }] }
     },
@@ -662,6 +670,8 @@ function open(msg: any) {
     notation: typeof msg.notation === "string" ? msg.notation : "",
     guess: msg.guess !== false,
     wrote: false,
+    taught: false,
+    nudged: false,
     posed: false,
     padLines: 0,
     inbox: createInbox(),
