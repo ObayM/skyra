@@ -22,7 +22,7 @@ export type Scenario = {
   mustExplain: string[]
 }
 
-export type Teacher = { id: string; provider: "api" | "claude" | "agy"; model: string; group: string; effort?: string }
+export type Teacher = { id: string; provider: "api" | "claude" | "agy" | "codex"; model: string; group: string; effort?: string }
 
 export const teachers: Teacher[] = [
   { id: "deepseek-v4.1-flash", provider: "api", model: "deepseek/deepseek-v4.1-flash", group: "tokenpass" },
@@ -34,6 +34,7 @@ export const teachers: Teacher[] = [
   { id: "haiku-5.5", provider: "claude", model: "haiku", group: "claude" },
   { id: "gemini-4-neon", provider: "agy", model: "gemini-4-neon", group: "agy" },
   { id: "gemini-4-hydrogen", provider: "agy", model: "gemini-4-hydrogen", group: "agy" },
+  { id: "gpt-6-luna", provider: "codex", model: "gpt-6-luna", group: "codex" },
 ]
 
 export const scenarios: Scenario[] = [
