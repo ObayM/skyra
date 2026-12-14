@@ -20,6 +20,7 @@ Window {
     property string padEdge
     property bool guessFirst: true
     property string pronouns
+    property bool signInOfferClosed
     property bool motion: true
     property bool sidebarOpen: true
     property real sidebarShown: sidebarOpen ? 1 : 0
@@ -142,6 +143,7 @@ Window {
         property alias language: window.language
         property alias guessFirst: window.guessFirst
         property alias pronouns: window.pronouns
+        property alias signInOfferClosed: window.signInOfferClosed
         property alias motion: window.motion
         property alias sidebarOpen: window.sidebarOpen
         property alias zoom: window.zoom
@@ -269,6 +271,8 @@ Window {
             width: parent.width
             covered: composer.boxHeight
             library: library
+            offerClosed: window.signInOfferClosed
+            onOfferDismissed: window.signInOfferClosed = true
         }
 
         ExamBar {

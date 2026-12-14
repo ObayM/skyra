@@ -7,6 +7,10 @@ Item {
 
     required property Library library
     property real covered
+    property bool offerClosed
+    readonly property bool offering: Account.available && Account.state === "signed_out" && !offerClosed && Sky.count(() => true) >= 3
+
+    signal offerDismissed
     property var sky: ({ groups: [], last: "" })
     readonly property var lessons: [].concat(...sky.groups.map(group => group.lessons))
     readonly property var lastLesson: lessons.find(lesson => lesson.id === sky.last) ?? null
@@ -141,9 +145,42 @@ Item {
         x: Theme.sideGutter
         y: lead.y + lead.height + 20
         width: home.width - 2 * Theme.sideGutter
-        height: home.height - home.covered - y - 16
+        height: home.height - home.covered - y - 16 - (offer.visible ? offer.height + 8 : 0)
         groups: home.sky.groups
         last: home.sky.last
         onOpened: id => home.library.openChat(id)
+    }
+
+    Row {
+        id: offer
+
+        visible: home.offering
+        x: Theme.sideGutter
+        y: home.height - home.covered - height - 16
+        spacing: 4
+
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            rightPadding: 8
+            text: qsTr("Keep your sky on every computer.")
+            color: Theme.secondText
+            font.pixelSize: Theme.sizeSecond
+        }
+
+        Button {
+            anchors.verticalCenter: parent.verticalCenter
+            kind: "second"
+            small: true
+            label: qsTr("Sign in")
+            onClicked: home.library.openSettings("account")
+        }
+
+        Button {
+            anchors.verticalCenter: parent.verticalCenter
+            kind: "ghost"
+            small: true
+            label: qsTr("Not now")
+            onClicked: home.offerDismissed()
+        }
     }
 }
