@@ -22,10 +22,19 @@ static QString bunPath()
     return bun.isEmpty() ? QStandardPaths::findExecutable(QStringLiteral("bun"), {QDir::homePath() + "/.bun/bin"}) : bun;
 }
 
+static QString bundled(const QString &name)
+{
+#ifdef Q_OS_MACOS
+    return QCoreApplication::applicationDirPath() + QStringLiteral("/../Resources/") + name;
+#else
+    return QCoreApplication::applicationDirPath() + QLatin1Char('/') + name;
+#endif
+}
+
 static QString helperDir()
 {
-    const QString bundled = QCoreApplication::applicationDirPath() + QStringLiteral("/helper");
-    return QFileInfo::exists(bundled + QStringLiteral("/src/main.ts")) ? bundled : QStringLiteral(SKYRA_HELPER_DIR);
+    const QString dir = bundled(QStringLiteral("helper"));
+    return QFileInfo::exists(dir + QStringLiteral("/src/main.ts")) ? dir : QStringLiteral(SKYRA_HELPER_DIR);
 }
 
 static QString helperScript()
@@ -44,7 +53,7 @@ static QProcessEnvironment helperEnvironment()
 {
     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
     env.insert(QStringLiteral("SKYRA_DATA"), dataDir());
-    const QString limn = QCoreApplication::applicationDirPath() + QStringLiteral("/limn/index.js");
+    const QString limn = bundled(QStringLiteral("limn/index.js"));
     if (QFileInfo::exists(limn))
         env.insert(QStringLiteral("LIMN"), QUrl::fromLocalFile(limn).toString());
     const QString figure = QStandardPaths::findExecutable(QStringLiteral("skyra-figure"), {QCoreApplication::applicationDirPath()});
