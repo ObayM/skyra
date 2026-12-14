@@ -18,7 +18,7 @@ Item {
     readonly property string nameProblem: typedName && !goodName ? qsTr("Use 3 to 30 letters, numbers, - or _, starting with a letter or number.") : ({
         taken: qsTr("That name is taken. Try another one."),
         bad_name: qsTr("Use 3 to 30 letters, numbers, - or _, starting with a letter or number."),
-        offline: qsTr("Skyra cannot save this without an internet connection."),
+        offline: qsTr("Skyra cannot save this without an internet connection. Check your connection and try again."),
         server: qsTr("Skyra cannot save this right now. Try again in a few minutes.")
     })[Account.profileProblem] ?? ""
     readonly property string booksLine: books.full ? qsTr("Your Skyra storage is full. New books stay on this computer.")
@@ -335,7 +335,7 @@ Item {
                 width: parent.width
                 horizontalAlignment: Text.AlignLeft
                 wrapMode: Text.Wrap
-                text: qsTr("Skyra removes your chats, stars, books and public sky from its server and signs out every computer. Nothing on this computer is deleted.")
+                text: qsTr("Skyra removes your chats, stars, books and public sky from its server and signs you out on every computer. Nothing on this computer is deleted.")
                 color: Theme.secondText
                 font.pixelSize: Theme.sizeSecond
                 lineHeightMode: Text.FixedHeight
@@ -347,7 +347,7 @@ Item {
                 width: parent.width
                 horizontalAlignment: Text.AlignLeft
                 wrapMode: Text.Wrap
-                text: Account.problem === "offline" ? qsTr("Skyra cannot delete your account without an internet connection.")
+                text: Account.problem === "offline" ? qsTr("Skyra cannot delete your account without an internet connection. Check your connection and try again.")
                     : Account.problem !== "" ? qsTr("Skyra cannot delete your account right now. Try again in a few minutes.") : ""
                 color: Theme.text
                 font.pixelSize: Theme.sizeSecond

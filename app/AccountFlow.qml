@@ -19,7 +19,7 @@ Column {
     readonly property string problem: ({
         offline: qsTr("Skyra cannot sign you in without an internet connection. Check your connection and try again."),
         wrong_code: qsTr("That code does not match. Check the newest email from Skyra, or send a new code."),
-        expired: qsTr("That code has run out. Send a new code."),
+        expired: qsTr("That code expired. Send a new code."),
         too_many: qsTr("Skyra sent too many codes to this email. Try again in an hour."),
         server: qsTr("Skyra cannot sign you in right now. Try again in a few minutes."),
         google_failed: qsTr("Google did not sign you in. Try again, or use your email.")
