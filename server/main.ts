@@ -47,6 +47,7 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
   db.run("create table if not exists records (account text not null, kind text not null, id text not null, seq integer not null, at integer not null, device text not null, deleted integer not null, data text, primary key (account, kind, id))")
   db.run("create index if not exists records_seq on records (account, seq)")
   db.run("create table if not exists blobs (account text not null, sha text not null, size integer not null, primary key (account, sha))")
+  db.run("create index if not exists blobs_sha on blobs (sha)")
   db.run("create table if not exists profiles (account text primary key, name text unique not null, public integer not null)")
 
   const codeHash = (email: string, code: string) => createHmac("sha256", secret).update(`${email}:${code}`).digest("hex")
@@ -145,6 +146,19 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
     const newest = stars.reduce<(Star & { at?: string }) | null>((found, star) => (!found || (star.at ?? "") > (found.at ?? "") ? star : found), null)
     const last = newest ? newest.chat || (newest.sky ?? "").replace(/^free:/, "") : ""
     return htmlPage(skyPage(nameOf(name), stars.length, groupsOf(of("chat") as Chat[], stars, of("subject") as Subject[]), last))
+  }
+
+  function deleteAccount(request: Request) {
+    const account = signedIn(request)
+    if (!account) return problem("signed_out", 401)
+    const shas = (db.query("select sha from blobs where account = ?").all(account.id) as { sha: string }[]).map(row => row.sha)
+    db.transaction(() => {
+      for (const table of ["tokens", "records", "blobs", "profiles"]) db.run(`delete from ${table} where account = ?`, [account.id])
+      db.run("delete from codes where email = ?", [account.email])
+      db.run("delete from accounts where id = ?", [account.id])
+    })()
+    for (const sha of shas) if (!db.query("select 1 from blobs where sha = ?").get(sha)) rmSync(blobPath(sha), { force: true })
+    return reply({})
   }
 
   function signOut(request: Request) {
@@ -260,6 +274,7 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
       if (route === "POST /v1/code") return sendCode(request, address)
       if (route === "POST /v1/verify") return verify(request)
       if (route === "GET /v1/me") return me(request)
+      if (route === "DELETE /v1/me") return deleteAccount(request)
       if (route === "POST /v1/profile") return saveProfile(request)
       if (route === "POST /v1/signout") return signOut(request)
       if (route === "POST /v1/sync") return sync(request)
