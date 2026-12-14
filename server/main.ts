@@ -267,26 +267,27 @@ function devGoogle(email: string): Google {
   return { client: "dev", auth: `http://localhost:${page.port}/`, exchange: async code => (code === "dev" ? email : null) }
 }
 
-export const resend = (key: string, from: string): Mailer => async (to, code) => {
-  const response = await fetch("https://api.resend.com/emails", {
+export const mailtrap = (token: string, from: string): Mailer => async (to, code) => {
+  const response = await fetch("https://send.api.mailtrap.io/api/send", {
     method: "POST",
-    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
     body: JSON.stringify({
-      from,
-      to,
+      from: { email: from, name: "Skyra" },
+      to: [{ email: to }],
       subject: `${code} is your Skyra code`,
       text: `Your Skyra code is ${code}. It works for 10 minutes.\n\nIf you did not ask to sign in to Skyra, you can ignore this email.`,
+      category: "sign-in",
     }),
   })
-  if (!response.ok) throw new Error(`resend answered ${response.status}`)
+  if (!response.ok) throw new Error(`mailtrap answered ${response.status}`)
 }
 
 if (import.meta.main) {
-  const { SKYRA_DB, SKYRA_SECRET, RESEND_API_KEY, SKYRA_MAIL_FROM, SKYRA_DEV, SKYRA_DEV_CODE, SKYRA_DEV_GOOGLE, SKYRA_BLOBS, SKYRA_QUOTA_MB, PORT } = process.env
+  const { SKYRA_DB, SKYRA_SECRET, MAILTRAP_API_TOKEN, SKYRA_MAIL_FROM, SKYRA_DEV, SKYRA_DEV_CODE, SKYRA_DEV_GOOGLE, SKYRA_BLOBS, SKYRA_QUOTA_MB, PORT } = process.env
   const { SKYRA_GOOGLE_CLIENT, SKYRA_GOOGLE_SECRET } = process.env
   if (!SKYRA_SECRET) throw new Error("SKYRA_SECRET is not set")
-  if (!RESEND_API_KEY && SKYRA_DEV !== "1") throw new Error("RESEND_API_KEY is not set")
-  const mail: Mailer = RESEND_API_KEY ? resend(RESEND_API_KEY, SKYRA_MAIL_FROM ?? "Skyra <sign-in@skyra.obayy.dev>") : async (to, code) => console.log(`code for ${to}: ${code}`)
+  if (!MAILTRAP_API_TOKEN && SKYRA_DEV !== "1") throw new Error("MAILTRAP_API_TOKEN is not set")
+  const mail: Mailer = MAILTRAP_API_TOKEN ? mailtrap(MAILTRAP_API_TOKEN, SKYRA_MAIL_FROM ?? "sign-in@obayy.dev") : async (to, code) => console.log(`code for ${to}: ${code}`)
   const fixed = SKYRA_DEV === "1" && SKYRA_DEV_CODE ? () => SKYRA_DEV_CODE : undefined
   const quota = SKYRA_QUOTA_MB ? Number(SKYRA_QUOTA_MB) * 1024 * 1024 : undefined
   const google = SKYRA_GOOGLE_CLIENT && SKYRA_GOOGLE_SECRET ? realGoogle(SKYRA_GOOGLE_CLIENT, SKYRA_GOOGLE_SECRET) : SKYRA_DEV === "1" && SKYRA_DEV_GOOGLE ? devGoogle(SKYRA_DEV_GOOGLE) : undefined
