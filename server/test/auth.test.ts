@@ -31,7 +31,7 @@ test("an emailed code signs a computer in, and sign out ends only that computer"
   await call("POST", "/v1/code", { email: "learner@example.com" })
   const second = await call("POST", "/v1/verify", { email: "learner@example.com", code: sent[1].code, device: "desktop" })
   const me = await call("GET", "/v1/me", undefined, second.body.token)
-  expect(me.body).toEqual({ email: "learner@example.com", computers: [expect.objectContaining({ device: "laptop", current: false }), expect.objectContaining({ device: "desktop", current: true })] })
+  expect(me.body).toEqual({ email: "learner@example.com", computers: [expect.objectContaining({ device: "laptop", current: false }), expect.objectContaining({ device: "desktop", current: true })], profile: null })
   expect(await call("POST", "/v1/signout", {}, first.body.token)).toEqual({ status: 200, body: {} })
   expect((await call("GET", "/v1/me", undefined, first.body.token)).status).toBe(401)
   expect((await call("GET", "/v1/me", undefined, second.body.token)).status).toBe(200)

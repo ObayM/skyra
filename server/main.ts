@@ -2,6 +2,7 @@ import { Database } from "bun:sqlite"
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto"
 import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs"
 import { dirname, join } from "node:path"
+import { groupsOf, missingPage, skyPage, type Chat, type Star, type Subject } from "./sky.ts"
 
 export type Mailer = (to: string, code: string) => Promise<void>
 export type Google = { client: string; auth: string; exchange: (code: string, verifier: string, redirect: string) => Promise<string | null> }
@@ -20,6 +21,7 @@ const page = 500
 const blobSize = 300 * 1024 * 1024
 const syncSize = 64 * 1024 * 1024
 const smallSize = 64 * 1024
+const reservedNames = new Set(["api", "v1", "admin", "skyra", "www", "help", "about", "support", "settings", "download", "privacy", "terms"])
 
 type Change = { kind: string; id: string; at: number; deleted: boolean; data: unknown }
 type Row = { kind: string; id: string; seq: number; at: number; deleted: number; data: string | null }
@@ -29,6 +31,9 @@ const reply = (body: object, status = 200) => Response.json(body, { status })
 const problem = (error: string, status: number) => reply({ error }, status)
 const emailOf = (value: unknown) => (typeof value === "string" ? value.trim().toLowerCase() : "")
 const looksLikeEmail = (email: string) => email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+const nameOf = (value: unknown) => (typeof value === "string" ? value.trim().toLowerCase() : "")
+const goodName = (name: string) => /^[a-z0-9][a-z0-9_-]{2,29}$/.test(name) && !reservedNames.has(name)
+const htmlPage = (html: string, status = 200) => new Response(html, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'" } })
 
 const randomCode = () => String(randomInt(0, 1_000_000)).padStart(6, "0")
 
@@ -42,6 +47,7 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
   db.run("create table if not exists records (account text not null, kind text not null, id text not null, seq integer not null, at integer not null, device text not null, deleted integer not null, data text, primary key (account, kind, id))")
   db.run("create index if not exists records_seq on records (account, seq)")
   db.run("create table if not exists blobs (account text not null, sha text not null, size integer not null, primary key (account, sha))")
+  db.run("create table if not exists profiles (account text primary key, name text unique not null, public integer not null)")
 
   const codeHash = (email: string, code: string) => createHmac("sha256", secret).update(`${email}:${code}`).digest("hex")
   const sentSince = (key: string) => (db.query("select count(*) as n from sends where key = ? and at > ?").get(key, now() - hour) as { n: number }).n
@@ -110,7 +116,35 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
     const account = signedIn(request)
     if (!account) return problem("signed_out", 401)
     const computers = db.query("select hash, device, created, used from tokens where account = ? order by created").all(account.id) as { hash: string; device: string; created: number; used: number }[]
-    return reply({ email: account.email, computers: computers.map(({ hash, ...computer }) => ({ ...computer, current: hash === account.hash })) })
+    return reply({ email: account.email, computers: computers.map(({ hash, ...computer }) => ({ ...computer, current: hash === account.hash })), profile: profileOf(account.id) })
+  }
+
+  function profileOf(account: string) {
+    const found = db.query("select name, public from profiles where account = ?").get(account) as { name: string; public: number } | null
+    return found && { name: found.name, public: !!found.public }
+  }
+
+  async function saveProfile(request: Request) {
+    const account = signedIn(request)
+    if (!account) return problem("signed_out", 401)
+    const body = await request.json().catch(() => ({}))
+    const name = nameOf(body?.name)
+    if (!goodName(name) || typeof body?.public !== "boolean") return problem("bad_name", 400)
+    const owner = db.query("select account from profiles where name = ?").get(name) as { account: string } | null
+    if (owner && owner.account !== account.id) return problem("taken", 409)
+    db.run("insert or replace into profiles values (?, ?, ?)", [account.id, name, body.public ? 1 : 0])
+    return reply(profileOf(account.id)!)
+  }
+
+  function publicSky(name: string) {
+    const found = db.query("select account from profiles where name = ? and public = 1").get(nameOf(name)) as { account: string } | null
+    if (!found) return htmlPage(missingPage(), 404)
+    const rows = db.query("select kind, id, data from records where account = ? and kind in ('star', 'chat', 'subject') and deleted = 0").all(found.account) as { kind: string; id: string; data: string }[]
+    const of = (kind: string) => rows.filter(row => row.kind === kind).map(row => ({ ...JSON.parse(row.data), id: row.id }))
+    const stars = of("star") as (Star & { at?: string })[]
+    const newest = stars.reduce<(Star & { at?: string }) | null>((found, star) => (!found || (star.at ?? "") > (found.at ?? "") ? star : found), null)
+    const last = newest ? newest.chat || (newest.sky ?? "").replace(/^free:/, "") : ""
+    return htmlPage(skyPage(nameOf(name), stars.length, groupsOf(of("chat") as Chat[], stars, of("subject") as Subject[]), last))
   }
 
   function signOut(request: Request) {
@@ -226,10 +260,13 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
       if (route === "POST /v1/code") return sendCode(request, address)
       if (route === "POST /v1/verify") return verify(request)
       if (route === "GET /v1/me") return me(request)
+      if (route === "POST /v1/profile") return saveProfile(request)
       if (route === "POST /v1/signout") return signOut(request)
       if (route === "POST /v1/sync") return sync(request)
       if (route === "GET /v1/google") return google ? reply({ client: google.client, auth: google.auth }) : problem("no_google", 404)
       if (route === "POST /v1/google") return withGoogle(request)
+      const sky = /^\/@([^/]+)$/.exec(pathname)?.[1]
+      if (sky && request.method === "GET") return publicSky(decodeURIComponent(sky))
       return problem("not_found", 404)
     },
   })
