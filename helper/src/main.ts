@@ -794,8 +794,23 @@ function withLanguage(chat: Chat, content: string | object[]) {
   return content.map((block: any, i) => (i === 0 && block.type === "text" ? { ...block, text: tag + block.text } : block))
 }
 
+const missedCard = /<exercise_result>\{.*"result":"(out_of_tries|asked_for_answer)"/
+const lost = /مش فاهم|مفهمتش|تهت|مش واضح|\bI'?m lost\b|\b(don'?t|do not) (get|understand)\b|\bconfus/i
+
+function stuckNote(text: string) {
+  if (missedCard.test(text)) return "They missed this card. Before any new card, show the step they missed in a scene set to their answer, unless nothing in it can be drawn."
+  if (/<exercise_result>\{.*"matches_your_answer":false/.test(text)) return "Their guess was off. If the idea has a shape, the scene that shows why comes next."
+  if (!text.includes("<exercise_result>") && lost.test(text)) return "They say they're lost. Show the idea in a scene before more words, unless nothing in it can be drawn."
+  return ""
+}
+
+function withStuckNote(content: string | object[]) {
+  const note = typeof content === "string" ? stuckNote(content) : ""
+  return note ? `${content}\n\n<teaching_note>${note}</teaching_note>` : content
+}
+
 function send(chat: Chat, content: string | object[], claude: string) {
-  content = withLanguage(chat, content)
+  content = withLanguage(chat, withStuckNote(content))
   if (chat.dead) {
     chat.dead = false
     chat.inbox = createInbox()
