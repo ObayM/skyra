@@ -11,6 +11,9 @@ on:
       limn:
         description: Limn ref
         default: main
+      release:
+        description: Release tag to publish (empty for none)
+        default: ''
 
 permissions:
   contents: read
@@ -79,8 +82,7 @@ jobs:
           cmake -S skyra -B build -DCMAKE_BUILD_TYPE=Release
           cmake --build build --config Release --parallel 4
       - name: Package
-        if: runner.os == 'Windows'
-        run: bash lab/package-windows.sh
+        run: bash skyra/packaging/${{ runner.os == 'Windows' && 'windows' || runner.os == 'macOS' && 'mac' || 'linux' }}.sh
       - name: Agents
         if: runner.os != 'Windows'
         run: |
@@ -119,11 +121,26 @@ jobs:
           name: lab-${{ runner.os }}
           path: out
       - uses: actions/upload-artifact@v4
-        if: always() && runner.os == 'Windows'
         with:
-          name: Skyra-windows-x64
-          path: pkg
+          name: Skyra-${{ runner.os }}
+          path: dist
       - name: Helper tests
         if: always() && runner.os != 'Windows'
         working-directory: skyra
         run: bun test helper/test
+
+  release:
+    if: inputs.release != ''
+    needs: run
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Skyra-*
+          merge-multiple: true
+          path: dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ inputs.release }}" dist/* --repo ObayM/skyra --target "${{ inputs.skyra }}" --title "Skyra ${{ inputs.release }}" --notes "Skyra ${{ inputs.release }}"
