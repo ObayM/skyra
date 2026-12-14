@@ -49,6 +49,7 @@ QtObject {
     property var steering: []
     property var queued: []
     property var added: []
+    property var movedScenes: []
     property int steers
     property bool halted
     property string draft
@@ -123,6 +124,7 @@ QtObject {
 
     function reload(data) {
         messages.clear()
+        movedScenes = []
         marks = []
         examEnd = null
         load(data)
@@ -265,7 +267,8 @@ QtObject {
     function ask(text, at) {
         waiting = true
         turnStart = messages.count
-        const said = added.length ? `<files_added>${added.join("\n")}</files_added>\n\n${text}` : text
+        const state = sceneState()
+        const said = [added.length ? `<files_added>${added.join("\n")}</files_added>` : "", state ? `<scene_state>\n${state}\n</scene_state>` : "", text].filter(Boolean).join("\n\n")
         Agent.send(chatId, handingOver(said, at ?? messages.count - 1))
         added = []
     }
@@ -470,6 +473,24 @@ QtObject {
 
     function keepScene(index, values) {
         messages.setProperty(index, "progress", JSON.stringify(values))
+        if (!movedScenes.includes(index))
+            movedScenes = [...movedScenes, index]
+    }
+
+    function sceneState() {
+        const moved = movedScenes.map(index => messages.get(index)).filter(m => m && m.role === "scene" && m.progress)
+        movedScenes = []
+        return moved.map(m => {
+            const values = JSON.parse(m.progress)
+            for (const name in values)
+                if (typeof values[name] === "number")
+                    values[name] = Math.round(values[name] * 1000) / 1000
+            if ("#step" in values) {
+                values.step = values["#step"] + 1
+                delete values["#step"]
+            }
+            return `${JSON.stringify(m.title || "scene")}: ${JSON.stringify(values)}`
+        }).join("\n")
     }
 
     function report(result) {
