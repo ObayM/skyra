@@ -8,7 +8,7 @@ cp skyra/packaging/icon.svg tools/skyra.svg
 for tool in linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage \
             linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage \
             linuxdeploy/linuxdeploy-plugin-appimage/releases/download/continuous/linuxdeploy-plugin-appimage-x86_64.AppImage; do
-  curl -fsSL -o "tools/$(basename "$tool" -x86_64.AppImage)" "https://github.com/$tool"
+  curl -fsSL --retry 3 --retry-all-errors -o "tools/$(basename "$tool" -x86_64.AppImage)" "https://github.com/$tool"
 done
 chmod +x tools/*
 export PATH=$PWD/tools:$PATH APPIMAGE_EXTRACT_AND_RUN=1 NO_STRIP=1
