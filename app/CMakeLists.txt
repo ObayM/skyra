@@ -105,6 +105,6 @@ qt_add_qml_module(skyra
 )
 
 set_target_properties(skyra PROPERTIES WIN32_EXECUTABLE TRUE MACOSX_BUNDLE TRUE)
-target_compile_definitions(skyra PRIVATE SKYRA_HELPER_DIR="${PROJECT_SOURCE_DIR}/helper")
+target_compile_definitions(skyra PRIVATE SKYRA_HELPER_DIR="${PROJECT_SOURCE_DIR}/helper" SKYRA_VERSION="${PROJECT_VERSION}")
 target_compile_options(skyra PRIVATE "$<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall;-Wextra;-Wpedantic>")
 target_link_libraries(skyra PRIVATE Qt6::Quick Qt6::GuiPrivate Qt6::Network limn limnplugin padplugin padprobe mathboxplugin)

@@ -109,6 +109,7 @@ static void playWhenSet(QQmlApplicationEngine &engine)
 int main(int argc, char *argv[])
 {
     QCoreApplication::setApplicationName(QStringLiteral("skyra"));
+    QCoreApplication::setApplicationVersion(QStringLiteral(SKYRA_VERSION));
     keepCrashLogs(QFileInfo(ChatStore::settingsPath()).path() + QStringLiteral("/crashes"));
     App::useZoom();
     QGuiApplication app(argc, argv);
