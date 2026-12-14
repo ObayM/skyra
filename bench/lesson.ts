@@ -121,6 +121,12 @@ function wrongTry(ex: any, scene: any, nth = 0) {
     }
     case "hotspot":
       return [scene.space.xDomain[0] + 0.1, scene.space.yDomain[0] + 0.1]
+    case "reach": {
+      const miss = ex.misses?.[nth % ex.misses.length]
+      if (miss) return { ...right, ...A.reachPoint(miss.when) }
+      const [name, goal] = Object.entries<any>(ex.goal)[0]!
+      return { ...right, [name]: typeof goal === "boolean" ? !goal : Array.isArray(goal) ? goal[1] + 1 : goal + 1 }
+    }
   }
   return right
 }
