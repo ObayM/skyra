@@ -196,6 +196,36 @@ export function trayOrder(ex) {
     return []
 }
 
+const near = (v, g) => typeof v === "number" && Math.abs(v - g) <= 1e-6 * Math.max(1, Math.abs(g))
+const meets = (v, g) => (Array.isArray(g) ? typeof v === "number" && v >= g[0] && v <= g[1] : typeof g === "boolean" ? v === g : near(v, g))
+
+export const holds = (cond, v) => Object.keys(cond).every(name => meets(v[name], cond[name]))
+
+export function reachValues(values) {
+    const out = Object.assign({}, values)
+    if ("#step" in out) {
+        out.step = out["#step"] + 1
+        delete out["#step"]
+    }
+    return out
+}
+
+export function sceneValues(v) {
+    const out = Object.assign({}, v)
+    if ("step" in out) {
+        out["#step"] = out.step - 1
+        delete out.step
+    }
+    return out
+}
+
+export function reachPoint(cond) {
+    const out = {}
+    for (const name in cond)
+        out[name] = Array.isArray(cond[name]) ? (cond[name][0] + cond[name][1]) / 2 : cond[name]
+    return out
+}
+
 export function emptyPlacement(ex) {
     switch (ex.kind) {
     case "match":
@@ -236,6 +266,8 @@ export function solution(ex) {
         return ex.steps.map(step => [step.correct])
     case "mark":
         return [...ex.right]
+    case "reach":
+        return reachPoint(ex.goal)
     }
     return []
 }
@@ -254,6 +286,8 @@ export function placementDone(ex, v) {
         return movesAt(ex, v) === ex.steps.length
     case "mark":
         return v.length > 0
+    case "reach":
+        return true
     }
     return v.every(placed => placed !== null)
 }
@@ -296,6 +330,8 @@ export function placedRight(ex, v) {
         return v.length === ex.right.length && ex.right.every(unit => v.includes(unit))
     if (ex.kind === "moves" || ex.path)
         return wrongPicks(ex, v) === 0
+    if (ex.kind === "reach")
+        return holds(ex.goal, v)
     return !misplaced(ex, v).some(Boolean)
 }
 
@@ -316,6 +352,8 @@ export function placedWhys(ex, v) {
         return ex.miss && misplaced(ex, v)[0] ? [ex.miss] : []
     case "mark":
         return (ex.misses ?? []).filter(miss => miss.units.some(unit => v.includes(unit))).map(miss => miss.why)
+    case "reach":
+        return (ex.misses ?? []).filter(miss => holds(miss.when, v)).map(miss => miss.why)
     }
     return []
 }
@@ -400,6 +438,8 @@ export function describePlacement(ex, v, scene) {
         const missed = ex.right.filter(unit => !v.includes(unit)).map(text)
         return [`tapped: ${v.map(unit => marked(text(unit), off[unit])).join(", ")}`, ...(missed.length ? [`not found: ${missed.join(", ")}`] : [])].join("; ")
     }
+    case "reach":
+        return marked(Object.keys(v).map(name => `${name} = ${typeof v[name] === "number" ? round(v[name]) : v[name]}`).join(", "), !holds(ex.goal, v))
     }
     return ""
 }

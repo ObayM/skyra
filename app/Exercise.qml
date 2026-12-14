@@ -26,6 +26,7 @@ Item {
     readonly property bool numeric: exercise.kind === "numeric"
     readonly property bool placing: !quiz && !numeric
     readonly property bool tapping: exercise.kind === "hotspot"
+    readonly property bool reaching: exercise.kind === "reach"
     readonly property bool stepping: exercise.kind === "moves" || (tapping && !!exercise.path)
     readonly property var tries: progress.tries ?? []
     readonly property string outcome: progress.outcome ?? ""
@@ -103,7 +104,7 @@ Item {
 
     function missNote(given, missed, last) {
         const opening = missed === 1 ? qsTr("Not yet.") : qsTr("Still not quite.")
-        const firstReason = placing ? qsTr("Look again at the marked ones.") : qsTr("Check each step again.")
+        const firstReason = reaching ? qsTr("Look at the scene again.") : placing ? qsTr("Look again at the marked ones.") : qsTr("Check each step again.")
         const reason = why(given) || (last ? "" : missed === 1 ? firstReason : qsTr("Try a hint, or show the answer."))
         return reason ? `${opening} ${reason}` : opening
     }
@@ -142,6 +143,8 @@ Item {
             return qsTr("Put a name on every spot first.")
         case "mark":
             return exercise.by === "line" ? qsTr("Tap a line first.") : qsTr("Tap at least one word first.")
+        case "reach":
+            return qsTr("Change the scene first.")
         }
         return qsTr("Write a number first.")
     }
@@ -189,6 +192,14 @@ Item {
     }
 
     function check() {
+        if (reaching) {
+            const values = Answers.reachValues(figure.scene.values())
+            if (JSON.stringify(values) === JSON.stringify(Answers.reachValues(figure.initial)))
+                record(Object.assign({}, progress, { note: { tone: "plain" } }))
+            else
+                answer(values)
+            return
+        }
         if (placing) {
             if (Answers.placementDone(exercise, draft))
                 answer(draft)
@@ -301,7 +312,15 @@ Item {
                 id: figure
 
                 property var initial: null
-                readonly property var moved: initial && card.exercise.kind === "moves" ? Answers.movesSceneSet(card.exercise, card.shown, initial) : null
+                readonly property var moved: {
+                    if (!initial)
+                        return null
+                    if (card.exercise.kind === "moves")
+                        return Answers.movesSceneSet(card.exercise, card.shown, initial)
+                    if (card.reaching && (card.revealed || card.tries.length))
+                        return Answers.sceneValues(card.revealed ? card.shown : card.tries[card.tries.length - 1])
+                    return null
+                }
 
                 json: JSON.stringify(card.pose.scene)
                 notation: card.notation
@@ -419,7 +438,7 @@ Item {
         }
 
         Loader {
-            active: card.placing && !card.tapping
+            active: card.placing && !card.tapping && !card.reaching
             visible: active && height > 0
             width: parent.width
             LayoutMirroring.enabled: card.rtl

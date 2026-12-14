@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { compileExercise } from "../src/exercise.ts"
-import { describePlacement, emptyPlacement, layoutPlaced, markGroups, misplaced, movesSceneSet, placedRight, placedWhys, placementDone, solution, toggledUnit, trayOrder, wrongPicks } from "../../app/answers.mjs"
+import { describePlacement, emptyPlacement, layoutPlaced, markGroups, misplaced, movesSceneSet, placedRight, placedWhys, placementDone, reachValues, sceneValues, solution, toggledUnit, trayOrder, wrongPicks } from "../../app/answers.mjs"
 
 async function compiled(block: string, guess = false) {
   const result = await compileExercise(block, guess)
@@ -30,7 +30,7 @@ test("skyra takes the new kinds and still refuses the rest", async () => {
   const hotspot = await compileExercise(`hotspot {\n  ask "Tap"\n  target circle (0, 0) { r: 1 }\n  skill: "x"\n}`, false)
   expect(hotspot).toEqual({ error: "A hotspot is tapped on a scene, and this one has none. Send the figure or graph as scene with it." })
   const sketch = await compileExercise(`sketch points {\n  ask "Tap"\n  near (1, 1)\n  skill: "x"\n}`, false, `scene plane {\n  x: [0, 4]\n  y: [0, 4]\n}`)
-  expect(sketch).toEqual({ error: "Skyra shows quiz, numeric, match, order, sort, table, build, hotspot, mark, moves and place exercises, not sketch." })
+  expect(sketch).toEqual({ error: "Skyra shows quiz, numeric, match, order, sort, table, build, hotspot, mark, moves, place and reach exercises, not sketch." })
   expect(await compileExercise(match, true)).toEqual({ error: "A guess is a quiz. Rewrite it as quiz { ... }." })
   expect(await compileExercise(match.replace(`  skill: "Drug classes"\n`, ""), false)).toHaveProperty("error")
 })
@@ -282,4 +282,30 @@ test("placed names sit inside a roomy spot and beside the scene otherwise", () =
   expect(onLeft.leader).toEqual([60, 150, 16, onLeft.box.y + 13])
   expect(onRight.box.x + onRight.box.w).toBe(394)
   expect(empty).toBeNull()
+})
+
+const boxes = `scene plane {
+  x: [0, 6]
+  y: [0, 2]
+  param n = 0 { range: [0, 8], step: 1 }
+  bool lit = false
+  label at (1, 1) = "electrons \${n}"
+  stepper n { step: 1 }
+  toggle lit { label: "light" }
+}`
+
+test("a reach is checked on where the learner left its scene", async () => {
+  const block = `reach {\n  ask "Step to five, then light it."\n  goal: { n: 5, lit: true }\n  miss { n: [6, 8] } "Too many."\n  skill: "x"\n}`
+  expect(await compileExercise(block, false)).toEqual({ error: "A reach is answered by moving a scene, and this one has none. Send the scene to move as scene with it." })
+  const ex = ((await compileExercise(block, false, boxes)) as any).exercise
+  expect(placementDone(ex, {})).toBe(true)
+  expect(placedRight(ex, { n: 5, lit: true })).toBe(true)
+  expect(placedRight(ex, { n: 5.0000001, lit: true })).toBe(true)
+  expect(placedRight(ex, { n: 5, lit: false })).toBe(false)
+  expect(placedWhys(ex, { n: 7, lit: true })).toEqual(["Too many."])
+  expect(placedWhys(ex, { n: 4, lit: true })).toEqual([])
+  expect(describePlacement(ex, { n: 7, lit: true })).toBe("n = 7, lit = true ✗")
+  expect(solution(ex)).toEqual({ n: 5, lit: true })
+  expect(reachValues({ a: 1, "#step": 0 })).toEqual({ a: 1, step: 1 })
+  expect(sceneValues({ a: 1, step: 3 })).toEqual({ a: 1, "#step": 2 })
 })
