@@ -27,6 +27,7 @@ public:
     explicit FakeBackend(QObject *parent)
         : AccountBackend(parent)
     {
+        QTimer::singleShot(0, this, &AccountBackend::reached);
         QTimer::singleShot(0, this, &AccountBackend::googleOffered);
     }
 
@@ -80,15 +81,7 @@ public:
         : AccountBackend(parent)
         , m_server(server)
     {
-        QNetworkReply *reply = m_network.get(requestTo(QStringLiteral("/v1/google")));
-        connect(reply, &QNetworkReply::finished, this, [this, reply] {
-            reply->deleteLater();
-            const QJsonObject answer = QJsonDocument::fromJson(reply->readAll()).object();
-            m_client = answer[QStringLiteral("client")].toString();
-            m_auth = QUrl(answer[QStringLiteral("auth")].toString());
-            if (reply->error() == QNetworkReply::NoError && !m_client.isEmpty() && m_auth.isValid())
-                emit googleOffered();
-        });
+        probe();
     }
 
     void sendCode(const QString &email) override
@@ -171,6 +164,22 @@ public:
     }
 
 private:
+    void probe()
+    {
+        QNetworkReply *reply = m_network.get(requestTo(QStringLiteral("/v1/google")));
+        connect(reply, &QNetworkReply::finished, this, [this, reply] {
+            reply->deleteLater();
+            const QJsonObject answer = QJsonDocument::fromJson(reply->readAll()).object();
+            if (!answer.contains(QStringLiteral("client")) && answer[QStringLiteral("error")].toString() != QLatin1String("no_google"))
+                return QTimer::singleShot(60000, this, [this] { probe(); });
+            emit reached();
+            m_client = answer[QStringLiteral("client")].toString();
+            m_auth = QUrl(answer[QStringLiteral("auth")].toString());
+            if (reply->error() == QNetworkReply::NoError && !m_client.isEmpty() && m_auth.isValid())
+                emit googleOffered();
+        });
+    }
+
     QNetworkRequest requestTo(const QString &path) const
     {
         QNetworkRequest request(m_server.resolved(QUrl(path)));
@@ -209,12 +218,17 @@ private:
     QNetworkAccessManager m_network;
 };
 
-static AccountBackend *backendFor(QObject *parent)
+static QUrl serverUrl()
 {
     const QString server = qEnvironmentVariable("SKYRA_SERVER");
-    if (!server.isEmpty())
-        return new ServerBackend(QUrl(server), parent);
-    return qEnvironmentVariable("SKYRA_FAKE") == QLatin1String("1") ? new FakeBackend(parent) : nullptr;
+    return QUrl(server.isEmpty() ? QStringLiteral("https://skyra.obayy.dev") : server);
+}
+
+static AccountBackend *backendFor(QObject *parent)
+{
+    if (qEnvironmentVariable("SKYRA_FAKE") == QLatin1String("1") && qEnvironmentVariableIsEmpty("SKYRA_SERVER"))
+        return new FakeBackend(parent);
+    return new ServerBackend(serverUrl(), parent);
 }
 
 static QString accountPath()
@@ -235,8 +249,11 @@ Account::Account(QObject *parent)
         m_state = QStringLiteral("signed_in");
     Sync::instance().allowMetered(booksOnMetered());
     connect(&Sync::instance(), &Sync::booksChanged, this, &Account::booksChanged);
-    if (!m_backend)
-        return;
+
+    connect(m_backend, &AccountBackend::reached, this, [this] {
+        m_reached = true;
+        emit changed();
+    });
 
     connect(m_backend, &AccountBackend::codeSent, this, [this] {
         if (m_busy)
@@ -280,7 +297,7 @@ Account::Account(QObject *parent)
 
 bool Account::available() const
 {
-    return m_backend;
+    return m_reached || m_state == QLatin1String("signed_in");
 }
 
 QString Account::state() const
@@ -394,9 +411,8 @@ void Account::forget()
 
 void Account::startSync()
 {
-    const QString server = qEnvironmentVariable("SKYRA_SERVER");
-    if (m_state == QLatin1String("signed_in") && !m_token.isEmpty() && !server.isEmpty())
-        Sync::instance().start(QUrl(server), m_token, m_email);
+    if (m_state == QLatin1String("signed_in") && !m_token.isEmpty())
+        Sync::instance().start(serverUrl(), m_token, m_email);
 }
 
 void Account::settle(const QString &state)

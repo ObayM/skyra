@@ -17,6 +17,7 @@ public:
     virtual void stopGoogle() {}
 
 signals:
+    void reached();
     void codeSent();
     void verified(const QString &token, const QString &email);
     void googleOffered();
@@ -28,7 +29,7 @@ class Account : public QObject
     Q_OBJECT
     QML_ELEMENT
     QML_SINGLETON
-    Q_PROPERTY(bool available READ available CONSTANT)
+    Q_PROPERTY(bool available READ available NOTIFY changed)
     Q_PROPERTY(QString state READ state NOTIFY changed)
     Q_PROPERTY(QString email READ email NOTIFY changed)
     Q_PROPERTY(QString device READ device CONSTANT)
@@ -78,4 +79,5 @@ private:
     bool m_busy = false;
     QString m_problem;
     bool m_google = false;
+    bool m_reached = false;
 };
