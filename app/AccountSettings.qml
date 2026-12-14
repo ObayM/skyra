@@ -151,7 +151,7 @@ Item {
             bottomPadding: 14
             horizontalAlignment: Text.AlignLeft
             wrapMode: Text.Wrap
-            text: qsTr("Sign in with your email to keep your chats, stars and books on each computer you use.")
+            text: qsTr("Sign in to keep your chats, stars and books on each computer you use.")
             color: Theme.secondText
             font.pixelSize: Theme.sizeSecond
             lineHeightMode: Text.FixedHeight
