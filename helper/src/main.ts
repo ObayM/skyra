@@ -804,13 +804,13 @@ function stuckNote(text: string) {
   return ""
 }
 
-function withStuckNote(content: string | object[]) {
-  const note = typeof content === "string" ? stuckNote(content) : ""
+function withStuckNote(chat: Chat, content: string | object[]) {
+  const note = typeof content === "string" && chat.field !== "languages" ? stuckNote(content) : ""
   return note ? `${content}\n\n<teaching_note>${note}</teaching_note>` : content
 }
 
 function send(chat: Chat, content: string | object[], claude: string) {
-  content = withLanguage(chat, withStuckNote(content))
+  content = withLanguage(chat, withStuckNote(chat, content))
   if (chat.dead) {
     chat.dead = false
     chat.inbox = createInbox()

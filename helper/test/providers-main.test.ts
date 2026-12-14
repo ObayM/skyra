@@ -512,6 +512,13 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     expect(prompts(h).at(-1)[0].text).not.toContain("<teaching_note>")
   })
 
+  test("a language subject gets no note to show a scene", async () => {
+    const h = startHelper(name)
+    await open(h, { field: "languages" })
+    await turn(h, say(`<exercise_result>{"skill":"Ser or estar","result":"out_of_tries","answers":["es"],"hints_seen":0}</exercise_result>`))
+    expect(prompts(h).at(-1)[0].text).not.toContain("<teaching_note>")
+  })
+
   test("set_language switches the chat and tells the app", async () => {
     const h = startHelper(name)
     await open(h)
