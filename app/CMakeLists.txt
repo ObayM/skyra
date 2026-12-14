@@ -90,6 +90,7 @@ qt_add_qml_module(skyra
         language.h language.cpp
         prose.h prose.cpp
         sync.h sync.cpp
+        updater.h updater.cpp
     RESOURCES
         fonts/Inter-Regular.ttf
         fonts/Inter-Medium.ttf
