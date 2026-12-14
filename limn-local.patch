@@ -409,6 +409,32 @@ index 0a85784..e561ee4 100644
  }
  
  }
+diff --git a/src/components/lesson/exercises/index.js b/src/components/lesson/exercises/index.js
+index ca9b336..ea56f98 100644
+--- a/src/components/lesson/exercises/index.js
++++ b/src/components/lesson/exercises/index.js
+@@ -27,6 +27,7 @@ import {
+ import { isMark, missHit } from '@/engine/checks/mark';
+ import { tracePath } from '@/engine/checks/hotspot';
+ import { isPlaceComplete, isPlaced, missHit as placeMissHit } from '@/engine/checks/place';
++import { isReached, reachMissHit, reachSolution, reachStart } from '@/engine/checks/reach';
+ 
+ const sameSequence = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+ 
+@@ -273,6 +274,13 @@ export const exercises = {
+     solution: (slide) => slide.exercise.pins.map((p) => p.text),
+     trace: (slide, v) => missesHit(slide.exercise.misses, placeMissHit(slide.exercise, v)),
+   },
++  reach: {
++    initial: (slide) => reachStart(slide.scene),
++    isComplete: (_slide, v) => Boolean(v),
++    check: (slide, v) => isReached(slide.exercise, v),
++    solution: (slide) => reachSolution(slide.exercise),
++    trace: (slide, v) => missesHit(slide.exercise.misses, reachMissHit(slide.exercise, v)),
++  },
+   essay: {
+     self: true,
+     initial: () => null,
 diff --git a/src/components/limn/MiniPlayer.tsx b/src/components/limn/MiniPlayer.tsx
 index d58c1d9..3b6170a 100644
 --- a/src/components/limn/MiniPlayer.tsx
@@ -537,6 +563,92 @@ index 8af0853..f5272c3 100644
      .replace(/,/g, '،')
      .replace(NUMBER, number);
    return RLI + out + PDI;
+diff --git a/src/engine/checks/reach.ts b/src/engine/checks/reach.ts
+new file mode 100644
+index 0000000..a3e70cc
+--- /dev/null
++++ b/src/engine/checks/reach.ts
+@@ -0,0 +1,44 @@
++export type ReachValue = number | boolean | [number, number];
++export type ReachCondition = Record<string, ReachValue>;
++export type ReachValues = Record<string, number | boolean>;
++type Scene = {
++  state: Record<string, { type: string; init: number | boolean | string; clock?: unknown }>;
++  timeline?: readonly unknown[];
++};
++type Miss = { when: ReachCondition; why: string };
++interface Reach {
++  goal: ReachCondition;
++  misses?: readonly Miss[];
++}
++
++const matches = (v: number | boolean | undefined, want: ReachValue): boolean => {
++  if (typeof want === 'boolean') return v === want;
++  if (typeof v !== 'number') return false;
++  if (Array.isArray(want)) return want[0] <= v && v <= want[1];
++  return Math.abs(v - want) <= 1e-6 * Math.max(1, Math.abs(want));
++};
++
++export const holds = (cond: ReachCondition, values: ReachValues): boolean =>
++  Object.entries(cond).every(([name, want]) => matches(values[name], want));
++
++export const isReached = (ex: Reach, values: ReachValues): boolean => holds(ex.goal, values);
++
++export const reachMissHit =
++  (_ex: Reach, values: ReachValues) =>
++  (m: Miss): boolean =>
++    holds(m.when, values);
++
++export const reachStart = (scene: Scene): ReachValues => {
++  const values: ReachValues = {};
++  for (const [name, def] of Object.entries(scene.state))
++    if (def.type !== 'enum' && def.clock === undefined) values[name] = def.init as number | boolean;
++  return scene.timeline?.length ? { ...values, step: 1 } : values;
++};
++
++export const reachSolution = (ex: Reach): ReachValues =>
++  Object.fromEntries(
++    Object.entries(ex.goal).map(([name, want]) => [
++      name,
++      Array.isArray(want) ? (want[0] + want[1]) / 2 : want,
++    ])
++  );
+diff --git a/src/engine/ir/lesson.ts b/src/engine/ir/lesson.ts
+index 0799696..adac721 100644
+--- a/src/engine/ir/lesson.ts
++++ b/src/engine/ir/lesson.ts
+@@ -304,6 +304,23 @@ const placeExercise = z.object({
+   ...exerciseBase,
+ });
+ 
++const reachValue = z.union([z.number(), z.boolean(), z.tuple([z.number(), z.number()])]);
++
++const reachExercise = z.object({
++  kind: z.literal('reach'),
++  goal: z.record(z.string(), reachValue),
++  misses: z
++    .array(
++      z.object({
++        when: z.record(z.string(), reachValue),
++        why: z.string(),
++        onwrong: branch.optional(),
++      })
++    )
++    .optional(),
++  ...exerciseBase,
++});
++
+ const exercise = z.discriminatedUnion('kind', [
+   quizExercise,
+   numericExercise,
+@@ -320,6 +337,7 @@ const exercise = z.discriminatedUnion('kind', [
+   essayExercise,
+   markExercise,
+   placeExercise,
++  reachExercise,
+ ]);
+ 
+ export const goal = z.object({
 diff --git a/src/engine/ir/schema.ts b/src/engine/ir/schema.ts
 index 05ffefe..0b898d2 100644
 --- a/src/engine/ir/schema.ts
@@ -549,6 +661,40 @@ index 05ffefe..0b898d2 100644
      probe: z.boolean().optional(),
      height: z.boolean().optional(),
      carriers: z.union([z.enum(CARRIERS), z.object({ bind: z.string() })]).optional(),
+diff --git a/src/engine/lang/ast.ts b/src/engine/lang/ast.ts
+index 699df9d..99e48ea 100644
+--- a/src/engine/lang/ast.ts
++++ b/src/engine/lang/ast.ts
+@@ -1,5 +1,6 @@
+ import type { PART_KINDS } from '@/engine/ir/schema';
+ import type { CALLOUT_TONES } from '@/engine/ir/lesson';
++import type { ReachCondition } from '@/engine/checks/reach';
+ 
+ export type PartKind = (typeof PART_KINDS)[number];
+ export type CalloutTone = (typeof CALLOUT_TONES)[number];
+@@ -240,6 +241,13 @@ export type Stmt =
+       common: ExerciseCommon;
+       ln: number;
+     }
++  | {
++      k: 'reach';
++      goal: { values: ReachCondition; ln: number } | null;
++      misses: ReachMiss[];
++      common: ExerciseCommon;
++      ln: number;
++    }
+   | {
+       k: 'video';
+       slug: string;
+@@ -338,6 +346,8 @@ export type PlacePin = { text: string; at: Expr; ln: number; col: number };
+ 
+ export type PlaceMiss = { chip: string; pin: string; why: string; onwrong?: Branch; ln: number };
+ 
++export type ReachMiss = { when: ReachCondition; why: string; onwrong?: Branch; ln: number };
++
+ export type TableCell = { expr: Expr; wrong: WrongAnswer[]; ln: number };
+ 
+ // shared bits every exercise can declare: prompt (ask), hint ladder, explanation
 diff --git a/src/engine/lang/constructs/body/scene.ts b/src/engine/lang/constructs/body/scene.ts
 index ccf8e29..8b3827a 100644
 --- a/src/engine/lang/constructs/body/scene.ts
@@ -561,6 +707,290 @@ index ccf8e29..8b3827a 100644
    }
    ctx.zoom = { x: xLive, y: Boolean(yLive) };
    ctx.run(s.children, cScope);
+diff --git a/src/engine/lang/constructs/exercises/index.ts b/src/engine/lang/constructs/exercises/index.ts
+index 5e6f949..04d161a 100644
+--- a/src/engine/lang/constructs/exercises/index.ts
++++ b/src/engine/lang/constructs/exercises/index.ts
+@@ -15,6 +15,7 @@ import { emitMoves, parseMoves } from './moves';
+ import { emitEssay, parseEssay } from './essay';
+ import { emitMark, parseMark } from './mark';
+ import { emitPlace, parsePlace } from './place';
++import { emitReach, parseReach } from './reach';
+ 
+ export const EXERCISES = {
+   quiz: { parse: parseQuiz, emit: emitQuiz },
+@@ -32,6 +33,7 @@ export const EXERCISES = {
+   essay: { parse: parseEssay, emit: emitEssay },
+   mark: { parse: parseMark, emit: emitMark },
+   place: { parse: parsePlace, emit: emitPlace },
++  reach: { parse: parseReach, emit: emitReach },
+ };
+ 
+ export type ExerciseStmt = Extract<Stmt, { k: keyof typeof EXERCISES }>;
+diff --git a/src/engine/lang/constructs/exercises/reach.ts b/src/engine/lang/constructs/exercises/reach.ts
+new file mode 100644
+index 0000000..4331ba4
+--- /dev/null
++++ b/src/engine/lang/constructs/exercises/reach.ts
+@@ -0,0 +1,237 @@
++import type { Expr, Stmt, ExerciseCommon, ReachMiss } from '../../ast';
++import type { SceneIR } from '@/engine/ir/types';
++import { holds, reachStart, type ReachCondition, type ReachValue } from '@/engine/checks/reach';
++import { CompileError } from '../../errors';
++import { branchIR, cNum, suggest } from '../../emit/helpers';
++import type { ParserCtx } from '../../parse/ctx';
++import { parseCommonLine } from './common';
++
++const WORDS = ['ask', 'goal', 'miss', 'hint'];
++const FORM = '{ name: value, ... }, where a value is a number, true/false or a range [lo, hi]';
++const EPS = 1e-6;
++
++function number(e: Expr, what: string, ln: number): number {
++  if (e.k === 'bool' || e.k === 'str')
++    throw new CompileError(`${what} takes a number, a bool or a range, like ${FORM}`, ln);
++  return cNum(e, {}, ln);
++}
++
++function reachValue(name: string, e: Expr, what: string, ln: number): ReachValue {
++  const at = `${what} "${name}"`;
++  if (e.k === 'bool') return e.v;
++  if (e.k !== 'list') return number(e, at, ln);
++  if (e.items.length !== 2) throw new CompileError(`${at}: a range is two numbers, [lo, hi]`, ln);
++  const [lo, hi] = e.items.map((item) => number(item, `${at}: a range`, ln));
++  if (lo > hi)
++    throw new CompileError(
++      `${at}: the range [${lo}, ${hi}] runs backwards, write [${hi}, ${lo}]`,
++      ln
++    );
++  return [lo, hi];
++}
++
++function reachCondition(e: Expr, what: string, ln: number): ReachCondition {
++  if (e.k !== 'dict' || !e.entries.length)
++    throw new CompileError(`${what} takes the state to reach, like ${FORM}`, ln);
++  const out: ReachCondition = {};
++  for (const [name, value] of e.entries) {
++    if (name in out)
++      throw new CompileError(`${what} names "${name}" twice, keep one value for it`, ln);
++    out[name] = reachValue(name, value, what, ln);
++  }
++  return out;
++}
++
++export function parseReach(p: ParserCtx, ln: number): Stmt {
++  p.eat('IDENT', 'reach');
++  p.eat('LC');
++  p.skipNL();
++  let goal: { values: ReachCondition; ln: number } | null = null;
++  const misses: ReachMiss[] = [];
++  const common: ExerciseCommon = { ask: '', hints: [] };
++  while (!p.check('RC') && !p.check('EOF')) {
++    if (parseCommonLine(p, common)) continue;
++    const t = p.peek();
++    if (p.at('goal')) {
++      p.pos++;
++      if (goal)
++        throw new CompileError('reach has one goal: { ... }; put every name in it', t.line, t.col);
++      p.eat('COLON');
++      goal = { values: reachCondition(p.parseExpr(), 'goal', t.line), ln: t.line };
++      p.endStmt();
++    } else if (p.at('miss')) {
++      p.pos++;
++      const when = reachCondition(p.parseExpr(), 'miss', t.line);
++      const miss: ReachMiss = { when, why: p.eatStr(), ln: t.line };
++      if (p.check('ARROW')) {
++        p.pos++;
++        const slide = p.eatStr();
++        const retry = p.at('retry');
++        if (retry) p.pos++;
++        miss.onwrong = { slide, retry };
++      }
++      misses.push(miss);
++      p.endStmt();
++    } else {
++      const what = t.type === 'IDENT' ? `"${t.raw}"` : t.type;
++      const hint = t.type === 'IDENT' ? suggest(t.raw, WORDS) : '';
++      throw new CompileError(
++        `unexpected ${what} in reach${hint}. Use ask, goal, miss, hint and !; the target is goal: ${FORM}`,
++        t.line,
++        t.col
++      );
++    }
++  }
++  p.eat('RC');
++  return { k: 'reach', goal, misses, common, ln };
++}
++
++export function emitReach(s: Extract<Stmt, { k: 'reach' }>) {
++  if (!s.common.ask) throw new CompileError('reach needs an ask "..."', s.ln);
++  if (!s.goal)
++    throw new CompileError(
++      `reach needs a goal: the state the learner moves the scene to, goal: ${FORM}`,
++      s.ln
++    );
++  return {
++    kind: 'reach' as const,
++    prompt: s.common.ask,
++    goal: s.goal.values,
++    ...(s.misses.length && {
++      misses: s.misses.map((m) => ({
++        when: m.when,
++        why: m.why,
++        ...(m.onwrong && { onwrong: branchIR(m.onwrong) }),
++      })),
++    }),
++    hints: s.common.hints,
++    ...(s.common.explanation && { explanation: s.common.explanation }),
++    ...(s.common.skill && { skill: s.common.skill }),
++    ...(s.common.onwrong && { onwrong: branchIR(s.common.onwrong) }),
++  };
++}
++
++type Var = SceneIR['state'][string];
++type Kept = { scene: SceneIR; state: Record<string, Var>; steps: number };
++
++const roundOff = (n: number) => String(+n.toPrecision(12));
++const rangeText = (min: number | undefined, max: number | undefined) =>
++  `[${min === undefined ? '' : roundOff(min)}, ${max === undefined ? '' : roundOff(max)}]`;
++
++function movable(scene: SceneIR): Record<string, Var> {
++  return Object.fromEntries(
++    Object.entries(scene.state).filter(
++      ([, def]) => def.type === 'boolean' || (def.type === 'number' && def.clock === undefined)
++    )
++  );
++}
++
++function checkKey(what: string, name: string, value: ReachValue, kept: Kept, ln: number) {
++  const { scene, state, steps } = kept;
++  const def = state[name];
++  const names = [...Object.keys(state), ...(steps ? ['step'] : [])];
++  if (!def && !(name === 'step' && steps)) {
++    const other = scene.state[name];
++    if (other?.type === 'enum')
++      throw new CompileError(
++        `${what} "${name}" is a choice, and reach takes number params and bools. Check the choice with a numeric param or a bool instead`,
++        ln
++      );
++    if (other)
++      throw new CompileError(
++        `${what} "${name}" is a clock that moves on its own, so the learner can't put it anywhere`,
++        ln
++      );
++    throw new CompileError(
++      `${what} "${name}" is not a number param or bool of this slide's scene${suggest(name, names)}${
++        names.length
++          ? `. Its names are ${names.join(', ')}`
++          : '. The scene has no number param or bool to move; declare one (param n = 0 { range: [0, 8], step: 1 }, bool on = false) and a control for it'
++      }${name === 'step' ? '. step needs the scene to have step "..." { ... } beats' : ''}`,
++      ln
++    );
++  }
++  if (!def) {
++    if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > steps)
++      throw new CompileError(
++        `${what} step takes a whole step number from 1 to ${steps} (the scene has ${steps} step${steps === 1 ? '' : 's'}), not ${JSON.stringify(value)}`,
++        ln
++      );
++    return;
++  }
++  if (def.type === 'boolean') {
++    if (typeof value !== 'boolean')
++      throw new CompileError(`${what} "${name}" is a bool, so give it true or false`, ln);
++    return;
++  }
++  if (typeof value === 'boolean')
++    throw new CompileError(
++      `${what} "${name}" is a number param, so give it a number or a range [lo, hi], not true or false`,
++      ln
++    );
++}
++
++function checkGoal(
++  name: string,
++  value: number | [number, number],
++  def: Extract<Var, { type: 'number' }>,
++  ln: number
++) {
++  const { min, max, step } = def;
++  const [lo, hi] = Array.isArray(value) ? value : [value, value];
++  if ((min !== undefined && hi < min) || (max !== undefined && lo > max))
++    throw new CompileError(
++      `goal "${name}": ${JSON.stringify(value)} is outside the param's range ${rangeText(min, max)}, so the learner can never get there. Pick a value inside the range`,
++      ln
++    );
++  if (Array.isArray(value)) return;
++  if (!step) {
++    const near = Math.round(value);
++    throw new CompileError(
++      `goal "${name}": ${value} can't be hit exactly, because ${name} has no step and the learner lands anywhere in its range. Ask for a range like ${name}: [${near - 1}, ${near + 1}], or give the param a step (param ${name} = ${def.init} { range: ${rangeText(min, max)}, step: 1 })`,
++      ln
++    );
++  }
++  const from = min ?? 0;
++  const steps = (value - from) / step;
++  if (Math.abs(steps - Math.round(steps)) <= EPS) return;
++  const below = from + Math.floor(steps) * step;
++  const near = [below, below + step]
++    .filter((v) => max === undefined || v <= max + EPS)
++    .map(roundOff);
++  throw new CompileError(
++    `goal "${name}": ${value} can't be landed on. ${name} moves in steps of ${roundOff(step)} from ${roundOff(from)}, so the nearest values are ${near.join(' and ')}. Ask for one of those, or a range like ${name}: [${roundOff(below)}, ${roundOff(below + step)}]`,
++    ln
++  );
++}
++
++export function reachOnScene(s: Extract<Stmt, { k: 'reach' }>, scene: SceneIR | undefined) {
++  if (!scene)
++    throw new CompileError(
++      "reach asks the learner to move the slide's scene into a target state, and this slide has none. Put a scene with a param, a bool or steps in it on the same slide",
++      s.ln
++    );
++  const goal = s.goal!;
++  const kept: Kept = { scene, state: movable(scene), steps: scene.timeline?.length ?? 0 };
++  const { state, steps } = kept;
++  const conditions: [string, ReachCondition, number][] = [
++    ['goal', goal.values, goal.ln],
++    ...s.misses.map((m): [string, ReachCondition, number] => ['miss', m.when, m.ln]),
++  ];
++  for (const [what, cond, ln] of conditions)
++    for (const [name, value] of Object.entries(cond)) checkKey(what, name, value, kept, ln);
++  for (const [name, value] of Object.entries(goal.values)) {
++    const def = state[name];
++    if (def?.type === 'number' && typeof value !== 'boolean') checkGoal(name, value, def, goal.ln);
++  }
++  const start = reachStart(scene);
++  if (holds(goal.values, start))
++    throw new CompileError(
++      `the goal already holds when the scene starts (${Object.entries(start)
++        .map(([k, v]) => `${k} = ${v}`)
++        .join(
++          ', '
++        )}), so the learner would be right before touching anything. Change the goal, or start the scene somewhere else`,
++      goal.ln
++    );
++}
+diff --git a/src/engine/lang/constructs/lesson/slide.ts b/src/engine/lang/constructs/lesson/slide.ts
+index 7440594..d7bb269 100644
+--- a/src/engine/lang/constructs/lesson/slide.ts
++++ b/src/engine/lang/constructs/lesson/slide.ts
+@@ -12,6 +12,7 @@ import { spaceModule } from '../../emit/space';
+ import { Macros, suggest, asIR, lower, Attention, pStr, pBool, slug } from '../../emit/helpers';
+ import { isExercise, emitExercise, exerciseParser } from '../exercises';
+ import { placeOnScene } from '../exercises/place';
++import { reachOnScene } from '../exercises/reach';
+ import { movesOnScene } from '../exercises/moves';
+ import { partBox } from '../../emit/parts';
+ import type { ExerciseOut } from '../exercises';
+@@ -420,6 +421,8 @@ export function emitSlide(
+   }
+   if (exercise?.kind === 'place')
+     exercise = placeOnScene(exercise, scene, s.items.find(isExercise)?.ln ?? s.ln);
++  const reachItem = s.items.find((it) => it.k === 'reach');
++  if (reachItem?.k === 'reach') reachOnScene(reachItem, scene);
+   const movesItem = s.items.find((it) => it.k === 'moves');
+   if (exercise?.kind === 'moves' && movesItem?.k === 'moves')
+     exercise = movesOnScene(exercise, movesItem, scene);
 diff --git a/src/engine/lang/constructs/objects/band.ts b/src/engine/lang/constructs/objects/band.ts
 index cbe5da2..5bddf3d 100644
 --- a/src/engine/lang/constructs/objects/band.ts
@@ -626,6 +1056,71 @@ index d91a164..f6cc883 100644
    entries: [
      {
        keyword: 'chart',
+diff --git a/src/engine/lang/docs/sections/exercises.ts b/src/engine/lang/docs/sections/exercises.ts
+index 54fbb58..87cc956 100644
+--- a/src/engine/lang/docs/sections/exercises.ts
++++ b/src/engine/lang/docs/sections/exercises.ts
+@@ -83,5 +83,6 @@ export const exercisesSection: DocSection = {
+     },
+     docEntry(specOf('mark')),
+     docEntry(specOf('place')),
++    docEntry(specOf('reach')),
+   ],
+ };
+diff --git a/src/engine/lang/emit/validate.ts b/src/engine/lang/emit/validate.ts
+index cf515ad..18d41e5 100644
+--- a/src/engine/lang/emit/validate.ts
++++ b/src/engine/lang/emit/validate.ts
+@@ -75,7 +75,12 @@ export function exerciseBranches(
+     for (const w of exercise.wrong ?? []) if (w.onwrong) out.push(w.onwrong);
+   if (exercise.kind === 'name' || exercise.kind === 'configuration')
+     for (const w of exercise.wrong ?? []) if (w.onwrong) out.push(w.onwrong);
+-  if (exercise.kind === 'match' || exercise.kind === 'mark' || exercise.kind === 'place')
++  if (
++    exercise.kind === 'match' ||
++    exercise.kind === 'mark' ||
++    exercise.kind === 'place' ||
++    exercise.kind === 'reach'
++  )
+     for (const m of exercise.misses ?? []) if (m.onwrong) out.push(m.onwrong);
+   if (exercise.kind === 'table')
+     for (const cell of exercise.rows.flat())
+diff --git a/src/engine/lang/spec/exercises.ts b/src/engine/lang/spec/exercises.ts
+index 3453a3e..e129ec1 100644
+--- a/src/engine/lang/spec/exercises.ts
++++ b/src/engine/lang/spec/exercises.ts
+@@ -308,6 +308,31 @@ export const EXERCISES: readonly ConstructSpec[] = [
+     example:
+       'scene flow {\n  box dna = "DNA in the nucleus"\n  box b1 = ?\n  box b2 = ?\n  box chain = "A chain of amino acids"\n  dna -> b1 { label: "transcription" }\n  b1 -> b2 -> chain\n}\nplace {\n  ask "Fill the two empty boxes."\n  pin "mRNA carries a copy out" -> b1\n  pin "A ribosome reads it" -> b2\n  decoy "DNA leaves the nucleus"\n  miss "DNA leaves the nucleus" -> "mRNA carries a copy out" "DNA stays in the nucleus. Only a copy leaves."\n  ! "The copy, mRNA, leaves the nucleus and a ribosome reads it into a chain."\n}',
+   },
++  {
++    keyword: 'reach',
++    family: 'exercise',
++    tier: 'lesson-extras',
++    syntax:
++      'reach {\n  ask "..."\n  goal: { <name>: <value>, ... }\n  [miss { <name>: <value>, ... } "why" [-> "detour-id" [retry]]]\n  [hint "..."]\n  [! "explanation"]\n}',
++    doc: "The learner moves the slide's scene into a target state and presses Check: it is how a teacher asks a question inside an interactive scene, \"step until every box holds one electron\" or \"drag the peak to where the catalyst puts it\". The slide needs a scene with something to move. `goal` lists the scene's own state names and the value each must hold, all at once. A name is a number `param` or a `bool` (moved by a slider, a stepper, a toggle or a dragged point), or `step`, the 1-based step of the scene's `step \"...\" { ... }` beats. A value is a number, `true` or `false`, or a range `[lo, hi]` (inclusive). A number must lie inside the param's `range` and be one the learner can land on exactly: with `step: s` on the param it is the minimum plus a whole number of steps, and a param with no `step` takes only a range. The goal must not already hold when the scene starts. `miss { ... } \"why\"` (repeatable) shows its why when the checked state matches every entry, with the same value forms and an optional `-> \"detour-id\"`.",
++    props: [
++      {
++        name: 'goal',
++        type: 'str',
++        required: true,
++        shows: '{ name: number | true | false | [lo, hi], ... }',
++        doc: 'the scene state to reach, every entry at once',
++      },
++      {
++        name: 'miss',
++        type: 'str',
++        shows: '{ name: value, ... } "why" [-> "detour-id"]',
++        doc: 'feedback shown when the checked state matches every entry (repeatable)',
++      },
++    ],
++    example:
++      'scene plane {\n  x: [0, 6]\n  y: [0, 2]\n  param n = 0 { range: [0, 8], step: 1 }\n  bool lit = false\n  label at (1, 1) = "electrons ${n}"\n  stepper n { step: 1 }\n  toggle lit { label: "light" }\n}\nreach {\n  ask "Step until every 3d box holds one electron."\n  goal: { n: 5 }\n  miss { n: 6 } "The sixth one pairs up. Each box takes one first."\n  miss { n: [0, 4] } "Some boxes are still empty."\n  hint "Count the empty boxes."\n  skill: "Fe3+ in boxes"\n}',
++  },
+   {
+     keyword: 'table',
+     family: 'exercise',
 diff --git a/src/engine/renderers/svg/NumberlineRenderer.tsx b/src/engine/renderers/svg/NumberlineRenderer.tsx
 index c073d02..f23b491 100644
 --- a/src/engine/renderers/svg/NumberlineRenderer.tsx
@@ -1008,6 +1503,41 @@ index a282538..f5f1424 100644
    const equal = aspect === 'equal';
    const sx = equal
      ? Math.min(innerW / (xMax - xMin), innerH / (yMax - yMin))
+diff --git a/src/engine/runtime/flow.ts b/src/engine/runtime/flow.ts
+index 42efb38..7c51142 100644
+--- a/src/engine/runtime/flow.ts
++++ b/src/engine/runtime/flow.ts
+@@ -5,6 +5,7 @@ import { wrongNameHit } from '@/engine/checks/name';
+ import { wrongConfigurationHit } from '@/engine/checks/configuration';
+ import { missHit } from '@/engine/checks/mark';
+ import { missHit as placeMissHit } from '@/engine/checks/place';
++import { reachMissHit, type ReachValues } from '@/engine/checks/reach';
+ 
+ export interface Detour {
+   slideId: string;
+@@ -80,6 +81,10 @@ export function wrongBranch(slide: SlideIR, answer: unknown): Detour | null {
+     const hit = placeMissHit(ex, answer);
+     specific = ex.misses?.find((m) => m.onwrong && hit(m))?.onwrong;
+   }
++  if (ex.kind === 'reach' && answer && typeof answer === 'object') {
++    const hit = reachMissHit(ex, answer as ReachValues);
++    specific = ex.misses?.find((m) => m.onwrong && hit(m))?.onwrong;
++  }
+   if (ex.kind === 'table' && Array.isArray(answer))
+     specific = tableBlanks(ex)
+       .map(
+diff --git a/src/engine/standard.ts b/src/engine/standard.ts
+index 52337e0..acfc00d 100644
+--- a/src/engine/standard.ts
++++ b/src/engine/standard.ts
+@@ -109,6 +109,7 @@ function studentText(slide: SlideIR): string[] {
+         ...(ex.decoys ?? []),
+         ...(ex.misses ?? []).map((m) => m.why)
+       );
++    if (ex.kind === 'reach') out.push(...(ex.misses ?? []).map((m) => m.why));
+     if (ex.stuck) out.push(...workedLines(ex.stuck.steps), ex.stuck.text ?? '');
+   }
+   out.push(...slideScenes(slide).flatMap(labelTexts));
 diff --git a/src/lib/i18n/ar.ts b/src/lib/i18n/ar.ts
 index c3b3908..05cf35e 100644
 --- a/src/lib/i18n/ar.ts
@@ -1146,3 +1676,335 @@ index 5508818..be8d58c 100644
 +    expect(container.querySelector('.mini-player-check')?.textContent).toBe('تحقق');
 +  });
  });
+diff --git a/tests/reach.test.ts b/tests/reach.test.ts
+new file mode 100644
+index 0000000..b674aba
+--- /dev/null
++++ b/tests/reach.test.ts
+@@ -0,0 +1,326 @@
++import { describe, it, expect } from 'vitest';
++import { compileLesson } from '@/engine/lang';
++import { lessonSchema } from '@/engine/ir/lesson';
++import { wrongBranch } from '@/engine/runtime/flow';
++import { exercises } from '../src/components/lesson/exercises';
++import { holds, isReached, reachMissHit } from '@/engine/checks/reach';
++
++const BOXES = `    scene plane {
++      x: [0, 6]
++      y: [0, 2]
++      param n = 0 { range: [0, 8], step: 1 }
++      bool lit = false
++      label at (1, 1) = "electrons \${n}"
++      stepper n { step: 1 }
++      toggle lit { label: "light" }
++    }`;
++
++const BEATS = `    scene plane {
++      x: [0, 6]
++      y: [0, 2]
++      param n = 0 { range: [0, 8], step: 1 }
++      stepper n { step: 1 }
++      step "one" { set: { n: 1 } }
++      step "two" { set: { n: 2 } }
++      step "three" { set: { n: 3 } }
++    }`;
++
++const lessonOf = (body: string) =>
++  lessonSchema.parse(
++    compileLesson(
++      `lesson "L" {\n  slide "s" {\n    id: "s"\n${body}\n  }\n  slide "Back" {\n    id: "back"\n    hidden: true\n    > Count the boxes again.\n  }\n}`
++    )
++  );
++const exOf = (body: string) => lessonOf(body).slides[0].exercise as any;
++const reach = (...lines: string[]) =>
++  `    reach {\n      ask "Step until every 3d box holds one electron."\n${lines.map((l) => `      ${l}`).join('\n')}\n    }`;
++const errorOf = (body: string) => {
++  try {
++    lessonOf(body);
++  } catch (e) {
++    return (e as Error).message;
++  }
++  throw new Error('compiled');
++};
++
++const bare = (body: string) => errorOf(body).replace(/^line \d+: /, '');
++
++const EXAMPLE = reach(
++  'goal: { n: 5 }',
++  'miss { n: 6 } "The sixth one pairs up. Each box takes one first."',
++  'miss { n: [0, 4] } "Some boxes are still empty."',
++  'hint "Count the empty boxes."',
++  'skill: "Fe3+ in boxes"'
++);
++
++describe('reach compile', () => {
++  it('compiles the example to the IR', () => {
++    expect(exOf(`${BOXES}\n${EXAMPLE}`)).toEqual({
++      kind: 'reach',
++      prompt: 'Step until every 3d box holds one electron.',
++      goal: { n: 5 },
++      misses: [
++        { when: { n: 6 }, why: 'The sixth one pairs up. Each box takes one first.' },
++        { when: { n: [0, 4] }, why: 'Some boxes are still empty.' },
++      ],
++      hints: ['Count the empty boxes.'],
++      skill: 'Fe3+ in boxes',
++    });
++  });
++
++  it('takes bools, ranges, negatives and several names at once', () => {
++    const ex = exOf(
++      `    scene plane {\n      x: [0, 6]\n      y: [0, 2]\n      param t = 0 { range: [-5, 5] }\n      bool lit = false\n      slider t\n      toggle lit\n    }\n${reach('goal: { t: [-2.5, -1], lit: true }', '! "Cold and lit."')}`
++    );
++    expect(ex.goal).toEqual({ t: [-2.5, -1], lit: true });
++    expect(ex.explanation).toBe('Cold and lit.');
++  });
++
++  it('takes step as a key, 1-based', () => {
++    const ex = exOf(`${BEATS}\n${reach('goal: { step: 3 }', 'miss { step: 2 } "Not yet."')}`);
++    expect(ex.goal).toEqual({ step: 3 });
++    expect(ex.misses[0].when).toEqual({ step: 2 });
++  });
++
++  it('keeps a detour on a miss and sends the learner there', () => {
++    const lesson = lessonOf(
++      `${BOXES}\n${reach('goal: { n: 5 }', 'miss { n: 6 } "Pairs up." -> "back" retry', 'onwrong: "back"')}`
++    );
++    expect((lesson.slides[0].exercise as any).misses[0].onwrong).toEqual({
++      slide: 'back',
++      retry: true,
++    });
++    expect(wrongBranch(lesson.slides[0], { n: 6 })).toEqual({ slideId: 'back', retry: true });
++    expect(wrongBranch(lesson.slides[0], { n: 2 })).toEqual({ slideId: 'back', retry: false });
++  });
++
++  it('lands a step that is not a whole number from the minimum', () => {
++    const ex = exOf(
++      `    scene plane {\n      x: [0, 6]\n      y: [0, 2]\n      param a = 0.5 { range: [0.5, 2], step: 0.1 }\n      stepper a\n    }\n${reach('goal: { a: 1.3 }')}`
++    );
++    expect(ex.goal).toEqual({ a: 1.3 });
++  });
++
++  it('needs an ask and a goal', () => {
++    expect(errorOf(`${BOXES}\n    reach {\n      goal: { n: 5 }\n    }`)).toMatch(
++      /reach needs an ask/
++    );
++    expect(errorOf(`${BOXES}\n${reach('hint "x"')}`)).toMatch(
++      /reach needs a goal: .*\{ name: value/
++    );
++  });
++
++  it('names the words it takes on a stray line', () => {
++    expect(errorOf(`${BOXES}\n${reach('gaol: { n: 5 }')}`)).toMatch(
++      /unexpected "gaol" in reach — did you mean "goal"\?/
++    );
++  });
++
++  it('refuses a goal that is not a dict of values', () => {
++    expect(errorOf(`${BOXES}\n${reach('goal: 5')}`)).toMatch(/goal takes the state to reach/);
++    expect(errorOf(`${BOXES}\n${reach('goal: { n: "five" }')}`)).toMatch(
++      /goal "n" takes a number, a bool or a range/
++    );
++    expect(errorOf(`${BOXES}\n${reach('goal: { n: [1, 2, 3] }')}`)).toMatch(
++      /a range is two numbers/
++    );
++    expect(errorOf(`${BOXES}\n${reach('goal: { n: [4, 2] }')}`)).toMatch(/runs backwards/);
++    expect(errorOf(`${BOXES}\n${reach('goal: { n: 1, n: 2 }')}`)).toMatch(/names "n" twice/);
++  });
++
++  it('1. needs a scene on the slide', () => {
++    expect(bare(reach('goal: { n: 5 }'))).toBe(
++      "reach asks the learner to move the slide's scene into a target state, and this slide has none. Put a scene with a param, a bool or steps in it on the same slide"
++    );
++  });
++
++  it('2. names the state a goal or miss key can be', () => {
++    expect(bare(`${BOXES}\n${reach('goal: { m: 5 }')}`)).toBe(
++      'goal "m" is not a number param or bool of this slide\'s scene. Its names are n, lit'
++    );
++    expect(errorOf(`${BOXES}\n${reach('goal: { lt: true }')}`)).toMatch(
++      /did you mean "lit"\?\. Its names are n, lit/
++    );
++    expect(errorOf(`${BOXES}\n${reach('goal: { n: 5 }', 'miss { nn: 6 } "x"')}`)).toMatch(
++      /miss "nn" is not .*did you mean "n"\?/
++    );
++  });
++
++  it('2. allows step only when the scene has steps', () => {
++    expect(errorOf(`${BOXES}\n${reach('goal: { step: 2 }')}`)).toMatch(
++      /step needs the scene to have step "..." \{ ... \} beats/
++    );
++    expect(errorOf(`${BEATS}\n${reach('goal: { stp: 2 }')}`)).toMatch(
++      /did you mean "step"\?\. Its names are n, step/
++    );
++  });
++
++  it('2. says a choice or a clock cannot be reached', () => {
++    expect(
++      errorOf(
++        `    scene plane {\n      x: [0, 6]\n      y: [0, 2]\n      choice c = "a" { options: ["a", "b"] }\n      param n = 0 { range: [0, 3], step: 1 }\n      stepper n\n    }\n${reach('goal: { c: 1 }')}`
++      )
++    ).toMatch(/goal "c" is a choice, and reach takes number params and bools/);
++    expect(
++      errorOf(
++        `    scene plane {\n      x: [0, 6]\n      y: [0, 2]\n      param ph = 0 { clock: 1 }\n      param n = 0 { range: [0, 3], step: 1 }\n      stepper n\n    }\n${reach('goal: { ph: 1 }')}`
++      )
++    ).toMatch(/goal "ph" is a clock that moves on its own/);
++  });
++
++  it('3. fits the value to the kind of name', () => {
++    expect(bare(`${BOXES}\n${reach('goal: { n: true }')}`)).toBe(
++      'goal "n" is a number param, so give it a number or a range [lo, hi], not true or false'
++    );
++    expect(bare(`${BOXES}\n${reach('goal: { lit: 1 }')}`)).toBe(
++      'goal "lit" is a bool, so give it true or false'
++    );
++    expect(errorOf(`${BOXES}\n${reach('goal: { lit: [0, 1] }')}`)).toMatch(/is a bool/);
++    expect(errorOf(`${BOXES}\n${reach('goal: { n: 5 }', 'miss { lit: 3 } "x"')}`)).toMatch(
++      /miss "lit" is a bool/
++    );
++  });
++
++  it('3. takes a whole step number within the steps', () => {
++    const msg = 'goal step takes a whole step number from 1 to 3 (the scene has 3 steps), not ';
++    expect(bare(`${BEATS}\n${reach('goal: { step: 4 }')}`)).toBe(`${msg}4`);
++    expect(bare(`${BEATS}\n${reach('goal: { step: 0 }')}`)).toBe(`${msg}0`);
++    expect(bare(`${BEATS}\n${reach('goal: { step: 1.5 }')}`)).toBe(`${msg}1.5`);
++    expect(bare(`${BEATS}\n${reach('goal: { step: [1, 2] }')}`)).toBe(`${msg}[1,2]`);
++    expect(bare(`${BEATS}\n${reach('goal: { step: true }')}`)).toBe(`${msg}true`);
++  });
++
++  it('4. keeps a number goal inside the range', () => {
++    expect(bare(`${BOXES}\n${reach('goal: { n: 9 }')}`)).toBe(
++      'goal "n": 9 is outside the param\'s range [0, 8], so the learner can never get there. Pick a value inside the range'
++    );
++    expect(bare(`${BOXES}\n${reach('goal: { n: [9, 12] }')}`)).toBe(
++      'goal "n": [9,12] is outside the param\'s range [0, 8], so the learner can never get there. Pick a value inside the range'
++    );
++    expect(exOf(`${BOXES}\n${reach('goal: { n: [6, 12] }')}`).goal).toEqual({ n: [6, 12] });
++  });
++
++  it('5. needs a number the param can land on', () => {
++    expect(bare(`${BOXES}\n${reach('goal: { n: 2.5 }')}`)).toBe(
++      'goal "n": 2.5 can\'t be landed on. n moves in steps of 1 from 0, so the nearest values are 2 and 3. Ask for one of those, or a range like n: [2, 3]'
++    );
++    expect(
++      errorOf(
++        `    scene plane {\n      x: [0, 6]\n      y: [0, 2]\n      param w = 1 { range: [1, 10], step: 3 }\n      stepper w\n    }\n${reach('goal: { w: 9.5 }')}`
++      )
++    ).toMatch(/nearest values are 7 and 10\. Ask for one of those, or a range like w: \[7, 10\]/);
++    expect(
++      errorOf(
++        `    scene plane {\n      x: [0, 6]\n      y: [0, 2]\n      param w = 0 { range: [0, 8], step: 3 }\n      stepper w\n    }\n${reach('goal: { w: 8 }')}`
++      )
++    ).toMatch(/the nearest values are 6\./);
++  });
++
++  it('5. takes a range, and an exact number only with a step', () => {
++    expect(
++      bare(
++        `    scene plane {\n      x: [0, 6]\n      y: [0, 2]\n      param h = 1 { range: [0, 6] }\n      slider h\n    }\n${reach('goal: { h: 4 }')}`
++      )
++    ).toBe(
++      'goal "h": 4 can\'t be hit exactly, because h has no step and the learner lands anywhere in its range. Ask for a range like h: [3, 5], or give the param a step (param h = 1 { range: [0, 6], step: 1 })'
++    );
++    expect(
++      exOf(
++        `    scene plane {\n      x: [0, 6]\n      y: [0, 2]\n      param h = 1 { range: [0, 6] }\n      slider h\n    }\n${reach('goal: { h: [3.5, 4.5] }')}`
++      ).goal
++    ).toEqual({ h: [3.5, 4.5] });
++  });
++
++  it('6. refuses a goal that already holds when the scene starts', () => {
++    expect(bare(`${BOXES}\n${reach('goal: { n: 0 }')}`)).toBe(
++      'the goal already holds when the scene starts (n = 0, lit = false), so the learner would be right before touching anything. Change the goal, or start the scene somewhere else'
++    );
++    expect(errorOf(`${BOXES}\n${reach('goal: { n: [0, 2], lit: false }')}`)).toMatch(
++      /already holds when the scene starts/
++    );
++    expect(errorOf(`${BEATS}\n${reach('goal: { step: 1 }')}`)).toMatch(/already holds when the scene starts/);
++    expect(exOf(`${BOXES}\n${reach('goal: { n: 0, lit: true }')}`).goal).toEqual({
++      n: 0,
++      lit: true,
++    });
++  });
++
++  it('reports the line of the goal', () => {
++    try {
++      lessonOf(`${BOXES}\n${reach('goal: { n: 9 }')}`);
++    } catch (e) {
++      expect((e as Error).message).toMatch(/line \d+/i);
++      return;
++    }
++    throw new Error('compiled');
++  });
++});
++
++describe('reach runtime', () => {
++  it('holds when every entry matches', () => {
++    expect(holds({ n: 5, lit: true }, { n: 5, lit: true })).toBe(true);
++    expect(holds({ n: 5, lit: true }, { n: 5, lit: false })).toBe(false);
++    expect(holds({ n: 5 }, { n: 4 })).toBe(false);
++  });
++
++  it('takes a range as inclusive', () => {
++    expect(holds({ n: [2, 4] }, { n: 2 })).toBe(true);
++    expect(holds({ n: [2, 4] }, { n: 4 })).toBe(true);
++    expect(holds({ n: [2, 4] }, { n: 4.01 })).toBe(false);
++    expect(holds({ n: [2, 4] }, { n: 1.99 })).toBe(false);
++  });
++
++  it('never matches a missing key or a value of the wrong kind', () => {
++    expect(holds({ n: 5 }, {})).toBe(false);
++    expect(holds({ n: [0, 9] }, { lit: true })).toBe(false);
++    expect(holds({ lit: false }, {})).toBe(false);
++    expect(holds({ n: 1 }, { n: true })).toBe(false);
++    expect(holds({ lit: true }, { lit: 1 })).toBe(false);
++  });
++
++  it('forgives float noise', () => {
++    expect(holds({ n: 0.3 }, { n: 0.1 * 3 })).toBe(true);
++    expect(0.1 * 3).not.toBe(0.3);
++    expect(holds({ n: 1000 }, { n: 1000 + 1e-4 })).toBe(true);
++    expect(holds({ n: 0.3 }, { n: 0.31 })).toBe(false);
++  });
++
++  it('reads step as the 1-based step number', () => {
++    expect(holds({ step: 3, n: 3 }, { step: 3, n: 3 })).toBe(true);
++    expect(holds({ step: 3 }, { n: 3 })).toBe(false);
++  });
++
++  const ex = exOf(`${BOXES}\n${EXAMPLE}`);
++
++  it('reaches the goal and finds the misses hit', () => {
++    expect(isReached(ex, { n: 5, lit: false })).toBe(true);
++    expect(isReached(ex, { n: 6, lit: false })).toBe(false);
++    const hit = reachMissHit(ex, { n: 6, lit: false });
++    expect(ex.misses.filter(hit).map((m: any) => m.why)).toEqual([
++      'The sixth one pairs up. Each box takes one first.',
++    ]);
++    const low = reachMissHit(ex, { n: 0.1 * 3 + 1 });
++    expect(ex.misses.filter(low).map((m: any) => m.why)).toEqual(['Some boxes are still empty.']);
++  });
++
++  it('drives the registry', () => {
++    const slide = lessonOf(`${BOXES}\n${EXAMPLE}`).slides[0];
++    const r = exercises.reach;
++    const start = r.initial(slide);
++    expect(start).toEqual({ n: 0, lit: false });
++    expect(r.isComplete(slide, start)).toBe(true);
++    expect(r.check(slide, start)).toBe(false);
++    expect(r.check(slide, r.solution(slide))).toBe(true);
++    expect(r.trace(slide, { n: 6, lit: false })).toEqual({ miss: '0' });
++    expect(r.trace(slide, { n: 2, lit: false })).toEqual({ miss: '1' });
++    expect(r.trace(slide, { n: 5, lit: false })).toEqual({});
++  });
++
++  it('starts a scene with steps before the first one, and solves a range at its middle', () => {
++    const slide = lessonOf(`${BEATS}\n${reach('goal: { n: [2, 4], step: 3 }')}`).slides[0];
++    const r = exercises.reach;
++    expect(r.initial(slide)).toEqual({ n: 0, step: 1 });
++    expect(r.solution(slide)).toEqual({ n: 3, step: 3 });
++    expect(r.check(slide, r.solution(slide))).toBe(true);
++  });
++});
