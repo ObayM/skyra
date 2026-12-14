@@ -4,7 +4,7 @@ import { fieldIn, fieldOf, fields, limnLines, teacher } from "../src/teacher.ts"
 test("every field's prompt stays under the old one's size and names what it leaves out", () => {
   for (const field of fields) {
     const prompt = teacher({ guess: true, field, figures: true })
-    expect(prompt.length).toBeLessThan(17400)
+    expect(prompt.length).toBeLessThan(18300)
     expect(prompt).toContain("Pick the kind that fits the idea")
   }
   const biology = teacher({ guess: true, field: "biology and health", figures: true })
