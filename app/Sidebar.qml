@@ -668,6 +668,49 @@ Rectangle {
         height: 36
 
         Pressable {
+            id: update
+
+            visible: Updater.state !== "idle"
+            anchors.left: parent.left
+            anchors.leftMargin: 14
+            anchors.right: subjectButton.left
+            anchors.rightMargin: 8
+            height: 36
+            enabled: Updater.state !== "downloading"
+            cursorShape: Qt.ArrowCursor
+            Accessible.role: Accessible.Button
+            Accessible.name: updateLabel.text
+            onClicked: Updater.state === "ready" ? Updater.restart() : Updater.download()
+
+            Rectangle {
+                anchors.fill: parent
+                radius: Theme.radiusRow
+                color: update.containsMouse && update.enabled ? Theme.hover : "transparent"
+
+                Behavior on color {
+                    ColorAnimation {
+                        duration: Theme.hoverDuration
+                    }
+                }
+            }
+
+            Text {
+                id: updateLabel
+
+                anchors.left: parent.left
+                anchors.leftMargin: 10
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                elide: Text.ElideRight
+                text: Updater.state === "ready" ? qsTr("Restart to update")
+                    : Updater.state === "downloading" ? qsTr("Downloading Skyra %1").arg(Updater.version)
+                    : qsTr("Update to Skyra %1").arg(Updater.version)
+                color: Updater.state === "ready" ? Theme.blueLight : Theme.secondText
+                font.pixelSize: Theme.sizeSecond
+            }
+        }
+
+        Pressable {
             id: subjectButton
 
             anchors.right: settings.left
