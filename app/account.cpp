@@ -31,6 +31,30 @@ public:
         QTimer::singleShot(0, this, &AccountBackend::googleOffered);
     }
 
+    void me(const QString &) override {}
+
+    void saveProfile(const QString &, const QString &name, bool on) override
+    {
+        QTimer::singleShot(delay, this, [this, name, on] {
+            if (failing(QStringLiteral("offline")))
+                emit profileFailed(QStringLiteral("offline"));
+            else if (name == QLatin1String("taken"))
+                emit profileFailed(QStringLiteral("taken"));
+            else
+                emit profiled(name, on);
+        });
+    }
+
+    void deleteAccount(const QString &) override
+    {
+        QTimer::singleShot(delay, this, [this] {
+            if (failing(QStringLiteral("offline")))
+                emit failed(QStringLiteral("offline"));
+            else
+                emit deleted();
+        });
+    }
+
     void sendCode(const QString &) override
     {
         QTimer::singleShot(delay, this, [this] {
@@ -82,6 +106,28 @@ public:
         , m_server(server)
     {
         probe();
+    }
+
+    void me(const QString &token) override
+    {
+        handle(m_network.get(requestTo(QStringLiteral("/v1/me"), token)), [this](const QJsonObject &answer) {
+            const QJsonObject profile = answer[QStringLiteral("profile")].toObject();
+            emit profiled(profile[QStringLiteral("name")].toString(), profile[QStringLiteral("public")].toBool());
+        }, [](const QString &) {});
+    }
+
+    void saveProfile(const QString &token, const QString &name, bool on) override
+    {
+        const QJsonObject body{{QStringLiteral("name"), name}, {QStringLiteral("public"), on}};
+        handle(m_network.post(requestTo(QStringLiteral("/v1/profile"), token), QJsonDocument(body).toJson(QJsonDocument::Compact)), [this](const QJsonObject &answer) {
+            emit profiled(answer[QStringLiteral("name")].toString(), answer[QStringLiteral("public")].toBool());
+        }, [this](const QString &problem) { emit profileFailed(problem); });
+    }
+
+    void deleteAccount(const QString &token) override
+    {
+        handle(m_network.deleteResource(requestTo(QStringLiteral("/v1/me"), token)), [this](const QJsonObject &) { emit deleted(); },
+               [this](const QString &problem) { emit failed(problem); });
     }
 
     void sendCode(const QString &email) override
@@ -158,9 +204,7 @@ public:
 
     void signOut(const QString &token) override
     {
-        QNetworkRequest request = requestTo(QStringLiteral("/v1/signout"));
-        request.setRawHeader("Authorization", "Bearer " + token.toUtf8());
-        connect(m_network.post(request, QByteArray("{}")), &QNetworkReply::finished, this, [] {}, Qt::SingleShotConnection);
+        connect(m_network.post(requestTo(QStringLiteral("/v1/signout"), token), QByteArray("{}")), &QNetworkReply::finished, this, [] {}, Qt::SingleShotConnection);
     }
 
 private:
@@ -180,27 +224,34 @@ private:
         });
     }
 
-    QNetworkRequest requestTo(const QString &path) const
+    QNetworkRequest requestTo(const QString &path, const QString &token = {}) const
     {
         QNetworkRequest request(m_server.resolved(QUrl(path)));
         request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
         request.setTransferTimeout(15000);
+        if (!token.isEmpty())
+            request.setRawHeader("Authorization", "Bearer " + token.toUtf8());
         return request;
     }
 
     void post(const QString &path, const QJsonObject &body, const std::function<void(const QJsonObject &)> &done)
     {
-        QNetworkReply *reply = m_network.post(requestTo(path), QJsonDocument(body).toJson(QJsonDocument::Compact));
-        connect(reply, &QNetworkReply::finished, this, [this, reply, done] {
+        handle(m_network.post(requestTo(path), QJsonDocument(body).toJson(QJsonDocument::Compact)), done, [this](const QString &problem) { emit failed(problem); });
+    }
+
+    void handle(QNetworkReply *reply, const std::function<void(const QJsonObject &)> &done, const std::function<void(const QString &)> &fail)
+    {
+        connect(reply, &QNetworkReply::finished, this, [reply, done, fail] {
             reply->deleteLater();
             const QJsonObject answer = QJsonDocument::fromJson(reply->readAll()).object();
             if (reply->error() == QNetworkReply::NoError)
                 return done(answer);
             if (!reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).isValid())
-                return emit failed(QStringLiteral("offline"));
-            static const QStringList known{QStringLiteral("wrong_code"), QStringLiteral("expired"), QStringLiteral("too_many"), QStringLiteral("google_failed")};
+                return fail(QStringLiteral("offline"));
+            static const QStringList known{QStringLiteral("wrong_code"), QStringLiteral("expired"), QStringLiteral("too_many"),
+                                           QStringLiteral("google_failed"), QStringLiteral("taken"), QStringLiteral("bad_name")};
             const QString error = answer[QStringLiteral("error")].toString();
-            emit failed(known.contains(error) ? error : QStringLiteral("server"));
+            fail(known.contains(error) ? error : QStringLiteral("server"));
         });
     }
 
@@ -245,6 +296,8 @@ Account::Account(QObject *parent)
     m_email = saved[QStringLiteral("email")].toString();
     m_token = saved[QStringLiteral("token")].toString();
     m_lastSynced = saved[QStringLiteral("lastSynced")].toString();
+    m_publicName = saved[QStringLiteral("publicName")].toString();
+    m_publicOn = saved[QStringLiteral("publicOn")].toBool();
     if (!m_email.isEmpty())
         m_state = QStringLiteral("signed_in");
     Sync::instance().allowMetered(booksOnMetered());
@@ -253,6 +306,23 @@ Account::Account(QObject *parent)
     connect(m_backend, &AccountBackend::reached, this, [this] {
         m_reached = true;
         emit changed();
+    });
+    connect(m_backend, &AccountBackend::profiled, this, [this](const QString &name, bool on) {
+        m_publicName = name;
+        m_publicOn = on;
+        m_profileBusy = false;
+        m_profileProblem.clear();
+        save();
+        emit profileChanged();
+    });
+    connect(m_backend, &AccountBackend::profileFailed, this, [this](const QString &problem) {
+        m_profileBusy = false;
+        m_profileProblem = problem;
+        emit profileChanged();
+    });
+    connect(m_backend, &AccountBackend::deleted, this, [this] {
+        if (m_busy)
+            forget();
     });
 
     connect(m_backend, &AccountBackend::codeSent, this, [this] {
@@ -272,6 +342,7 @@ Account::Account(QObject *parent)
         settle(QStringLiteral("signed_in"));
         save();
         startSync();
+        m_backend->me(m_token);
     });
     connect(&Sync::instance(), &Sync::synced, this, [this](const QDateTime &at) {
         if (m_state != QLatin1String("signed_in"))
@@ -284,6 +355,8 @@ Account::Account(QObject *parent)
             forget();
     });
     startSync();
+    if (m_state == QLatin1String("signed_in"))
+        m_backend->me(m_token);
     connect(m_backend, &AccountBackend::failed, this, [this](const QString &problem) {
         if (!m_busy)
             return;
@@ -335,6 +408,31 @@ bool Account::google() const
     return m_google;
 }
 
+QString Account::publicName() const
+{
+    return m_publicName;
+}
+
+bool Account::publicOn() const
+{
+    return m_publicOn;
+}
+
+QString Account::publicLink() const
+{
+    return m_publicName.isEmpty() ? QString() : serverUrl().resolved(QUrl(QStringLiteral("/@") + m_publicName)).toString();
+}
+
+bool Account::profileBusy() const
+{
+    return m_profileBusy;
+}
+
+QString Account::profileProblem() const
+{
+    return m_profileProblem;
+}
+
 QVariantMap Account::books() const
 {
     return Sync::instance().books();
@@ -349,6 +447,26 @@ void Account::setBooksOnMetered(bool on)
 {
     QSettings(ChatStore::settingsPath(), QSettings::IniFormat).setValue(QStringLiteral("booksOnMetered"), on);
     Sync::instance().allowMetered(on);
+}
+
+void Account::setPublicSky(const QString &name, bool on)
+{
+    if (m_state != QLatin1String("signed_in") || m_profileBusy)
+        return;
+    m_profileBusy = true;
+    m_profileProblem.clear();
+    emit profileChanged();
+    m_backend->saveProfile(m_token, name.trimmed().toLower(), on);
+}
+
+void Account::deleteAccount()
+{
+    if (m_state != QLatin1String("signed_in") || m_busy)
+        return;
+    m_busy = true;
+    m_problem.clear();
+    emit changed();
+    m_backend->deleteAccount(m_token);
 }
 
 void Account::signIn(const QString &email)
@@ -405,8 +523,11 @@ void Account::forget()
     Sync::instance().forget();
     m_token.clear();
     m_lastSynced.clear();
+    m_publicName.clear();
+    m_publicOn = false;
     QFile::remove(accountPath());
     settle(QStringLiteral("signed_out"));
+    emit profileChanged();
 }
 
 void Account::startSync()
@@ -429,6 +550,7 @@ void Account::save() const
     if (!file.open(QIODevice::WriteOnly))
         return;
     file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
-    file.write(QJsonDocument(QJsonObject{{QStringLiteral("email"), m_email}, {QStringLiteral("token"), m_token}, {QStringLiteral("lastSynced"), m_lastSynced}}).toJson());
+    file.write(QJsonDocument(QJsonObject{{QStringLiteral("email"), m_email}, {QStringLiteral("token"), m_token}, {QStringLiteral("lastSynced"), m_lastSynced},
+                                       {QStringLiteral("publicName"), m_publicName}, {QStringLiteral("publicOn"), m_publicOn}}).toJson());
     file.commit();
 }

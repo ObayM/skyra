@@ -15,9 +15,15 @@ public:
     virtual void signOut(const QString &token) = 0;
     virtual void google(const QString &device) = 0;
     virtual void stopGoogle() {}
+    virtual void me(const QString &token) = 0;
+    virtual void saveProfile(const QString &token, const QString &name, bool on) = 0;
+    virtual void deleteAccount(const QString &token) = 0;
 
 signals:
     void reached();
+    void profiled(const QString &name, bool on);
+    void profileFailed(const QString &problem);
+    void deleted();
     void codeSent();
     void verified(const QString &token, const QString &email);
     void googleOffered();
@@ -37,6 +43,11 @@ class Account : public QObject
     Q_PROPERTY(bool busy READ busy NOTIFY changed)
     Q_PROPERTY(QString problem READ problem NOTIFY changed)
     Q_PROPERTY(bool google READ google NOTIFY changed)
+    Q_PROPERTY(QString publicName READ publicName NOTIFY profileChanged)
+    Q_PROPERTY(bool publicOn READ publicOn NOTIFY profileChanged)
+    Q_PROPERTY(QString publicLink READ publicLink NOTIFY profileChanged)
+    Q_PROPERTY(bool profileBusy READ profileBusy NOTIFY profileChanged)
+    Q_PROPERTY(QString profileProblem READ profileProblem NOTIFY profileChanged)
     Q_PROPERTY(QVariantMap books READ books NOTIFY booksChanged)
     Q_PROPERTY(bool booksOnMetered READ booksOnMetered WRITE setBooksOnMetered NOTIFY booksChanged)
 
@@ -51,6 +62,11 @@ public:
     bool busy() const;
     QString problem() const;
     bool google() const;
+    QString publicName() const;
+    bool publicOn() const;
+    QString publicLink() const;
+    bool profileBusy() const;
+    QString profileProblem() const;
     QVariantMap books() const;
     bool booksOnMetered() const;
     void setBooksOnMetered(bool on);
@@ -60,9 +76,12 @@ public:
     Q_INVOKABLE void signInWithGoogle();
     Q_INVOKABLE void cancel();
     Q_INVOKABLE void signOut();
+    Q_INVOKABLE void setPublicSky(const QString &name, bool on);
+    Q_INVOKABLE void deleteAccount();
 
 signals:
     void changed();
+    void profileChanged();
     void booksChanged();
 
 private:
@@ -80,4 +99,8 @@ private:
     QString m_problem;
     bool m_google = false;
     bool m_reached = false;
+    QString m_publicName;
+    bool m_publicOn = false;
+    bool m_profileBusy = false;
+    QString m_profileProblem;
 };
