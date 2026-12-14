@@ -28,14 +28,16 @@ const arabicAfter = `القانون الذي سنصل إليه هو $T^2 = r^3$�
 - السرعة $v = \\frac{d}{t}$ حيث $d$ المسافة و $t$ الزمن.
 - عدد الكم المغناطيسي $m_\\ell$ يأخذ القيم من $-\\ell$ إلى $\\ell$.`
 
-const kepler = await compileScene(`scene plane {
+const keplerScene = `scene plane {
   x: [0, 4]
   y: [0, 8]
   grid
   param r = 1 { range: [0.3, 4], step: 0.05 }
   curve year = x^1.5 { where: x > 0 }
   point planet = (r, r^1.5) { drag: x -> r, label: "\${fixed(r, 2)} AU, \${fixed(r^1.5, 2)} years" }
-}`)
+}`
+
+const kepler = await compileScene(keplerScene)
 
 const fetalLines = `scene plane {
   x: [0, 10]
@@ -334,6 +336,14 @@ const cellLines = `scene plane {
   circle nucleus = (4.4, 3.7) { r: 1.1, color: primary }
   circle mito = (6.8, 2.2) { r: 0.5, color: accent }
 }`
+
+const reach = await compileExercise(`reach {
+  ask "Drag the planet to where its year is 8 years long."
+  goal: { r: 4 }
+  miss { r: [0.3, 3.95] } "Its year is still under 8 years there. Keep going out."
+  hint "$T^2 = r^3$, so $r^3 = 64$."
+  skill: "Kepler's third law"
+}`, false, keplerScene)
 
 const place = await compileExercise(`place {
   ask "Name the parts of the cell."
@@ -674,6 +684,7 @@ async function examCheck(chat: string, lines: number, run: ExamRun) {
 }
 
 const exercises: [RegExp, typeof guess, Pose][] = [
+  [/\breach\b/i, reach, {}],
   [/\bplace flow\b/i, placeFlow, {}],
   [/\bplace\b/i, place, {}],
   [/الصندوقين/, arabicPlaceFlow, {}],
