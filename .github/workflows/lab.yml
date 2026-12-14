@@ -107,7 +107,15 @@ jobs:
           New-Item -ItemType Directory -Force $env:OUT | Out-Null
           $env:SKYRA_SHOT = "$env:OUT\shot.png"
           $env:SKYRA_SHOT_DELAY = "20000,60000"
-          $p = Start-Process -FilePath "$env:GITHUB_WORKSPACE\pkg\Skyra\skyra.exe" -PassThru
+          $setup = Start-Process -FilePath "$env:GITHUB_WORKSPACE\dist\Skyra-Setup-x64.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -PassThru
+          $setup.WaitForExit()
+          $exe = "$env:LOCALAPPDATA\Programs\Skyra\skyra.exe"
+          "installer exit: $($setup.ExitCode), installed: $(Test-Path $exe)" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          $deadline = (Get-Date).AddSeconds(20)
+          while (-not ($p = Get-Process skyra -ErrorAction SilentlyContinue | Select-Object -First 1) -and (Get-Date) -lt $deadline) { Start-Sleep 1 }
+          "started by the installer: $([bool]$p)" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          if (-not $p) { $p = Start-Process -FilePath $exe -PassThru }
+          $null = $p.Handle
           if ($p.WaitForExit(180000)) { "$($p.ExitCode)" | Out-File -Encoding ascii "$env:OUT\exit" } else { Stop-Process -Id $p.Id -Force; "timeout" | Out-File -Encoding ascii "$env:OUT\exit" }
           Copy-Item "$env:APPDATA\skyra\helper.log" "$env:OUT\helper.log" -ErrorAction SilentlyContinue
       - name: Check
