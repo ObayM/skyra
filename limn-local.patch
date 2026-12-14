@@ -18,6 +18,53 @@ index 44cca02..d658df3 100644
 -target_compile_options(limnview PRIVATE -Wall -Wextra -Wpedantic)
 +target_compile_options(limnview PRIVATE "$<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall;-Wextra;-Wpedantic>")
  target_link_libraries(limnview PRIVATE Qt6::Quick limnplugin)
+diff --git a/render-qt/SceneControls.qml b/render-qt/SceneControls.qml
+index 1245aef..a3ecc5f 100644
+--- a/render-qt/SceneControls.qml
++++ b/render-qt/SceneControls.qml
+@@ -11,7 +11,8 @@ Flow {
+ 
+     leftPadding: 16
+     rightPadding: 16
+-    bottomPadding: 14
++    topPadding: 12
++    bottomPadding: 12
+     spacing: 8
+ 
+     FontMetrics {
+diff --git a/render-qt/SceneDot.qml b/render-qt/SceneDot.qml
+index d53c1ff..3bf8981 100644
+--- a/render-qt/SceneDot.qml
++++ b/render-qt/SceneDot.qml
+@@ -60,6 +60,16 @@ Item {
+         }
+     }
+ 
++    Rectangle {
++        visible: !dot.model.draggable && !dot.model.open
++        width: dot.model.radius * 2 + 5
++        height: width
++        radius: width / 2
++        x: dot.cx - width / 2
++        y: dot.cy - height / 2
++        color: SceneTheme.card
++    }
++
+     Rectangle {
+         width: dot.model.radius * 2
+         height: width
+@@ -76,9 +86,9 @@ Item {
+         x: dot.model.labelAt.x - implicitWidth * dot.model.anchor / 2 + dot.model.labelShift.x
+         y: dot.model.labelAt.y + dot.model.labelShift.y - baselineOffset
+         text: dot.model.label
+-        color: SceneTheme.secondText
++        color: SceneTheme.text
+         font.family: SceneTheme.font
+-        font.pixelSize: 13
++        font.pixelSize: 14
+         font.features: SceneTheme.numbers
+     }
+ }
 diff --git a/render-qt/SceneLabel.qml b/render-qt/SceneLabel.qml
 index d6de6d1..9710576 100644
 --- a/render-qt/SceneLabel.qml
@@ -30,6 +77,37 @@ index d6de6d1..9710576 100644
          color: label.model.ink
          font.family: SceneTheme.font
          font.pixelSize: label.pixels
+diff --git a/render-qt/SceneSteps.qml b/render-qt/SceneSteps.qml
+index afd1592..9b4604d 100644
+--- a/render-qt/SceneSteps.qml
++++ b/render-qt/SceneSteps.qml
+@@ -14,7 +14,7 @@ Column {
+ 
+     leftPadding: 16
+     rightPadding: 16
+-    topPadding: 4
++    topPadding: 14
+     bottomPadding: 14
+     spacing: 12
+ 
+diff --git a/render-qt/SceneView.qml b/render-qt/SceneView.qml
+index efe53c6..3db2fd5 100644
+--- a/render-qt/SceneView.qml
++++ b/render-qt/SceneView.qml
+@@ -79,6 +79,13 @@ Rectangle {
+             visible: scene.error === ""
+         }
+ 
++        Rectangle {
++            width: parent.width
++            height: 1
++            color: SceneTheme.line
++            visible: scene.error === "" && (scene.steps > 0 || scene.controls.length > 0)
++        }
++
+         SceneSteps {
+             width: parent.width
+             scene: scene
 diff --git a/render-qt/artex.cpp b/render-qt/artex.cpp
 index 37f1952..43e9778 100644
 --- a/render-qt/artex.cpp
@@ -263,10 +341,17 @@ index 63e9d44..57f2aab 100644
  
  microtex::c32 microtex::toUnicodeUpper(c32 code) {
 diff --git a/render-qt/objects.cpp b/render-qt/objects.cpp
-index 2683439..9d868c0 100644
+index 2683439..73f869f 100644
 --- a/render-qt/objects.cpp
 +++ b/render-qt/objects.cpp
-@@ -23,6 +23,7 @@ const double defaultFill = 0.15;
+@@ -18,11 +18,12 @@ namespace limn {
+ 
+ namespace {
+ 
+-const double strokeScale = 0.72;
+-const double defaultFill = 0.15;
++const double strokeScale = 1;
++const double defaultFill = 0.24;
  const double fitGlyph = 0.62;
  const double fitGap = 4;
  const double fitMin = 8;
@@ -274,13 +359,57 @@ index 2683439..9d868c0 100644
  
  QString kindOf(const QString &type)
  {
-@@ -251,12 +252,30 @@ void polygon(const Object &o, const Context &c, Item &it)
+@@ -41,7 +42,7 @@ QString kindOf(const QString &type)
+ 
+ double strokePx(const Object &o, double fallback)
+ {
+-    return std::max(1.25, (o.width > 0 ? o.width : fallback) * strokeScale);
++    return std::max(1.75, (o.width > 0 ? o.width : fallback) * strokeScale);
+ }
+ 
+ bool finite(QPointF p) { return std::isfinite(p.x()) && std::isfinite(p.y()); }
+@@ -96,10 +97,13 @@ void outline(Item &it, const QPolygonF &shape, const Object &o, double fill = de
+             return;
+         }
+     it.fill = shape;
+-    it.fillOpacity = o.opacity >= 0 ? o.opacity : fill;
++    const bool solid = o.opacity < 0 && fill == defaultFill && o.color != "neutral";
++    it.fillOpacity = o.opacity >= 0 ? o.opacity : solid ? 1 : fill;
++    if (solid)
++        it.fillColor = toneColor(paletteColor(o.fill.isEmpty() ? o.color : o.fill));
+     if (o.width != 0)
+         it.strokes = {closed(shape)};
+-    it.width = strokePx(o, 1.5);
++    it.width = strokePx(o, 2.5);
+ }
+ 
+ void curve(const Object &o, const Context &c, Item &it)
+@@ -214,7 +218,7 @@ void line(const Object &o, const Context &c, Item &it)
+         return;
+     }
+     it.strokes = {QPolygonF{a, b}};
+-    it.width = f.numberline ? std::max(2.0, (o.width > 0 ? o.width : 8) * strokeScale) : strokePx(o, 2.5);
++    it.width = f.numberline ? std::max(2.0, (o.width > 0 ? o.width : 8) * strokeScale) : strokePx(o, 3);
+ }
+ 
+ void circle(const Object &o, const Context &c, Item &it)
+@@ -222,7 +226,8 @@ void circle(const Object &o, const Context &c, Item &it)
+     const Frame &f = c.frame;
+     const double x = o.x.number(c.scope), y = o.y.number(c.scope), r = o.r.number(c.scope);
+     const QPointF center(f.toX(x), f.toY(y));
+-    const double rx = std::abs(f.toX(x + r) - center.x()), ry = std::abs(f.toY(y + r) - center.y());
++    const double across = std::abs(f.toX(x + r) - center.x()), tall = std::abs(f.toY(y + r) - center.y());
++    const double rx = c.axes ? across : std::sqrt(across * tall), ry = c.axes ? tall : rx;
+     QPolygonF ring;
+     const int n = 96;
+     for (int i = 0; i < n; i++) {
+@@ -251,12 +256,30 @@ void polygon(const Object &o, const Context &c, Item &it)
      outline(it, shape, o);
  }
  
 +QPolygonF roundedBox(const QRectF &r)
 +{
-+    const double radius = std::min(4.0, std::min(r.width(), r.height()) * 0.12);
++    const double radius = std::min(6.0, std::min(r.width(), r.height()) * 0.16);
 +    const QPointF centres[] = {r.topRight() + QPointF(-radius, radius), r.bottomRight() + QPointF(-radius, -radius),
 +                               r.bottomLeft() + QPointF(radius, -radius), r.topLeft() + QPointF(radius, radius)};
 +    QPolygonF out;
@@ -305,7 +434,50 @@ index 2683439..9d868c0 100644
      QPolygonF shape;
      for (const QPointF &p : {QPointF(x, y), QPointF(x + w, y), QPointF(x + w, y + h), QPointF(x, y + h)}) {
          const QPointF q = rotateAbout(p, {x, y}, turn);
-@@ -923,13 +942,37 @@ const QFontMetricsF &metricsFor(double size, bool medium)
+@@ -268,7 +291,7 @@ void rect(const Object &o, const Context &c, Item &it)
+ void arrow(Item &it, QPointF a, QPointF b)
+ {
+     const double angle = std::atan2(b.y() - a.y(), b.x() - a.x());
+-    const double head = std::min(std::max(10.0, it.width * 4.5), QLineF(a, b).length()), spread = std::numbers::pi / 8;
++    const double head = std::min(std::max(14.0, it.width * 4.5), QLineF(a, b).length()), spread = std::numbers::pi / 6.5;
+     auto back = [&](double length, double turn) {
+         return b - QPointF(length * std::cos(angle + turn), length * std::sin(angle + turn));
+     };
+@@ -324,7 +347,7 @@ void point(const Object &o, const Context &c, Item &it)
+     it.draggable = o.drag.on;
+     it.open = o.open;
+     it.halo = haloColor(o.color);
+-    it.radius = it.draggable ? 7 : 4.5 * std::clamp(o.radius / 7, 0.6, 1.4);
++    it.radius = it.draggable ? 7 : 6.5 * std::clamp(o.radius / 7, 0.6, 1.4);
+     it.anchor = f.numberline ? 1 : 0;
+     it.labelAt = it.anchor == 1 ? QPointF(it.at.x(), it.at.y() - 18) : QPointF(it.at.x() + it.radius + 6, it.at.y() - it.radius - 4);
+     if (it.draggable && !f.numberline && c.axes)
+@@ -344,13 +367,13 @@ void label(const Object &o, const Context &c, Item &it)
+     it.text = o.text.eval(c.scope);
+     it.tex = o.tex;
+     it.anchor = f.numberline ? 1 : o.anchor;
+-    it.size = o.fontSize > 0 ? o.fontSize : o.tex ? 18 : f.numberline ? 12 : 14;
++    it.size = o.fontSize > 0 ? std::max(13.0, o.fontSize) : o.tex ? 19 : f.numberline ? 12 : 16;
+     if (o.fitChars > 0 && !o.tex) {
+         const double room = std::abs(f.toX(o.fitWidth) - f.toX(0)) - fitGap;
+         it.size = std::round(std::max(fitMin, std::min(it.size, room / (o.fitChars * fitGlyph))) * 1000) / 1000;
+     }
+     if (o.color.isEmpty())
+-        it.color = o.tex ? QColor("#f5f5f5") : paletteColor("neutral");
++        it.color = QColor("#f5f5f5");
+ }
+ 
+ double glyphWidth(QChar ch)
+@@ -535,7 +558,7 @@ void point3(const Object &o, const Context &c, Item &it)
+     it.draggable = o.drag.on;
+     it.open = o.open;
+     it.halo = haloColor(o.color);
+-    it.radius = it.draggable ? 7 : 4.5 * std::clamp(o.radius / 7, 0.6, 1.4);
++    it.radius = it.draggable ? 7 : 6.5 * std::clamp(o.radius / 7, 0.6, 1.4);
+     if (o.guides) {
+         const QPointF foot = f.project({p[0], p[1], 0});
+         it.guides = {QPolygonF{it.at, foot}, QPolygonF{foot, f.project({p[0], 0, 0})}, QPolygonF{foot, f.project({0, p[1], 0})}};
+@@ -923,13 +946,37 @@ const QFontMetricsF &metricsFor(double size, bool medium)
  QRectF textBox(const QString &text, bool tex, QPointF baseline, double size, int anchor, bool medium)
  {
      const QFontMetricsF &metrics = metricsFor(size, medium);
@@ -346,7 +518,36 @@ index 2683439..9d868c0 100644
          return it.box;
      QRectF box;
      for (const QPolygonF &p : it.strokes)
-@@ -1176,8 +1219,10 @@ Item buildItem(const Object &o, const Context &c)
+@@ -942,7 +989,7 @@ QRectF bounds(const Item &it)
+         const double r = it.draggable ? 16 : it.radius;
+         box |= QRectF(it.at.x() - r, it.at.y() - r, 2 * r, 2 * r);
+         if (!it.text.isEmpty())
+-            box |= textBox(it.text, false, it.labelAt + it.labelShift, 13, it.anchor, false);
++            box |= textBox(it.text, false, it.labelAt + it.labelShift, 14, it.anchor, false);
+     } else if (!it.text.isEmpty()) {
+         const bool plain = it.kind == "shape";
+         box |= textBox(it.text, it.tex || it.mixed, it.at, plain ? 14 : it.size, plain ? 0 : it.anchor, true);
+@@ -1147,11 +1194,11 @@ Item buildItem(const Object &o, const Context &c)
+         return it;
+     it.color = paletteColor(o.color);
+     it.dash = o.dash;
+-    it.visible = !o.visibleIf.valid() || o.visibleIf.truthy(c.scope);
++    it.visible = c.everything || !o.visibleIf.valid() || o.visibleIf.truthy(c.scope);
+     if (o.alpha.valid()) {
+         const double a = o.alpha.number(c.scope);
+         it.opacity = std::isfinite(a) ? std::clamp(a, 0.0, 1.0) : 0;
+-        it.visible = it.visible && it.opacity >= 0.01;
++        it.visible = it.visible && (c.everything || it.opacity >= 0.01);
+     }
+     if (c.frame.space3 && drawn(o, c.scope) <= 0)
+         it.visible = false;
+@@ -1172,12 +1219,15 @@ Item buildItem(const Object &o, const Context &c)
+         hidden.kind = it.kind;
+         return hidden;
+     }
+-    it.fillColor = o.fill.isEmpty() ? it.color : paletteColor(o.fill);
++    if (!it.fillColor.isValid())
++        it.fillColor = o.fill.isEmpty() ? it.color : paletteColor(o.fill);
      it.labelShift = o.labelOffset;
      static const QRegularExpression inlineMath(QStringLiteral("\\$[^$]+\\$"));
      it.mixed = !it.tex && (it.kind == "text" || it.kind == "mark") && it.text.contains(inlineMath);
@@ -359,19 +560,90 @@ index 2683439..9d868c0 100644
      it.box = bounds(it);
      return it;
  }
+diff --git a/render-qt/objects.h b/render-qt/objects.h
+index c90fab3..bc9909c 100644
+--- a/render-qt/objects.h
++++ b/render-qt/objects.h
+@@ -143,6 +143,7 @@ struct Context {
+     QPointF centre;
+     bool axes;
+     bool arabic;
++    bool everything = false;
+ };
+ 
+ Vec3 figureCentre(const std::vector<Object> &objects, const Scope &s, const Frame &f);
+diff --git a/render-qt/palette.cpp b/render-qt/palette.cpp
+index e454bc8..b0db46c 100644
+--- a/render-qt/palette.cpp
++++ b/render-qt/palette.cpp
+@@ -48,6 +48,14 @@ QColor haloColor(const QString &token)
+     return c;
+ }
+ 
++QColor toneColor(const QColor &ink)
++{
++    const QColor card("#111111");
++    const double mix = 0.46;
++    return QColor::fromRgbF(card.redF() + (ink.redF() - card.redF()) * mix, card.greenF() + (ink.greenF() - card.greenF()) * mix,
++                            card.blueF() + (ink.blueF() - card.blueF()) * mix);
++}
++
+ QString texWithColors(QString tex)
+ {
+     static const QRegularExpression colorCommand(QStringLiteral("\\\\(textcolor|color)\\{([^}]*)\\}"));
+diff --git a/render-qt/palette.h b/render-qt/palette.h
+index 3b07811..bb1f5a9 100644
+--- a/render-qt/palette.h
++++ b/render-qt/palette.h
+@@ -7,6 +7,7 @@ namespace limn {
+ 
+ QColor paletteColor(const QString &token);
+ QColor haloColor(const QString &token);
++QColor toneColor(const QColor &ink);
+ QString texWithColors(QString tex);
+ 
+ }
 diff --git a/render-qt/scene.cpp b/render-qt/scene.cpp
-index 0cf090a..5fc9543 100644
+index 0cf090a..3967255 100644
 --- a/render-qt/scene.cpp
 +++ b/render-qt/scene.cpp
-@@ -334,6 +334,7 @@ void LimnScene::load()
+@@ -13,7 +13,8 @@ namespace {
+ 
+ const double hitRadius = 26;
+ const double turnPerPixel = 0.5;
+-const double focusDim = 0.18;
++const double focusDim = 0.34;
++const double fitPad = 10;
+ const double dimMs = 300;
+ const double pulseMs = 900;
+ const int pulses = 2;
+@@ -212,6 +213,7 @@ void LimnScene::setWidth(qreal width)
+         return;
+     const bool first = w <= 0;
+     w = width;
++    fitContent();
+     h = heightFor(width);
+     rebuildFrame();
+     if (!first || objects.empty()) {
+@@ -333,7 +335,9 @@ void LimnScene::load()
+     yMax = yd.at(1).toDouble(5);
      zMin = zd.at(0).toDouble(-5);
      zMax = zd.at(1).toDouble(5);
++    authored = QRectF(QPointF(xMin, yMin), QPointF(xMax, yMax));
      showGrid = space["grid"].toBool();
 +    chart = space["chart"].toBool();
      showAxes = space["axes"].toBool(true);
      equalAspect = space["aspect"].toString() == "equal";
      altText = space["alt"].toString();
-@@ -440,7 +441,7 @@ void LimnScene::rebuildFrame()
+@@ -379,6 +383,7 @@ void LimnScene::load()
+     }
+     recomputeDefs();
+     if (w > 0) {
++        fitContent();
+         h = heightFor(w);
+         items.resize(objects.size());
+         rebuildFrame();
+@@ -440,11 +445,66 @@ void LimnScene::rebuildFrame()
          frame = Frame::space(w, h, {xMin, yMin, zMin}, {xMax, yMax, zMax}, cameraAngle(cameraAz, scope, 55), cameraAngle(cameraEl, scope, 26));
      else
          frame = spaceType == "numberline" ? Frame::line(w, h, xMin, xMax)
@@ -380,18 +652,88 @@ index 0cf090a..5fc9543 100644
      frameAxes = drawAxes(frame, showGrid, showAxes, xTitle, yTitle);
      emit frameChanged();
  }
+ 
++void LimnScene::fitContent()
++{
++    const bool diagram = spaceType == "plane" && !showAxes && !showGrid && !chart && xTicks.empty();
++    const bool held = std::any_of(objects.begin(), objects.end(), [](const Object &o) { return o.drag.on; });
++    if (!diagram || held || objects.empty())
++        return;
++    const Scope live = scope;
++    std::vector<Scope> looks = {live};
++    for (int i = 0; i < steps(); i++) {
++        Scope look = live;
++        const QHash<QString, Value> folded = foldTo(i);
++        for (auto it = folded.begin(); it != folded.end(); ++it)
++            if (const StateVar *v = stateVar(it.key()))
++                look[v->slot] = it.value();
++        looks.push_back(look);
++    }
++    for (const StateVar &v : state) {
++        if (v.boolean || !std::isfinite(v.min) || !std::isfinite(v.max))
++            continue;
++        for (double edge : {v.min, v.max}) {
++            Scope look = live;
++            look[v.slot] = Value::of(edge);
++            looks.push_back(look);
++        }
++    }
++    xMin = authored.left();
++    xMax = authored.right();
++    yMin = authored.top();
++    yMax = authored.bottom();
++    for (int pass = 0; pass < 3; pass++) {
++        const Frame f = Frame::plane(w, heightFor(w), xMin, xMax, yMin, yMax, equalAspect, false);
++        QRectF box;
++        for (const Scope &look : looks) {
++            scope = look;
++            recomputeDefs();
++            const QHash<QString, QPointF> points = pointPositions();
++            const Context context{f, scope, points, xSlot, tSlot, nullptr, {}, false, mathNotation == u"ar", true};
++            for (const Object &o : objects)
++                box |= buildItem(o, context).box;
++        }
++        scope = live;
++        if (box.isEmpty())
++            break;
++        box.adjust(-fitPad, -fitPad, fitPad, fitPad);
++        const QRectF found = QRectF(QPointF(f.fromX(box.left()), f.fromY(box.bottom())), QPointF(f.fromX(box.right()), f.fromY(box.top()))) & authored;
++        if (found.width() <= 0 || found.height() <= 0)
++            break;
++        xMin = found.left();
++        xMax = found.right();
++        yMin = found.top();
++        yMax = found.bottom();
++    }
++    recomputeDefs();
++}
++
+ QHash<QString, QPointF> LimnScene::pointPositions() const
+ {
+     QHash<QString, QPointF> out;
 diff --git a/render-qt/scene.h b/render-qt/scene.h
-index 4b5da31..c5ddd39 100644
+index 4b5da31..8da9d39 100644
 --- a/render-qt/scene.h
 +++ b/render-qt/scene.h
-@@ -183,6 +183,7 @@ private:
+@@ -150,6 +150,7 @@ private:
+     void load();
+     void parseControls(const QJsonArray &controls);
+     void rebuildFrame();
++    void fitContent();
+     void refresh(bool all);
+     void turn(QPointF to);
+     void drag3(QPointF to);
+@@ -183,8 +184,10 @@ private:
      QJsonArray controlJson;
      double xMin = -5, xMax = 5, yMin = -5, yMax = 5, zMin = -5, zMax = 5;
      bool showGrid = false;
 +    bool chart = false;
      bool showAxes = true;
      bool equalAspect = false;
++    QRectF authored;
      QString xTitle, yTitle;
+     std::vector<limn::CategoryTick> xTicks;
+ 
 diff --git a/render-qt/tube.cpp b/render-qt/tube.cpp
 index 0a85784..e561ee4 100644
 --- a/render-qt/tube.cpp
