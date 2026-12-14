@@ -209,6 +209,13 @@ moves {
 - On a wrong choice, why: says why and then: what happens; its set: shows on the scene until the next pick. A right choice's set: stays.
 - set: { name: value } changes only params, bools and choices the scene declares.
 - with_misses: a wrong choice on the way.` },
+  reach: { text: `reach {
+  ask "Drag the peak to where the catalyst puts it."
+  goal: { peak: [40, 60] }
+  miss { peak: [90, 130] } "A catalyst never raises the peak."
+  skill: "Catalysts and activation energy"
+}
+- reach: they move the scene sent with it until goal: holds, and the app checks it. Use its params and bools, [lo, hi] for a dragged value, step: 2 for its second step.` },
   path: { text: `scene flow {
   box pain = "Chest pain"
   box st = "ST raised"
@@ -260,9 +267,9 @@ const diagramLines = `- The word after scene is its type, never a name: scene fl
 const diagramSteps = `- Steps work in flow and timeline scenes too, after the controls: step "the mother makes antibodies" { add: [anti] } shows those boxes or objects from that step on and hides them before it. A box brings its arrows with it once both ends are shown. focus, indicate and surround take box and arrow ids too.`
 
 const kits: Record<Field, string[]> = {
-  maths: ["plane", "numberline", "marks", "3d", "charts", "steps", "table", "build", "order", "mark by line"],
-  physics: ["plane", "3d", "charts", "flow", "steps", "table", "build"],
-  chemistry: ["plane", "chemistry", "tubes", "charts", "flow", "sort", "match", "build", "table"],
+  maths: ["plane", "numberline", "marks", "3d", "charts", "steps", "reach", "table", "build", "order", "mark by line"],
+  physics: ["plane", "3d", "charts", "flow", "steps", "reach", "table", "build"],
+  chemistry: ["plane", "chemistry", "tubes", "charts", "flow", "reach", "sort", "match", "build", "table"],
   "biology and health": ["flow", "timeline", "charts", "figures", "steps", "sort", "order", "match", "mark", "hotspot", "moves", "place", "table"],
   humanities: ["timeline", "flow", "figures", "bars", "mark", "place", "order", "sort", "match", "word table"],
   languages: ["mark", "build", "match", "order", "sort", "word table"],
@@ -379,7 +386,7 @@ numeric {
   skill: "Kepler's third law"
 }
 
-Pick the kind that fits the idea: quiz for one choice, numeric for a number, sort for telling cases apart, order for a sequence or procedure, match for pairs like drug and class, table for filling in values, build for a formula or a sentence with blanks, hotspot for a spot on a figure or graph (or a path), place for naming its parts, moves for a case where choices change what happens, mark for what matters in a text (findings, verbs, a wrong line).
+Pick the kind that fits the idea: quiz for one choice, numeric for a number, sort for telling cases apart, order for a sequence or procedure, match for pairs like drug and class, table for filling in values, build for a formula or a sentence with blanks, hotspot for a spot on a figure or graph (or a path), place for naming its parts, moves for a case where choices change what happens, reach for a state to find by moving a scene, mark for what matters in a text (findings, verbs, a wrong line).
 ${asked.length ? `\n${asked.join("\n\n")}\n` : ""}
 - Any exercise can show a scene above it, sent as ask_exercise's scene. Give one to a question on a shape, a graph or a point in space, rather than asking them to picture it.
 - Every exercise has skill: the concept in a few words, in the lesson's language, the same words each time for the same concept. A guess needs none.

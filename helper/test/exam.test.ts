@@ -9,7 +9,7 @@ test("every field's exam keeps the lesson's writing, Limn and cards, and none of
     const prompt = examiner(exam("hard"), field, true)
     for (const kept of ["<lesson_language>", "<math_notation>arabic</math_notation>", "How you write:", "Limn, the scene language.", "\n\nquiz {", "Pick the kind that fits the idea", "Checking the pad:"]) expect(prompt).toContain(kept)
     for (const dropped of ["How you teach:", "plan_lesson", "next_lesson", "guess: true", "Never give the final answer", "Exercises:\n"]) expect(prompt).not.toContain(dropped)
-    expect(prompt.length).toBeLessThan(18000)
+    expect(prompt.length).toBeLessThan(18300)
   }
 })
 
