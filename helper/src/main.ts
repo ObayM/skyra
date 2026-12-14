@@ -798,9 +798,9 @@ const missedCard = /<exercise_result>\{.*"result":"(out_of_tries|asked_for_answe
 const lost = /مش فاهم|مفهمتش|تهت|مش واضح|\bI'?m lost\b|\b(don'?t|do not) (get|understand)\b|\bconfus/i
 
 function stuckNote(text: string) {
-  if (missedCard.test(text)) return "They missed this card. Before any new card, show the step they missed in a scene set to their answer, unless nothing in it can be drawn."
+  if (missedCard.test(text)) return "They missed this card. Before any new card, show the step they missed, in a scene set to their answer if the idea has a shape."
   if (/<exercise_result>\{.*"matches_your_answer":false/.test(text)) return "Their guess was off. If the idea has a shape, the scene that shows why comes next."
-  if (!text.includes("<exercise_result>") && lost.test(text)) return "They say they're lost. Show the idea in a scene before more words, unless nothing in it can be drawn."
+  if (!text.includes("<exercise_result>") && lost.test(text)) return "They say they're lost. If the idea has a shape, show it in a scene before more words."
   return ""
 }
 

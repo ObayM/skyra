@@ -503,9 +503,9 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     await open(h)
     const missed = `<exercise_result>{"skill":"Mole ratio","result":"out_of_tries","answers":["3","8"],"hints_seen":0}</exercise_result>`
     await turn(h, say(missed))
-    expect(prompts(h).at(-1)[0].text).toEndWith(`${missed}\n\n<teaching_note>They missed this card. Before any new card, show the step they missed in a scene set to their answer, unless nothing in it can be drawn.</teaching_note>`)
+    expect(prompts(h).at(-1)[0].text).toEndWith(`${missed}\n\n<teaching_note>They missed this card. Before any new card, show the step they missed, in a scene set to their answer if the idea has a shape.</teaching_note>`)
     await turn(h, say("مش فاهم حاجة"))
-    expect(prompts(h).at(-1)[0].text).toEndWith("<teaching_note>They say they're lost. Show the idea in a scene before more words, unless nothing in it can be drawn.</teaching_note>")
+    expect(prompts(h).at(-1)[0].text).toEndWith("<teaching_note>They say they're lost. If the idea has a shape, show it in a scene before more words.</teaching_note>")
     await turn(h, say(`<exercise_result>{"guess":"a","matches_your_answer":false}</exercise_result>`))
     expect(prompts(h).at(-1)[0].text).toEndWith("<teaching_note>Their guess was off. If the idea has a shape, the scene that shows why comes next.</teaching_note>")
     await turn(h, say(`<exercise_result>{"skill":"Mole ratio","result":"right","answers":["6"],"hints_seen":0}</exercise_result>`))
