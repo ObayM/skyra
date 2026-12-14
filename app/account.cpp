@@ -13,6 +13,7 @@
 #include <QPointer>
 #include <QRandomGenerator>
 #include <QSaveFile>
+#include <QSettings>
 #include <QSysInfo>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -232,6 +233,8 @@ Account::Account(QObject *parent)
     m_lastSynced = saved[QStringLiteral("lastSynced")].toString();
     if (!m_email.isEmpty())
         m_state = QStringLiteral("signed_in");
+    Sync::instance().allowMetered(booksOnMetered());
+    connect(&Sync::instance(), &Sync::booksChanged, this, &Account::booksChanged);
     if (!m_backend)
         return;
 
@@ -313,6 +316,22 @@ QString Account::problem() const
 bool Account::google() const
 {
     return m_google;
+}
+
+QVariantMap Account::books() const
+{
+    return Sync::instance().books();
+}
+
+bool Account::booksOnMetered() const
+{
+    return QSettings(ChatStore::settingsPath(), QSettings::IniFormat).value(QStringLiteral("booksOnMetered"), false).toBool();
+}
+
+void Account::setBooksOnMetered(bool on)
+{
+    QSettings(ChatStore::settingsPath(), QSettings::IniFormat).setValue(QStringLiteral("booksOnMetered"), on);
+    Sync::instance().allowMetered(on);
 }
 
 void Account::signIn(const QString &email)

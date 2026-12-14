@@ -36,6 +36,8 @@ class Account : public QObject
     Q_PROPERTY(bool busy READ busy NOTIFY changed)
     Q_PROPERTY(QString problem READ problem NOTIFY changed)
     Q_PROPERTY(bool google READ google NOTIFY changed)
+    Q_PROPERTY(QVariantMap books READ books NOTIFY booksChanged)
+    Q_PROPERTY(bool booksOnMetered READ booksOnMetered WRITE setBooksOnMetered NOTIFY booksChanged)
 
 public:
     explicit Account(QObject *parent = nullptr);
@@ -48,6 +50,9 @@ public:
     bool busy() const;
     QString problem() const;
     bool google() const;
+    QVariantMap books() const;
+    bool booksOnMetered() const;
+    void setBooksOnMetered(bool on);
 
     Q_INVOKABLE void signIn(const QString &email);
     Q_INVOKABLE void verify(const QString &code);
@@ -57,6 +62,7 @@ public:
 
 signals:
     void changed();
+    void booksChanged();
 
 private:
     void settle(const QString &state);

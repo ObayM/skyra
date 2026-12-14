@@ -9,6 +9,12 @@ Item {
     readonly property bool signedIn: Account.state === "signed_in"
     readonly property bool confirming: confirm.opened
     property double now: Date.now()
+    readonly property var books: Account.books
+    readonly property string booksLine: books.full ? qsTr("Your Skyra storage is full. New books stay on this computer.")
+        : books.paused ? qsTr("Waiting for a connection that isn't metered. %n book(s) to sync.", "", books.up + books.down)
+        : books.up + books.down > 0 ? qsTr("Syncing %n book(s).", "", books.up + books.down)
+        : books.checking > 0 ? qsTr("Checking your books.")
+        : qsTr("Your books are synced.")
 
     component Value: Text {
         color: Theme.secondText
@@ -118,6 +124,24 @@ Item {
 
             Value {
                 text: section.since(Account.lastSynced)
+            }
+        }
+
+        SettingsRow {
+            width: parent.width
+            label: qsTr("Books")
+            detail: section.booksLine
+        }
+
+        SettingsRow {
+            width: parent.width
+            label: qsTr("Sync books on metered connections")
+            detail: qsTr("When this is off, books wait for a connection that isn't metered. Chats and stars always sync.")
+
+            Switch {
+                name: qsTr("Sync books on metered connections")
+                on: Account.booksOnMetered
+                onToggled: Account.booksOnMetered = !on
             }
         }
     }
