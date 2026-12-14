@@ -127,6 +127,8 @@ const unpromptedRows = taught.map(t => {
   return [
     esc(t),
     `${pictured.filter(m => m.unprompted.pictureHit).length}/${pictured.length}`,
+    `${sum(ms.map(m => m.unprompted.stuckShown ?? 0))}/${sum(ms.map(m => m.unprompted.stuck ?? 0))}`,
+    `${sum(ms.map(m => m.unprompted.wrongGuessesShown ?? 0))}/${sum(ms.map(m => m.unprompted.wrongGuesses ?? 0))}`,
     esc(pictured.map(m => `${m.scenario} ${m.unprompted.firstSceneTurn ?? "–"}`).join(", ")),
     plain.length ? sum(plain.map(m => m.unprompted.scenes)) : "–",
     sum(ms.map(m => m.unprompted.scenes)),
@@ -369,7 +371,7 @@ ${table("7. Books (oxytocin)", "The relevant pages are 34 and 35.", ["teacher", 
 ${table("8. Feel", "", ["teacher", "feel", "explains", "judges on feel"], feelRows)}
 ${explainRows.length ? table("9. Does it really explain (must-explain checklist, per judge)", "✓ covered, ~ weak, ✗ missed, one mark per judge. The points are listed under the table.", ["lesson", ...Array.from({ length: points }, (_, i) => `point ${i + 1}`), "skipped"], explainRows) + checklist() : `<section><h2>9. Does it really explain</h2><p class="note">Needs the judges.</p></section>`}
 ${table("10. Interrupts and side questions", "Reply words count the teacher's text after the side question in that turn.", ["teacher", "side questions", "reply words", "replies with a card", "mid-reply steers", "steer taken after", "judges", "judge score"], interruptRows)}
-${table("11. Tools without being asked", "Picture scenarios: circuits, kirchhoff-ar, atp (scene expected; the learner never asks). ser-estar needs no picture. Plan and pages only exist with a book.", ["teacher", "scene where a picture helps", "first scene turn there", "scenes where none needed", "scenes in all", "plan (book)", "lessons with remember", "place notes", "next lesson", "judge timing"], unpromptedRows)}
+${table("11. Tools without being asked", "Picture scenarios: circuits, kirchhoff-ar, atp, moles-ar, fetal-circulation (scene expected; the learner never asks). ser-estar needs no picture. Stuck: a card out of tries or a learner line saying they're lost; counted when that reply shows a scene. Plan and pages only exist with a book.", ["teacher", "scene where a picture helps", "scene when stuck", "scene after a wrong guess", "first scene turn there", "scenes where none needed", "scenes in all", "plan (book)", "lessons with remember", "place notes", "next lesson", "judge timing"], unpromptedRows)}
 ${table("Per scenario", "", ["scenario", ...taught], perScenario)}
 ${judgeSection()}
 <section><h2>Transcripts</h2>${transcripts()}</section>

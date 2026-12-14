@@ -13,6 +13,7 @@ const words = (text: string) => text.split(/\s+/).filter(Boolean).length
 const count = (text: string, re: RegExp) => (text.match(re) ?? []).length
 const outsideMath = (text: string) => text.replaceAll("$$", "$").replace(/\$[^$]*\$/g, " ")
 const mathIn = (text: string) => text.replaceAll("$$", "$").match(/\$[^$]+\$/g) ?? []
+const confused = /\blost\b|don'?t get|confus|go slower|explain (it )?again|مش فاهم|تهت|مش واضح|اشرح(لي)? تاني/i
 const isArabic = (text: string) => count(outsideMath(text), arabic) > count(outsideMath(text), latin)
 
 export function readLesson(dir: string) {
@@ -90,6 +91,9 @@ export function measure(dir: string, s: Scenario) {
   const resent = mine.filter(l => /turn over/.test(l.line)).map(l => l.line.split(" ").pop())
   const cards = transcript.filter(e => e.role === "exercise")
   const scenes = transcript.filter(e => e.role === "scene")
+  const pictured = (turn: number) => inTurn(turn).some(e => e.role === "scene" || (e.role === "exercise" && e.pose.scene))
+  const stuckSends = sends.filter(x => (x.kind === "result" ? /"result":"out_of_tries"/.test(x.text) : confused.test(x.text)))
+  const wrongGuesses = sends.filter(x => x.kind === "result" && /"matches_your_answer":false/.test(x.text))
   const textAfterCard = sends.filter(x => {
     const entries = inTurn(x.turn)
     const card = entries.findIndex(e => e.role === "exercise")
@@ -194,6 +198,10 @@ export function measure(dir: string, s: Scenario) {
       scenes: scenes.length,
       firstSceneTurn: scenes[0]?.turn ?? null,
       pictureHit: s.picture === true ? scenes.length > 0 : null,
+      stuck: stuckSends.length,
+      stuckShown: stuckSends.filter(x => pictured(x.turn)).length,
+      wrongGuesses: wrongGuesses.length,
+      wrongGuessesShown: wrongGuesses.filter(x => pictured(x.turn)).length,
       unneededScenes: s.picture === false ? scenes.length : null,
       plans: planned.length,
       firstPlanTurn: planned[0]?.turn ?? null,
