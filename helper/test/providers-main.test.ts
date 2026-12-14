@@ -90,7 +90,7 @@ async function turn(h: Helper, message: object) {
   const from = h.events.length
   h.write({ chat: "c1", ...message })
   await h.since(from, m => m.type === "done")
-  return h.events.slice(from)
+  return h.events.slice(from).filter(m => m.type !== "models")
 }
 
 const say = (text: string) => ({ type: "send", text })
