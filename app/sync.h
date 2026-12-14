@@ -26,8 +26,11 @@ public:
     void start(const QUrl &server, const QString &token, const QString &email);
     void forget();
     void poke();
+    QVariantMap books() const;
+    void allowMetered(bool on);
 
 signals:
+    void booksChanged();
     void synced(const QDateTime &at);
     void refused();
     void arrived(const QVariantMap &what);
@@ -67,6 +70,7 @@ private:
     void load();
     void store() const;
     void backUp() const;
+    bool paused() const;
 
     QDir m_root;
     QUrl m_server;
@@ -83,6 +87,7 @@ private:
     QList<std::pair<QString, QString>> m_uploads;
     QString m_hashing;
     bool m_full = false;
+    bool m_allowMetered = false;
     QPointer<QNetworkReply> m_reply;
     QPointer<QNetworkReply> m_upload;
     QPointer<QNetworkReply> m_download;

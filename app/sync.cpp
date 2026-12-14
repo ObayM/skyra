@@ -8,6 +8,7 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QNetworkInformation>
 #include <QNetworkReply>
 #include <QRegularExpression>
 #include <QSaveFile>
@@ -133,6 +134,35 @@ Sync::Sync(QObject *parent)
     m_soon.setInterval(3000);
     connect(&m_tick, &QTimer::timeout, this, &Sync::run);
     connect(&m_soon, &QTimer::timeout, this, &Sync::run);
+    if (QNetworkInformation::loadBackendByFeatures(QNetworkInformation::Feature::Metered)) {
+        connect(QNetworkInformation::instance(), &QNetworkInformation::isMeteredChanged, this, [this] {
+            emit booksChanged();
+            transfer();
+        });
+    }
+}
+
+QVariantMap Sync::books() const
+{
+    const qsizetype moving = m_uploads.size() + (m_upload ? 1 : 0) + m_downloads.size();
+    return {{QStringLiteral("up"), m_uploads.size() + (m_upload ? 1 : 0)},
+            {QStringLiteral("down"), m_downloads.size()},
+            {QStringLiteral("checking"), m_toHash.size() + (m_hashing.isEmpty() ? 0 : 1)},
+            {QStringLiteral("full"), m_full},
+            {QStringLiteral("paused"), moving > 0 && paused()}};
+}
+
+void Sync::allowMetered(bool on)
+{
+    m_allowMetered = on;
+    emit booksChanged();
+    transfer();
+}
+
+bool Sync::paused() const
+{
+    const QNetworkInformation *network = QNetworkInformation::instance();
+    return !m_allowMetered && network && network->isMetered();
 }
 
 bool Sync::giveIds(QJsonObject &chat)
@@ -205,6 +235,7 @@ void Sync::forget()
     m_toHash.clear();
     m_uploads.clear();
     QFile::remove(m_root.filePath(QStringLiteral("sync/state.json")));
+    emit booksChanged();
 }
 
 void Sync::poke()
@@ -704,7 +735,8 @@ QNetworkRequest Sync::blobRequest(const QString &sha) const
 
 void Sync::transfer()
 {
-    if (m_token.isEmpty())
+    emit booksChanged();
+    if (m_token.isEmpty() || paused())
         return;
     if (!m_upload && !m_uploads.isEmpty())
         upload();
@@ -720,6 +752,7 @@ void Sync::upload()
     connect(head, &QNetworkReply::finished, this, [this, head, path, sha] {
         head->deleteLater();
         m_upload = nullptr;
+        emit booksChanged();
         const int status = head->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         if (status == 401)
             return emit refused();
@@ -742,6 +775,7 @@ void Sync::upload()
         connect(put, &QNetworkReply::finished, this, [this, put, sha] {
             put->deleteLater();
             m_upload = nullptr;
+            emit booksChanged();
             const int status = put->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
             if (status == 200) {
                 m_uploaded.insert(sha);
@@ -791,6 +825,7 @@ void Sync::download()
     connect(get, &QNetworkReply::finished, this, [this, get, file, hash, next, part] {
         get->deleteLater();
         m_download = nullptr;
+        emit booksChanged();
         const QByteArray rest = get->readAll();
         hash->addData(rest);
         file->write(rest);
