@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Skyra
+Comment=Learn anything, with or without your own books.
+Exec=skyra
+Icon=skyra
+Categories=Education;
+StartupWMClass=skyra
