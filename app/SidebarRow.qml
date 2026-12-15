@@ -232,7 +232,7 @@ Pressable {
         anchors.rightMargin: logo.visible ? 8 : 10
         y: 34
         text: row.stars < row.planned ? qsTr("%1 of %2 ★").arg(row.stars).arg(row.planned) : `${row.stars} ★`
-        color: Theme.gold
+        color: row.stars > 0 ? Theme.gold : Theme.faintText
         font.pixelSize: Theme.sizeSmall
         font.features: Theme.numbers
     }
@@ -240,7 +240,7 @@ Pressable {
     AgentLogo {
         id: logo
 
-        visible: !!row.agent
+        visible: !!row.agent && (row.selected || row.containsMouse)
         anchors.right: parent.right
         anchors.rightMargin: 10
         y: 35
