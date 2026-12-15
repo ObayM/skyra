@@ -7,40 +7,17 @@ Pressable {
     property bool stopping
     property string path: "M208.49,120.49a12,12,0,0,1-17,0L140,69V216a12,12,0,0,1-24,0V69L64.49,120.49a12,12,0,0,1-17-17l72-72a12,12,0,0,1,17,0l72,72A12,12,0,0,1,208.49,120.49Z"
 
+    readonly property bool lit: enabled && containsMouse
+
     width: 38
     height: 38
     pressScale: 0.94
 
-    Shape {
-        visible: send.enabled
-        anchors.fill: parent
-        preferredRendererType: Shape.CurveRenderer
-
-        ShapePath {
-            strokeColor: "transparent"
-            fillGradient: RadialGradient {
-                centerX: 9.88
-                centerY: 31.16
-                centerRadius: 41.97
-                focalX: 9.88
-                focalY: 31.16
-
-                GradientStop { position: 0; color: "#7785ff" }
-                GradientStop { position: 0.36; color: "#2c319e" }
-                GradientStop { position: 0.74; color: "#0c0d33" }
-            }
-
-            PathSvg {
-                path: "M19 0a19 19 0 1 1 0 38a19 19 0 1 1 0-38z"
-            }
-        }
-    }
-
     Rectangle {
         anchors.fill: parent
+        anchors.margins: 0.5
         radius: width / 2
-        color: !send.enabled ? Theme.raised : Qt.rgba(1, 1, 1, send.containsMouse ? 0.08 : 0)
-        border.color: send.enabled ? Qt.rgba(1, 1, 1, 0.14) : Theme.surfaceInputLine
+        color: !send.enabled || send.lit ? Theme.raised : Theme.night
 
         Behavior on color {
             ColorAnimation {
@@ -49,10 +26,53 @@ Pressable {
         }
     }
 
+    Shape {
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            strokeColor: !send.enabled ? Theme.surfaceInputLine : send.lit ? Qt.rgba(1, 1, 1, 0.5) : Qt.rgba(1, 1, 1, 0.3)
+            strokeWidth: 1
+            fillColor: "transparent"
+            capStyle: ShapePath.RoundCap
+
+            Behavior on strokeColor {
+                ColorAnimation {
+                    duration: Theme.hoverDuration
+                }
+            }
+
+            PathAngleArc {
+                centerX: 19
+                centerY: 19
+                radiusX: 18.5
+                radiusY: 18.5
+                startAngle: send.enabled ? -23 : 0
+                sweepAngle: send.enabled ? 316 : 360
+            }
+        }
+    }
+
+    Star {
+        visible: send.enabled
+        x: 27
+        y: 1
+        size: 10
+        color: "white"
+        scale: send.lit && Theme.motion ? 1.2 : 1
+
+        Behavior on scale {
+            NumberAnimation {
+                duration: Theme.pressDuration
+                easing.type: Easing.Bezier
+                easing.bezierCurve: Theme.spring
+            }
+        }
+    }
+
     Icon {
         visible: !send.stopping
         anchors.centerIn: parent
-        color: send.enabled ? "white" : Theme.secondText
+        color: send.enabled ? "white" : Theme.faintText
         path: send.path
         directional: true
     }
