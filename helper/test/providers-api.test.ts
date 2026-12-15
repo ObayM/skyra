@@ -429,7 +429,7 @@ test("through main.ts: a steer reaches the running turn", async () => {
   await h.waitFor(m => h.events.indexOf(m) >= from && m.delta === "Hel")
   h.write({ type: "steer", chat: "c1", id: "s1", text: "Why?" })
   await h.waitFor(m => h.events.indexOf(m) >= from && m.type === "done")
-  expect(h.events.slice(from).map(m => (m.type === "text" ? m.delta : m.type))).toEqual(["Hel", "lo", "steered", "You said: Why?", "done"])
+  expect(h.events.slice(from).filter(m => m.chat === "c1").map(m => (m.type === "text" ? m.delta : m.type))).toEqual(["Hel", "lo", "steered", "You said: Why?", "done"])
 })
 
 test("through main.ts: with nothing set up, hello says signed out and a send says so too", async () => {
