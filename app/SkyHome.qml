@@ -17,6 +17,9 @@ Item {
     readonly property var lastStars: lastLesson ? lastLesson.stars.filter(star => !star.dropped) : []
     readonly property int lit: lastStars.filter(star => !star.planned).length
     readonly property int total: lastStars.length
+    readonly property real columnWidth: Math.min(width, Theme.columnWidth + 2 * Theme.sideGutter) - 2 * Theme.sideGutter
+    readonly property real columnX: (width - columnWidth) / 2
+    readonly property real dock: height - covered - 14
 
     function earnedIn(chat) {
         return Sky.stars.filter(star => star.skill !== Sky.landing && Sky.lessonOf(star) === chat.chatId)
@@ -86,9 +89,9 @@ Item {
         id: lead
 
         visible: home.lastLesson !== null
-        x: Theme.sideGutter
-        y: 12
-        width: home.width - 2 * Theme.sideGutter
+        x: home.columnX
+        y: home.dock - height
+        width: home.columnWidth
         height: go.height
 
         Text {
@@ -143,9 +146,9 @@ Item {
 
     OpenSky {
         x: Theme.sideGutter
-        y: lead.y + lead.height + 20
+        y: 12
         width: home.width - 2 * Theme.sideGutter
-        height: home.height - home.covered - y - 16 - (offer.visible ? offer.height + 8 : 0)
+        height: (offer.visible ? offer.y : lead.visible ? lead.y : home.dock) - 20 - y
         groups: home.sky.groups
         last: home.sky.last
         onOpened: id => home.library.openChat(id)
@@ -155,8 +158,8 @@ Item {
         id: offer
 
         visible: home.offering
-        x: Theme.sideGutter
-        y: home.height - home.covered - height - 16
+        x: home.columnX
+        y: (lead.visible ? lead.y - 8 : home.dock) - height
         spacing: 4
 
         Text {
