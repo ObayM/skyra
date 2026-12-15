@@ -9,6 +9,8 @@ Shape {
     property real size: Theme.iconSize
     property real stroke: Theme.iconStroke
     property bool directional
+    property bool filled
+    readonly property real grid: filled ? 256 : 24
 
     width: size
     height: size
@@ -19,10 +21,10 @@ Shape {
     }
 
     ShapePath {
-        scale: Qt.size(root.size / 24, root.size / 24)
-        strokeColor: root.color
+        scale: Qt.size(root.size / root.grid, root.size / root.grid)
+        strokeColor: root.filled ? "transparent" : root.color
         strokeWidth: root.stroke * root.size / 24
-        fillColor: "transparent"
+        fillColor: root.filled ? root.color : "transparent"
         capStyle: ShapePath.RoundCap
         joinStyle: ShapePath.RoundJoin
 
