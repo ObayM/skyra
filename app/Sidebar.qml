@@ -700,10 +700,10 @@ Rectangle {
             id: update
 
             visible: Updater.state !== "idle"
-            anchors.left: parent.left
-            anchors.leftMargin: 14
-            anchors.right: subjectButton.left
-            anchors.rightMargin: 8
+            anchors.left: subjectButton.right
+            anchors.leftMargin: 8
+            anchors.right: parent.right
+            anchors.rightMargin: 14
             height: 36
             enabled: Updater.state !== "downloading"
             cursorShape: Qt.ArrowCursor
@@ -742,8 +742,8 @@ Rectangle {
         Pressable {
             id: subjectButton
 
-            anchors.right: settings.left
-            anchors.rightMargin: 4
+            anchors.left: settings.right
+            anchors.leftMargin: 4
             width: 36
             height: 36
             cursorShape: Qt.ArrowCursor
@@ -774,8 +774,8 @@ Rectangle {
         Pressable {
             id: settings
 
-            anchors.right: parent.right
-            anchors.rightMargin: 14
+            anchors.left: parent.left
+            anchors.leftMargin: 14
             width: 36
             height: 36
             cursorShape: Qt.ArrowCursor
