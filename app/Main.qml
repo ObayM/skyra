@@ -254,6 +254,7 @@ Window {
             scrolled: chatView.visible && !chatView.atYBeginning && !examBar.visible
             onPadToggled: window.padOpen = !window.padOpen
             onSidebarToggled: window.sidebarOpen = !window.sidebarOpen
+            onExamAsked: library.askExam(library.current.subject, library.current.started ? library.current.title : "")
         }
 
         Home {

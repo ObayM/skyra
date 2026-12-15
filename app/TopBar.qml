@@ -11,9 +11,10 @@ Item {
 
     signal padToggled
     signal sidebarToggled
+    signal examAsked
 
     readonly property string group: chat ? chat.subjectName || (mathlyShown && chat.mathly ? "Mathly" : qsTr("Free study")) : ""
-    readonly property real room: width - 2 * Theme.sideGutter - sidebarToggle.width - (padToggle.visible ? padToggle.width + 10 : 0)
+    readonly property real room: width - 2 * Theme.sideGutter - sidebarToggle.width - (padToggle.visible ? padToggle.width + 10 : 0) - (examButton.visible ? examButton.width + 8 : 0)
 
     height: Theme.topBarHeight
 
@@ -100,6 +101,54 @@ Item {
         Behavior on opacity {
             NumberAnimation {
                 duration: Theme.hoverDuration
+            }
+        }
+    }
+
+    Pressable {
+        id: examButton
+
+        visible: !!bar.chat && !bar.chat.exam
+        anchors.right: padToggle.left
+        anchors.rightMargin: 8
+        anchors.verticalCenter: parent.verticalCenter
+        width: examRow.width + 20
+        height: 36
+        cursorShape: Qt.ArrowCursor
+        Accessible.role: Accessible.Button
+        Accessible.name: qsTr("Start exam")
+        onClicked: bar.examAsked()
+
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.radiusRow
+            color: examButton.containsMouse ? Theme.hover : "transparent"
+
+            Behavior on color {
+                ColorAnimation {
+                    duration: Theme.hoverDuration
+                }
+            }
+        }
+
+        Row {
+            id: examRow
+
+            anchors.centerIn: parent
+            spacing: 7
+
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                size: 16
+                color: examButton.containsMouse ? Theme.text : Theme.secondText
+                path: Exam.icon
+            }
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: qsTr("Exam")
+                color: examButton.containsMouse ? Theme.text : Theme.secondText
+                font.pixelSize: Theme.sizeSecond
             }
         }
     }
