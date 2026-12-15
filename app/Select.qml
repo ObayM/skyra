@@ -55,7 +55,7 @@ Pressable {
 
         Icon {
             anchors.verticalCenter: parent.verticalCenter
-            path: "m7 10 5 5 5-5"
+            path: "M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"
         }
     }
 
@@ -158,7 +158,7 @@ Pressable {
                         anchors.rightMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
                         color: Theme.text
-                        path: "m5 12 5 5 9-10"
+                        path: "M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"
                     }
                 }
             }

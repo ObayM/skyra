@@ -53,7 +53,7 @@ Pressable {
         Icon {
             anchors.verticalCenter: parent.verticalCenter
             size: 16
-            path: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
+            path: "M216,72H131.31L104,44.69A15.86,15.86,0,0,0,92.69,40H40A16,16,0,0,0,24,56V200.62A15.4,15.4,0,0,0,39.38,216H216.89A15.13,15.13,0,0,0,232,200.89V88A16,16,0,0,0,216,72ZM40,56H92.69l16,16H40ZM216,200H40V88H216Z"
         }
 
         Text {
@@ -69,7 +69,7 @@ Pressable {
 
         Icon {
             anchors.verticalCenter: parent.verticalCenter
-            path: "m7 10 5 5 5-5"
+            path: "M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"
         }
     }
 
@@ -173,7 +173,7 @@ Pressable {
                         anchors.rightMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
                         color: choice.modelData.value === "new" ? Theme.secondText : Theme.text
-                        path: choice.modelData.value === "new" ? "M12 5v14M5 12h14" : "m5 12 5 5 9-10"
+                        path: choice.modelData.value === "new" ? "M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z" : "M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"
                     }
                 }
             }

@@ -80,9 +80,8 @@ Column {
                 Icon {
                     y: (chosen.implicitHeight - size) / 2 + 3
                     size: 14
-                    stroke: 2
                     color: Theme.secondText
-                    path: "M12 5v14M6 13l6 6 6-6"
+                    path: "M208.49,152.49l-72,72a12,12,0,0,1-17,0l-72-72a12,12,0,0,1,17-17L116,187V40a12,12,0,0,1,24,0V187l51.51-51.52a12,12,0,0,1,17,17Z"
                 }
 
                 LimnMathText {

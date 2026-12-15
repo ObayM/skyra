@@ -13,12 +13,9 @@ Shape {
     preferredRendererType: Shape.CurveRenderer
 
     ShapePath {
-        scale: Qt.size(root.size / 24, root.size / 24)
-        strokeColor: root.color
-        strokeWidth: PadTheme.iconStroke * root.size / 24
-        fillColor: "transparent"
-        capStyle: ShapePath.RoundCap
-        joinStyle: ShapePath.RoundJoin
+        scale: Qt.size(root.size / 256, root.size / 256)
+        strokeColor: "transparent"
+        fillColor: root.color
 
         PathSvg {
             path: root.path

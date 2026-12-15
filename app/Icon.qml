@@ -7,10 +7,7 @@ Shape {
     property string path
     property color color: Theme.secondText
     property real size: Theme.iconSize
-    property real stroke: Theme.iconStroke
     property bool directional
-    property bool filled
-    readonly property real grid: filled ? 256 : 24
 
     width: size
     height: size
@@ -21,12 +18,9 @@ Shape {
     }
 
     ShapePath {
-        scale: Qt.size(root.size / root.grid, root.size / root.grid)
-        strokeColor: root.filled ? "transparent" : root.color
-        strokeWidth: root.stroke * root.size / 24
-        fillColor: root.filled ? root.color : "transparent"
-        capStyle: ShapePath.RoundCap
-        joinStyle: ShapePath.RoundJoin
+        scale: Qt.size(root.size / 256, root.size / 256)
+        strokeColor: "transparent"
+        fillColor: root.color
 
         PathSvg {
             path: root.path

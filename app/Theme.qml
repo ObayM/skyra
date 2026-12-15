@@ -64,7 +64,6 @@ QtObject {
     readonly property int rowPadding: 10
     readonly property int cardPadding: 20
     readonly property int iconSize: 18
-    readonly property real iconStroke: 1.7
     readonly property int minPressable: 32
 
     readonly property int pressDuration: 140

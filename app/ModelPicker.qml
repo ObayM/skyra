@@ -169,7 +169,7 @@ Controls.Popup {
                     anchors.left: parent.left
                     anchors.leftMargin: 10
                     anchors.verticalCenter: parent.verticalCenter
-                    path: "m20 20-4.2-4.2M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z"
+                    path: "M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"
                 }
 
                 TextInput {
@@ -265,7 +265,7 @@ Controls.Popup {
                         anchors.rightMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
                         color: Theme.text
-                        path: "m5 12 5 5 9-10"
+                        path: "M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"
                     }
                 }
             }
@@ -424,7 +424,7 @@ Controls.Popup {
                         anchors.rightMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
                         color: Theme.text
-                        path: "m5 12 5 5 9-10"
+                        path: "M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"
                     }
                 }
             }

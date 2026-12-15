@@ -5,7 +5,7 @@ Pressable {
     id: send
 
     property bool stopping
-    property string path: "M12 19V5M6 11l6-6 6 6"
+    property string path: "M208.49,120.49a12,12,0,0,1-17,0L140,69V216a12,12,0,0,1-24,0V69L64.49,120.49a12,12,0,0,1-17-17l72-72a12,12,0,0,1,17,0l72,72A12,12,0,0,1,208.49,120.49Z"
 
     width: 38
     height: 38
@@ -53,7 +53,6 @@ Pressable {
         visible: !send.stopping
         anchors.centerIn: parent
         color: send.enabled ? "white" : Theme.secondText
-        stroke: 2.2
         path: send.path
         directional: true
     }

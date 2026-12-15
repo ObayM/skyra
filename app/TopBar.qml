@@ -45,7 +45,7 @@ Item {
         Icon {
             anchors.centerIn: parent
             color: sidebarToggle.containsMouse ? Theme.text : Theme.secondText
-            path: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM9 3v18"
+            path: "M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM40,56H80V200H40ZM216,200H96V56H216V200Z"
             directional: true
         }
     }

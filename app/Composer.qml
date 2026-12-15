@@ -26,8 +26,8 @@ Item {
     readonly property bool typed: input.text.trim() !== ""
     readonly property bool queueing: !(chat?.canSteer ?? true) || ctrlHeld
     readonly property var held: [...(chat?.steering ?? []).map(s => ({ text: s.text, steer: true, index: -1 })), ...(chat?.queued ?? []).map((text, index) => ({ text, steer: false, index }))]
-    readonly property string steerIcon: "M15 14l5-5-5-5M4 20v-7a4 4 0 0 1 4-4h12"
-    readonly property string queueIcon: "M11 12H3M16 6H3M16 18H3M18 9v6M21 12h-6"
+    readonly property string steerIcon: "M232.49,112.49l-48,48a12,12,0,0,1-17-17L195,116H128a84.09,84.09,0,0,0-84,84,12,12,0,0,1-24,0A108.12,108.12,0,0,1,128,92h67L167.51,64.48a12,12,0,0,1,17-17l48,48A12,12,0,0,1,232.49,112.49Z"
+    readonly property string queueIcon: "M28,64A12,12,0,0,1,40,52H216a12,12,0,0,1,0,24H40A12,12,0,0,1,28,64Zm12,76H216a12,12,0,0,0,0-24H40a12,12,0,0,0,0,24Zm104,40H40a12,12,0,0,0,0,24H144a12,12,0,0,0,0-24Zm88,0H220V168a12,12,0,0,0-24,0v12H184a12,12,0,0,0,0,24h12v12a12,12,0,0,0,24,0V204h12a12,12,0,0,0,0-24Z"
 
     implicitHeight: box.height + 20
 
@@ -186,7 +186,7 @@ Item {
                             anchors.centerIn: parent
                             size: 14
                             color: unqueue.containsMouse ? Theme.text : Theme.faintText
-                            path: "M18 6L6 18M6 6l12 12"
+                            path: "M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"
                         }
                     }
                 }
@@ -362,7 +362,7 @@ Item {
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 10
             stopping: composer.busy && !composer.typed
-            path: !composer.busy ? "M12 19V5M6 11l6-6 6 6" : composer.queueing ? composer.queueIcon : composer.steerIcon
+            path: !composer.busy ? "M208.49,120.49a12,12,0,0,1-17,0L140,69V216a12,12,0,0,1-24,0V69L64.49,120.49a12,12,0,0,1-17-17l72-72a12,12,0,0,1,17,0l72,72A12,12,0,0,1,208.49,120.49Z" : composer.queueing ? composer.queueIcon : composer.steerIcon
             enabled: composer.busy || !composer.blocked
             Accessible.name: stopping ? qsTr("Stop") : !composer.busy ? composer.blocked || qsTr("Send") : composer.queueing ? qsTr("Queue") : qsTr("Steer")
             onClicked: mouse => stopping ? composer.stopped() : composer.submit((mouse.modifiers & Qt.ControlModifier) !== 0)

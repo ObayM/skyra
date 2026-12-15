@@ -49,7 +49,6 @@ Pressable {
             size: 14
             color: action.containsMouse ? Theme.text : Theme.secondText
             path: action.path
-            filled: true
         }
 
         Text {

@@ -52,9 +52,8 @@ Item {
         anchors.left: parent.left
         y: (line.firstLine - size) / 2
         size: 16
-        stroke: line.result === "right" ? 2 : Theme.iconStroke
         color: line.result === "partly" ? Theme.secondText : Exam.tone(line.result)
-        path: line.result === "right" ? "M5 12.5l4.5 4.5L19 7" : "M15 10l5 5-5 5M4 4v7a4 4 0 0 0 4 4h12"
+        path: line.result === "right" ? "M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z" : "M229.66,157.66l-48,48a8,8,0,0,1-11.32-11.32L204.69,160H128A104.11,104.11,0,0,1,24,56a8,8,0,0,1,16,0,88.1,88.1,0,0,0,88,88h76.69l-34.35-34.34a8,8,0,0,1,11.32-11.32l48,48A8,8,0,0,1,229.66,157.66Z"
         directional: line.result !== "right"
     }
 
