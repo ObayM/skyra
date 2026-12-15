@@ -67,32 +67,27 @@ Item {
     }
 
     function place(clusters, w, seed, width, height) {
-        const filled = clusters.reduce((sum, cluster) => sum + cluster.bounds.w * cluster.bounds.h, 0) / (width * height)
-        const spread = Math.max(0.5, Math.min(1, Math.sqrt(filled) * 1.8))
+        const stretch = Math.max(1, Math.min(2.6, width / height))
         const placed = []
         for (const cluster of clusters) {
             const b = cluster.bounds
-            const next = Sky.random(Sky.hash(cluster.id) + seed * 7919)
-            let wish = null
-            for (let i = 0; i < 24; i++) {
-                const x = width / 2 + (next() - 0.5) * Math.max(0, width * spread - b.w)
-                const y = height / 2 + (next() - 0.5) * Math.max(0, height * spread - b.h)
-                const room = placed.reduce((least, p) => Math.min(least, Math.hypot(p.x - x, (p.y - y) * 1.6)), 1e9)
-                if (!wish || room > wish.room)
-                    wish = { x, y, room }
-            }
+            const turn = Sky.random(Sky.hash(cluster.id) + seed * 7919)() * 2 * Math.PI
             let spot = null
-            for (let t = 0; t < 2000 && !spot; t++) {
-                const x = wish.x + Math.cos(t * 0.5) * t * 1.4, y = wish.y + Math.sin(t * 0.5) * t * 0.8
-                const rect = { x: x - b.w / 2, y: y - b.h / 2, w: b.w, h: b.h }
-                if (rect.x >= 0 && rect.y >= 0 && rect.x + rect.w <= width && rect.y + rect.h <= height && !overlaps(rect, placed.map(p => p.rect), w * 0.5))
-                    spot = { x, y, rect }
+            for (let t = 0; t < 6000 && !spot; t++) {
+                const angle = turn + t * 0.12
+                const rect = { x: Math.cos(angle) * t * 0.4 * stretch - b.w / 2, y: Math.sin(angle) * t * 0.4 - b.h / 2, w: b.w, h: b.h }
+                if (!overlaps(rect, placed.map(p => p.rect), w * 0.35))
+                    spot = rect
             }
             if (!spot)
                 return null
-            placed.push({ cluster, x: spot.x, y: spot.y, rect: spot.rect, dx: spot.rect.x - b.x, dy: spot.rect.y - b.y })
+            placed.push({ cluster, rect: spot })
         }
-        return placed
+        const all = bounds(placed.map(p => p.rect))
+        if (all.w > width || all.h > height)
+            return null
+        const ox = (width - all.w) / 2 - all.x, oy = (height - all.h) / 2 - all.y
+        return placed.map(p => ({ cluster: p.cluster, dx: p.rect.x + ox - p.cluster.bounds.x, dy: p.rect.y + oy - p.cluster.bounds.y }))
     }
 
     function layout(w, width, height) {
