@@ -70,7 +70,7 @@ jobs:
       - name: Limn
         working-directory: limn
         run: |
-          git apply --cached ../lab/limn-local.patch && git checkout -- .
+          if [ -s ../lab/limn-local.patch ]; then git apply --cached ../lab/limn-local.patch && git checkout -- .; fi
           bun install && node tools/build.mjs
       - name: Helper
         working-directory: skyra/helper
