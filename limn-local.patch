@@ -33,43 +33,136 @@ index 1245aef..a3ecc5f 100644
  
      FontMetrics {
 diff --git a/render-qt/SceneDot.qml b/render-qt/SceneDot.qml
-index d53c1ff..3bf8981 100644
+index d53c1ff..089e24a 100644
 --- a/render-qt/SceneDot.qml
 +++ b/render-qt/SceneDot.qml
-@@ -60,6 +60,16 @@ Item {
-         }
+@@ -27,11 +27,11 @@ Item {
+ 
+         ShapePath {
+             strokeColor: dot.rails ? SceneTheme.rail : SceneTheme.guide
+-            strokeWidth: 1
++            strokeWidth: dot.rails ? 1 : 4
+             fillColor: "transparent"
+             strokeStyle: ShapePath.DashLine
+-            dashPattern: dot.rails ? [4, 4] : [3, 6]
+-            capStyle: ShapePath.FlatCap
++            dashPattern: dot.rails ? [4, 4] : [0.01, 2.5]
++            capStyle: dot.rails ? ShapePath.FlatCap : ShapePath.RoundCap
+ 
+             PathMultiline {
+                 paths: dot.model.guides
+@@ -40,20 +40,23 @@ Item {
      }
  
-+    Rectangle {
-+        visible: !dot.model.draggable && !dot.model.open
-+        width: dot.model.radius * 2 + 5
+     Rectangle {
++        property real reach: dot.held ? 21 : 15
++
+         visible: dot.model.draggable
+-        width: 32
+-        height: 32
+-        radius: 16
+-        x: dot.cx - 16
+-        y: dot.cy - 16
+-        color: dot.model.halo
+-        scale: dot.held ? 1.2 : 1
++        width: reach * 2 + border.width
 +        height: width
 +        radius: width / 2
 +        x: dot.cx - width / 2
 +        y: dot.cy - height / 2
-+        color: SceneTheme.card
-+    }
-+
++        color: "transparent"
++        border.width: 4
++        border.color: SceneTheme.blue
+ 
+-        Behavior on scale {
++        Behavior on reach {
+             enabled: SceneTheme.motion
+ 
+             NumberAnimation {
+-                duration: 260
++                duration: 200
+                 easing.type: Easing.BezierSpline
+                 easing.bezierCurve: SceneTheme.spring
+             }
+@@ -61,14 +64,26 @@ Item {
+     }
+ 
      Rectangle {
-         width: dot.model.radius * 2
+-        width: dot.model.radius * 2
++        property real reach: dot.model.draggable && dot.held ? dot.model.radius * 1.3 : dot.model.radius
++
++        width: reach * 2
          height: width
-@@ -76,9 +86,9 @@ Item {
+         radius: width / 2
+         x: dot.cx - width / 2
+         y: dot.cy - height / 2
+         color: dot.model.draggable ? "white" : dot.model.open ? SceneTheme.card : dot.model.ink
+-        border.width: dot.model.open && !dot.model.draggable ? 2 : 0
++        border.width: dot.model.open && !dot.model.draggable ? 4 : 0
+         border.color: dot.model.ink
++
++        Behavior on reach {
++            enabled: SceneTheme.motion
++
++            NumberAnimation {
++                duration: 200
++                easing.type: Easing.BezierSpline
++                easing.bezierCurve: SceneTheme.spring
++            }
++        }
+     }
+ 
+     Text {
+@@ -76,9 +91,12 @@ Item {
          x: dot.model.labelAt.x - implicitWidth * dot.model.anchor / 2 + dot.model.labelShift.x
          y: dot.model.labelAt.y + dot.model.labelShift.y - baselineOffset
          text: dot.model.label
 -        color: SceneTheme.secondText
 +        color: SceneTheme.text
++        style: Text.Outline
++        styleColor: SceneTheme.card
          font.family: SceneTheme.font
 -        font.pixelSize: 13
-+        font.pixelSize: 14
++        font.pixelSize: 16
++        font.weight: Font.DemiBold
          font.features: SceneTheme.numbers
      }
  }
 diff --git a/render-qt/SceneLabel.qml b/render-qt/SceneLabel.qml
-index d6de6d1..9710576 100644
+index d6de6d1..90aed33 100644
 --- a/render-qt/SceneLabel.qml
 +++ b/render-qt/SceneLabel.qml
-@@ -48,6 +48,7 @@ Item {
+@@ -9,6 +9,7 @@ Item {
+     property bool plated
+     readonly property bool math: model.tex && formula.status === Loader.Ready && formula.item.valid
+     readonly property int pixels: Math.round(model.size)
++    readonly property bool onFace: Qt.colorEqual(model.ink, SceneTheme.card)
+ 
+     anchors.fill: parent
+     z: model.layer
+@@ -41,6 +42,21 @@ Item {
+         opacity: 0.9
+     }
+ 
++    Repeater {
++        model: plain.visible && !label.onFace ? 8 : 0
++
++        Text {
++            required property int index
++
++            x: plain.x + 2 * Math.cos(index * Math.PI / 4)
++            y: plain.y + 2 * Math.sin(index * Math.PI / 4)
++            text: plain.text
++            horizontalAlignment: plain.horizontalAlignment
++            color: SceneTheme.card
++            font: plain.font
++        }
++    }
++
+     Text {
+         id: plain
+ 
+@@ -48,6 +64,7 @@ Item {
          x: label.inside(label.model.at.x - implicitWidth * label.model.anchor / 2, implicitWidth)
          y: label.model.at.y - baselineOffset
          text: label.model.label
@@ -77,6 +170,138 @@ index d6de6d1..9710576 100644
          color: label.model.ink
          font.family: SceneTheme.font
          font.pixelSize: label.pixels
+diff --git a/render-qt/ScenePlot.qml b/render-qt/ScenePlot.qml
+index a8084ad..b8f3648 100644
+--- a/render-qt/ScenePlot.qml
++++ b/render-qt/ScenePlot.qml
+@@ -152,10 +152,11 @@ Item {
+ 
+             ShapePath {
+                 strokeColor: SceneTheme.warning
+-                strokeWidth: 2.5
++                strokeWidth: 4
+                 fillColor: "transparent"
++                capStyle: ShapePath.RoundCap
+                 strokeStyle: ShapePath.DashLine
+-                dashPattern: [6 / 2.5, 5 / 2.5]
++                dashPattern: [0.01, 2.75]
+ 
+                 PathRectangle {
+                     x: ring.box.x
+diff --git a/render-qt/SceneShape.qml b/render-qt/SceneShape.qml
+index 57c578c..177be5c 100644
+--- a/render-qt/SceneShape.qml
++++ b/render-qt/SceneShape.qml
+@@ -33,7 +33,7 @@ Shape {
+         joinStyle: ShapePath.RoundJoin
+         capStyle: ShapePath.RoundCap
+         strokeStyle: shape.model.dash ? ShapePath.DashLine : ShapePath.SolidLine
+-        dashPattern: shape.model.dash === 2 ? [0.01, 7 / shape.model.lineWidth] : [7 / shape.model.lineWidth, 6 / shape.model.lineWidth]
++        dashPattern: [0.01, 11 / shape.model.lineWidth]
+ 
+         PathMultiline {
+             paths: shape.model.strokes
+@@ -47,7 +47,7 @@ Shape {
+         text: shape.model.label
+         color: shape.model.ink
+         font.family: SceneTheme.font
+-        font.pixelSize: 14
++        font.pixelSize: 16
+         font.weight: Font.Medium
+         font.features: SceneTheme.numbers
+     }
+diff --git a/render-qt/SceneSlider.qml b/render-qt/SceneSlider.qml
+index 9668b84..e52ed21 100644
+--- a/render-qt/SceneSlider.qml
++++ b/render-qt/SceneSlider.qml
+@@ -13,7 +13,6 @@ Item {
+     }
+     readonly property real span: control.max - control.min
+     readonly property real fraction: span > 0 ? Math.max(0, Math.min(1, (value - control.min) / span)) : 0
+-    readonly property bool active: input.pressed || input.containsMouse || activeFocus
+ 
+     function setFraction(f) {
+         const raw = control.min + Math.max(0, Math.min(1, f)) * span
+@@ -69,62 +68,46 @@ Item {
+         Rectangle {
+             anchors.verticalCenter: parent.verticalCenter
+             width: parent.width
+-            height: 4
+-            radius: 2
++            height: 6
++            radius: 3
+             color: SceneTheme.inputLine
+         }
+ 
+         Rectangle {
+             anchors.verticalCenter: parent.verticalCenter
+             width: slider.fraction * parent.width
+-            height: 4
+-            radius: 2
+-            color: SceneTheme.blueLight
++            height: 6
++            radius: 3
++            color: SceneTheme.blue
+         }
+ 
+         Rectangle {
+-            width: 28
+-            height: 28
+-            radius: 14
+-            x: slider.fraction * track.width - 14
++            objectName: "knob"
++            width: 20
++            height: 20
++            radius: 10
++            x: slider.fraction * track.width - 10
+             anchors.verticalCenter: parent.verticalCenter
+-            color: SceneTheme.halo
+-            opacity: slider.active ? 1 : 0
+-            scale: input.pressed ? 1.15 : 1
+-
+-            Behavior on opacity {
+-                NumberAnimation {
+-                    duration: SceneTheme.hoverDuration
+-                }
+-            }
++            color: "white"
++            scale: input.pressed ? 1.3 : input.containsMouse ? 1.1 : 1
+ 
+             Behavior on scale {
+                 enabled: SceneTheme.motion
+ 
+                 NumberAnimation {
+-                    duration: 260
++                    duration: 200
+                     easing.type: Easing.BezierSpline
+                     easing.bezierCurve: SceneTheme.spring
+                 }
+             }
+         }
+ 
+-        Rectangle {
+-            objectName: "knob"
+-            width: 16
+-            height: 16
+-            radius: 8
+-            x: slider.fraction * track.width - 8
+-            anchors.verticalCenter: parent.verticalCenter
+-            color: "white"
+-        }
+-
+         Rectangle {
+             visible: slider.activeFocus && !input.pressed
+-            width: 22
+-            height: 22
+-            radius: 11
+-            x: slider.fraction * track.width - 11
++            width: 28
++            height: 28
++            radius: 14
++            x: slider.fraction * track.width - 14
+             anchors.verticalCenter: parent.verticalCenter
+             color: "transparent"
+             border.width: 2
 diff --git a/render-qt/SceneSteps.qml b/render-qt/SceneSteps.qml
 index afd1592..9b4604d 100644
 --- a/render-qt/SceneSteps.qml
@@ -90,6 +315,25 @@ index afd1592..9b4604d 100644
      bottomPadding: 14
      spacing: 12
  
+diff --git a/render-qt/SceneTheme.qml b/render-qt/SceneTheme.qml
+index 634b9af..2df14e9 100644
+--- a/render-qt/SceneTheme.qml
++++ b/render-qt/SceneTheme.qml
+@@ -16,12 +16,11 @@ QtObject {
+     readonly property color hover: Qt.rgba(1, 1, 1, 0.04)
+     readonly property color grid: Qt.rgba(1, 1, 1, 0.07)
+     readonly property color axis: Qt.rgba(1, 1, 1, 0.22)
+-    readonly property color guide: Qt.rgba(1, 1, 1, 0.28)
++    readonly property color guide: Qt.rgba(1, 1, 1, 0.35)
+     readonly property color rail: Qt.rgba(1, 1, 1, 0.45)
+     readonly property color blue: "#346bf1"
+     readonly property color blueLight: "#5a91ff"
+-    readonly property color warning: "#f2b45a"
+-    readonly property color halo: Qt.rgba(0.204, 0.42, 0.945, 0.25)
++    readonly property color warning: "#ff9f4a"
+ 
+     readonly property string font: "Inter"
+     readonly property var numbers: ({ "tnum": 1 })
 diff --git a/render-qt/SceneView.qml b/render-qt/SceneView.qml
 index efe53c6..3db2fd5 100644
 --- a/render-qt/SceneView.qml
@@ -341,17 +585,23 @@ index 63e9d44..57f2aab 100644
  
  microtex::c32 microtex::toUnicodeUpper(c32 code) {
 diff --git a/render-qt/objects.cpp b/render-qt/objects.cpp
-index 2683439..73f869f 100644
+index 2683439..59045a8 100644
 --- a/render-qt/objects.cpp
 +++ b/render-qt/objects.cpp
-@@ -18,11 +18,12 @@ namespace limn {
+@@ -18,11 +18,18 @@ namespace limn {
  
  namespace {
  
 -const double strokeScale = 0.72;
 -const double defaultFill = 0.15;
-+const double strokeScale = 1;
-+const double defaultFill = 0.24;
++const double solidFrom = 0.5;
++const double outlineBelow = 0.02;
++const double rimFrom = 36;
++const double areaFill = 0.24;
++const double guideFill = 0.1;
++const double dotRadius = 10;
++const QColor slate("#2e2e2e");
++const QColor slateRim("#5a5a5a");
  const double fitGlyph = 0.62;
  const double fitGap = 4;
  const double fitMin = 8;
@@ -359,51 +609,107 @@ index 2683439..73f869f 100644
  
  QString kindOf(const QString &type)
  {
-@@ -41,7 +42,7 @@ QString kindOf(const QString &type)
- 
- double strokePx(const Object &o, double fallback)
- {
--    return std::max(1.25, (o.width > 0 ? o.width : fallback) * strokeScale);
-+    return std::max(1.75, (o.width > 0 ? o.width : fallback) * strokeScale);
+@@ -39,11 +46,6 @@ QString kindOf(const QString &type)
+     return kinds.value(type);
  }
  
+-double strokePx(const Object &o, double fallback)
+-{
+-    return std::max(1.25, (o.width > 0 ? o.width : fallback) * strokeScale);
+-}
+-
  bool finite(QPointF p) { return std::isfinite(p.x()) && std::isfinite(p.y()); }
-@@ -96,10 +97,13 @@ void outline(Item &it, const QPolygonF &shape, const Object &o, double fill = de
+ 
+ bool clip(QPointF &a, QPointF &b, const QRectF &r)
+@@ -88,7 +90,7 @@ QPolygonF closed(QPolygonF p)
+     return p;
+ }
+ 
+-void outline(Item &it, const QPolygonF &shape, const Object &o, double fill = defaultFill)
++void outline(Item &it, const QPolygonF &shape, const Object &o, double faint = 0, const QPolygonF &rim = {})
+ {
+     for (const QPointF &p : shape)
+         if (!finite(p)) {
+@@ -96,10 +98,23 @@ void outline(Item &it, const QPolygonF &shape, const Object &o, double fill = de
              return;
          }
      it.fill = shape;
 -    it.fillOpacity = o.opacity >= 0 ? o.opacity : fill;
-+    const bool solid = o.opacity < 0 && fill == defaultFill && o.color != "neutral";
-+    it.fillOpacity = o.opacity >= 0 ? o.opacity : solid ? 1 : fill;
-+    if (solid)
-+        it.fillColor = toneColor(paletteColor(o.fill.isEmpty() ? o.color : o.fill));
-     if (o.width != 0)
+-    if (o.width != 0)
++    if (faint == 0 && !o.dash && (o.opacity < 0 || o.opacity >= solidFrom)) {
++        const QRectF box = shape.boundingRect();
++        const bool rimmed = std::min(box.width(), box.height()) >= rimFrom;
++        const bool casing = rimmed && o.color == "neutral" && o.opacity < 0;
++        it.fillOpacity = 1;
++        if (o.fill.isEmpty()) {
++            it.fillColor = casing ? slate : it.color;
++            it.color = casing ? slateRim : rimColor(it.color);
++        }
++        if (rimmed)
++            it.strokes = {closed(rim.isEmpty() ? shape : rim)};
++        return;
++    }
++    const bool tinted = faint == 0 && o.opacity > outlineBelow;
++    it.fillOpacity = tinted ? std::clamp(o.opacity * 1.3, 0.1, 0.34) : o.opacity >= 0 ? o.opacity : faint > 0 ? faint : guideFill;
++    if (tinted ? o.width > 0 : o.width != 0)
          it.strokes = {closed(shape)};
 -    it.width = strokePx(o, 1.5);
-+    it.width = strokePx(o, 2.5);
  }
  
  void curve(const Object &o, const Context &c, Item &it)
-@@ -214,7 +218,7 @@ void line(const Object &o, const Context &c, Item &it)
+@@ -148,7 +163,6 @@ void curve(const Object &o, const Context &c, Item &it)
+             end = P;
+     }
+     lift();
+-    it.width = strokePx(o, 3.5);
+     if (!o.label.isEmpty() && finite(end)) {
+         it.text = o.label.eval(c.scope);
+         it.at = end + QPointF(6, -10);
+@@ -183,7 +197,7 @@ void area(const Object &o, const Context &c, Item &it)
+         return;
+     }
+     it.fill = top + bottom;
+-    it.fillOpacity = o.opacity >= 0 ? o.opacity : defaultFill;
++    it.fillOpacity = o.opacity >= 0 ? o.opacity : areaFill;
+ }
+ 
+ void line(const Object &o, const Context &c, Item &it)
+@@ -214,7 +228,6 @@ void line(const Object &o, const Context &c, Item &it)
          return;
      }
      it.strokes = {QPolygonF{a, b}};
 -    it.width = f.numberline ? std::max(2.0, (o.width > 0 ? o.width : 8) * strokeScale) : strokePx(o, 2.5);
-+    it.width = f.numberline ? std::max(2.0, (o.width > 0 ? o.width : 8) * strokeScale) : strokePx(o, 3);
  }
  
  void circle(const Object &o, const Context &c, Item &it)
-@@ -222,7 +226,8 @@ void circle(const Object &o, const Context &c, Item &it)
+@@ -222,14 +235,18 @@ void circle(const Object &o, const Context &c, Item &it)
      const Frame &f = c.frame;
      const double x = o.x.number(c.scope), y = o.y.number(c.scope), r = o.r.number(c.scope);
      const QPointF center(f.toX(x), f.toY(y));
 -    const double rx = std::abs(f.toX(x + r) - center.x()), ry = std::abs(f.toY(y + r) - center.y());
+-    QPolygonF ring;
+-    const int n = 96;
+-    for (int i = 0; i < n; i++) {
+-        const double a = 2 * std::numbers::pi * i / n;
+-        ring.append(center + QPointF(rx * std::cos(a), -ry * std::sin(a)));
+-    }
+-    outline(it, ring, o);
 +    const double across = std::abs(f.toX(x + r) - center.x()), tall = std::abs(f.toY(y + r) - center.y());
 +    const double rx = c.axes ? across : std::sqrt(across * tall), ry = c.axes ? tall : rx;
-     QPolygonF ring;
-     const int n = 96;
-     for (int i = 0; i < n; i++) {
-@@ -251,12 +256,30 @@ void polygon(const Object &o, const Context &c, Item &it)
++    auto ring = [&](double inset) {
++        QPolygonF out;
++        const int n = 96;
++        for (int i = 0; i < n; i++) {
++            const double a = 2 * std::numbers::pi * i / n;
++            out.append(center + QPointF((rx - inset) * std::cos(a), (inset - ry) * std::sin(a)));
++        }
++        return out;
++    };
++    outline(it, ring(0), o, 0, ring(it.width / 2));
+ }
+ 
+ void polygon(const Object &o, const Context &c, Item &it)
+@@ -251,12 +268,32 @@ void polygon(const Object &o, const Context &c, Item &it)
      outline(it, shape, o);
  }
  
@@ -428,36 +734,78 @@ index 2683439..73f869f 100644
      const double w = o.w.number(c.scope), h = o.h.number(c.scope);
      const double turn = o.rotate.valid() ? o.rotate.number(c.scope) : 0;
 +    if (turn == 0) {
-+        outline(it, roundedBox(QRectF(QPointF(f.toX(x), f.toY(y + h)), QPointF(f.toX(x + w), f.toY(y))).normalized()), o);
++        const QRectF box = QRectF(QPointF(f.toX(x), f.toY(y + h)), QPointF(f.toX(x + w), f.toY(y))).normalized();
++        const double inset = it.width / 2;
++        outline(it, roundedBox(box), o, 0, roundedBox(box.adjusted(inset, inset, -inset, -inset)));
 +        return;
 +    }
      QPolygonF shape;
      for (const QPointF &p : {QPointF(x, y), QPointF(x + w, y), QPointF(x + w, y + h), QPointF(x, y + h)}) {
          const QPointF q = rotateAbout(p, {x, y}, turn);
-@@ -268,7 +291,7 @@ void rect(const Object &o, const Context &c, Item &it)
+@@ -267,14 +304,20 @@ void rect(const Object &o, const Context &c, Item &it)
+ 
  void arrow(Item &it, QPointF a, QPointF b)
  {
-     const double angle = std::atan2(b.y() - a.y(), b.x() - a.x());
+-    const double angle = std::atan2(b.y() - a.y(), b.x() - a.x());
 -    const double head = std::min(std::max(10.0, it.width * 4.5), QLineF(a, b).length()), spread = std::numbers::pi / 8;
-+    const double head = std::min(std::max(14.0, it.width * 4.5), QLineF(a, b).length()), spread = std::numbers::pi / 6.5;
-     auto back = [&](double length, double turn) {
-         return b - QPointF(length * std::cos(angle + turn), length * std::sin(angle + turn));
-     };
-@@ -324,7 +347,7 @@ void point(const Object &o, const Context &c, Item &it)
+-    auto back = [&](double length, double turn) {
+-        return b - QPointF(length * std::cos(angle + turn), length * std::sin(angle + turn));
+-    };
+-    const QPointF neck = back(0.72 * head, 0);
+-    it.strokes = {QPolygonF{a, neck}};
+-    it.fill = QPolygonF{b, back(head, -spread), neck, back(head, spread)};
++    const double length = QLineF(a, b).length(), round = it.width / 2;
++    if (length < 1) {
++        it.strokes = {QPolygonF{a, b}};
++        return;
++    }
++    const QPointF along = (b - a) / length, across(-along.y(), along.x());
++    const QPointF tip = b - round * along, base = tip - std::min(12.0, std::max(0.0, length - round)) * along;
++    QPainterPath head;
++    head.addPolygon(QPolygonF{tip, base + 6.5 * across, base - 6.5 * across, tip});
++    QPainterPathStroker rounded;
++    rounded.setWidth(it.width);
++    rounded.setJoinStyle(Qt::RoundJoin);
++    it.strokes = {QPolygonF{a, base}};
++    it.fill = rounded.createStroke(head).united(head).toFillPolygon();
+     it.fillOpacity = 1;
+ }
+ 
+@@ -287,7 +330,6 @@ void vector(const Object &o, const Context &c, Item &it)
+         it.visible = false;
+         return;
+     }
+-    it.width = strokePx(o, 3);
+     arrow(it, a, b);
+ }
+ 
+@@ -310,7 +352,6 @@ void arc(const Object &o, const Context &c, Item &it)
+         run.append(center + QPointF(rp * std::cos(a), -rp * std::sin(a)));
+     }
+     it.strokes = {run};
+-    it.width = strokePx(o, 2.5);
+ }
+ 
+ void point(const Object &o, const Context &c, Item &it)
+@@ -323,10 +364,9 @@ void point(const Object &o, const Context &c, Item &it)
+     }
      it.draggable = o.drag.on;
      it.open = o.open;
-     it.halo = haloColor(o.color);
+-    it.halo = haloColor(o.color);
 -    it.radius = it.draggable ? 7 : 4.5 * std::clamp(o.radius / 7, 0.6, 1.4);
-+    it.radius = it.draggable ? 7 : 6.5 * std::clamp(o.radius / 7, 0.6, 1.4);
++    it.radius = dotRadius * (it.draggable ? 1 : std::clamp(o.radius / 7, 0.6, 1.4));
      it.anchor = f.numberline ? 1 : 0;
-     it.labelAt = it.anchor == 1 ? QPointF(it.at.x(), it.at.y() - 18) : QPointF(it.at.x() + it.radius + 6, it.at.y() - it.radius - 4);
+-    it.labelAt = it.anchor == 1 ? QPointF(it.at.x(), it.at.y() - 18) : QPointF(it.at.x() + it.radius + 6, it.at.y() - it.radius - 4);
++    it.labelAt = it.anchor == 1 ? QPointF(it.at.x(), it.at.y() - it.radius - 10) : QPointF(it.at.x() + it.radius + 6, it.at.y() - it.radius - 4);
      if (it.draggable && !f.numberline && c.axes)
-@@ -344,13 +367,13 @@ void label(const Object &o, const Context &c, Item &it)
+         it.guides = {QPolygonF{it.at, {it.at.x(), f.axisY()}}, QPolygonF{it.at, {f.axisX(), it.at.y()}}};
+     if (!o.label.isEmpty() && !(it.draggable && c.readout))
+@@ -344,13 +384,13 @@ void label(const Object &o, const Context &c, Item &it)
      it.text = o.text.eval(c.scope);
      it.tex = o.tex;
      it.anchor = f.numberline ? 1 : o.anchor;
 -    it.size = o.fontSize > 0 ? o.fontSize : o.tex ? 18 : f.numberline ? 12 : 14;
-+    it.size = o.fontSize > 0 ? std::max(13.0, o.fontSize) : o.tex ? 19 : f.numberline ? 12 : 16;
++    it.size = o.fontSize > 0 ? (o.fontSize <= 12 ? 14 : std::max(16.0, o.fontSize)) : o.tex ? 19 : f.numberline ? 12 : 16;
      if (o.fitChars > 0 && !o.tex) {
          const double room = std::abs(f.toX(o.fitWidth) - f.toX(0)) - fitGap;
          it.size = std::round(std::max(fitMin, std::min(it.size, room / (o.fitChars * fitGlyph))) * 1000) / 1000;
@@ -468,16 +816,41 @@ index 2683439..73f869f 100644
  }
  
  double glyphWidth(QChar ch)
-@@ -535,7 +558,7 @@ void point3(const Object &o, const Context &c, Item &it)
+@@ -534,8 +574,7 @@ void point3(const Object &o, const Context &c, Item &it)
+     }
      it.draggable = o.drag.on;
      it.open = o.open;
-     it.halo = haloColor(o.color);
+-    it.halo = haloColor(o.color);
 -    it.radius = it.draggable ? 7 : 4.5 * std::clamp(o.radius / 7, 0.6, 1.4);
-+    it.radius = it.draggable ? 7 : 6.5 * std::clamp(o.radius / 7, 0.6, 1.4);
++    it.radius = dotRadius * (it.draggable ? 1 : std::clamp(o.radius / 7, 0.6, 1.4));
      if (o.guides) {
          const QPointF foot = f.project({p[0], p[1], 0});
          it.guides = {QPolygonF{it.at, foot}, QPolygonF{foot, f.project({p[0], 0, 0})}, QPolygonF{foot, f.project({0, p[1], 0})}};
-@@ -923,13 +946,37 @@ const QFontMetricsF &metricsFor(double size, bool medium)
+@@ -558,7 +597,6 @@ void segment3(const Object &o, const Context &c, Item &it)
+     const double k = drawn(o, c.scope);
+     const QPointF A = f.project(a), B = f.project({a[0] + (to[0] - a[0]) * k, a[1] + (to[1] - a[1]) * k, a[2] + (to[2] - a[2]) * k});
+     it.depth = (f.depth(a) + f.depth(to)) / 2;
+-    it.width = strokePx(o, 3);
+     if (o.arrow)
+         arrow(it, A, B);
+     else
+@@ -602,7 +640,6 @@ void polygon3(const Object &o, const Context &c, Item &it)
+             return;
+         }
+     it.strokes = {partial(closed(shape), k)};
+-    it.width = strokePx(o, 1.5);
+ }
+ 
+ void plane3(const Object &o, const Context &c, Item &it)
+@@ -664,7 +701,6 @@ void label3(const Object &o, const Context &c, Item &it)
+ 
+ void note(const Object &o, Item &it)
+ {
+-    it.width = strokePx(o, 1.5);
+     if (o.color.isEmpty())
+         it.color = paletteColor("neutral");
+ }
+@@ -923,13 +959,37 @@ const QFontMetricsF &metricsFor(double size, bool medium)
  QRectF textBox(const QString &text, bool tex, QPointF baseline, double size, int anchor, bool medium)
  {
      const QFontMetricsF &metrics = metricsFor(size, medium);
@@ -518,16 +891,24 @@ index 2683439..73f869f 100644
          return it.box;
      QRectF box;
      for (const QPolygonF &p : it.strokes)
-@@ -942,7 +989,7 @@ QRectF bounds(const Item &it)
-         const double r = it.draggable ? 16 : it.radius;
+@@ -939,13 +999,13 @@ QRectF bounds(const Item &it)
+     if (!it.fill.isEmpty())
+         box |= it.fill.boundingRect();
+     if (it.kind == "dot") {
+-        const double r = it.draggable ? 16 : it.radius;
++        const double r = it.draggable ? it.radius + 7 : it.radius;
          box |= QRectF(it.at.x() - r, it.at.y() - r, 2 * r, 2 * r);
          if (!it.text.isEmpty())
 -            box |= textBox(it.text, false, it.labelAt + it.labelShift, 13, it.anchor, false);
-+            box |= textBox(it.text, false, it.labelAt + it.labelShift, 14, it.anchor, false);
++            box |= textBox(it.text, false, it.labelAt + it.labelShift, 16, it.anchor, true);
      } else if (!it.text.isEmpty()) {
          const bool plain = it.kind == "shape";
-         box |= textBox(it.text, it.tex || it.mixed, it.at, plain ? 14 : it.size, plain ? 0 : it.anchor, true);
-@@ -1147,11 +1194,11 @@ Item buildItem(const Object &o, const Context &c)
+-        box |= textBox(it.text, it.tex || it.mixed, it.at, plain ? 14 : it.size, plain ? 0 : it.anchor, true);
++        box |= textBox(it.text, it.tex || it.mixed, it.at, plain ? 16 : it.size, plain ? 0 : it.anchor, true);
+     }
+     return box;
+ }
+@@ -1147,11 +1207,11 @@ Item buildItem(const Object &o, const Context &c)
          return it;
      it.color = paletteColor(o.color);
      it.dash = o.dash;
@@ -541,7 +922,7 @@ index 2683439..73f869f 100644
      }
      if (c.frame.space3 && drawn(o, c.scope) <= 0)
          it.visible = false;
-@@ -1172,12 +1219,15 @@ Item buildItem(const Object &o, const Context &c)
+@@ -1172,12 +1232,15 @@ Item buildItem(const Object &o, const Context &c)
          hidden.kind = it.kind;
          return hidden;
      }
@@ -560,11 +941,44 @@ index 2683439..73f869f 100644
      it.box = bounds(it);
      return it;
  }
+@@ -1202,7 +1265,6 @@ QList<int> changedRoles(const Item &a, const Item &b)
+     check(a.radius != b.radius, RadiusRole);
+     check(a.open != b.open, OpenRole);
+     check(a.draggable != b.draggable, DraggableRole);
+-    check(a.halo != b.halo, HaloRole);
+     check(a.guides != b.guides, GuidesRole);
+     check(a.text != b.text, TextRole);
+     check(a.tex != b.tex, TexRole);
 diff --git a/render-qt/objects.h b/render-qt/objects.h
-index c90fab3..bc9909c 100644
+index c90fab3..ad24277 100644
 --- a/render-qt/objects.h
 +++ b/render-qt/objects.h
-@@ -143,6 +143,7 @@ struct Context {
+@@ -25,7 +25,6 @@ enum ItemRole {
+     RadiusRole,
+     OpenRole,
+     DraggableRole,
+-    HaloRole,
+     GuidesRole,
+     TextRole,
+     TexRole,
+@@ -47,7 +46,7 @@ struct Item {
+     bool visible = false;
+     double opacity = 1;
+     QColor color;
+-    double width = 2;
++    double width = 4;
+     int dash = 0;
+     QList<QPolygonF> strokes;
+     QPolygonF fill;
+@@ -57,7 +56,6 @@ struct Item {
+     double radius = 0;
+     bool open = false;
+     bool draggable = false;
+-    QColor halo;
+     QList<QPolygonF> guides;
+     QString text;
+     bool tex = false;
+@@ -143,6 +141,7 @@ struct Context {
      QPointF centre;
      bool axes;
      bool arabic;
@@ -573,42 +987,74 @@ index c90fab3..bc9909c 100644
  
  Vec3 figureCentre(const std::vector<Object> &objects, const Scope &s, const Frame &f);
 diff --git a/render-qt/palette.cpp b/render-qt/palette.cpp
-index e454bc8..b0db46c 100644
+index e454bc8..826b4af 100644
 --- a/render-qt/palette.cpp
 +++ b/render-qt/palette.cpp
-@@ -48,6 +48,14 @@ QColor haloColor(const QString &token)
-     return c;
+@@ -10,17 +10,17 @@ namespace {
+ const QHash<QString, QColor> &tokens()
+ {
+     static const QHash<QString, QColor> table = {
+-        {"primary", QColor("#5a91ff")},
+-        {"accent", QColor("#b18cff")},
+-        {"success", QColor("#5fd39a")},
+-        {"danger", QColor("#ff8f8f")},
+-        {"warning", QColor("#f2b45a")},
+-        {"neutral", QColor("#a1a1a1")},
+-        {"current", QColor("#4fd1e0")},
+-        {"voltage", QColor("#ff9f5a")},
+-        {"resistance", QColor("#4fd1a0")},
+-        {"charge", QColor("#e08fff")},
+-        {"field", QColor("#ff8fc8")},
++        {"primary", QColor("#5cc8f2")},
++        {"accent", QColor("#b48cff")},
++        {"success", QColor("#4fd6a0")},
++        {"danger", QColor("#ff7070")},
++        {"warning", QColor("#ff9f4a")},
++        {"neutral", QColor("#ececec")},
++        {"current", QColor("#ffdc73")},
++        {"voltage", QColor("#ff9f4a")},
++        {"resistance", QColor("#4fd6a0")},
++        {"charge", QColor("#ff7070")},
++        {"field", QColor("#b48cff")},
+         {"var(--color-neutral-800)", QColor("#f5f5f5")},
+         {"var(--color-neutral-500)", QColor("#a1a1a1")},
+         {"var(--color-neutral-400)", QColor("#6b6b6b")},
+@@ -41,11 +41,9 @@ QColor paletteColor(const QString &token)
+     return parsed.isValid() ? parsed : tokens().value("primary");
  }
  
-+QColor toneColor(const QColor &ink)
-+{
-+    const QColor card("#111111");
-+    const double mix = 0.46;
-+    return QColor::fromRgbF(card.redF() + (ink.redF() - card.redF()) * mix, card.greenF() + (ink.greenF() - card.greenF()) * mix,
-+                            card.blueF() + (ink.blueF() - card.blueF()) * mix);
-+}
-+
- QString texWithColors(QString tex)
+-QColor haloColor(const QString &token)
++QColor rimColor(const QColor &face)
  {
-     static const QRegularExpression colorCommand(QStringLiteral("\\\\(textcolor|color)\\{([^}]*)\\}"));
+-    QColor c = token.isEmpty() || token == "primary" ? QColor("#346bf1") : paletteColor(token);
+-    c.setAlphaF(0.25f);
+-    return c;
++    return QColor::fromRgbF(face.redF() * 0.7f, face.greenF() * 0.7f, face.blueF() * 0.7f);
+ }
+ 
+ QString texWithColors(QString tex)
 diff --git a/render-qt/palette.h b/render-qt/palette.h
-index 3b07811..bb1f5a9 100644
+index 3b07811..f363765 100644
 --- a/render-qt/palette.h
 +++ b/render-qt/palette.h
-@@ -7,6 +7,7 @@ namespace limn {
+@@ -6,7 +6,7 @@
+ namespace limn {
  
  QColor paletteColor(const QString &token);
- QColor haloColor(const QString &token);
-+QColor toneColor(const QColor &ink);
+-QColor haloColor(const QString &token);
++QColor rimColor(const QColor &face);
  QString texWithColors(QString tex);
  
  }
 diff --git a/render-qt/scene.cpp b/render-qt/scene.cpp
-index 0cf090a..3967255 100644
+index 0cf090a..16ea1b5 100644
 --- a/render-qt/scene.cpp
 +++ b/render-qt/scene.cpp
-@@ -13,7 +13,8 @@ namespace {
+@@ -11,9 +11,11 @@ using namespace limn;
  
+ namespace {
+ 
++const QColor faceText("#111111");
  const double hitRadius = 26;
  const double turnPerPixel = 0.5;
 -const double focusDim = 0.18;
@@ -617,7 +1063,46 @@ index 0cf090a..3967255 100644
  const double dimMs = 300;
  const double pulseMs = 900;
  const int pulses = 2;
-@@ -212,6 +213,7 @@ void LimnScene::setWidth(qreal width)
+@@ -93,6 +95,21 @@ void fadeFarFaces(std::vector<Item> &items, const std::vector<Object> &objects)
+             items[i].opacity *= 0.4 + 0.6 * (items[i].depth - farthest) / (nearest - farthest);
+ }
+ 
++void inkLabelsOnFaces(std::vector<Item> &items, const std::vector<Object> &objects)
++{
++    for (size_t i = 0; i < items.size(); i++) {
++        if (objects[i].type != "label" || !objects[i].color.isEmpty() || !items[i].visible)
++            continue;
++        const QPointF middle = items[i].box.center();
++        for (size_t j = 0; j < i; j++)
++            if (items[j].visible && items[j].fillOpacity == 1 && items[j].fillColor.lightnessF() > 0.5 && objects[j].type != "vector"
++                && items[j].fill.containsPoint(middle, Qt::OddEvenFill)) {
++                items[i].color = faceText;
++                break;
++            }
++    }
++}
++
+ QStringList idList(const QJsonValue &v)
+ {
+     QStringList out;
+@@ -150,7 +167,6 @@ QVariant LimnScene::data(const QModelIndex &index, int role) const
+     case RadiusRole: return it.radius;
+     case OpenRole: return it.open;
+     case DraggableRole: return it.draggable;
+-    case HaloRole: return it.halo;
+     case GuidesRole: return QVariant::fromValue(it.guides);
+     case TextRole: return it.text;
+     case TexRole: return it.tex;
+@@ -175,7 +191,7 @@ QHash<int, QByteArray> LimnScene::roleNames() const
+         {KindRole, "kind"}, {VisibleRole, "shown"}, {OpacityRole, "alpha"}, {ColorRole, "ink"},
+         {WidthRole, "lineWidth"}, {DashRole, "dash"}, {StrokesRole, "strokes"}, {FillRole, "fill"},
+         {FillOpacityRole, "fillAlpha"}, {AtRole, "at"}, {RadiusRole, "radius"}, {OpenRole, "open"},
+-        {DraggableRole, "draggable"}, {HaloRole, "halo"}, {GuidesRole, "guides"}, {TextRole, "label"},
++        {DraggableRole, "draggable"}, {GuidesRole, "guides"}, {TextRole, "label"},
+         {TexRole, "tex"}, {AnchorRole, "anchor"}, {SizeRole, "size"}, {LayerRole, "layer"},
+         {FillColorRole, "fillInk"}, {LabelShiftRole, "labelShift"},
+         {LabelAtRole, "labelAt"}, {PartsRole, "parts"}, {SourceRole, "source"},
+@@ -212,6 +228,7 @@ void LimnScene::setWidth(qreal width)
          return;
      const bool first = w <= 0;
      w = width;
@@ -625,7 +1110,7 @@ index 0cf090a..3967255 100644
      h = heightFor(width);
      rebuildFrame();
      if (!first || objects.empty()) {
-@@ -333,7 +335,9 @@ void LimnScene::load()
+@@ -333,7 +350,9 @@ void LimnScene::load()
      yMax = yd.at(1).toDouble(5);
      zMin = zd.at(0).toDouble(-5);
      zMax = zd.at(1).toDouble(5);
@@ -635,7 +1120,7 @@ index 0cf090a..3967255 100644
      showAxes = space["axes"].toBool(true);
      equalAspect = space["aspect"].toString() == "equal";
      altText = space["alt"].toString();
-@@ -379,6 +383,7 @@ void LimnScene::load()
+@@ -379,6 +398,7 @@ void LimnScene::load()
      }
      recomputeDefs();
      if (w > 0) {
@@ -643,7 +1128,7 @@ index 0cf090a..3967255 100644
          h = heightFor(w);
          items.resize(objects.size());
          rebuildFrame();
-@@ -440,11 +445,66 @@ void LimnScene::rebuildFrame()
+@@ -440,11 +460,66 @@ void LimnScene::rebuildFrame()
          frame = Frame::space(w, h, {xMin, yMin, zMin}, {xMax, yMax, zMax}, cameraAngle(cameraAz, scope, 55), cameraAngle(cameraEl, scope, 26));
      else
          frame = spaceType == "numberline" ? Frame::line(w, h, xMin, xMax)
@@ -711,6 +1196,15 @@ index 0cf090a..3967255 100644
  QHash<QString, QPointF> LimnScene::pointPositions() const
  {
      QHash<QString, QPointF> out;
+@@ -472,6 +547,8 @@ void LimnScene::refresh(bool all)
+     if (frame.space3) {
+         stack(next);
+         fadeFarFaces(next, objects);
++    } else {
++        inkLabelsOnFaces(next, objects);
+     }
+     spotlight(next);
+     for (size_t i = 0; i < objects.size(); i++) {
 diff --git a/render-qt/scene.h b/render-qt/scene.h
 index 4b5da31..8da9d39 100644
 --- a/render-qt/scene.h
@@ -734,6 +1228,19 @@ index 4b5da31..8da9d39 100644
      QString xTitle, yTitle;
      std::vector<limn::CategoryTick> xTicks;
  
+diff --git a/render-qt/text.cpp b/render-qt/text.cpp
+index 3463332..1c7c647 100644
+--- a/render-qt/text.cpp
++++ b/render-qt/text.cpp
+@@ -87,7 +87,7 @@ QString isolateRuns(const QString &line)
+         while (end < line.size() && !rightToLeft(line[end]))
+             ++end;
+         qsizetype from = start, to = end;
+-        while (from < to && (line[from].isSpace() || relations.contains(line[from])))
++        while (from < to && (line[from].isSpace() || loose.contains(line[from]) || relations.contains(line[from])))
+             ++from;
+         while (to > from && loose.contains(line[to - 1]))
+             --to;
 diff --git a/render-qt/tube.cpp b/render-qt/tube.cpp
 index 0a85784..e561ee4 100644
 --- a/render-qt/tube.cpp
