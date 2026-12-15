@@ -14,6 +14,8 @@ test("every field's prompt stays under the old one's size and names what it leav
   expect(biology).toContain("moves {")
   expect(biology).toContain("place {")
   expect(biology).toContain("scenes plane (graphs, shapes, points to drag, sliders)")
+  expect(biology).not.toContain("circuit")
+  expect(teacher({ guess: true, field: "physics", figures: true })).toContain("circuits (current: bulbs, switches, meters)")
   expect(teacher({ guess: true, field: "other", figures: false })).not.toContain("figures (")
 })
 
@@ -32,6 +34,9 @@ test("limn_lines gives a piece with what it needs, and nothing already written o
   expect("text" in limnLines(["moves"], "maths", false) && limnLines(["moves"], "maths", false).text).toContain("then: what happens")
   expect(limnLines([], "maths", false)).toHaveProperty("error")
   expect(limnLines(["figures"], "other", false)).toHaveProperty("error")
+  const circuits = limnLines(["circuits"], "physics", true)
+  expect("text" in circuits && circuits.text).toStartWith("scene circuit {")
+  expect(limnLines(["circuits"], "biology and health", true)).toHaveProperty("error")
 })
 
 test("a field is read from the namer's reply only when it is one of the list", () => {

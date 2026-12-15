@@ -6,11 +6,11 @@ const limn = () => import(process.env.LIMN ?? new URL("../../../limn/dist/index.
 
 // Mirrors what limn/render-qt draws: kindOf in objects.cpp, the spaces in LimnScene::load, the controls in parseControls.
 const draws = {
-  spaces: ["plane", "numberline", "space3"],
+  spaces: ["plane", "numberline", "space3", "circuit"],
   objects: [
     "curve", "area", "line", "circle", "polygon", "rect", "vector", "arc", "point", "label", "atom",
     "angle", "dimension", "brace", "callout", "slope", "highlight", "tube",
-    "point3", "segment3", "polygon3", "plane3", "label3", "arc3", "image",
+    "point3", "segment3", "polygon3", "plane3", "label3", "arc3", "image", "part",
   ],
   controls: ["slider", "stepper", "toggle", "button"],
 }
@@ -32,6 +32,8 @@ function servedFromFigures(scene: any) {
 function undrawable(scene: any) {
   const found = new Set<string>()
   if (!draws.spaces.includes(scene.space?.type)) found.add(`scene ${scene.space?.type}`)
+  if (scene.space?.probe) found.add("probe")
+  if (scene.space?.height) found.add("height")
   for (const o of scene.objects ?? []) {
     if (!draws.objects.includes(o.type)) found.add(o.type)
     if (o.ghost) found.add("ghost")

@@ -7,7 +7,7 @@ export type Field = (typeof fields)[number]
 
 export type Prefs = { guess: boolean; field: Field; figures: boolean }
 
-type Piece = { about?: string; needs?: string; text: string }
+type Piece = { about?: string; needs?: string; fields?: Field[]; text: string }
 
 const pieces: Record<string, Piece> = {
   plane: { about: "graphs, shapes, points to drag, sliders", text: `scene plane {
@@ -57,6 +57,25 @@ const pieces: Record<string, Piece> = {
   plane3 p { normal: (0, 0, 1), through: (1, 1, 0), size: 2 } is a square patch of a plane, size is half its width.
   label3 at (2, 2, 2.3) = "G" is text at a point in space. label3 at (0.04, 0.08) = "d = \${fixed(a * sqrt(3), 2)}" { fixed } is the live readout in the card's header and stays put while the figure turns. Use it for a number no slider already shows. Only the first one goes there, and a draggable point's label takes the header before it, so leave that label off.
   arc3 th = [(2, 2, 0), (0, 0, 0), (2, 2, 2)] { label: "\\theta", r: 0.6 } marks the angle at the middle point, right for a right angle. Its label is TeX.` },
+  circuits: { about: "current: bulbs, switches, meters", fields: ["physics", "other"], text: `scene circuit {
+  x: [-1, 9]
+  y: [-1, 6]
+  param V = 6 { range: [0, 12], step: 1 }
+  bool k = true
+  battery B = (0, 0) -> (0, 4) { emf: V, label: "\${V} V" }
+  switch S = (0, 4) -> (3, 4) { closed: k }
+  lamp L = (3, 4) -> (6, 4) { ohm: 6, label: "lamp" }
+  wire (6, 4) -> (8, 4)
+  resistor R = (8, 4) -> (8, 0) { ohm: 4, label: "4 Ω" }
+  ammeter M = (8, 0) -> (4, 0)
+  wire (4, 0) -> (0, 0)
+  label at (4, 2) = "I = \${fixed(I_M, 2)} A"
+  slider V { label: "battery" }
+}
+
+- Every part runs from one grid point to another and each end meets another part's end; corners are wires. x and y only frame it: leave a unit around the parts, two beside a lamp so its glow fits.
+- battery: emf, rin (internal resistance), inner draws that r inside the cell. + is its second point. resistor and lamp: ohm. rheostat: ohm from a param. switch: closed: <bool>, the learner taps it. switch2 S = (6, 5) -> (3, 4) -> (6, 3) { to: up } sends the middle point to the first or last. ammeter, voltmeter (blind hides its number), wire, node a = (4, 4) names a point.
+- Live readings for labels and goals: I_x, V_x and P_x for each part id, V_a for a node, Req and short. Lamps glow with their power and dots show the current. carriers: electrons in the scene draws electrons, both draws both.` },
   chemistry: { about: "orbitals, periodic table, molecules, reactions", needs: "plane", text: `- Chemistry, in scene plane with aspect: equal and axes: false. Its label functions are written {config(fe)}, with no $:
   orbitals fe = "Fe" { at: (0, 1), shells: "4s 3d", remove: n } is the orbital box diagram, H to Kr. An ion on its own is written "Fe3+"; never combine an ion with remove:, it would take electrons off the ion again. It is centred on at: and about 7 wide, so with at: (0, 1), x: [-5, 5] and y: [-1, 3] fit it with room for a label above. The card's height follows the y range, so keep y that short. remove: takes electrons off in ionization order, fill: draws only that many, both can follow a param. Labels: "{config(fe)}", "{unpaired(fe)} unpaired", "{moment(fe)} BM".
   ptable t { rows: [4, 5], cols: [3, 12], z, groups, blocks } is the periodic table or a slice (z adds atomic numbers, groups the group names, blocks tints s, p, d and f). In the whole table the cell of group g, period p has its bottom left at (g - 10, 3.5 - p), so rect pick = (g - 10, 3.5 - p) { w: 1, h: 1, opacity: 0.35 } on sliders g and p points at an element.
@@ -291,16 +310,16 @@ const fieldWords: [Field, RegExp][] = [
 
 export const fieldIn = (text: string): Field | null => fieldWords.find(([, words]) => words.test(text))?.[0] ?? null
 
-const offered = (figures: boolean) => Object.keys(pieces).filter(name => figures || name !== "figures")
-const kitOf = (field: Field, figures: boolean) => kits[field].filter(name => offered(figures).includes(name))
+const offered = (field: Field, figures: boolean) => Object.keys(pieces).filter(name => (figures || name !== "figures") && (pieces[name]!.fields?.includes(field) ?? true))
+const kitOf = (field: Field, figures: boolean) => kits[field].filter(name => offered(field, figures).includes(name))
 const inOrder = (names: string[]) => Object.keys(pieces).filter(name => names.includes(name))
 const isScene = (name: string) => !!pieces[name]!.about
 const drawsDiagrams = (names: string[]) => names.includes("flow") || names.includes("timeline")
 const extras = (names: string[]) => [...(drawsDiagrams(names) ? [diagramLines] : []), ...(drawsDiagrams(names) && names.includes("steps") ? [diagramSteps] : [])]
 const written = (names: string[]) => inOrder(names).map(name => pieces[name]!.text)
 
-function index(kit: string[], figures: boolean) {
-  const rest = offered(figures).filter(name => !kit.includes(name))
+function index(kit: string[], field: Field, figures: boolean) {
+  const rest = offered(field, figures).filter(name => !kit.includes(name))
   const drawn = rest.filter(isScene).map(name => `${name} (${pieces[name]!.about})`)
   const asked = rest.filter(name => !isScene(name))
   const parts = [...(drawn.length ? [`scenes ${drawn.join(", ")}`] : []), ...(asked.length ? [`exercises ${asked.join(", ")}`] : [])]
@@ -309,9 +328,9 @@ function index(kit: string[], figures: boolean) {
 
 export function limnLines(asked: string[], field: Field, figures: boolean) {
   const names = asked.map(name => name.trim().toLowerCase())
-  const unknown = names.filter(name => !offered(figures).includes(name))
-  if (!names.length) return { error: `Name what you want, like ["timeline"]. Ask for any of: ${offered(figures).join(", ")}.` }
-  if (unknown.length) return { error: `There is no ${unknown.join(" or ")} in Limn. Ask for any of: ${offered(figures).join(", ")}.` }
+  const unknown = names.filter(name => !offered(field, figures).includes(name))
+  if (!names.length) return { error: `Name what you want, like ["timeline"]. Ask for any of: ${offered(field, figures).join(", ")}.` }
+  if (unknown.length) return { error: `There is no ${unknown.join(" or ")} in Limn. Ask for any of: ${offered(field, figures).join(", ")}.` }
   const kit = kitOf(field, figures)
   const wanted = names.flatMap(name => [name, ...(pieces[name]!.needs ? [pieces[name]!.needs!] : [])]).filter(name => !kit.includes(name))
   const known = extras(kit)
@@ -357,9 +376,9 @@ Scenes:
 - From the app: <teaching_note> at the end of a message is about this moment, follow it. <scene_state> at the start says where the learner left each scene they moved since your last turn (title and values): build on it and point at any slip.
 - Write the scene's title and labels in the language of your reply. If a scene still fails after two tries, carry on in words.
 
-Limn, the scene language. Only what is listed here, or what limn_lines gives you, can be drawn. ${index(kit, figures)}
+Limn, the scene language. Only what is listed here, or what limn_lines gives you, can be drawn. ${index(kit, field, figures)}
 ${drawn.length ? `\n${drawn.join("\n\n")}\n` : ""}
-- Never use: repeat, choice, picker, trace, ghost, clock, circuits, or an image crop_figure did not give.
+- Never use: repeat, choice, picker, trace, ghost, clock, or an image crop_figure did not give.
 - One colour carries the idea. Add a second only for the one thing being compared. Label the point that matters, not every point.
 
 Exercises:
