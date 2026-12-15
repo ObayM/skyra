@@ -230,6 +230,10 @@ Window {
         height: parent.height
         library: library
         onSearchLeft: library.settingsOpen ? settingsView.item.forceActiveFocus() : composer.focusInput()
+        onNewChat: {
+            library.goHome()
+            composer.focusInput()
+        }
     }
 
     Item {
