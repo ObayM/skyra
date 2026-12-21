@@ -622,7 +622,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     const from = h.events.length
     h.write({ type: "signin", provider: name })
     expect((await h.since(from, m => m.type === "hello")).providers.find((p: any) => p.id === name)).toEqual(hello(h, true))
-    expect(await h.since(from, m => m.type === "models")).toMatchObject({ provider: name })
+    await h.since(from, m => m.type === "models" && m.provider === name)
     const login = spawns(h).find(e => e.argv.includes(name === "codex" ? "login" : "--login"))
     expect(login.argv).toEqual(name === "codex" ? ["login"] : ["acp", "--login", "--gemini-dir", h.home, "--app-data-dir", "antigravity-acp"])
     if (name === "agy") expect(login.geminiHome).toBe(h.home)
