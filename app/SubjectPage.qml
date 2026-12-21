@@ -20,6 +20,7 @@ Flickable {
     property var nextUp: null
     property int stars
     property int due
+    property int past
 
     component Label: Text {
         width: parent.width
@@ -114,6 +115,7 @@ Flickable {
         others = chats.filter(chat => !chat.archived && !ids.includes(chat.lesson))
         stars = Sky.count(star => chats.some(chat => chat.chatId === Sky.lessonOf(star)))
         due = Reviews.queue(subject.id).length
+        past = library.pastLessons(subject.id).length
         const going = rows.filter(row => row.chat && !row.done).sort((a, b) => b.chat.updated.localeCompare(a.chat.updated))
         nextUp = going[0] ?? rows.find(row => !row.chat) ?? null
     }
@@ -418,6 +420,37 @@ Flickable {
                         onClicked: page.library.startLesson(page.subjectId, lessonItem.modelData.lesson.id)
                     }
                 }
+            }
+        }
+
+        Item {
+            visible: page.past > 0
+            width: parent.width
+            height: Math.max(pastText.implicitHeight, makeCards.height)
+
+            Text {
+                id: pastText
+
+                anchors.left: parent.left
+                anchors.right: makeCards.left
+                anchors.rightMargin: 16
+                anchors.verticalCenter: parent.verticalCenter
+                horizontalAlignment: Text.AlignLeft
+                wrapMode: Text.Wrap
+                text: qsTr("%n past lessons have no review cards yet.", "", page.past)
+                color: Theme.secondText
+                font.pixelSize: Theme.sizeSecond
+            }
+
+            Button {
+                id: makeCards
+
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                kind: "second"
+                small: true
+                label: qsTr("Make cards")
+                onClicked: page.library.cardPastLessons(page.subjectId)
             }
         }
 

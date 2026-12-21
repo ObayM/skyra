@@ -426,6 +426,36 @@ QtObject {
         talkAboutCard(card, qsTr("Teach me %1 again.").arg(card.concept), `<review_missed>\nConcept: ${card.concept}\nQuestion: ${face.front}\nAnswer: ${face.back}\n</review_missed>`)
     }
 
+    function pastLessons(subjectId) {
+        const lit = new Set(Sky.stars.map(star => Sky.lessonOf(star)))
+        return ChatStore.list().filter(chat => chat.subject === subjectId && !chat.exam?.difficulty && lit.has(chat.chatId) && !Reviews.carded(chat.chatId))
+    }
+
+    function lessonDigest(header) {
+        const saved = ChatStore.load(header.chatId)
+        const concepts = saved.plan ? Sky.concepts(saved.plan) : Sky.stars.filter(star => Sky.lessonOf(star) === header.chatId).map(star => star.skill)
+        const results = (saved.messages ?? []).map(message => message.role === "result" ? /^<exercise_result>(\{.*\})<\/exercise_result>$/.exec(message.text)?.[1] : null)
+                                              .filter(Boolean).map(body => JSON.parse(body))
+        const hard = [...new Set(results.filter(result => result.skill && (result.result !== "right" || result.hints_seen > 0)).map(result => result.skill))]
+        return `Lesson "${header.title}" (id ${header.chatId}). Concepts: ${concepts.join(", ") || "none named"}.` + (hard.length ? ` Struggled with: ${hard.join(", ")}.` : "")
+    }
+
+    function cardPastLessons(subjectId) {
+        const subject = subjectOf(subjectId)
+        const lessons = pastLessons(subjectId).sort((a, b) => a.created.localeCompare(b.created)).slice(0, 5)
+        if (!subject || !lessons.length)
+            return
+        const started = fresh({ subject: subject.id, cwd: subject.folder, title: qsTr("Review cards for past lessons"), named: true })
+        Reviews.asked(started.chatId, lessons.map(lesson => lesson.chatId))
+        settingsOpen = false
+        browsing = false
+        subjectPage = ""
+        current = started
+        lastChat = started.chatId
+        started.send(qsTr("Make review cards for my past lessons."), `<past_lessons>\n${lessons.map(lessonDigest).join("\n")}\n</past_lessons>`)
+        refresh()
+    }
+
     function closeSettings() {
         settingsOpen = false
     }

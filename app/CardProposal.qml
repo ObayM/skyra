@@ -14,6 +14,7 @@ Item {
     readonly property int kept: cards.length - dropped.length
     readonly property bool saved: progress.saved !== undefined
     readonly property bool replaced: !!progress.replaced
+    readonly property var lessons: cards.some(card => card.lesson) ? ChatStore.list().reduce((all, chat) => Object.assign(all, { [chat.chatId]: chat.title }), {}) : ({})
 
     signal changed(var progress)
 
@@ -74,6 +75,8 @@ Item {
                     required property int index
                     readonly property bool keep: !proposal.dropped.includes(index)
 
+                    readonly property string lesson: modelData.lesson && (index === 0 || proposal.cards[index - 1].lesson !== modelData.lesson) ? proposal.lessons[modelData.lesson] ?? "" : ""
+
                     width: column.width
                     height: texts.implicitHeight + 24
                     opacity: keep ? 1 : 0.45
@@ -122,6 +125,16 @@ Item {
                         y: 12
                         width: parent.width - (tick.visible ? 48 : 0)
                         spacing: 6
+
+                        Text {
+                            visible: row.lesson !== ""
+                            width: parent.width
+                            horizontalAlignment: Text.AlignLeft
+                            elide: Text.ElideRight
+                            text: qsTr("From %1").arg(Prose.isolated(row.lesson))
+                            color: Theme.faintText
+                            font.pixelSize: Theme.sizeSmall
+                        }
 
                         ProseText {
                             width: parent.width
