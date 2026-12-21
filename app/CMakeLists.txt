@@ -99,9 +99,6 @@ qt_add_qml_module(skyra
         art/aurora.jpg
         art/ember.jpg
         art/atlas.jpg
-        art/orbit.png
-        art/cell.png
-        art/bonds.png
         fonts/Inter-Regular.ttf
         fonts/Inter-Medium.ttf
         fonts/Inter-SemiBold.ttf
