@@ -22,6 +22,8 @@ Window {
     property string pronouns
     property bool signInOfferClosed
     property bool motion: true
+    property string appearance: "system"
+    readonly property bool light: appearance === "light" || appearance === "system" && Application.styleHints.colorScheme === Qt.ColorScheme.Light
     property bool sidebarOpen: true
     readonly property bool studying: introduced && !!library.current && !library.settingsOpen && !library.browsing
     readonly property bool homeShown: introduced && !library.current && !library.settingsOpen && !library.browsing && !library.mapOpen && !library.subjectPage
@@ -132,6 +134,24 @@ Window {
         value: window.motion
     }
 
+    Binding {
+        target: Theme
+        property: "light"
+        value: window.light
+    }
+
+    Binding {
+        target: PadTheme
+        property: "light"
+        value: window.light
+    }
+
+    Binding {
+        target: SceneTheme
+        property: "light"
+        value: window.light
+    }
+
     Settings {
         location: ChatStore.settingsFile
         property alias x: window.x
@@ -150,6 +170,7 @@ Window {
         property alias pronouns: window.pronouns
         property alias signInOfferClosed: window.signInOfferClosed
         property alias motion: window.motion
+        property alias appearance: window.appearance
         property alias sidebarOpen: window.sidebarOpen
         property alias zoom: window.zoom
         property alias defaultProvider: library.defaultProvider

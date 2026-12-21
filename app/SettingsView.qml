@@ -8,7 +8,7 @@ Flickable {
 
     required property Library library
     required property var prefs
-    readonly property bool menuOpen: interfaceLanguage.open || language.open || zoom.open || padEdge.open || defaultChip.picking || apiCard.menuOpen || account.confirming
+    readonly property bool menuOpen: theme.open || interfaceLanguage.open || language.open || zoom.open || padEdge.open || defaultChip.picking || apiCard.menuOpen || account.confirming
     readonly property string section: library.settingsTab
 
     component Group: Column {
@@ -193,6 +193,21 @@ Flickable {
             SettingsRow {
                 width: parent.width
                 first: true
+                label: qsTr("Theme")
+                detail: qsTr("Light, dark or the same as your computer.")
+
+                Select {
+                    id: theme
+
+                    name: qsTr("Theme")
+                    value: view.prefs.appearance
+                    options: [{ value: "system", label: qsTr("Same as computer") }, { value: "light", label: qsTr("Light") }, { value: "dark", label: qsTr("Dark") }]
+                    onPicked: value => view.prefs.appearance = value
+                }
+            }
+
+            SettingsRow {
+                width: parent.width
                 label: qsTr("Zoom")
                 detail: qsTr("Make everything bigger or smaller.")
 

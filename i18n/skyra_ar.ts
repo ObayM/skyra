@@ -1970,23 +1970,23 @@ Two things and you&apos;re in.</source>
     </message>
     <message>
         <source>Theme</source>
-        <translation type="unfinished"></translation>
+        <translation>السمة</translation>
     </message>
     <message>
         <source>Light, dark or the same as your computer.</source>
-        <translation type="unfinished"></translation>
+        <translation>فاتح أو داكن، أو مثل حاسوبك.</translation>
     </message>
     <message>
         <source>Same as computer</source>
-        <translation type="unfinished"></translation>
+        <translation>مثل الحاسوب</translation>
     </message>
     <message>
         <source>Light</source>
-        <translation type="unfinished"></translation>
+        <translation>فاتح</translation>
     </message>
     <message>
         <source>Dark</source>
-        <translation type="unfinished"></translation>
+        <translation>داكن</translation>
     </message>
     <message>
         <source>Zoom</source>
