@@ -97,13 +97,37 @@ Controls.Popup {
     contentItem: Column {
         spacing: 14
 
-        Text {
-            anchors.left: parent.left
-            text: qsTr("New subject")
-            color: Theme.text
-            font.pixelSize: Theme.sizeHeading
-            font.weight: Font.Medium
-            font.letterSpacing: Theme.tracking
+        Item {
+            width: parent.width
+            height: Math.max(heading.height, course.height)
+
+            Text {
+                id: heading
+
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                text: qsTr("New subject")
+                color: Theme.text
+                font.pixelSize: Theme.sizeHeading
+                font.weight: Font.Medium
+                font.letterSpacing: Theme.tracking
+            }
+
+            Button {
+                id: course
+
+                visible: dialog.library.mathlyOn
+                anchors.right: parent.right
+                anchors.rightMargin: -10
+                anchors.verticalCenter: parent.verticalCenter
+                kind: "ghost"
+                small: true
+                label: qsTr("Add Mathly course")
+                onClicked: {
+                    dialog.close()
+                    dialog.library.openMathly()
+                }
+            }
         }
 
         Rectangle {

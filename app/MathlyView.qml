@@ -7,15 +7,12 @@ Flickable {
     id: view
 
     required property Library library
-    readonly property string course: library.mathlyCourse
     property var catalog: null
     property string problem
     property int asked
     readonly property bool signedIn: library.mathlySignedIn
     readonly property bool loading: signedIn && !catalog && !problem
-    readonly property var courses: !course && catalog ? catalog.courses ?? [] : []
-    readonly property var picked: course && catalog ? catalog.course ?? null : null
-    readonly property var units: picked ? catalog.units ?? [] : []
+    readonly property var courses: catalog ? catalog.courses ?? [] : []
     readonly property var subjectNames: ({ math: qsTr("Maths"), physics: qsTr("Physics"), chemistry: qsTr("Chemistry") })
     readonly property var subjects: [...new Set(courses.map(entry => entry.subject))]
 
@@ -48,7 +45,7 @@ Flickable {
         problem = ""
         contentY = 0
         if (signedIn)
-            Agent.mathly({ op: "catalog", id: ++asked, course })
+            Agent.mathly({ op: "catalog", id: ++asked })
     }
 
     function counted(entry) {
@@ -57,19 +54,6 @@ Flickable {
         return qsTr("%1, %2").arg(units).arg(lessons)
     }
 
-    function learnCourse() {
-        library.learnMathly({ kind: "course", course: picked.id, title: picked.name, subject: picked.subject })
-    }
-
-    function learnUnit(unit) {
-        library.learnMathly({ kind: "unit", course: picked.id, unit: unit.name, title: unit.name, courseTitle: picked.name, subject: picked.subject })
-    }
-
-    function learnLesson(lesson) {
-        library.learnMathly({ kind: "lesson", key: lesson.key, course: picked.id, title: lesson.title || lesson.key, courseTitle: picked.name, subject: picked.subject })
-    }
-
-    onCourseChanged: load()
     onSignedInChanged: load()
     Component.onCompleted: load()
 
@@ -103,55 +87,24 @@ Flickable {
 
         Column {
             width: parent.width
-            topPadding: view.course ? 12 : 28
+            topPadding: 28
             spacing: 6
 
-            Button {
-                visible: view.course !== ""
-                anchors.left: parent.left
-                anchors.leftMargin: -14
-                kind: "ghost"
-                small: true
-                label: qsTr("All courses")
-                onClicked: view.library.mathlyCourse = ""
-            }
-
-            Item {
+            Text {
                 width: parent.width
-                height: Math.max(title.height, learnCourse.height)
-
-                Text {
-                    id: title
-
-                    anchors.left: parent.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - (learnCourse.visible ? learnCourse.width + 16 : 0)
-                    horizontalAlignment: Text.AlignLeft
-                    wrapMode: Text.Wrap
-                    text: view.picked ? Prose.isolated(view.picked.name) : view.course ? "" : "Mathly"
-                    color: Theme.text
-                    font.pixelSize: Theme.sizeTitle
-                    font.weight: Font.DemiBold
-                    font.letterSpacing: Theme.trackingTitle
-                }
-
-                Button {
-                    id: learnCourse
-
-                    visible: !!view.picked
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    label: qsTr("Learn course")
-                    onClicked: view.learnCourse()
-                }
+                horizontalAlignment: Text.AlignLeft
+                text: "Mathly"
+                color: Theme.text
+                font.pixelSize: Theme.sizeTitle
+                font.weight: Font.DemiBold
+                font.letterSpacing: Theme.trackingTitle
             }
 
             Text {
                 width: parent.width
                 horizontalAlignment: Text.AlignLeft
                 wrapMode: Text.Wrap
-                text: view.picked?.summary ? Prose.isolated(view.picked.summary) : view.picked || view.course ? "" : qsTr("Pick a course, a unit or a lesson, and your agent teaches it in a new chat, its own way.")
-                visible: text !== ""
+                text: qsTr("Pick a course to add it as a subject. Its lessons show on the subject's page.")
                 color: Theme.secondText
                 font.pixelSize: Theme.sizeBody
                 lineHeightMode: Text.FixedHeight
@@ -240,7 +193,7 @@ Flickable {
         }
 
         Card {
-            visible: !!view.catalog && !view.course && view.courses.length === 0
+            visible: !!view.catalog && view.courses.length === 0
 
             SettingsRow {
                 width: parent.width
@@ -281,7 +234,7 @@ Flickable {
                             pressScale: Theme.rowPressScale
                             Accessible.role: Accessible.Button
                             Accessible.name: modelData.name
-                            onClicked: view.library.mathlyCourse = modelData.id
+                            onClicked: view.library.addCourse(modelData)
 
                             Rectangle {
                                 anchors.fill: parent
@@ -305,74 +258,6 @@ Flickable {
                                     path: "M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"
                                     directional: true
                                 }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        Repeater {
-            model: view.units
-
-            Column {
-                id: unitGroup
-
-                required property var modelData
-
-                width: column.width
-                spacing: 6
-
-                Item {
-                    width: parent.width
-                    height: learnUnit.height
-
-                    Text {
-                        anchors.left: parent.left
-                        anchors.leftMargin: 2
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - learnUnit.width - 16
-                        horizontalAlignment: Text.AlignLeft
-                        elide: Text.ElideRight
-                        text: unitGroup.modelData.name ? Prose.isolated(unitGroup.modelData.name) : qsTr("Other lessons")
-                        color: Theme.text
-                        font.pixelSize: Theme.sizeSecond
-                        font.weight: Font.Medium
-                    }
-
-                    Button {
-                        id: learnUnit
-
-                        visible: !!unitGroup.modelData.name
-                        anchors.right: parent.right
-                        anchors.rightMargin: -10
-                        kind: "ghost"
-                        small: true
-                        label: qsTr("Learn unit")
-                        onClicked: view.learnUnit(unitGroup.modelData)
-                    }
-                }
-
-                Card {
-                    Repeater {
-                        model: unitGroup.modelData.lessons
-
-                        SettingsRow {
-                            id: lessonRow
-
-                            required property var modelData
-                            required property int index
-
-                            width: parent.width
-                            first: index === 0
-                            label: Prose.isolated(modelData.title || modelData.key)
-                            detail: modelData.summary ? Prose.isolated(modelData.summary) : ""
-
-                            Button {
-                                kind: "second"
-                                small: true
-                                label: qsTr("Learn")
-                                onClicked: view.learnLesson(lessonRow.modelData)
                             }
                         }
                     }

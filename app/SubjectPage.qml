@@ -14,6 +14,7 @@ Flickable {
     readonly property bool splitting: split === "running"
     readonly property bool problem: split === "problem"
     readonly property bool empty: !!subject?.lessons && !subject.lessons.length && !splitting
+    readonly property bool course: !!subject?.mathly
     property var rows: []
     property var others: []
     property var nextUp: null
@@ -128,11 +129,14 @@ Flickable {
         return qsTr("%1, %2").arg(done).arg(stars === 1 ? qsTr("1 star") : qsTr("%1 stars").arg(stars))
     }
 
+    function pages(lesson) {
+        return lesson.file ? qsTr("Pages %1 to %2").arg(lesson.from).arg(lesson.to) : ""
+    }
+
     function nextDetail(row) {
         const unit = row.lesson.unit ? `\u2068${Prose.isolated(row.lesson.unit)}\u2069` : ""
-        if (row.chat && row.total)
-            return unit ? qsTr("%1, %2").arg(unit).arg(tally(row.lit, row.total)) : tally(row.lit, row.total)
-        return unit ? qsTr("%1, pages %2 to %3").arg(unit).arg(row.lesson.from).arg(row.lesson.to) : qsTr("Pages %1 to %2").arg(row.lesson.from).arg(row.lesson.to)
+        const where = row.chat && row.total ? tally(row.lit, row.total) : pages(row.lesson)
+        return unit && where ? qsTr("%1, %2").arg(unit).arg(where) : unit || where
     }
 
     onVisibleChanged: refresh()
@@ -210,18 +214,19 @@ Flickable {
 
                 Thinking {
                     visible: page.splitting
-                    label: qsTr("Reading your books to split them into lessons")
+                    label: page.course ? qsTr("Loading this course from Mathly") : qsTr("Reading your books to split them into lessons")
                 }
 
                 Label {
-                    visible: page.splitting
+                    visible: page.splitting && !page.course
                     text: qsTr("This takes about a minute.")
                 }
 
                 Text {
                     visible: !page.splitting
                     width: parent.width
-                    text: page.problem ? qsTr("Skyra could not split this folder into lessons.") : qsTr("No lessons found in %1. Add your books to this folder, then split again.").arg(page.subject?.folder ?? "")
+                    text: page.course ? page.problem ? qsTr("Skyra could not load this course from Mathly.") : qsTr("This course has no lessons yet.")
+                        : page.problem ? qsTr("Skyra could not split this folder into lessons.") : qsTr("No lessons found in %1. Add your books to this folder, then split again.").arg(page.subject?.folder ?? "")
                     horizontalAlignment: Text.AlignLeft
                     wrapMode: Text.Wrap
                     color: Theme.text
@@ -234,7 +239,7 @@ Flickable {
             Button {
                 id: retry
 
-                visible: !page.splitting
+                visible: !page.splitting && (page.problem || !page.course)
                 anchors.right: parent.right
                 anchors.rightMargin: Theme.cardPadding
                 anchors.verticalCenter: parent.verticalCenter
@@ -361,7 +366,7 @@ Flickable {
 
                     ListRow {
                         heading: lessonItem.modelData.lesson.title
-                        detail: qsTr("Pages %1 to %2").arg(lessonItem.modelData.lesson.from).arg(lessonItem.modelData.lesson.to)
+                        detail: page.pages(lessonItem.modelData.lesson) || Prose.isolated(lessonItem.modelData.lesson.summary ?? "")
                         lit: lessonItem.modelData.lit
                         total: lessonItem.modelData.total
                         onClicked: page.library.startLesson(page.subjectId, lessonItem.modelData.lesson.id)
@@ -394,7 +399,7 @@ Flickable {
                     readonly property var row: page.library.rowOf(modelData)
 
                     heading: modelData.title
-                    detail: row.examDetail || page.library.placeText(row.page, row.topic)
+                    detail: row.examDetail || (row.page ? page.library.placeText(row.page, row.topic) : page.library.ago(row.updated))
                     lit: progress.lit
                     total: progress.total
                     onClicked: page.library.openChat(otherRow.modelData.chatId)

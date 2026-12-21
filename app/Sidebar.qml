@@ -475,7 +475,6 @@ Rectangle {
             required property string key
             required property bool folded
             required property string subject
-            required property bool mathly
             readonly property bool editing: subject !== "" && sidebar.editing === subject
             readonly property bool selected: subject !== "" && sidebar.library.subjectPage === subject
             readonly property string foldName: folded ? qsTr("Show %1").arg(group) : qsTr("Hide %1").arg(group)
@@ -589,15 +588,13 @@ Rectangle {
             SidebarRow.RowAction {
                 id: add
 
-                visible: header.mathly || header.subject !== "" && !header.editing && (header.containsMouse || add.containsMouse)
+                visible: header.subject !== "" && !header.editing && (header.containsMouse || add.containsMouse)
                 anchors.right: parent.right
                 anchors.rightMargin: 6
                 anchors.verticalCenter: plate.verticalCenter
                 path: "M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"
-                Accessible.name: header.mathly ? qsTr("Browse Mathly") : qsTr("New lesson")
+                Accessible.name: qsTr("New lesson")
                 onClicked: {
-                    if (header.mathly)
-                        return sidebar.library.openMathly()
                     if (header.folded)
                         sidebar.library.fold(header.key)
                     sidebar.library.newLesson(header.subject)
@@ -667,7 +664,7 @@ Rectangle {
             width: chats.width
             heading: Prose.isolated(row.title)
             name: row.title
-            detail: row.difficulty ? row.examDetail : row.subject ? sidebar.library.placeText(row.page, row.topic) : sidebar.library.ago(row.updated)
+            detail: row.difficulty ? row.examDetail : row.subject && row.page ? sidebar.library.placeText(row.page, row.topic) : sidebar.library.ago(row.updated)
             exam: row.difficulty !== ""
             stars: row.progress.lit
             planned: row.progress.total
@@ -700,7 +697,7 @@ Rectangle {
         return [
             { label: qsTr("New lesson"), act: () => sidebar.library.newLesson(id) },
             { label: qsTr("Start exam"), act: () => sidebar.library.askExam(id, "") },
-            { label: qsTr("Split into lessons"), act: () => sidebar.library.splitAgain(id) },
+            ...sidebar.library.subjectOf(id)?.mathly ? [] : [{ label: qsTr("Split into lessons"), act: () => sidebar.library.splitAgain(id) }],
             { label: qsTr("Rename"), act: () => rowMenu.renames = id },
             { label: qsTr("Open folder"), act: () => sidebar.library.openFolder(id) },
             { label: qsTr("Open notes"), act: () => sidebar.library.openNotes(id) },

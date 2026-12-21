@@ -631,10 +631,6 @@ Window {
         sequence: "Esc"
         enabled: library.browsing
         onActivated: {
-            if (library.mathlyCourse) {
-                library.mathlyCourse = ""
-                return
-            }
             library.browsing = false
             composer.focusInput()
         }

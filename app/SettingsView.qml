@@ -313,7 +313,7 @@ Flickable {
                 visible: view.library.mathlyOn
                 width: parent.width
                 label: qsTr("Mathly account")
-                detail: view.library.mathlySignedIn ? qsTr("Signed in. Its courses are in the sidebar under Mathly.") : view.library.mathlySigningIn ? qsTr("Skyra opened your browser. Finish signing in there.") : qsTr("Sign in to browse its courses.")
+                detail: view.library.mathlySignedIn ? qsTr("Signed in. Add a course with New subject.") : view.library.mathlySigningIn ? qsTr("Skyra opened your browser. Finish signing in there.") : qsTr("Sign in to browse its courses.")
                 problem: view.library.mathlyProblemText
 
                 Button {

@@ -16,7 +16,6 @@ QtObject {
     property bool mathlySignedIn
     property bool mathlySigningIn
     property string mathlyProblem
-    property string mathlyCourse
     readonly property string mathlyProblemText: ({
         denied: qsTr("This Mathly account cannot read lessons here. Sign in with another one."),
         offline: qsTr("Skyra cannot reach Mathly. Check your connection and try again."),
@@ -185,6 +184,8 @@ QtObject {
             library.keepLessons(answer)
         }
         function onMathlyAnswered(answer) {
+            if (typeof answer.id === "string")
+                return library.keepCourse(answer)
             if (!answer.state)
                 return
             library.mathlySigningIn = answer.state === "signing_in"
@@ -281,6 +282,7 @@ QtObject {
     function start() {
         if (mathlyOn)
             Agent.mathly({ op: "status" })
+        adoptMathly()
         refresh()
         unnamed = ChatStore.list().filter(chat => !chat.named).map(chat => chat.chatId)
         nameNext()
@@ -323,7 +325,6 @@ QtObject {
 
     function openMathly() {
         settingsOpen = false
-        mathlyCourse = ""
         browsing = true
         subjectPage = ""
     }
@@ -338,14 +339,44 @@ QtObject {
         Agent.mathly({ op: "signout" })
     }
 
-    function learnMathly(bound) {
+    function courseSubject(course, name, field) {
+        const known = subjects.find(subject => subject.mathly?.course === course)
+        if (known)
+            return known
+        const folder = ChatStore.subjectFolder(name)
+        ChatStore.makeFolder(folder)
+        const subject = { id: ChatStore.newId(), name, folder, created: new Date().toISOString(), mathly: { course, title: name, subject: field ?? "" } }
+        subjects = subjects.concat([subject])
+        ChatStore.saveSubjects(subjects)
+        return subject
+    }
+
+    function addCourse(course) {
         browsing = false
-        const lesson = fresh({ subject: "", cwd: ChatStore.freeDir, title: bound.title, named: true, mathly: bound })
-        current = lesson
-        lastChat = lesson.chatId
-        lesson.fixLanguage(bound.title)
-        lesson.report("<mathly_start>The learner picked this from Mathly to learn now.</mathly_start>")
+        openSubject(courseSubject(course.id, course.name, course.subject).id)
         refresh()
+    }
+
+    function adoptMathly() {
+        for (const row of ChatStore.list().filter(chat => chat.mathly && !subjectOf(chat.subject))) {
+            const bound = ChatStore.load(row.chatId).mathly
+            if (!bound?.course)
+                continue
+            const subject = courseSubject(bound.course, bound.kind === "course" ? bound.title : bound.courseTitle || bound.title, bound.subject)
+            change(row.chatId, Object.assign({ subject: subject.id }, bound.kind === "lesson" ? { lesson: bound.key } : {}))
+        }
+    }
+
+    function keepCourse(answer) {
+        const subject = subjectOf(answer.id)
+        if (!subject)
+            return
+        splits = Object.assign({}, splits, { [subject.id]: answer.catalog || subject.lessons ? "" : "problem" })
+        if (!answer.catalog)
+            return
+        const lessons = [].concat(...(answer.catalog.units ?? []).map(unit => unit.lessons.map(lesson => ({ id: lesson.key, title: lesson.title || lesson.key, unit: unit.name ?? "", summary: lesson.summary ?? "" }))))
+        subjects = subjects.map(entry => entry.id === subject.id ? Object.assign({}, entry, { lessons }) : entry)
+        ChatStore.saveSubjects(subjects)
     }
 
     function closeSettings() {
@@ -385,20 +416,18 @@ QtObject {
         addGroup(qsTr("Pinned"), "pinned", "", open.filter(chat => chat.pinned))
         for (const subject of subjectOrder)
             addGroup(subject.name, subject.id, subject.id, open.filter(chat => !chat.pinned && chat.subject === subject.id), !query.trim())
-        if (mathlyOn)
-            addGroup("Mathly", "mathly", "", open.filter(chat => !chat.pinned && chat.mathly && !subjectOf(chat.subject)), !query.trim(), true)
-        addGroup(qsTr("Free study"), "free", "", open.filter(chat => !chat.pinned && !subjectOf(chat.subject) && !(mathlyOn && chat.mathly)))
+        addGroup(qsTr("Free study"), "free", "", open.filter(chat => !chat.pinned && !subjectOf(chat.subject)))
         for (const chat of shown.filter(chat => chat.archived))
             archived.append(rowOf(chat))
         latest = newest ? updateRow(newest.chatId, {}) ?? newest : null
     }
 
-    function addGroup(label, key, subject, chats, always, mathly) {
+    function addGroup(label, key, subject, chats, always) {
         if (!chats.length && !always)
             return
         const isFolded = folded.includes(key) && !query.trim()
         // The sidebar only learns the roles of the first rows it gets, and an empty group can come before any chat.
-        recent.append({ kind: "group", group: label, key, folded: isFolded, subject, mathly: !!mathly, chatId: "", title: "", created: "", updated: "", page: 0, topic: "", provider: "", unseen: false, pinned: false, archived: false, named: false, language: "", difficulty: "", examDetail: "" })
+        recent.append({ kind: "group", group: label, key, folded: isFolded, subject, chatId: "", title: "", created: "", updated: "", page: 0, topic: "", provider: "", unseen: false, pinned: false, archived: false, named: false, language: "", difficulty: "", examDetail: "" })
         if (isFolded)
             return
         for (const chat of chats)
@@ -498,15 +527,21 @@ QtObject {
         subjectPage = id
         lastSubject = id
         next.useSubject(id)
-        if (!subjectOf(id).lessons && !splits[id])
+        const subject = subjectOf(id)
+        if (subject.mathly || !subject.lessons && !splits[id])
             split(id)
     }
 
     function split(id) {
+        const subject = subjectOf(id)
         if (splits[id] === "running")
             return
-        splits = Object.assign({}, splits, { [id]: "running" })
-        Agent.syllabus(id, subjectOf(id).folder, starting())
+        if (!subject.mathly || !subject.lessons)
+            splits = Object.assign({}, splits, { [id]: "running" })
+        if (subject.mathly)
+            Agent.mathly({ op: "catalog", id, course: subject.mathly.course })
+        else
+            Agent.syllabus(id, subject.folder, starting())
     }
 
     function splitAgain(id) {
@@ -527,12 +562,12 @@ QtObject {
         ChatStore.saveSubjects(subjects)
     }
 
-    function lessonChat(id) {
-        return ChatStore.list().find(chat => chat.lesson === id) ?? null
+    function lessonChat(subjectId, id) {
+        return ChatStore.list().find(chat => chat.subject === subjectId && chat.lesson === id) ?? null
     }
 
     function startLesson(subjectId, lessonId, from) {
-        const known = lessonChat(lessonId)
+        const known = lessonChat(subjectId, lessonId)
         if (known) {
             openChat(known.chatId)
             return known.chatId
@@ -541,14 +576,15 @@ QtObject {
         const at = subject.lessons.findIndex(lesson => lesson.id === lessonId)
         const lesson = subject.lessons[at]
         const copied = from ? { picked: true, provider: from.provider, model: from.model, effort: from.effort, language: from.language } : {}
-        const started = fresh(Object.assign({ subject: subject.id, cwd: subject.folder, title: lesson.title, named: true, lesson: lesson.id }, copied))
+        const bound = subject.mathly ? { mathly: { kind: "lesson", key: lesson.id, course: subject.mathly.course, title: lesson.title, courseTitle: subject.mathly.title, subject: subject.mathly.subject } } : {}
+        const started = fresh(Object.assign({ subject: subject.id, cwd: subject.folder, title: lesson.title, named: true, lesson: lesson.id }, copied, bound))
         settingsOpen = false
         browsing = false
         current = started
         lastChat = started.chatId
         lastSubject = subject.id
         started.fixLanguage(lesson.title)
-        started.report(lessonOpening(lesson, subject.lessons[at - 1], subject.lessons[at + 1]))
+        started.report(subject.mathly ? "<mathly_start>The learner picked this from Mathly to learn now.</mathly_start>" : lessonOpening(lesson, subject.lessons[at - 1], subject.lessons[at + 1]))
         refresh()
         return started.chatId
     }
@@ -723,7 +759,15 @@ QtObject {
             from.messages.setProperty(index, "text", startLesson(from.subject, following.id, from))
             return from.save(true)
         }
-        const lesson = fresh({ subject: from.subject, cwd: from.cwd, title: card.title, named: true, picked: true, provider: from.provider, model: from.model, effort: from.effort, language: from.language, mathly: card.bound ? JSON.parse(card.bound) : from.mathly?.kind === "lesson" ? null : from.mathly })
+        const bound = card.bound ? JSON.parse(card.bound) : from.mathly?.kind === "lesson" ? null : from.mathly
+        const key = bound?.kind === "lesson" ? bound.key : ""
+        const known = key ? lessonChat(from.subject, key) : null
+        if (known) {
+            from.messages.setProperty(index, "text", known.chatId)
+            from.save(true)
+            return openChat(known.chatId)
+        }
+        const lesson = fresh({ subject: from.subject, cwd: from.cwd, title: card.title, named: true, picked: true, provider: from.provider, model: from.model, effort: from.effort, language: from.language, mathly: bound, lesson: key })
         from.messages.setProperty(index, "text", lesson.chatId)
         from.save(true)
         current = lesson
