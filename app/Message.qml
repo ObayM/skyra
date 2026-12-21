@@ -21,6 +21,7 @@ Item {
     property string chatId
     property string subject
     property string folder
+    property string subjectName
     property var plan: null
     property var exam: null
     property var marks: []
@@ -37,6 +38,7 @@ Item {
     signal settingsWanted
     signal folderWanted
     signal nextWanted
+    signal cardsKept(var progress)
     signal weakWanted
     signal againWanted
 
@@ -90,6 +92,8 @@ Item {
                 return planCard
             case "next":
                 return nextCard
+            case "cards":
+                return cardsCard
             case "mark":
                 return examMark
             case "exam_done":
@@ -249,6 +253,18 @@ Item {
             started: message.text !== ""
             notation: message.notation
             onOpened: message.nextWanted()
+        }
+    }
+
+    Component {
+        id: cardsCard
+
+        CardProposal {
+            cards: JSON.parse(message.text)
+            progress: JSON.parse(message.progress || "{}")
+            notation: message.notation
+            subjectName: message.subjectName
+            onChanged: progress => message.cardsKept(progress)
         }
     }
 

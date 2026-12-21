@@ -2,7 +2,7 @@ find_package(Qt6 REQUIRED COMPONENTS GuiPrivate Network)
 
 qt_add_executable(skyra main.cpp)
 
-set_source_files_properties(Theme.qml Sky.qml Exam.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(Theme.qml Sky.qml Exam.qml Reviews.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
 qt_add_qml_module(skyra
     URI Skyra
@@ -60,6 +60,9 @@ qt_add_qml_module(skyra
         PlaceBoard.qml
         PlanCard.qml
         NextCard.qml
+        CardProposal.qml
+        Reviews.qml
+        ReviewView.qml
         Exam.qml
         ExamDialog.qml
         ExamBar.qml
@@ -85,6 +88,7 @@ qt_add_qml_module(skyra
         answers.mjs
         lesson.mjs
         handoff.mjs
+        fsrs.mjs
     SOURCES
         account.h account.cpp
         agent.h agent.cpp

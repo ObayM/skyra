@@ -48,6 +48,8 @@ function lineOf(message) {
         return appNote(message.text)
     case "next":
         return `[Skyra suggested the next lesson: ${message.title}]`
+    case "cards":
+        return `[Skyra offered ${message.cards.length} review cards: ${message.cards.map(card => card.front).join(" / ")}]`
     case "added":
         return `[The learner added files: ${message.text.split("\n").join(", ")}]`
     case "switch":

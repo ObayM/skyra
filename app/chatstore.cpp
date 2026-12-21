@@ -396,6 +396,24 @@ void ChatStore::saveStars(const QVariantList &stars) const
         Sync::instance().poke();
 }
 
+QVariantMap ChatStore::loadCards() const
+{
+    QFile file(m_root.filePath(QStringLiteral("cards.json")));
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    return QJsonDocument::fromJson(file.readAll()).object().toVariantMap();
+}
+
+void ChatStore::saveCards(const QString &json) const
+{
+    const QJsonDocument cards = QJsonDocument::fromJson(json.toUtf8());
+    QSaveFile file(m_root.filePath(QStringLiteral("cards.json")));
+    if (cards.isObject() && file.open(QIODevice::WriteOnly)) {
+        file.write(cards.toJson());
+        file.commit();
+    }
+}
+
 QVariantList ChatStore::loadSubjects() const
 {
     QFile file(m_root.filePath(QStringLiteral("subjects.json")));

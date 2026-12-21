@@ -39,6 +39,8 @@ public:
     Q_INVOKABLE QString padImage(const QString &id) const;
     Q_INVOKABLE QVariantList loadStars() const;
     Q_INVOKABLE void saveStars(const QVariantList &stars) const;
+    Q_INVOKABLE QVariantMap loadCards() const;
+    Q_INVOKABLE void saveCards(const QString &json) const;
     Q_INVOKABLE QVariantList loadSubjects() const;
     Q_INVOKABLE void saveSubjects(const QVariantList &subjects) const;
     Q_INVOKABLE QString notesFile(const QString &folder) const;

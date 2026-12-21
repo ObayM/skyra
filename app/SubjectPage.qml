@@ -19,6 +19,7 @@ Flickable {
     property var others: []
     property var nextUp: null
     property int stars
+    property int due
 
     component Label: Text {
         width: parent.width
@@ -112,6 +113,7 @@ Flickable {
         })
         others = chats.filter(chat => !chat.archived && !ids.includes(chat.lesson))
         stars = Sky.count(star => chats.some(chat => chat.chatId === Sky.lessonOf(star)))
+        due = Reviews.queue(subject.id).length
         const going = rows.filter(row => row.chat && !row.done).sort((a, b) => b.chat.updated.localeCompare(a.chat.updated))
         nextUp = going[0] ?? rows.find(row => !row.chat) ?? null
     }
@@ -247,6 +249,50 @@ Flickable {
                 small: true
                 label: page.problem ? qsTr("Try again") : qsTr("Split again")
                 onClicked: page.library.split(page.subjectId)
+            }
+        }
+
+        Rectangle {
+            visible: page.due > 0
+            width: parent.width
+            height: dueText.height + 2 * Theme.cardPadding
+            radius: Theme.radiusCard
+            color: Theme.surface
+            border.color: Theme.surfaceLine
+
+            Column {
+                id: dueText
+
+                anchors.left: parent.left
+                anchors.leftMargin: Theme.cardPadding
+                anchors.right: review.left
+                anchors.rightMargin: Theme.cardPadding
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 6
+
+                Label {
+                    text: qsTr("Due for review")
+                }
+
+                Text {
+                    width: parent.width
+                    text: qsTr("%n reviews due", "", page.due)
+                    horizontalAlignment: Text.AlignLeft
+                    color: Theme.text
+                    font.pixelSize: Theme.sizeHeading
+                    font.weight: Font.DemiBold
+                    font.features: Theme.numbers
+                }
+            }
+
+            Button {
+                id: review
+
+                anchors.right: parent.right
+                anchors.rightMargin: Theme.cardPadding
+                anchors.verticalCenter: parent.verticalCenter
+                label: qsTr("Review")
+                onClicked: page.library.openReviews(page.subjectId)
             }
         }
 

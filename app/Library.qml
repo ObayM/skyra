@@ -12,6 +12,7 @@ QtObject {
     property bool settingsOpen
     property string settingsTab: "general"
     property bool browsing
+    property string reviewing
     property bool mathlyOn
     property bool mathlySignedIn
     property bool mathlySigningIn
@@ -139,6 +140,9 @@ QtObject {
                 return
             target.examDone(result)
             library.updateRow(chat, { examDetail: library.examDetailOf(target) })
+        }
+        function onCardsProposed(chat, cards) {
+            library.live[chat]?.propose(cards)
         }
         function onSuggested(chat, title, mathly) {
             library.live[chat]?.suggest(title, mathly)
@@ -293,6 +297,10 @@ QtObject {
     }
 
     onQueryChanged: refresh()
+    onBrowsingChanged: {
+        if (!browsing)
+            reviewing = ""
+    }
     onCurrentChanged: {
         if (current)
             subjectPage = ""
@@ -377,6 +385,45 @@ QtObject {
         const lessons = [].concat(...(answer.catalog.units ?? []).map(unit => unit.lessons.map(lesson => ({ id: lesson.key, title: lesson.title || lesson.key, unit: unit.name ?? "", summary: lesson.summary ?? "" }))))
         subjects = subjects.map(entry => entry.id === subject.id ? Object.assign({}, entry, { lessons }) : entry)
         ChatStore.saveSubjects(subjects)
+    }
+
+    function openReviews(subject) {
+        settingsOpen = false
+        current = null
+        mapOpen = false
+        writing = false
+        reviewing = subject || "all"
+        browsing = true
+    }
+
+    function closeReviews() {
+        browsing = false
+    }
+
+    function talkAboutCard(card, text, context) {
+        const known = card.chat ? ChatStore.list().find(chat => chat.chatId === card.chat && !chat.archived) : null
+        if (known) {
+            openChat(known.chatId)
+        } else {
+            const subject = subjectOf(card.subject)
+            browsing = false
+            subjectPage = ""
+            current = fresh({ subject: subject?.id ?? "", cwd: subject?.folder ?? ChatStore.freeDir, title: card.concept, named: true })
+            lastChat = current.chatId
+        }
+        if (current.busy)
+            current.queue(text)
+        else
+            current.send(text, context)
+        refresh()
+    }
+
+    function askAboutCard(card, face, question) {
+        talkAboutCard(card, question, `<review_card>\nQuestion: ${face.front}\nAnswer: ${face.back}\n</review_card>`)
+    }
+
+    function reteach(card, face) {
+        talkAboutCard(card, qsTr("Teach me %1 again.").arg(card.concept), `<review_missed>\nConcept: ${card.concept}\nQuestion: ${face.front}\nAnswer: ${face.back}\n</review_missed>`)
     }
 
     function closeSettings() {

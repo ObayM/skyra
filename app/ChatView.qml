@@ -116,6 +116,7 @@ ListView {
         chatId: view.chat?.chatId ?? ""
         subject: view.chat?.subject ?? ""
         folder: view.chat?.cwd ?? ""
+        subjectName: view.chat?.subjectName ?? ""
         plan: view.chat?.plan ?? null
         exam: view.chat?.exam ?? null
         marks: view.chat?.marks ?? []
@@ -129,6 +130,7 @@ ListView {
         onWeakWanted: view.weakWanted(message.index)
         onAgainWanted: view.againWanted(message.index)
         onRecorded: progress => view.chat.record(message.index, progress)
+        onCardsKept: progress => view.chat.keepCards(message.index, progress)
         onSceneMoved: values => {
             if (message.index >= 0 && view.chat)
                 view.chat.keepScene(message.index, values)

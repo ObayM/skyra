@@ -107,6 +107,8 @@ QtObject {
                 messages.append(entry("pad", "", "", "", "", "", message.wrong))
             else if (message.role === "next")
                 messages.append(entry("next", message.chat, "", "", message.title, "", 0, "", message.mathly ? JSON.stringify(message.mathly) : ""))
+            else if (message.role === "cards")
+                messages.append(entry("cards", JSON.stringify(message.cards), "", "", "", JSON.stringify(message.progress ?? {})))
             else if (message.role === "mark")
                 addMark(message)
             else if (message.role === "exam_done")
@@ -217,13 +219,13 @@ QtObject {
         return [note, text].filter(Boolean).join("\n\n")
     }
 
-    function send(text) {
+    function send(text, context) {
         if (!title)
             title = titleFrom(text)
         fixLanguage(text)
         dropNote()
         messages.append(entry("learner", text))
-        ask(text)
+        ask(text, undefined, context)
         save()
     }
 
@@ -266,11 +268,11 @@ QtObject {
         send(text)
     }
 
-    function ask(text, at) {
+    function ask(text, at, context) {
         waiting = true
         turnStart = messages.count
         const state = sceneState()
-        const said = [added.length ? `<files_added>${added.join("\n")}</files_added>` : "", state ? `<scene_state>\n${state}\n</scene_state>` : "", text].filter(Boolean).join("\n\n")
+        const said = [added.length ? `<files_added>${added.join("\n")}</files_added>` : "", state ? `<scene_state>\n${state}\n</scene_state>` : "", context ?? "", text].filter(Boolean).join("\n\n")
         Agent.send(chatId, handingOver(said, at ?? messages.count - 1))
         added = []
     }
@@ -468,6 +470,30 @@ QtObject {
         save()
     }
 
+    function propose(cards) {
+        flush()
+        reading = 0
+        checking = false
+        for (let i = 0; i < messages.count; i++) {
+            const message = messages.get(i)
+            const progress = message.role === "cards" ? JSON.parse(message.progress || "{}") : null
+            if (progress && progress.saved === undefined && !progress.replaced)
+                messages.setProperty(i, "progress", JSON.stringify(Object.assign(progress, { replaced: true })))
+        }
+        messages.append(entry("cards", JSON.stringify(cards), "", "", "", "{}"))
+        waiting = busy
+        save()
+    }
+
+    function keepCards(index, progress) {
+        const message = messages.get(index)
+        if (progress.saved !== undefined && JSON.parse(message.progress || "{}").saved === undefined) {
+            const dropped = progress.dropped ?? []
+            Reviews.keep(JSON.parse(message.text).filter((_, i) => !dropped.includes(i)), chatId, subject)
+        }
+        record(index, progress)
+    }
+
     function record(index, progress) {
         messages.setProperty(index, "progress", JSON.stringify(progress))
         save()
@@ -606,6 +632,8 @@ QtObject {
             return { role: "pad", wrong: message.number }
         if (message.role === "next")
             return Object.assign({ role: "next", title: message.title }, message.text ? { chat: message.text } : {}, message.bound ? { mathly: JSON.parse(message.bound) } : {})
+        if (message.role === "cards")
+            return { role: "cards", cards: JSON.parse(message.text), progress: JSON.parse(message.progress || "{}") }
         if (message.role === "mark")
             return Object.assign({ role: "mark", number: message.number, result: message.kind, concept: message.text }, JSON.parse(message.progress))
         if (message.role === "exam_done")

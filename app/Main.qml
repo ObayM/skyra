@@ -396,13 +396,25 @@ Window {
         Loader {
             id: mathlyView
 
-            active: library.browsing
+            active: library.browsing && !library.reviewing
             anchors.top: topBar.bottom
             anchors.bottom: parent.bottom
             width: parent.width
             onLoaded: item.forceActiveFocus()
 
             sourceComponent: MathlyView {
+                library: window.library
+            }
+        }
+
+        Loader {
+            active: library.reviewing !== ""
+            anchors.top: topBar.bottom
+            anchors.bottom: parent.bottom
+            width: parent.width
+            onLoaded: item.forceActiveFocus()
+
+            sourceComponent: ReviewView {
                 library: window.library
             }
         }

@@ -60,6 +60,7 @@ signals:
     void padMarked(const QString &chat, int wrong);
     void planned(const QString &chat, const QVariantMap &plan);
     void suggested(const QString &chat, const QString &title, const QString &mathly);
+    void cardsProposed(const QString &chat, const QVariantList &cards);
     void examMarked(const QString &chat, const QVariantMap &mark);
     void examDone(const QString &chat, const QVariantMap &result);
     void done(const QString &chat, const QString &session);

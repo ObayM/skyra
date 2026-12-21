@@ -13,6 +13,7 @@ Item {
     property bool sidebarOpen
     property int hour: new Date().getHours()
     property var recent: []
+    property int due
     readonly property var latest: recent[0] ?? null
     readonly property string greeting: hour < 12 ? qsTr("Good morning") : hour < 18 ? qsTr("Good afternoon") : qsTr("Good evening")
     readonly property real inset: Math.max(28, width * 0.06)
@@ -29,8 +30,10 @@ Item {
 
 
     function refresh() {
-        if (visible)
-            recent = ChatStore.list().filter(chat => !chat.archived).slice(0, 3)
+        if (!visible)
+            return
+        recent = ChatStore.list().filter(chat => !chat.archived).slice(0, 3)
+        due = Reviews.queue("").length
     }
 
     function subjectIcon(chat) {
@@ -183,12 +186,44 @@ Item {
         width: home.width - home.inset * 2
         spacing: home.compact ? 10 : 18
 
-        Text {
-            anchors.left: parent.left
-            text: qsTr("Recent lessons")
-            font.pixelSize: Theme.sizeHeading
-            font.weight: Font.DemiBold
-            color: Theme.text
+        Item {
+            width: parent.width
+            height: Math.max(recentHeading.height, reviews.height)
+
+            Text {
+                id: recentHeading
+
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                text: qsTr("Recent lessons")
+                font.pixelSize: Theme.sizeHeading
+                font.weight: Font.DemiBold
+                color: Theme.text
+            }
+
+            Row {
+                id: reviews
+
+                visible: home.due > 0
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 12
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTr("%n reviews due", "", home.due)
+                    color: Theme.secondText
+                    font.pixelSize: Theme.sizeSecond
+                    font.features: Theme.numbers
+                }
+
+                Button {
+                    small: true
+                    kind: "second"
+                    label: qsTr("Review")
+                    onClicked: home.library.openReviews("")
+                }
+            }
         }
 
         Row {
