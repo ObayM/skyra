@@ -20,6 +20,7 @@ QtObject {
     readonly property string session: sessions[provider] ?? ""
     property string cwd
     property string subject
+    property string lesson
     property string language
     property string teaching
     property var subjects: []
@@ -84,6 +85,7 @@ QtObject {
         seen = Handoff.seenOf(data)
         cwd = data.cwd
         subject = data.subject ?? ""
+        lesson = data.lesson ?? ""
         language = data.language ?? Lesson.firstLanguage(data.messages ?? [])
         const { book, bookTitle, pages } = data
         oldBook = book ? { book, bookTitle, pages } : {}
@@ -619,7 +621,7 @@ QtObject {
             return
         if (!quietly)
             touch()
-        ChatStore.save(Object.assign({ id: chatId, provider, model, effort, title, named, unseen, pinned, archived, session, sessions, seen, cwd, subject, page, topic, created, updated, messages: kept }, busy ? { replying: true } : {}, language ? { language } : {}, plan ? { plan } : {}, mathly ? { mathly } : {}, exam ? { exam } : {}, oldBook))
+        ChatStore.save(Object.assign({ id: chatId, provider, model, effort, title, named, unseen, pinned, archived, session, sessions, seen, cwd, subject, page, topic, created, updated, messages: kept }, busy ? { replying: true } : {}, language ? { language } : {}, lesson ? { lesson } : {}, plan ? { plan } : {}, mathly ? { mathly } : {}, exam ? { exam } : {}, oldBook))
     }
 
     function titleFrom(text) {

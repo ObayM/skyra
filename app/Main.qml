@@ -24,7 +24,8 @@ Window {
     property bool motion: true
     property bool sidebarOpen: true
     readonly property bool studying: introduced && !!library.current && !library.settingsOpen && !library.browsing
-    readonly property bool homeShown: introduced && !library.current && !library.settingsOpen && !library.browsing && !library.mapOpen
+    readonly property bool homeShown: introduced && !library.current && !library.settingsOpen && !library.browsing && !library.mapOpen && !library.subjectPage
+    readonly property bool subjectShown: introduced && !library.current && !library.settingsOpen && !library.browsing && !library.mapOpen && !!library.subjectPage
     property real sidebarShown: sidebarOpen ? 1 : 0
     property int zoom: 125
     readonly property var zoomSteps: [100, 110, 125, 150]
@@ -320,6 +321,16 @@ Window {
             onOfferDismissed: window.signInOfferClosed = true
         }
 
+        SubjectPage {
+            visible: window.subjectShown
+            anchors.top: topBar.bottom
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: composer.height - composer.boxHeight
+            width: parent.width
+            covered: composer.boxHeight
+            library: library
+        }
+
         AtlasBar {
             id: progress
 
@@ -582,7 +593,7 @@ Window {
 
     Shortcut {
         sequence: "Esc"
-        enabled: !personalize.opened && !sidebar.editing && !composer.picking && (window.homeShown && library.writing || !library.current && library.mapOpen && !library.settingsOpen && !library.browsing)
+        enabled: !personalize.opened && !sidebar.editing && !composer.picking && (window.homeShown && library.writing || window.subjectShown || !library.current && library.mapOpen && !library.settingsOpen && !library.browsing)
         onActivated: library.goHome()
     }
 

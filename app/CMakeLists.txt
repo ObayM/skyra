@@ -27,6 +27,7 @@ qt_add_qml_module(skyra
         Personalize.qml
         ContinueCard.qml
         SkyHome.qml
+        SubjectPage.qml
         SkyLesson.qml
         OpenSky.qml
         ChatView.qml

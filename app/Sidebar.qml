@@ -15,6 +15,7 @@ Rectangle {
     property bool showArchived
     readonly property string folderIcon: "M216,72H131.31L104,44.69A15.86,15.86,0,0,0,92.69,40H40A16,16,0,0,0,24,56V200.62A15.4,15.4,0,0,0,39.38,216H216.89A15.13,15.13,0,0,0,232,200.89V88A16,16,0,0,0,216,72ZM40,56H92.69l16,16H40ZM216,200H40V88H216Z"
     readonly property string pinIcon: "M235.32,81.37,174.63,20.69a16,16,0,0,0-22.63,0L98.37,74.49c-10.66-3.34-35-7.37-60.4,13.14a16,16,0,0,0-1.29,23.78L85,159.71,42.34,202.34a8,8,0,0,0,11.32,11.32L96.29,171l48.29,48.29A16,16,0,0,0,155.9,224c.38,0,.75,0,1.13,0a15.93,15.93,0,0,0,11.64-6.33c19.64-26.1,17.75-47.32,13.19-60L235.33,104A16,16,0,0,0,235.32,81.37ZM224,92.69h0l-57.27,57.46a8,8,0,0,0-1.49,9.22c9.46,18.93-1.8,38.59-9.34,48.62L48,100.08c12.08-9.74,23.64-12.31,32.48-12.31A40.13,40.13,0,0,1,96.81,91a8,8,0,0,0,9.25-1.51L163.32,32,224,92.68Z"
+    readonly property string chevronIcon: "M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"
     readonly property string archiveIcon: "M224,48H32A16,16,0,0,0,16,64V88a16,16,0,0,0,16,16v88a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V104a16,16,0,0,0,16-16V64A16,16,0,0,0,224,48ZM208,192H48V104H208ZM224,88H32V64H224V88ZM96,136a8,8,0,0,1,8-8h48a8,8,0,0,1,0,16H104A8,8,0,0,1,96,136Z"
 
     signal searchLeft
@@ -208,7 +209,7 @@ Rectangle {
         NavRow {
             label: qsTr("Home")
             icon: "M128 20L20 112V232H104V156H152V232H236V112ZM128 42L220 120V216H168V140H88V216H36V120Z"
-            selected: !sidebar.library.current && !sidebar.library.mapOpen && !sidebar.library.writing && !sidebar.library.browsing
+            selected: !sidebar.library.current && !sidebar.library.mapOpen && !sidebar.library.writing && !sidebar.library.browsing && !sidebar.library.subjectPage
             onClicked: sidebar.library.goHome()
         }
 
@@ -222,7 +223,7 @@ Rectangle {
         NavRow {
             id: newChat
 
-            selected: !sidebar.library.current && sidebar.library.writing
+            selected: !sidebar.library.current && sidebar.library.writing && !sidebar.library.subjectPage
 
             label: qsTr("New chat")
             icon: "M229.66,58.34l-32-32a8,8,0,0,0-11.32,0l-96,96A8,8,0,0,0,88,128v32a8,8,0,0,0,8,8h32a8,8,0,0,0,5.66-2.34l96-96A8,8,0,0,0,229.66,58.34ZM124.69,152H104V131.31l64-64L188.69,88ZM200,76.69,179.31,56,192,43.31,212.69,64ZM224,128v80a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V48A16,16,0,0,1,48,32h80a8,8,0,0,1,0,16H48V208H208V128a8,8,0,0,1,16,0Z"
@@ -476,17 +477,21 @@ Rectangle {
             required property string subject
             required property bool mathly
             readonly property bool editing: subject !== "" && sidebar.editing === subject
+            readonly property bool selected: subject !== "" && sidebar.library.subjectPage === subject
+            readonly property string foldName: folded ? qsTr("Show %1").arg(group) : qsTr("Hide %1").arg(group)
 
             width: chats.width
             height: 38
             hoverEnabled: true
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             Accessible.role: Accessible.Button
-            Accessible.name: header.folded ? qsTr("Show %1").arg(header.group) : qsTr("Hide %1").arg(header.group)
+            Accessible.name: subject ? group : foldName
             onClicked: mouse => {
                 if (header.editing)
                     return
-                if (mouse.button === Qt.LeftButton)
+                if (mouse.button === Qt.LeftButton && header.subject)
+                    sidebar.library.openSubject(header.subject)
+                else if (mouse.button === Qt.LeftButton)
                     sidebar.library.fold(header.key)
                 else if (header.subject)
                     sidebar.openMenu(header, mouse.x, mouse.y, sidebar.subjectActions(header.subject))
@@ -506,7 +511,7 @@ Rectangle {
                 width: parent.width
                 height: 32
                 radius: Theme.radiusRow
-                color: header.containsMouse && !header.editing ? Theme.hover : "transparent"
+                color: header.selected ? Theme.selected : header.containsMouse && !header.editing ? Theme.hover : "transparent"
 
                 Behavior on color {
                     ColorAnimation {
@@ -532,22 +537,52 @@ Rectangle {
                 Text {
                     id: groupName
 
-                    width: Math.min(implicitWidth, header.width - 56 - add.width - 18)
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(implicitWidth, header.width - 68 - add.width - 18)
                     text: header.group
                     elide: Text.ElideRight
                     horizontalAlignment: Text.AlignLeft
-                    color: header.containsMouse ? Theme.text : Theme.secondText
+                    color: header.selected || header.containsMouse ? Theme.text : Theme.secondText
                     font.pixelSize: Theme.sizeSecond
                 }
 
                 Icon {
-                    visible: header.folded || header.containsMouse
+                    visible: !header.subject && (header.folded || header.containsMouse)
                     anchors.verticalCenter: parent.verticalCenter
                     size: 12
                     color: Theme.faintText
-                    path: "M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"
+                    path: sidebar.chevronIcon
                     directional: true
                     rotation: header.folded ? 0 : LayoutMirroring.enabled ? -90 : 90
+                }
+
+                Pressable {
+                    id: foldButton
+
+                    visible: header.subject !== "" && (header.folded || header.containsMouse || foldButton.containsMouse)
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 24
+                    height: 32
+                    Accessible.role: Accessible.Button
+                    Accessible.name: header.foldName
+                    onClicked: sidebar.library.fold(header.key)
+
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: 24
+                        height: 24
+                        radius: Theme.radiusRow - 2
+                        color: foldButton.containsMouse ? Theme.selected : "transparent"
+                    }
+
+                    Icon {
+                        anchors.centerIn: parent
+                        size: 12
+                        color: foldButton.containsMouse ? Theme.text : Theme.faintText
+                        path: sidebar.chevronIcon
+                        directional: true
+                        rotation: header.folded ? 0 : LayoutMirroring.enabled ? -90 : 90
+                    }
                 }
             }
 
@@ -665,6 +700,7 @@ Rectangle {
         return [
             { label: qsTr("New lesson"), act: () => sidebar.library.newLesson(id) },
             { label: qsTr("Start exam"), act: () => sidebar.library.askExam(id, "") },
+            { label: qsTr("Split into lessons"), act: () => sidebar.library.splitAgain(id) },
             { label: qsTr("Rename"), act: () => rowMenu.renames = id },
             { label: qsTr("Open folder"), act: () => sidebar.library.openFolder(id) },
             { label: qsTr("Open notes"), act: () => sidebar.library.openNotes(id) },

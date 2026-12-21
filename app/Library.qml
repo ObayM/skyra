@@ -29,6 +29,8 @@ QtObject {
     property var subjects: ChatStore.loadSubjects()
     property var subjectOrder: []
     property string lastSubject
+    property string subjectPage
+    property var splits: ({})
     property string foldedGroups
     readonly property var folded: foldedGroups ? foldedGroups.split(",") : []
     property string teaching
@@ -179,6 +181,9 @@ QtObject {
             library.followDefault()
             library.fallBack()
         }
+        function onSyllabusAnswered(answer) {
+            library.keepLessons(answer)
+        }
         function onMathlyAnswered(answer) {
             if (!answer.state)
                 return
@@ -287,6 +292,8 @@ QtObject {
 
     onQueryChanged: refresh()
     onCurrentChanged: {
+        if (current)
+            subjectPage = ""
         current?.open()
         rest()
         const left = ChatStore.list().find(chat => chat.chatId === kept)
@@ -311,12 +318,14 @@ QtObject {
         settingsTab = tab ?? "general"
         settingsOpen = true
         browsing = false
+        subjectPage = ""
     }
 
     function openMathly() {
         settingsOpen = false
         mathlyCourse = ""
         browsing = true
+        subjectPage = ""
     }
 
     function mathlySignIn() {
@@ -480,10 +489,81 @@ QtObject {
     }
 
     function newLesson(subject) {
-        goHome()
+        openSubject(subject)
         writing = true
-        next.useSubject(subject)
-        lastSubject = subject
+    }
+
+    function openSubject(id) {
+        goHome()
+        subjectPage = id
+        lastSubject = id
+        next.useSubject(id)
+        if (!subjectOf(id).lessons && !splits[id])
+            split(id)
+    }
+
+    function split(id) {
+        if (splits[id] === "running")
+            return
+        splits = Object.assign({}, splits, { [id]: "running" })
+        Agent.syllabus(id, subjectOf(id).folder, starting())
+    }
+
+    function splitAgain(id) {
+        openSubject(id)
+        split(id)
+    }
+
+    function keepLessons(answer) {
+        const subject = subjectOf(answer.subject)
+        if (!subject)
+            return
+        splits = Object.assign({}, splits, { [subject.id]: answer.problem ? "problem" : "" })
+        if (answer.problem)
+            return
+        const old = subject.lessons ?? []
+        const lessons = answer.lessons.map(lesson => Object.assign({ id: old.find(known => known.file === lesson.file && known.title === lesson.title)?.id ?? ChatStore.newId() }, lesson))
+        subjects = subjects.map(entry => entry.id === subject.id ? Object.assign({}, entry, { lessons }) : entry)
+        ChatStore.saveSubjects(subjects)
+    }
+
+    function lessonChat(id) {
+        return ChatStore.list().find(chat => chat.lesson === id) ?? null
+    }
+
+    function startLesson(subjectId, lessonId, from) {
+        const known = lessonChat(lessonId)
+        if (known) {
+            openChat(known.chatId)
+            return known.chatId
+        }
+        const subject = subjectOf(subjectId)
+        const at = subject.lessons.findIndex(lesson => lesson.id === lessonId)
+        const lesson = subject.lessons[at]
+        const copied = from ? { picked: true, provider: from.provider, model: from.model, effort: from.effort, language: from.language } : {}
+        const started = fresh(Object.assign({ subject: subject.id, cwd: subject.folder, title: lesson.title, named: true, lesson: lesson.id }, copied))
+        settingsOpen = false
+        browsing = false
+        current = started
+        lastChat = started.chatId
+        lastSubject = subject.id
+        started.fixLanguage(lesson.title)
+        started.report(lessonOpening(lesson, subject.lessons[at - 1], subject.lessons[at + 1]))
+        refresh()
+        return started.chatId
+    }
+
+    function lessonOpening(lesson, before, after) {
+        return `<lesson_start>The learner pressed Start on "${lesson.title}". It is in ${lesson.file}, pages ${lesson.from} to ${lesson.to}.`
+            + (before ? ` The lesson before it is "${before.title}".` : "")
+            + (after ? ` The lesson after it is "${after.title}".` : "")
+            + "</lesson_start>"
+    }
+
+    function followingLesson(chat) {
+        const lessons = subjectOf(chat.subject)?.lessons ?? []
+        const at = lessons.findIndex(lesson => lesson.id === chat.lesson)
+        return at >= 0 ? lessons[at + 1] ?? null : null
     }
 
     function renameSubject(id, name) {
@@ -515,7 +595,7 @@ QtObject {
         if (next?.subject === id)
             next.useSubject("")
         foldedGroups = folded.filter(key => key !== id).join(",")
-        if (current?.subject === id)
+        if (current?.subject === id || subjectPage === id)
             goHome()
         refresh()
     }
@@ -618,6 +698,7 @@ QtObject {
     function openChat(id) {
         settingsOpen = false
         browsing = false
+        subjectPage = ""
         const target = chat(id)
         target.settled = target.messages.count
         if (target.unseen) {
@@ -637,6 +718,11 @@ QtObject {
         const card = from.messages.get(index)
         if (card.text && ChatStore.load(card.text).id)
             return openChat(card.text)
+        const following = followingLesson(from)
+        if (following) {
+            from.messages.setProperty(index, "text", startLesson(from.subject, following.id, from))
+            return from.save(true)
+        }
         const lesson = fresh({ subject: from.subject, cwd: from.cwd, title: card.title, named: true, picked: true, provider: from.provider, model: from.model, effort: from.effort, language: from.language, mathly: card.bound ? JSON.parse(card.bound) : from.mathly?.kind === "lesson" ? null : from.mathly })
         from.messages.setProperty(index, "text", lesson.chatId)
         from.save(true)
@@ -657,6 +743,7 @@ QtObject {
         writing = false
         settingsOpen = false
         browsing = false
+        subjectPage = ""
         current = null
         lastChat = ""
         if (!next)

@@ -36,7 +36,7 @@ static QVariantMap examOf(const QVariantMap &chat)
 static QVariantMap header(const QVariantMap &chat)
 {
     return {{"chatId", chat["id"]}, {"title", chat["title"]}, {"created", chat["created"]}, {"updated", chat["updated"]},
-            {"subject", chat["subject"].toString()}, {"page", chat["page"].toInt()}, {"topic", chat["topic"].toString()},
+            {"subject", chat["subject"].toString()}, {"lesson", chat["lesson"].toString()}, {"page", chat["page"].toInt()}, {"topic", chat["topic"].toString()},
             {"provider", chat.value("provider", QStringLiteral("claude")).toString()},
             {"unseen", chat["unseen"].toBool()}, {"pinned", chat["pinned"].toBool()}, {"archived", chat["archived"].toBool()},
             {"named", chat["named"].toBool()}, {"plan", chat["plan"]}, {"language", chat["language"].toString()},
