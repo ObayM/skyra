@@ -5,19 +5,19 @@ import QtQuick
 QtObject {
     property bool motion: true
 
-    readonly property color night: "#080912"
-    readonly property color sidebar: "#090f1e"
-    readonly property color surface: "#161927"
-    readonly property color raised: "#1c2031"
-    readonly property color text: "#f6f7fd"
-    readonly property color secondText: "#b7bfd5"
-    readonly property color faintText: "#939db9"
+    readonly property color night: "#121212"
+    readonly property color sidebar: "#0d0d0d"
+    readonly property color surface: "#1b1b1b"
+    readonly property color raised: "#242424"
+    readonly property color text: "#ececec"
+    readonly property color secondText: "#a8a8a8"
+    readonly property color faintText: "#787878"
     readonly property color line: Qt.rgba(1, 1, 1, 0.08)
     readonly property color inputLine: Qt.rgba(1, 1, 1, 0.11)
     readonly property color inputLineHover: Qt.rgba(1, 1, 1, 0.22)
-    readonly property color surfaceLine: "#262b3e"
-    readonly property color surfaceInputLine: "#30364b"
-    readonly property color surfaceInputLineHover: "#515a76"
+    readonly property color surfaceLine: "#2a2a2a"
+    readonly property color surfaceInputLine: "#343434"
+    readonly property color surfaceInputLineHover: "#4b4b4b"
     readonly property color edgeLight: Qt.rgba(1, 1, 1, 0.05)
     readonly property color hover: Qt.rgba(1, 1, 1, 0.04)
     readonly property color selected: Qt.rgba(1, 1, 1, 0.06)
@@ -84,4 +84,5 @@ QtObject {
     readonly property var numbers: ({ "tnum": 1 })
 
     readonly property string starPath: "M12 1c1 7 4 10 11 11-7 1-10 4-11 11-1-7-4-10-11-11 7-1 10-4 11-11z"
+    readonly property string freeIcon: "M128,24A104,104,0,0,0,36.18,176.88L24.83,210.93a16,16,0,0,0,20.24,20.24l34.05-11.35A104,104,0,1,0,128,24Zm0,192a87.87,87.87,0,0,1-44.06-11.81,8,8,0,0,0-6.54-.67L40,216,52.47,178.6a8,8,0,0,0-.66-6.54A88,88,0,1,1,128,216Z"
 }

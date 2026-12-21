@@ -17,11 +17,11 @@ Pressable {
         if (!enabled)
             return Theme.raised
         if (kind === "light")
-            return containsMouse ? "#dfe9ff" : Theme.text
+            return containsMouse ? "#ffffff" : Theme.text
         if (kind === "primary")
             return containsMouse ? Qt.lighter(Theme.blue, 1.12) : Theme.blue
         if (checked)
-            return containsMouse ? "#304374" : "#243760"
+            return containsMouse ? Qt.lighter(Theme.surfaceInputLineHover, 1.2) : Theme.surfaceInputLineHover
         return containsMouse ? Theme.surfaceInputLine : Theme.raised
     }
 

@@ -14,7 +14,6 @@ Rectangle {
     property string editing
     property bool showArchived
     readonly property string folderIcon: "M216,72H131.31L104,44.69A15.86,15.86,0,0,0,92.69,40H40A16,16,0,0,0,24,56V200.62A15.4,15.4,0,0,0,39.38,216H216.89A15.13,15.13,0,0,0,232,200.89V88A16,16,0,0,0,216,72ZM40,56H92.69l16,16H40ZM216,200H40V88H216Z"
-    readonly property string freeIcon: "M128,24A104,104,0,0,0,36.18,176.88L24.83,210.93a16,16,0,0,0,20.24,20.24l34.05-11.35A104,104,0,1,0,128,24Zm0,192a87.87,87.87,0,0,1-44.06-11.81,8,8,0,0,0-6.54-.67L40,216,52.47,178.6a8,8,0,0,0-.66-6.54A88,88,0,1,1,128,216Z"
     readonly property string pinIcon: "M235.32,81.37,174.63,20.69a16,16,0,0,0-22.63,0L98.37,74.49c-10.66-3.34-35-7.37-60.4,13.14a16,16,0,0,0-1.29,23.78L85,159.71,42.34,202.34a8,8,0,0,0,11.32,11.32L96.29,171l48.29,48.29A16,16,0,0,0,155.9,224c.38,0,.75,0,1.13,0a15.93,15.93,0,0,0,11.64-6.33c19.64-26.1,17.75-47.32,13.19-60L235.33,104A16,16,0,0,0,235.32,81.37ZM224,92.69h0l-57.27,57.46a8,8,0,0,0-1.49,9.22c9.46,18.93-1.8,38.59-9.34,48.62L48,100.08c12.08-9.74,23.64-12.31,32.48-12.31A40.13,40.13,0,0,1,96.81,91a8,8,0,0,0,9.25-1.51L163.32,32,224,92.68Z"
     readonly property string archiveIcon: "M224,48H32A16,16,0,0,0,16,64V88a16,16,0,0,0,16,16v88a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V104a16,16,0,0,0,16-16V64A16,16,0,0,0,224,48ZM208,192H48V104H208ZM224,88H32V64H224V88ZM96,136a8,8,0,0,1,8-8h48a8,8,0,0,1,0,16H104A8,8,0,0,1,96,136Z"
 
@@ -126,7 +125,7 @@ Rectangle {
         Rectangle {
             anchors.fill: parent
             radius: Theme.radiusButton
-            color: profile.containsMouse ? "#e4dcff" : "#d0c2fa"
+            color: profile.containsMouse ? Theme.surfaceInputLine : Theme.raised
         }
 
         Text {
@@ -134,14 +133,14 @@ Rectangle {
             text: sidebar.learner.charAt(0).toUpperCase()
             font.pixelSize: Theme.sizeBody
             font.weight: Font.DemiBold
-            color: "#302d61"
+            color: Theme.text
         }
 
         Star {
             visible: !sidebar.learner
             anchors.centerIn: parent
             size: 18
-            color: "#302d61"
+            color: Theme.text
         }
     }
 
@@ -527,7 +526,7 @@ Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     size: 16
                     color: groupName.color
-                    path: header.key === "pinned" ? sidebar.pinIcon : header.key === "free" ? sidebar.freeIcon : sidebar.folderIcon
+                    path: header.key === "pinned" ? sidebar.pinIcon : header.key === "free" ? Theme.freeIcon : sidebar.folderIcon
                 }
 
                 Text {

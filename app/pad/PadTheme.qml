@@ -5,19 +5,19 @@ import QtQuick
 QtObject {
     property bool motion: true
 
-    readonly property color surface: "#111321"
-    readonly property color raised: "#1c2031"
+    readonly property color surface: "#1a1a1a"
+    readonly property color raised: "#242424"
     readonly property color text: "#f5f5f5"
-    readonly property color secondText: "#b7bfd5"
-    readonly property color faintText: "#939db9"
+    readonly property color secondText: "#a8a8a8"
+    readonly property color faintText: "#787878"
     readonly property color line: Qt.rgba(1, 1, 1, 0.08)
-    readonly property color surfaceLine: "#262b3e"
+    readonly property color surfaceLine: "#2c2c2c"
     readonly property color inputLine: Qt.rgba(1, 1, 1, 0.11)
     readonly property color inputLineHover: Qt.rgba(1, 1, 1, 0.22)
     readonly property color hover: Qt.rgba(1, 1, 1, 0.04)
     readonly property color selected: Qt.rgba(1, 1, 1, 0.06)
     readonly property color dots: Qt.rgba(1, 1, 1, 0.09)
-    readonly property color night: "#080912"
+    readonly property color night: "#121212"
     readonly property color blue: "#346bf1"
     readonly property color softRed: "#ff8f8f"
     readonly property color softRedFill: Qt.rgba(1, 0.561, 0.561, 0.08)
