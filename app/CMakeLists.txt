@@ -98,7 +98,6 @@ qt_add_qml_module(skyra
         art/twilight.jpg
         art/aurora.jpg
         art/ember.jpg
-        art/atlas.jpg
         fonts/Inter-Regular.ttf
         fonts/Inter-Medium.ttf
         fonts/Inter-SemiBold.ttf

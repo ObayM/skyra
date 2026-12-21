@@ -237,32 +237,6 @@ Window {
         composer.focusInput()
     }
 
-    Item {
-        visible: window.studying
-        anchors.left: parent.left
-        anchors.leftMargin: window.sidebarSpace
-        width: window.room
-        height: parent.height
-
-        Image {
-            anchors.fill: parent
-            source: visible ? "art/atlas.jpg" : ""
-            opacity: 0.4
-            asynchronous: true
-        }
-
-        Rectangle {
-            anchors.fill: parent
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: "transparent" }
-                GradientStop { position: 0.25; color: Theme.night }
-                GradientStop { position: 0.8; color: Theme.night }
-                GradientStop { position: 1; color: "transparent" }
-            }
-        }
-    }
-
     Sidebar {
         id: sidebar
 

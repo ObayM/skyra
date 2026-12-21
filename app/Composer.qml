@@ -73,11 +73,10 @@ Item {
 
     RectangularShadow {
         anchors.fill: box
-        offset.y: 2
-        blur: 44
-        spread: 4
+        offset.y: 4
+        blur: 20
         radius: box.radius
-        color: Qt.rgba(0, 0, 0, 0.95)
+        color: Qt.rgba(0, 0, 0, 0.45)
     }
 
     Rectangle {
