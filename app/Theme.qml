@@ -5,19 +5,19 @@ import QtQuick
 QtObject {
     property bool motion: true
 
-    readonly property color night: "#000000"
-    readonly property color sidebar: "#050505"
-    readonly property color surface: "#0f0f0f"
-    readonly property color raised: "#141414"
-    readonly property color text: "#f5f5f5"
-    readonly property color secondText: "#a1a1a1"
-    readonly property color faintText: "#6b6b6b"
+    readonly property color night: "#080912"
+    readonly property color sidebar: "#090f1e"
+    readonly property color surface: "#161927"
+    readonly property color raised: "#1c2031"
+    readonly property color text: "#f6f7fd"
+    readonly property color secondText: "#b7bfd5"
+    readonly property color faintText: "#939db9"
     readonly property color line: Qt.rgba(1, 1, 1, 0.08)
     readonly property color inputLine: Qt.rgba(1, 1, 1, 0.11)
     readonly property color inputLineHover: Qt.rgba(1, 1, 1, 0.22)
-    readonly property color surfaceLine: "#1f1f1f"
-    readonly property color surfaceInputLine: "#262626"
-    readonly property color surfaceInputLineHover: "#3d3d3d"
+    readonly property color surfaceLine: "#262b3e"
+    readonly property color surfaceInputLine: "#30364b"
+    readonly property color surfaceInputLineHover: "#515a76"
     readonly property color edgeLight: Qt.rgba(1, 1, 1, 0.05)
     readonly property color hover: Qt.rgba(1, 1, 1, 0.04)
     readonly property color selected: Qt.rgba(1, 1, 1, 0.06)
@@ -29,13 +29,13 @@ QtObject {
     readonly property color softRedFill: Qt.rgba(1, 0.561, 0.561, 0.08)
     readonly property color softRedLine: Qt.rgba(1, 0.561, 0.561, 0.28)
 
-    readonly property int radiusRow: 6
+    readonly property int radiusRow: 10
     readonly property int radiusButton: 6
     readonly property int radiusNote: 6
-    readonly property int radiusCard: 8
+    readonly property int radiusCard: 14
     readonly property int radiusBubble: 10
     readonly property int radiusPad: 8
-    readonly property int radiusComposer: 10
+    readonly property int radiusComposer: 19
     readonly property int radiusChip: 6
 
     readonly property int sizeWordmarkFirstRun: 44
@@ -51,11 +51,11 @@ QtObject {
     readonly property real trackingTitle: -0.02 * sizeTitle
     readonly property real trackingWordmark: -0.04 * sizeWordmarkFirstRun
 
-    readonly property int sidebarWidth: 296
+    readonly property int sidebarWidth: 250
     readonly property int padGap: 12
     readonly property int mainMinimum: 440
-    readonly property int topBarHeight: 56
-    readonly property int columnWidth: 780
+    readonly property int topBarHeight: 54
+    readonly property int columnWidth: 720
     readonly property int sideGutter: 24
     readonly property int messageGap: 18
     readonly property int turnGap: 28

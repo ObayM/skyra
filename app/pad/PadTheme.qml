@@ -5,19 +5,19 @@ import QtQuick
 QtObject {
     property bool motion: true
 
-    readonly property color surface: "#111111"
-    readonly property color raised: "#171717"
+    readonly property color surface: "#111321"
+    readonly property color raised: "#1c2031"
     readonly property color text: "#f5f5f5"
-    readonly property color secondText: "#a1a1a1"
-    readonly property color faintText: "#6b6b6b"
+    readonly property color secondText: "#b7bfd5"
+    readonly property color faintText: "#939db9"
     readonly property color line: Qt.rgba(1, 1, 1, 0.08)
-    readonly property color surfaceLine: "#232323"
+    readonly property color surfaceLine: "#262b3e"
     readonly property color inputLine: Qt.rgba(1, 1, 1, 0.11)
     readonly property color inputLineHover: Qt.rgba(1, 1, 1, 0.22)
     readonly property color hover: Qt.rgba(1, 1, 1, 0.04)
     readonly property color selected: Qt.rgba(1, 1, 1, 0.06)
     readonly property color dots: Qt.rgba(1, 1, 1, 0.09)
-    readonly property color night: "#000000"
+    readonly property color night: "#080912"
     readonly property color blue: "#346bf1"
     readonly property color softRed: "#ff8f8f"
     readonly property color softRedFill: Qt.rgba(1, 0.561, 0.561, 0.08)
@@ -25,7 +25,7 @@ QtObject {
     readonly property int radiusRow: 6
     readonly property int radiusButton: 6
     readonly property int radiusCard: 8
-    readonly property int radiusPad: 8
+    readonly property int radiusPad: 16
     readonly property int radiusMark: 4
 
     readonly property int sizeBody: 16

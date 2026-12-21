@@ -436,6 +436,50 @@ Two things and you&apos;re in.</source>
         <source>New subject</source>
         <translation>مادة جديدة</translation>
     </message>
+    <message>
+        <source>Good morning</source>
+        <translation>صباح الخير</translation>
+    </message>
+    <message>
+        <source>Good afternoon</source>
+        <translation>مساء الخير</translation>
+    </message>
+    <message>
+        <source>Good evening</source>
+        <translation>مساء الخير</translation>
+    </message>
+    <message>
+        <source>%1, %2.</source>
+        <translation>%1 يا %2.</translation>
+    </message>
+    <message>
+        <source>My sky</source>
+        <translation>سمائي</translation>
+    </message>
+    <message>
+        <source>Personalize</source>
+        <translation>تخصيص</translation>
+    </message>
+    <message>
+        <source>You left off at %1.</source>
+        <translation>توقفت عند %1.</translation>
+    </message>
+    <message>
+        <source>New chat</source>
+        <translation>محادثة جديدة</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>متابعة</translation>
+    </message>
+    <message>
+        <source>Recent lessons</source>
+        <translation>الدروس الأخيرة</translation>
+    </message>
+    <message>
+        <source>Free study</source>
+        <translation>دراسة حرة</translation>
+    </message>
 </context>
 <context>
     <name>Library</name>
@@ -1300,6 +1344,22 @@ Two things and you&apos;re in.</source>
         <source>New subject</source>
         <translation>مادة جديدة</translation>
     </message>
+    <message>
+        <source>Home</source>
+        <translation>الرئيسية</translation>
+    </message>
+    <message>
+        <source>New chat</source>
+        <translation>محادثة جديدة</translation>
+    </message>
+    <message>
+        <source>My sky</source>
+        <translation>سمائي</translation>
+    </message>
+    <message>
+        <source>Personalize</source>
+        <translation>تخصيص</translation>
+    </message>
 </context>
 <context>
     <name>SidebarRow</name>
@@ -1435,11 +1495,72 @@ Two things and you&apos;re in.</source>
     </message>
     <message>
         <source>Hide sidebar</source>
-        <translation type="unfinished"></translation>
+        <translation>إخفاء الشريط الجانبي</translation>
     </message>
     <message>
         <source>Show sidebar</source>
-        <translation type="unfinished"></translation>
+        <translation>إظهار الشريط الجانبي</translation>
+    </message>
+    <message>
+        <source>Pin chat</source>
+        <translation>تثبيت المحادثة</translation>
+    </message>
+    <message>
+        <source>Unpin chat</source>
+        <translation>إلغاء تثبيت المحادثة</translation>
+    </message>
+    <message>
+        <source>Exam</source>
+        <translation>اختبار</translation>
+    </message>
+</context>
+<context>
+    <name>Personalize</name>
+    <message>
+        <source>Your space</source>
+        <translation>مساحتك</translation>
+    </message>
+    <message>
+        <source>Your name</source>
+        <translation>اسمك</translation>
+    </message>
+    <message>
+        <source>Twilight</source>
+        <translation>الشفق</translation>
+    </message>
+    <message>
+        <source>Aurora</source>
+        <translation>الشفق القطبي</translation>
+    </message>
+    <message>
+        <source>Ember</source>
+        <translation>الجمر</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>إلغاء</translation>
+    </message>
+    <message>
+        <source>Save changes</source>
+        <translation>حفظ التغييرات</translation>
+    </message>
+</context>
+<context>
+    <name>AtlasBar</name>
+    <message>
+        <source>%1 of %2 concepts</source>
+        <translation>%1 من %2 من المفاهيم</translation>
+    </message>
+    <message>
+        <source>%1 ★</source>
+        <translation>%1 ★</translation>
+    </message>
+</context>
+<context>
+    <name>LessonPath</name>
+    <message>
+        <source>This lesson</source>
+        <translation>هذا الدرس</translation>
     </message>
 </context>
 </TS>

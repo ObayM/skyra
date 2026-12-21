@@ -5,6 +5,8 @@ QtObject {
 
     property Chat current: null
     property Chat next: null
+    property bool mapOpen
+    property bool writing
     property string lastChat
     property string query
     property bool settingsOpen
@@ -466,6 +468,7 @@ QtObject {
 
     function newLesson(subject) {
         goHome()
+        writing = true
         next.useSubject(subject)
         lastSubject = subject
     }
@@ -637,12 +640,19 @@ QtObject {
     }
 
     function goHome() {
+        mapOpen = false
+        writing = false
         settingsOpen = false
         browsing = false
         current = null
         lastChat = ""
         if (!next)
             next = fresh({})
+    }
+
+    function openSky() {
+        goHome()
+        mapOpen = true
     }
 
     function fresh(extra) {

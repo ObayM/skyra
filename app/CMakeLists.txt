@@ -22,6 +22,9 @@ qt_add_qml_module(skyra
         TopBar.qml
         EdgeLight.qml
         Home.qml
+        AtlasBar.qml
+        LessonPath.qml
+        Personalize.qml
         ContinueCard.qml
         SkyHome.qml
         SkyLesson.qml
@@ -92,6 +95,13 @@ qt_add_qml_module(skyra
         sync.h sync.cpp
         updater.h updater.cpp
     RESOURCES
+        art/twilight.jpg
+        art/aurora.jpg
+        art/ember.jpg
+        art/atlas.jpg
+        art/orbit.png
+        art/cell.png
+        art/bonds.png
         fonts/Inter-Regular.ttf
         fonts/Inter-Medium.ttf
         fonts/Inter-SemiBold.ttf

@@ -74,6 +74,7 @@ FocusScope {
         checkBlocked: panel.checkBlocked
         opacity: panel.typing ? 0 : 1
         visible: opacity > 0
+        onDrawingChanged: if (drawing) forceActiveFocus()
         onEdited: {
             panel.inkDirty = true
             saver.restart()

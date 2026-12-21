@@ -14,6 +14,7 @@ Item {
     required property string title
     required property string progress
     required property int number
+    property string heading
     property bool rises
     property string agent
     property bool live
@@ -42,15 +43,34 @@ Item {
     readonly property bool card: !["learner", "check", "agent"].includes(role)
 
     visible: role !== "result"
-    implicitHeight: visible ? body.implicitHeight + gap : 0
+    implicitHeight: visible ? body.y + body.implicitHeight + gap : 0
     layer.enabled: card && arrive.running
     transform: Translate {
         id: shift
     }
 
+    Text {
+        id: lessonTitle
+
+        visible: message.heading !== ""
+        x: message.inset
+        width: parent.width - 2 * message.inset
+        horizontalAlignment: Text.AlignLeft
+        text: Prose.isolated(message.heading)
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        maximumLineCount: 2
+        elide: Text.ElideRight
+        font.pixelSize: width > 540 ? 33 : 26
+        font.weight: Font.DemiBold
+        font.letterSpacing: Theme.trackingTitle
+        color: Theme.text
+    }
+
     Loader {
         id: body
 
+        y: lessonTitle.visible ? lessonTitle.height + 20 : 0
         x: message.inset
         width: parent.width - 2 * message.inset
         sourceComponent: {
@@ -182,12 +202,12 @@ Item {
         SceneView {
             id: sceneView
 
-            json: message.text
             title: message.title
-            notation: message.notation
             imageFolder: ChatStore.figures
             unsupportedText: qsTr("Skyra cannot draw this scene yet. Continue in words.")
             Component.onCompleted: {
+                sceneView.notation = message.notation
+                sceneView.json = message.text
                 if (message.progress)
                     sceneView.scene.restore(JSON.parse(message.progress))
                 sceneView.scene.valuesChanged.connect(() => message.sceneMoved(sceneView.scene.values()))

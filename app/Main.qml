@@ -13,7 +13,7 @@ Window {
     property bool stylus
     property string padSide
     property bool introduced
-    property bool padOpen: true
+    property bool padOpen: false
     property bool settled
     property string language: "follow"
     property string interfaceLanguage: "en"
@@ -23,7 +23,10 @@ Window {
     property bool signInOfferClosed
     property bool motion: true
     property bool sidebarOpen: true
+    readonly property bool studying: introduced && !!library.current && !library.settingsOpen && !library.browsing
+    readonly property bool homeShown: introduced && !library.current && !library.settingsOpen && !library.browsing && !library.mapOpen
     property real sidebarShown: sidebarOpen ? 1 : 0
+    readonly property real pathSpace: path.visible ? path.width : 0
     property int zoom: 125
     readonly property var zoomSteps: [100, 110, 125, 150]
     readonly property bool padShown: padOpen && introduced && library.current !== null && !library.settingsOpen && !library.browsing
@@ -36,7 +39,6 @@ Window {
     readonly property real room: width - sidebarSpace
     readonly property real padSpace: PadTheme.padWidth + Theme.padGap
     readonly property bool padOverlays: room - padSpace < Theme.mainMinimum
-    readonly property bool skyShown: library.latest !== null
     readonly property bool padOnRight: (padEdge || (Language.rightToLeft ? "left" : "right")) === "right"
     readonly property bool padBySidebar: padOnRight === Language.rightToLeft
     readonly property real areaLeft: Language.rightToLeft ? 0 : sidebarSpace
@@ -95,6 +97,7 @@ Window {
         id: library
 
         teaching: window.language
+        onWritingChanged: if (writing) composer.focusInput()
         onSubjectWanted: subjectDialog.ask("", false)
         onExamWanted: (subject, scope) => examDialog.ask(subject, scope)
     }
@@ -136,6 +139,8 @@ Window {
         property alias width: window.width
         property alias height: window.height
         property alias lastChat: library.lastChat
+        property alias learner: personalize.learner
+        property alias landscape: personalize.paletteIndex
         property alias draft: composer.text
         property alias introduced: window.introduced
         property alias padOpen: window.padOpen
@@ -220,33 +225,106 @@ Window {
         }
     }
 
+    Personalize {
+        id: personalize
+
+        x: (window.width - width) / 2
+        y: (window.height - height) / 2
+    }
+
+    function newChat() {
+        library.goHome()
+        library.writing = true
+        composer.focusInput()
+    }
+
+    Item {
+        visible: window.studying
+        anchors.left: parent.left
+        anchors.leftMargin: window.sidebarSpace
+        width: window.room
+        height: parent.height
+
+        Image {
+            anchors.fill: parent
+            source: visible ? "art/atlas.jpg" : ""
+            opacity: 0.4
+            asynchronous: true
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: "transparent" }
+                GradientStop { position: 0.25; color: Theme.night }
+                GradientStop { position: 0.8; color: Theme.night }
+                GradientStop { position: 1; color: "transparent" }
+            }
+        }
+    }
+
     Sidebar {
         id: sidebar
 
-        z: 1
+        z: 4
         visible: window.introduced && (window.sidebarOpen || window.sidebarShown > 0)
         anchors.left: parent.left
         anchors.leftMargin: window.sidebarSpace - width
         height: parent.height
         library: library
+        learner: personalize.learner
+        onPersonalize: personalize.open()
         onSearchLeft: library.settingsOpen ? settingsView.item.forceActiveFocus() : composer.focusInput()
-        onNewChat: {
-            library.goHome()
-            composer.focusInput()
-        }
+        onNewChat: window.newChat()
+    }
+
+    LessonPath {
+        id: path
+
+        visible: window.studying && !chat?.exam && names.length > 0 && window.room - (window.padShown ? window.padSpace : 0) >= 880
+        chat: library.current
+        width: Math.min(248, window.room * 0.23)
+        anchors.left: parent.left
+        anchors.leftMargin: window.sidebarSpace + (window.padBySidebar && window.padShown ? window.padSpace : 0)
+        y: Theme.topBarHeight
+        height: parent.height - y
     }
 
     Item {
+        id: body
+
+        function pointOf(skill) {
+            const target = path.visible ? path.pointOf(skill) : null
+            if (target)
+                return path.mapToItem(body, target.x, target.y)
+            return progress.pointOf(skill)
+        }
+
         visible: window.introduced
-        anchors.left: sidebar.right
-        anchors.leftMargin: window.padBySidebar && window.padShown && !window.padOverlays ? window.padSpace : 0
-        width: window.padShown && !window.padOverlays ? window.room - window.padSpace : window.room
-        height: parent.height
+        anchors.left: parent.left
+        anchors.leftMargin: window.sidebarSpace + window.pathSpace + (window.padBySidebar && window.padShown && !window.padOverlays ? window.padSpace : 0)
+        width: window.room - window.pathSpace - (window.padShown && !window.padOverlays ? window.padSpace : 0)
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+
+        Home {
+            visible: window.homeShown
+            sidebarOpen: window.sidebarOpen
+            anchors.fill: parent
+            anchors.bottomMargin: composer.visible ? composer.height : 0
+            library: library
+            prefs: personalize
+            composing: composer.visible
+            arabic: window.language === "ar" || window.language === "follow" && Language.rightToLeft
+        }
 
         TopBar {
             id: topBar
 
-            width: parent.width
+            anchors.left: parent.left
+            anchors.leftMargin: -window.pathSpace
+            width: parent.width + window.pathSpace
             chat: library.settingsOpen || library.browsing ? null : library.current
             mathlyShown: library.mathlyOn
             padOpen: window.padOpen
@@ -254,22 +332,12 @@ Window {
             scrolled: chatView.visible && !chatView.atYBeginning && !examBar.visible
             onPadToggled: window.padOpen = !window.padOpen
             onSidebarToggled: window.sidebarOpen = !window.sidebarOpen
+            onPinToggled: library.pin(library.current.chatId, !library.current.pinned)
             onExamAsked: library.askExam(library.current.subject, library.current.started ? library.current.title : "")
         }
 
-        Home {
-            visible: library.current === null && !library.settingsOpen && !library.browsing && !window.skyShown
-            anchors.top: topBar.bottom
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: composer.height - composer.boxHeight
-            width: parent.width
-            covered: composer.boxHeight
-            library: library
-            arabic: window.language === "ar" || window.language === "follow" && Language.rightToLeft
-        }
-
         SkyHome {
-            visible: library.current === null && !library.settingsOpen && !library.browsing && window.skyShown
+            visible: library.current === null && !library.settingsOpen && !library.browsing && library.mapOpen
             anchors.top: topBar.bottom
             anchors.bottom: parent.bottom
             anchors.bottomMargin: composer.height - composer.boxHeight
@@ -280,10 +348,20 @@ Window {
             onOfferDismissed: window.signInOfferClosed = true
         }
 
+        AtlasBar {
+            id: progress
+
+            chat: topBar.chat
+            names: path.names
+            anchors.top: topBar.bottom
+            anchors.left: parent.left
+            anchors.leftMargin: (parent.width - chatView.columnWidth) / 2
+        }
+
         ExamBar {
             id: examBar
 
-            anchors.top: topBar.bottom
+            anchors.top: progress.bottom
             width: parent.width
             chat: chatView.visible ? library.current : null
             scrolled: !chatView.atYBeginning
@@ -400,7 +478,8 @@ Window {
         Composer {
             id: composer
 
-            visible: !library.settingsOpen && !library.browsing
+            visible: !library.settingsOpen && !library.browsing && (!window.homeShown || !library.latest || library.writing)
+            enabled: visible
             anchors.bottom: parent.bottom
             anchors.horizontalCenter: parent.horizontalCenter
             width: Math.min(parent.width, Theme.columnWidth + 2 * Theme.sideGutter)
@@ -434,7 +513,8 @@ Window {
     }
 
     Rectangle {
-        anchors.left: sidebar.right
+        anchors.left: parent.left
+        anchors.leftMargin: window.sidebarSpace
         width: window.room
         height: window.height
         color: Theme.night
@@ -495,7 +575,7 @@ Window {
     StarFlight {
         z: 2
         anchors.fill: parent
-        strip: sidebar.strip
+        strip: body
     }
 
     Loader {
@@ -514,10 +594,7 @@ Window {
 
     Shortcut {
         sequence: "Ctrl+N"
-        onActivated: {
-            library.goHome()
-            composer.focusInput()
-        }
+        onActivated: window.newChat()
     }
 
     Shortcut {
@@ -528,6 +605,12 @@ Window {
     Shortcut {
         sequences: [StandardKey.ZoomOut]
         onActivated: window.stepZoom(-1)
+    }
+
+    Shortcut {
+        sequence: "Esc"
+        enabled: !personalize.opened && !sidebar.editing && !composer.picking && (window.homeShown && library.writing || !library.current && library.mapOpen && !library.settingsOpen && !library.browsing)
+        onActivated: library.goHome()
     }
 
     Shortcut {
@@ -587,6 +670,8 @@ Window {
 
     Component.onCompleted: {
         library.start()
+        if (!library.current && composer.typed)
+            library.writing = true
         composer.focusInput()
         if (autoSend)
             library.send(autoSend)

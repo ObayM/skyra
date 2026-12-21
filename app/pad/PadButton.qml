@@ -8,6 +8,7 @@ MouseArea {
     property bool small
 
     readonly property int fontSize: small ? PadTheme.sizeSecond : PadTheme.sizeBody
+    readonly property bool lifted: enabled && !pressed
 
     implicitWidth: caption.implicitWidth + (small ? 28 : 36)
     implicitHeight: Math.round(fontSize * 1.55 + (small ? 12 : 20))
@@ -26,27 +27,44 @@ MouseArea {
     }
 
     Rectangle {
-        anchors.fill: parent
+        visible: root.lifted
+        y: 2
+        width: root.width
+        height: root.height
         radius: PadTheme.radiusButton
-        color: root.kind === "primary" ? (!root.enabled ? PadTheme.raised : root.containsMouse ? Qt.lighter(PadTheme.blue, 1.15) : PadTheme.blue)
-                                       : (root.containsMouse ? PadTheme.hover : "transparent")
-        border.width: root.kind === "second" || root.kind === "primary" && !root.enabled ? 1 : 0
-        border.color: root.kind === "primary" ? PadTheme.inputLine : root.containsMouse ? PadTheme.inputLineHover : PadTheme.inputLine
+        color: "#55000000"
+    }
+
+    Rectangle {
+        y: root.pressed ? 1 : 0
+        width: root.width
+        height: root.height
+        radius: PadTheme.radiusButton
+        color: !root.enabled ? PadTheme.raised : root.kind === "primary" ? (root.containsMouse ? Qt.lighter(PadTheme.blue, 1.12) : PadTheme.blue)
+                                                                        : (root.containsMouse ? PadTheme.surfaceLine : PadTheme.raised)
+
+        Rectangle {
+            visible: root.lifted
+            x: parent.radius
+            width: parent.width - 2 * x
+            height: 1
+            color: root.kind === "primary" ? PadTheme.inputLineHover : PadTheme.inputLine
+        }
 
         Behavior on color {
             ColorAnimation {
                 duration: PadTheme.hoverDuration
             }
         }
-    }
 
-    Text {
-        id: caption
+        Text {
+            id: caption
 
-        anchors.centerIn: parent
-        text: root.label
-        color: root.kind === "primary" ? (root.enabled ? "white" : PadTheme.secondText) : PadTheme.text
-        font.pixelSize: root.fontSize
-        font.weight: Font.DemiBold
+            anchors.centerIn: parent
+            text: root.label
+            color: root.enabled ? PadTheme.text : PadTheme.secondText
+            font.pixelSize: root.fontSize
+            font.weight: Font.Medium
+        }
     }
 }

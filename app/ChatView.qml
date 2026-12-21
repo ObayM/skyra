@@ -103,9 +103,10 @@ ListView {
         id: message
 
         width: view.width
+        heading: message.index === 0 && !view.chat?.exam ? view.chat?.title ?? "" : ""
         inset: (view.width - view.columnWidth) / 2
         gap: {
-            const next = view.chat.messages.get(message.index + 1)?.role ?? ""
+            const next = view.chat?.messages.get(message.index + 1)?.role ?? ""
             return [message.role, next].some(role => role === "learner" || role === "check") ? Theme.turnGap : Theme.messageGap
         }
         rises: message.index >= (view.chat?.settled ?? 0)
@@ -127,7 +128,10 @@ ListView {
         onWeakWanted: view.weakWanted(message.index)
         onAgainWanted: view.againWanted(message.index)
         onRecorded: progress => view.chat.record(message.index, progress)
-        onSceneMoved: values => view.chat.keepScene(message.index, values)
+        onSceneMoved: values => {
+            if (message.index >= 0 && view.chat)
+                view.chat.keepScene(message.index, values)
+        }
         onFinished: result => {
             view.chat.report(result)
             view.exerciseFinished()

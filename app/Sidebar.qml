@@ -9,7 +9,8 @@ Rectangle {
     id: sidebar
 
     required property Library library
-    readonly property alias strip: strip
+    property string learner
+    signal personalize()
     property string editing
     property bool showArchived
     readonly property string folderIcon: "M216,72H131.31L104,44.69A15.86,15.86,0,0,0,92.69,40H40A16,16,0,0,0,24,56V200.62A15.4,15.4,0,0,0,39.38,216H216.89A15.13,15.13,0,0,0,232,200.89V88A16,16,0,0,0,216,72ZM40,56H92.69l16,16H40ZM216,200H40V88H216Z"
@@ -72,15 +73,6 @@ Rectangle {
     width: Theme.sidebarWidth
     color: Theme.sidebar
 
-    SkyStrip {
-        id: strip
-
-        width: parent.width
-        height: 215
-        sky: sidebar.library.constellation
-        plan: sidebar.library.plans[sidebar.library.constellation] ?? null
-    }
-
     Rectangle {
         anchors.right: parent.right
         width: 1
@@ -91,7 +83,7 @@ Rectangle {
     Pressable {
         anchors.left: parent.left
         anchors.leftMargin: 20
-        y: 20
+        y: 26
         width: wordmark.width
         height: 28
         onClicked: sidebar.library.goHome()
@@ -112,17 +104,51 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 text: "skyra"
                 color: Theme.text
-                font.pixelSize: 18
+                font.pixelSize: 23
                 font.weight: Font.DemiBold
                 font.letterSpacing: -0.36
             }
         }
     }
 
+    Pressable {
+        id: profile
+
+        anchors.right: parent.right
+        anchors.rightMargin: 18
+        y: 24
+        width: 32
+        height: 32
+        Accessible.role: Accessible.Button
+        Accessible.name: qsTr("Personalize")
+        onClicked: sidebar.personalize()
+
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.radiusButton
+            color: profile.containsMouse ? "#e4dcff" : "#d0c2fa"
+        }
+
+        Text {
+            anchors.centerIn: parent
+            text: sidebar.learner.charAt(0).toUpperCase()
+            font.pixelSize: Theme.sizeBody
+            font.weight: Font.DemiBold
+            color: "#302d61"
+        }
+
+        Star {
+            visible: !sidebar.learner
+            anchors.centerIn: parent
+            size: 18
+            color: "#302d61"
+        }
+    }
+
     Column {
         visible: sidebar.library.settingsOpen
         x: 10
-        y: 138
+        y: 82
         width: parent.width - 20
         spacing: 2
 
@@ -171,15 +197,33 @@ Rectangle {
         }
     }
 
-    Item {
+    Column {
+        id: navigation
+
         visible: !sidebar.library.settingsOpen
         x: 10
-        y: 138
+        y: 76
         width: parent.width - 20
-        height: 40
+        spacing: 2
+
+        NavRow {
+            label: qsTr("Home")
+            icon: "M128 20L20 112V232H104V156H152V232H236V112ZM128 42L220 120V216H168V140H88V216H36V120Z"
+            selected: !sidebar.library.current && !sidebar.library.mapOpen && !sidebar.library.writing && !sidebar.library.browsing
+            onClicked: sidebar.library.goHome()
+        }
+
+        NavRow {
+            label: qsTr("My sky")
+            icon: "M102 40Q113 123 196 134Q113 145 102 228Q91 145 8 134Q91 123 102 40ZM201 8Q206 46 244 51Q206 56 201 94Q196 56 158 51Q196 46 201 8Z"
+            selected: !sidebar.library.current && sidebar.library.mapOpen && !sidebar.library.browsing
+            onClicked: sidebar.library.openSky()
+        }
 
         NavRow {
             id: newChat
+
+            selected: !sidebar.library.current && sidebar.library.writing
 
             label: qsTr("New chat")
             icon: "M229.66,58.34l-32-32a8,8,0,0,0-11.32,0l-96,96A8,8,0,0,0,88,128v32a8,8,0,0,0,8,8h32a8,8,0,0,0,5.66-2.34l96-96A8,8,0,0,0,229.66,58.34ZM124.69,152H104V131.31l64-64L188.69,88ZM200,76.69,179.31,56,192,43.31,212.69,64ZM224,128v80a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V48A16,16,0,0,1,48,32h80a8,8,0,0,1,0,16H48V208H208V128a8,8,0,0,1,16,0Z"
@@ -203,7 +247,8 @@ Rectangle {
         visible: !sidebar.library.settingsOpen
 
         x: 10
-        y: 180
+        anchors.top: navigation.bottom
+        anchors.topMargin: 2
         width: parent.width - 20
         height: 43
         hoverEnabled: true

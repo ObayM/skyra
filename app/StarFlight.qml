@@ -3,7 +3,7 @@ import QtQuick
 Item {
     id: flight
 
-    required property SkyStrip strip
+    required property Item strip
 
     property string skill
     property Item source
