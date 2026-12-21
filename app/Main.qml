@@ -681,6 +681,8 @@ Window {
         onActivated: library.current.stop()
     }
 
+    onClosing: library.flushAll()
+
     Component.onCompleted: {
         library.start()
         if (!library.current && composer.typed)

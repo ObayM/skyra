@@ -65,11 +65,18 @@ QtObject {
     readonly property bool started: messages.count > 0
 
     property ListModel messages: ListModel {}
+    property bool dirty
     property Timer flusher: Timer {
         interval: 32
         repeat: true
         onTriggered: chat.drip()
     }
+    property Timer saver: Timer {
+        interval: 400
+        onTriggered: chat.flushSave()
+    }
+
+    Component.onDestruction: flushSave()
 
     function load(data) {
         chatId = data.id
@@ -496,6 +503,15 @@ QtObject {
 
     function record(index, progress) {
         messages.setProperty(index, "progress", JSON.stringify(progress))
+        dirty = true
+        saver.restart()
+    }
+
+    function flushSave() {
+        if (!dirty)
+            return
+        saver.stop()
+        dirty = false
         save()
     }
 
@@ -644,6 +660,8 @@ QtObject {
     }
 
     function save(quietly) {
+        saver.stop()
+        dirty = false
         const kept = saved()
         if (!kept.length && !title)
             return
