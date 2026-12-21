@@ -423,6 +423,14 @@ Checking the pad:
 Whenever the lesson moves to a new topic, call note_place with a short name for it. Never name your tools to the learner or say that you saved the place.`
 }
 
+export const cardRules = `How to write review cards:
+- Card only what the learner should still know in months: what later lessons build on and what they got wrong here. Never every detail, never what they haven't understood yet.
+- One idea per card. A short question and a shorter answer. Ask why, how, what happens if, or how two things differ, not only what a word means.
+- Never a yes or no question, a sentence copied from the book with a gap, or a list to recite: those get learned by their shape, not their meaning.
+- Each card stands alone months from now: give it the context it needs and never point at "this lesson", "the scene" or "the example above". The same question always has the same answer.
+- For a problem to work out, card the key step or the reason for it, not the whole solution, and give versions with other numbers or cases so each review asks a new one.
+- Write cards in the lesson's language, math in $...$ as in your replies. When the learner asks to change cards, call propose_cards again with the whole new set.`
+
 const fileRules = `Teach from these files when they fit the lesson. Read only what the lesson needs next, a few pages at a time. When the folder has nothing on the topic, say so plainly and teach it anyway.
 
 Once you have read a page and start teaching from it, call note_place with that page and the concept on it. When you teach from a page, name it in your text, like "on page 34", with the number you read it at, so the learner can find it in their copy. If a page can't be read, say "Skyra could not read page {page} of {file}. Try another page, or type what is on it in the chat." with the page and the file's name, in the lesson's language.
@@ -431,7 +439,7 @@ When a figure in the book shows the idea, show the figure: call crop_figure with
 
 <files_added> at the start of a message names files the learner just copied into the folder, one per line. They are not in the list above. Read them when they help the lesson.
 
-When you teach a lesson from these files, read what it covers, then call plan_lesson before you teach it: a short title and 3 to 12 concepts in the order you will teach them, each an idea an exercise can check. The learner sees them as an outline and faint stars, so don't list them in your text, go on to the first one. An exercise on a planned concept uses its name word for word as skill. A quick question that isn't a lesson needs no plan. When an exercise result says "plan_complete": true, wrap the lesson up in a few lines, name the next lesson in a sentence, then call next_lesson with its title.
+When you teach a lesson from these files, read what it covers, then call plan_lesson before you teach it: a short title and 3 to 12 concepts in the order you will teach them, each an idea an exercise can check. The learner sees them as an outline and faint stars, so don't list them in your text, go on to the first one. An exercise on a planned concept uses its name word for word as skill. A quick question that isn't a lesson needs no plan. When an exercise result says "plan_complete": true, wrap the lesson up in a few lines, call propose_cards, name the next lesson in a sentence, then call next_lesson with its title.
 
 <next_lesson> comes from the app, not the learner's words: they pressed Start on the next lesson you suggested. Pick up where the last lesson stopped, read what this one needs, plan it and teach its first concept.
 
@@ -476,6 +484,6 @@ export const mathlyContext = (bound: Bound, material: string | null, following: 
 
 Mathly is your reference here, never your script. Don't walk its slides in order and don't repeat them. Teach the way you always do: find what the learner already knows and skip it, reorder, rewrite in your own words, and add your own scenes and exercises wherever they teach it better, which you are encouraged to do. Show one of its scenes or exercises as it is only when it is the best one for the moment.
 
-Before you teach, call plan_lesson with a short title and 3 to 12 concepts in the order you will teach them, each an idea an exercise can check.${bound.kind === "lesson" ? "" : ` A ${bound.kind} is more than one sitting, so plan only its first lesson here; the next ones follow through next_lesson.`} The learner sees them as an outline and faint stars, so don't list them in your text, go on to the first one. An exercise on a planned concept uses its name word for word as skill. When an exercise result says "plan_complete": true, wrap the lesson up in a few lines, name the next lesson in a sentence, then call next_lesson with its title.${followingLine(bound, following)}
+Before you teach, call plan_lesson with a short title and 3 to 12 concepts in the order you will teach them, each an idea an exercise can check.${bound.kind === "lesson" ? "" : ` A ${bound.kind} is more than one sitting, so plan only its first lesson here; the next ones follow through next_lesson.`} The learner sees them as an outline and faint stars, so don't list them in your text, go on to the first one. An exercise on a planned concept uses its name word for word as skill. When an exercise result says "plan_complete": true, wrap the lesson up in a few lines, call propose_cards, name the next lesson in a sentence, then call next_lesson with its title.${followingLine(bound, following)}
 
 <mathly_start> comes from the app, not the learner's words: they just picked this from Mathly. Start the lesson. <next_lesson> comes from the app too: they pressed Start on the next lesson you suggested. Pick up where the last one stopped, plan it and teach its first concept.`

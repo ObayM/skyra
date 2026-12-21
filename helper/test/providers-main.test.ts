@@ -157,7 +157,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
       headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: mcpServer(h).auth },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
     }).then(r => r.json())
-    expect(listed.result.tools.map((t: any) => t.name)).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "remember", "set_language", "limn_lines", "plan_lesson", "next_lesson", "crop_figure", "read_pages"])
+    expect(listed.result.tools.map((t: any) => t.name)).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "remember", "set_language", "limn_lines", "propose_cards", "plan_lesson", "next_lesson", "crop_figure", "read_pages"])
     expect(chatErrors(h)).toEqual([])
   })
 
@@ -197,7 +197,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
   test("without a subject there is no read_pages", async () => {
     const h = startHelper(name)
     await open(h)
-    if (name === "codex") expect(firstStart(h).config["mcp_servers.skyra"].enabled_tools).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "remember", "set_language", "limn_lines"])
+    if (name === "codex") expect(firstStart(h).config["mcp_servers.skyra"].enabled_tools).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "remember", "set_language", "limn_lines", "propose_cards"])
     expect(firstStart(h).developerInstructions ?? firstStart(h)._meta.antigravity.systemPrompt.append).not.toContain("read_pages")
   })
 
@@ -510,6 +510,18 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     expect(prompts(h).at(-1)[0].text).toEndWith("<teaching_note>Their guess was off. If the idea has a shape, the scene that shows why comes next.</teaching_note>")
     await turn(h, say(`<exercise_result>{"skill":"Mole ratio","result":"right","answers":["6"],"hints_seen":0}</exercise_result>`))
     expect(prompts(h).at(-1)[0].text).not.toContain("<teaching_note>")
+  })
+
+  test("a finished plan, past lessons and a review card come with the card note", async () => {
+    const h = startHelper(name)
+    await open(h)
+    await turn(h, say(`<exercise_result>{"skill":"Mole ratio","result":"right","answers":["6"],"hints_seen":0,"new_star":true,"plan_complete":true}</exercise_result>`))
+    expect(prompts(h).at(-1)[0].text).toContain("<teaching_note>The lesson's plan is complete. After your wrap-up, call propose_cards")
+    expect(prompts(h).at(-1)[0].text).toContain("How to write review cards:")
+    await turn(h, say(`<past_lessons>\nLesson "Moles" (id abc). Concepts: Mole ratio.\n</past_lessons>\n\nMake review cards for my past lessons.`))
+    expect(prompts(h).at(-1)[0].text).toContain("each with lesson: set to its id.\nHow to write review cards:")
+    await turn(h, say(`<review_card>\nQuestion: Why?\nAnswer: Because.\n</review_card>\n\nwhy though`))
+    expect(prompts(h).at(-1)[0].text).toEndWith("offer a better one with propose_cards.</teaching_note>")
   })
 
   test("a language subject gets no note to show a scene", async () => {

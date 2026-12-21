@@ -431,11 +431,44 @@ async function quizOn(chat: string, turn: { stopped: boolean }, which: string) {
   out({ type: "exercise", chat, exercise: compiled.exercise })
 }
 
+const keplerCards = [
+  {
+    concept: "Kepler's third law",
+    front: "Why does a planet twice as far from the sun take more than twice as long to go round it?",
+    back: "$T^2 = r^3$, so $T = r^{3/2}$: doubling $r$ makes the year $2^{1.5} \\approx 2.83$ times longer.",
+    versions: [
+      { front: "A planet orbits at $4$ AU. How long is its year?", back: "$T = 4^{1.5} = 8$ years" },
+      { front: "A planet orbits at $9$ AU. How long is its year?", back: "$T = 9^{1.5} = 27$ years" },
+    ],
+  },
+  { concept: "Kepler's second law", front: "Where in its orbit does a planet move fastest, and why?", back: "Closest to the sun. The line to the sun sweeps equal areas in equal times, so when it is short the planet must move faster." },
+  { concept: "Kepler's first law", front: "What shape is a planet's orbit, and where is the sun?", back: "An ellipse, with the sun at one focus, not at the centre." },
+  { concept: "Escape velocity", front: "What does escape velocity depend on, and what doesn't change it?", back: "The planet's mass and how far you are from its centre. The mass of what escapes doesn't change it." },
+]
+
 async function wrapUp(chat: string, turn: { stopped: boolean }) {
-  await stream(chat, turn, "Right. That was the last concept of this lesson: the three laws, the period, the speed and the escape velocity. Next comes using them on real orbits, the Moon and the planets.")
+  await stream(chat, turn, "Right. That was the last concept of this lesson: the three laws, the period, the speed and the escape velocity. Here are the cards worth keeping from it.")
   if (turn.stopped) return
   await sleep(400)
+  out({ type: "cards", chat, cards: keplerCards })
+  await stream(chat, turn, "Next comes using them on real orbits, the Moon and the planets.")
+  await sleep(300)
   out({ type: "next", chat, title: "Kepler's laws in practice" })
+}
+
+async function changeCards(chat: string, turn: { stopped: boolean }) {
+  await stream(chat, turn, "Done. The first card now asks why, and the escape velocity card is gone.")
+  if (turn.stopped) return
+  await sleep(300)
+  out({ type: "cards", chat, cards: [{ ...keplerCards[0], front: "Why isn't a planet's year proportional to its distance from the sun?" }, keplerCards[1], keplerCards[2]] })
+}
+
+async function pastCards(chat: string, turn: { stopped: boolean }, text: string) {
+  const lessons = [...text.matchAll(/\(id ([0-9a-z-]+)\)/g)].map(found => found[1])
+  await stream(chat, turn, `I went through ${lessons.length} past lessons. Here are the cards worth keeping.`)
+  if (turn.stopped) return
+  await sleep(400)
+  out({ type: "cards", chat, cards: lessons.flatMap((lesson, i) => keplerCards.slice(i % 2, (i % 2) + 2).map(card => ({ ...card, lesson }))) })
 }
 
 async function syllabus(msg: any) {
@@ -759,6 +792,10 @@ async function reply(chat: string, text: string) {
   if (text.includes("<start_exam>") || examAsked) await startExam(chat, turn, exams.get(chat)!)
   else if (exam?.pending) await answerExam(chat, turn, exam, text)
   else if (handoff) await stream(chat, turn, `${opened.get(chat)?.provider} here. The app told me: "${handoff}" Then it handed me ${text.split("</handoff>")[0].split("\n\n").length - 1} more parts.`)
+  else if (text.includes("<past_lessons>")) await pastCards(chat, turn, text)
+  else if (text.includes("<review_missed>")) await quizOn(chat, turn, "1")
+  else if (text.includes("<review_card>")) await stream(chat, turn, "Good question. The card asks for the reason, not the number: the year grows faster than the distance because $T = r^{3/2}$.")
+  else if (/\bcards?\b/.test(text) && !text.startsWith("<")) await changeCards(chat, turn)
   else if (text.includes('"plan_complete":true')) await wrapUp(chat, turn)
   else if (text.includes("<exercise_result>")) await react(chat, turn, text)
   else if (text.includes("<mathly_start>")) await mathlyLesson(chat, turn, /[؀-ۿ]/.test(bound.get(chat)?.title ?? ""))

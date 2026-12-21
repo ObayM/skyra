@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { basename, join } from "node:path"
 import { query, getSessionInfo, createSdkMcpServer, tool, z, USAGE_LIMIT_ERROR_PREFIXES } from "../vendor/agent.js"
-import { teacher, subjectContext, pagesSubjectContext, memoryContext, mathlyLines, mathlyContext, fields, fieldOf, fieldIn, limnLines, type Field } from "./teacher.ts"
+import { teacher, subjectContext, pagesSubjectContext, memoryContext, mathlyLines, mathlyContext, fields, fieldOf, fieldIn, limnLines, cardRules, type Field } from "./teacher.ts"
 import { readNotes, writeNotes } from "./memory.ts"
 import { compileScene } from "./scene.ts"
 import { compileExercise } from "./exercise.ts"
@@ -198,7 +198,7 @@ function finish(chat: Chat, m: any) {
 }
 
 const shows = ["mcp__skyra__show_scene", "mcp__skyra__ask_exercise"]
-const allowed = ["mcp__skyra__note_place", "mcp__skyra__mark_pad", "mcp__skyra__remember", "mcp__skyra__set_language", "mcp__skyra__plan_lesson", "mcp__skyra__next_lesson", "mcp__skyra__crop_figure", "mcp__skyra__limn_lines", "mcp__skyra__find_mathly", "mcp__skyra__read_mathly", "mcp__skyra__mark_question", "mcp__skyra__finish_exam", ...shows]
+const allowed = ["mcp__skyra__note_place", "mcp__skyra__mark_pad", "mcp__skyra__remember", "mcp__skyra__set_language", "mcp__skyra__plan_lesson", "mcp__skyra__next_lesson", "mcp__skyra__crop_figure", "mcp__skyra__limn_lines", "mcp__skyra__find_mathly", "mcp__skyra__read_mathly", "mcp__skyra__mark_question", "mcp__skyra__finish_exam", "mcp__skyra__propose_cards", ...shows]
 
 function handle(chat: Chat, m: any) {
   if (m.type === "stream_event") {
@@ -325,6 +325,15 @@ function replan(plan: Plan | null, title: string, names: string[]): Plan {
       ...names.filter((_, i) => !known.includes(keys[i])).map(name => ({ name: name.trim().replace(/\s+/g, " ") })),
     ],
   }
+}
+
+function cardsProblem(cards: { concept: string; front: string; back: string; versions?: { front: string; back: string }[] }[]) {
+  if (cards.length < 1 || cards.length > 24) return `Offer 1 to 24 cards at a time. You gave ${cards.length}.`
+  const blank = cards.findIndex(card => !card.concept.trim() || !card.front.trim() || !card.back.trim())
+  if (blank >= 0) return `Card ${blank + 1} needs a concept, a question and an answer.`
+  const odd = cards.findIndex(card => card.versions && (card.versions.length > 4 || card.versions.some(v => !v.front.trim() || !v.back.trim())))
+  if (odd >= 0) return `Card ${odd + 1} can have up to 4 versions, each with a question and an answer.`
+  return null
 }
 
 const shownWhere = (chat: Chat) => (chat.wrote ? "Shown under your text." : "Shown.")
@@ -458,7 +467,7 @@ function skyraTools(chat: Chat) {
       chat.plan = replan(chat.plan, title, concepts)
       out({ type: "planned", chat: chat.id, plan: shownPlan(chat.plan) })
       const done = chat.plan.concepts.every(c => c.dropped || c.earned)
-      return { content: [{ type: "text", text: done ? "Saved. Every concept in the plan is earned, so the lesson is done. Wrap it up in a few lines, name the next lesson and call next_lesson." : "Saved. The learner sees the outline. Teach the concepts in this order, starting now, and give each exercise on one of them its name word for word as skill." }] }
+      return { content: [{ type: "text", text: done ? "Saved. Every concept in the plan is earned, so the lesson is done. Wrap it up in a few lines, call propose_cards, then name the next lesson and call next_lesson." : "Saved. The learner sees the outline. Teach the concepts in this order, starting now, and give each exercise on one of them its name word for word as skill." }] }
     },
   )
   const nextLesson = tool(
@@ -477,6 +486,33 @@ function skyraTools(chat: Chat) {
       out({ type: "next", chat: chat.id, title: following?.title ?? title.trim(), ...(following ? { mathly: following } : {}) })
       chat.posed = true
       return { content: [{ type: "text", text: `${shownWhere(chat)} Your turn is over: write nothing more.` }] }
+    },
+  )
+  const proposeCards = tool(
+    "propose_cards",
+    "Offer the learner review cards on what this chat taught, when a lesson's plan is complete or when they ask. Saved cards come back on a spaced schedule for months, Anki style: they answer in their head, flip it and say whether they knew it. One idea per card, a short question that stands alone and a shorter answer, asking why or how rather than yes or no. The learner sees them under your text, keeps the ones they want and saves them. To change them, call it again with the whole new set.",
+    {
+      cards: z
+        .array(
+          z.object({
+            concept: z.string().describe("The concept it reviews, the plan's name for it word for word when it has one, in plain text with no $...$"),
+            front: z.string().describe("The question: one idea, short, able to stand alone months from now. Markdown and $...$ math"),
+            back: z.string().describe("The answer, as short as it can be. Markdown and $...$ math"),
+            versions: z.array(z.object({ front: z.string(), back: z.string() })).optional().describe("Only for a card that asks to work something out: 2 to 4 more versions with other numbers or cases, so each review asks a new one"),
+            lesson: z.string().optional().describe("Only for cards on past lessons: the id of the lesson it comes from, as given in <past_lessons>"),
+          }),
+        )
+        .describe("1 to 24 cards"),
+    },
+    async ({ cards }) => {
+      if (chat.posed) return turnOver(chat, "propose_cards")
+      const refused = cardsProblem(cards)
+      if (refused) return refuse(refused)
+      if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
+      out({ type: "cards", chat: chat.id, cards })
+      chat.wrote = false
+      log("cards", chat.id, cards.length)
+      return { content: [{ type: "text", text: `${shownWhere(chat)} The learner keeps the ones they want and saves them. Don't repeat the cards in your text.` }] }
     },
   )
   const lines = tool(
@@ -499,6 +535,7 @@ function skyraTools(chat: Chat) {
     remember,
     setLanguage,
     lines,
+    ...(chat.exam ? [] : [proposeCards]),
     ...(chat.exam ? examTools(chat, chat.exam, out) : chat.folder || chat.bound ? [planLesson, nextLesson] : []),
     ...(chat.folder ? [cropFigureTool(chat.folder)] : []),
     ...(chat.mathly ? mathlyTools(chat) : []),
@@ -814,8 +851,21 @@ function withStuckNote(chat: Chat, content: string | object[]) {
   return note ? `${content}\n\n<teaching_note>${note}</teaching_note>` : content
 }
 
+function cardsNote(text: string) {
+  if (text.includes('"plan_complete":true')) return `The lesson's plan is complete. After your wrap-up, call propose_cards with the 3 to 5 cards that matter most (fewer for a short lesson, a few more for a long one), then name the next lesson and call next_lesson.\n${cardRules}`
+  if (text.includes("<past_lessons>")) return `<past_lessons> lists lessons the learner finished before Skyra had review cards, each with its id, its concepts and where they struggled. Write one short line, then call propose_cards once with 2 to 4 cards per lesson, each with lesson: set to its id.\n${cardRules}`
+  if (text.includes("<review_card>")) return "The learner pressed Ask on this saved review card during a review, and their message is about it. Answer it. If the card itself is unclear or wrong, offer a better one with propose_cards."
+  if (text.includes("<review_missed>")) return "The learner missed this saved review card in a review and asked to be taught it again. Teach the idea again briefly, a new way if you can (a scene when it has a shape), then check it with one exercise."
+  return ""
+}
+
+function withCardsNote(content: string | object[]) {
+  const note = typeof content === "string" ? cardsNote(content) : ""
+  return note ? `${content}\n\n<teaching_note>${note}</teaching_note>` : content
+}
+
 function send(chat: Chat, content: string | object[], claude: string) {
-  content = withLanguage(chat, withStuckNote(chat, content))
+  content = withLanguage(chat, withCardsNote(withStuckNote(chat, content)))
   if (chat.dead) {
     chat.dead = false
     chat.inbox = createInbox()
