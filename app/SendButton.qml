@@ -30,7 +30,7 @@ Pressable {
         preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
-            strokeColor: !send.enabled ? Theme.surfaceInputLine : send.lit ? Qt.rgba(1, 1, 1, 0.5) : Qt.rgba(1, 1, 1, 0.3)
+            strokeColor: !send.enabled ? Theme.surfaceInputLine : send.lit ? Qt.alpha(Theme.contrast, 0.5) : Qt.alpha(Theme.contrast, 0.3)
             strokeWidth: 1
             fillColor: "transparent"
             capStyle: ShapePath.RoundCap
@@ -57,7 +57,7 @@ Pressable {
         x: 27
         y: 1
         size: 10
-        color: "white"
+        color: Theme.contrast
         scale: send.lit && Theme.motion ? 1.2 : 1
 
         Behavior on scale {
@@ -72,7 +72,7 @@ Pressable {
     Icon {
         visible: !send.stopping
         anchors.centerIn: parent
-        color: send.enabled ? "white" : Theme.faintText
+        color: send.enabled ? Theme.contrast : Theme.faintText
         path: send.path
         directional: true
     }
@@ -83,6 +83,6 @@ Pressable {
         width: 11
         height: 11
         radius: 2.5
-        color: "white"
+        color: Theme.contrast
     }
 }

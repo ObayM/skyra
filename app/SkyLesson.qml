@@ -46,7 +46,7 @@ Pressable {
         preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
-            strokeColor: Qt.rgba(0.725, 0.784, 1, root.lineOpacity)
+            strokeColor: Qt.alpha(Theme.starLine, root.lineOpacity)
             strokeWidth: 0.8
             fillColor: "transparent"
 
@@ -96,7 +96,7 @@ Pressable {
                     width: 2 * star.radius
                     height: width
                     radius: star.radius
-                    color: "white"
+                    color: Theme.starInk
                     antialiasing: true
                 }
 
@@ -106,7 +106,7 @@ Pressable {
                     y: -star.sparkleSize / 2
                     size: star.sparkleSize
                     viewBox: 12
-                    color: "white"
+                    color: Theme.starInk
                     path: "M6 0Q6 6 12 6Q6 6 6 12Q6 6 0 6Q6 6 6 0z"
                 }
             }

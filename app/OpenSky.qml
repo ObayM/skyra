@@ -133,7 +133,7 @@ Item {
             width: size
             height: size
             radius: size / 2
-            color: "white"
+            color: Theme.starInk
             opacity: modelData.hint ? 0.3 : 0.55
             antialiasing: true
         }

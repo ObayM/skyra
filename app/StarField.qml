@@ -32,7 +32,7 @@ Item {
             width: 2 * radius
             height: width
             radius: modelData.radius * field.zoom
-            color: "white"
+            color: Theme.starInk
             opacity: modelData.opacity * fade
             antialiasing: true
         }
