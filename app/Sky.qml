@@ -9,6 +9,7 @@ QtObject {
     readonly property real areaHeight: 92
 
     property var stars: ChatStore.loadStars()
+    readonly property var index: buildIndex(stars)
     property string landing
     property string fresh
 
@@ -28,18 +29,43 @@ QtObject {
         return skill.trim().toLowerCase().replace(/\s+/g, " ")
     }
 
+    function buildIndex(list) {
+        const all = new Set()
+        const byLesson = new Map()
+        for (const star of list) {
+            const k = key(star.skill)
+            all.add(k)
+            const id = lessonOf(star)
+            let bucket = byLesson.get(id)
+            if (!bucket) {
+                bucket = { skills: new Set(), stars: [] }
+                byLesson.set(id, bucket)
+            }
+            bucket.skills.add(k)
+            bucket.stars.push(star)
+        }
+        return { all, byLesson }
+    }
+
     function has(skill) {
-        const wanted = key(skill)
-        return stars.some(star => key(star.skill) === wanted)
+        return index.all.has(key(skill))
+    }
+
+    function hasStars(chat) {
+        return index.byLesson.has(chat)
+    }
+
+    function starsFor(chat) {
+        return index.byLesson.get(chat)?.stars ?? []
     }
 
     function earned(chat, skill) {
-        const wanted = key(skill)
-        return stars.some(star => lessonOf(star) === chat && key(star.skill) === wanted)
+        return index.byLesson.get(chat)?.skills.has(key(skill)) ?? false
     }
 
     function lit(chat, skill) {
-        return key(skill) !== key(landing) && earned(chat, skill)
+        const wanted = key(skill)
+        return wanted !== key(landing) && (index.byLesson.get(chat)?.skills.has(wanted) ?? false)
     }
 
     function concepts(plan) {
@@ -52,14 +78,35 @@ QtObject {
     }
 
     function complete(chat, plan) {
-        return concepts(plan).every(name => earned(chat, name))
+        const bucket = index.byLesson.get(chat)?.skills
+        if (!bucket)
+            return concepts(plan).length === 0
+        return concepts(plan).every(name => bucket.has(key(name)))
     }
 
     function progress(chat, plan) {
         const names = concepts(plan)
-        if (!names.length)
-            return { lit: count(star => lessonOf(star) === chat), total: 0 }
-        return { lit: names.filter(name => lit(chat, name)).length, total: names.length }
+        if (!names.length) {
+            const list = starsFor(chat)
+            if (!landing)
+                return { lit: list.length, total: 0 }
+            let n = 0
+            for (const star of list)
+                if (star.skill !== landing)
+                    n++
+            return { lit: n, total: 0 }
+        }
+        const bucket = index.byLesson.get(chat)?.skills
+        if (!bucket)
+            return { lit: 0, total: names.length }
+        const landingKey = landing ? key(landing) : ""
+        let n = 0
+        for (const name of names) {
+            const k = key(name)
+            if (k !== landingKey && bucket.has(k))
+                n++
+        }
+        return { lit: n, total: names.length }
     }
 
     function constellationOf(chat) {
@@ -167,7 +214,7 @@ QtObject {
 
     function layout(constellation, plan) {
         if (!plan)
-            return shape(stars.filter(star => lessonOf(star) === constellation).map(star => star.skill)).map(star => Object.assign(star, { planned: false }))
+            return shape(starsFor(constellation).map(star => star.skill)).map(star => Object.assign(star, { planned: false }))
         return planShape(plan).map(star => Object.assign(star, { planned: !lit(constellation, star.skill) }))
     }
 

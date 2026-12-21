@@ -27,7 +27,8 @@ Item {
     }
 
     function earnedIn(chat) {
-        return Sky.stars.filter(star => star.skill !== Sky.landing && Sky.lessonOf(star) === chat.chatId)
+        const list = Sky.starsFor(chat.chatId)
+        return Sky.landing ? list.filter(star => star.skill !== Sky.landing) : list
     }
 
     function lessonOf(chat) {
@@ -41,20 +42,47 @@ Item {
     }
 
     function extrasOf(chats) {
-        return [].concat(...chats.filter(chat => chat.plan).map(chat => earnedIn(chat).filter(star => !Sky.inPlan(chat.plan, star.skill)).map(star => ({ skill: star.skill }))))
+        const out = []
+        for (const chat of chats) {
+            if (!chat.plan)
+                continue
+            const planned = new Set()
+            for (const concept of chat.plan.concepts)
+                if (!concept.dropped)
+                    planned.add(Sky.key(concept.name))
+            for (const star of earnedIn(chat))
+                if (!planned.has(Sky.key(star.skill)))
+                    out.push({ skill: star.skill })
+        }
+        return out
     }
 
     function realSky() {
-        const lit = new Set(Sky.stars.map(star => Sky.lessonOf(star)))
-        const chats = ChatStore.list().filter(chat => !chat.archived || lit.has(chat.chatId))
+        const chats = ChatStore.list().filter(chat => !chat.archived || Sky.hasStars(chat.chatId))
+        const bySubject = new Map()
+        const free = []
+        for (const chat of chats) {
+            if (library.subjectOf(chat.subject)) {
+                let bucket = bySubject.get(chat.subject)
+                if (!bucket) {
+                    bucket = []
+                    bySubject.set(chat.subject, bucket)
+                }
+                bucket.push(chat)
+            } else {
+                free.push(chat)
+            }
+        }
         const byStart = (a, b) => a.started.localeCompare(b.started)
-        const groups = library.subjectOrder.map(subject => ({
-            id: subject.id,
-            name: library.subjectOf(subject.id)?.name ?? subject.name,
-            lessons: chats.filter(chat => chat.subject === subject.id).map(lessonOf).sort(byStart),
-            extras: extrasOf(chats.filter(chat => chat.subject === subject.id))
-        }))
-        const free = chats.filter(chat => !library.subjectOf(chat.subject))
+        const groups = library.subjectOrder.map(subject => {
+            const list = bySubject.get(subject.id) ?? []
+            return {
+                id: subject.id,
+                name: library.subjectOf(subject.id)?.name ?? subject.name,
+                lessons: list.map(lessonOf).sort(byStart),
+                extras: extrasOf(list)
+            }
+        })
         if (free.length)
             groups.push({ id: "", name: qsTr("Free study"), lessons: free.map(lessonOf).sort(byStart), extras: [] })
         return { groups, last: library.latest?.chatId ?? "" }

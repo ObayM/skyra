@@ -27,6 +27,12 @@ QtObject {
     property string defaultEffort: "low"
     property var latest: null
     property var subjects: ChatStore.loadSubjects()
+    readonly property var subjectMap: {
+        const map = {}
+        for (const subject of subjects)
+            map[subject.id] = subject
+        return map
+    }
     property var subjectOrder: []
     property string lastSubject
     property string subjectPage
@@ -36,6 +42,7 @@ QtObject {
     property string teaching
     property var live: ({})
     property var plans: ({})
+    property string plansKey
     property string kept
     property var naming: ({})
     property var unnamed: []
@@ -125,7 +132,9 @@ QtObject {
             if (!target.plan)
                 library.rename(chat, plan.title)
             target.planned(plan)
-            library.plans = Object.assign({}, library.plans, { [chat]: plan })
+            const nextPlans = Object.assign({}, library.plans, { [chat]: plan })
+            library.plansKey = JSON.stringify(nextPlans)
+            library.plans = nextPlans
         }
         function onExamMarked(chat, mark) {
             const target = library.live[chat]
@@ -427,8 +436,7 @@ QtObject {
     }
 
     function pastLessons(subjectId) {
-        const lit = new Set(Sky.stars.map(star => Sky.lessonOf(star)))
-        return ChatStore.list().filter(chat => chat.subject === subjectId && !chat.exam?.difficulty && lit.has(chat.chatId) && !Reviews.carded(chat.chatId))
+        return ChatStore.list().filter(chat => chat.subject === subjectId && !chat.exam?.difficulty && Sky.hasStars(chat.chatId) && !Reviews.carded(chat.chatId))
     }
 
     function lessonDigest(header) {
@@ -460,9 +468,9 @@ QtObject {
         settingsOpen = false
     }
 
-    function matches(chat) {
-        const wanted = query.trim().toLowerCase()
-        return !wanted || [chat.title, subjectOf(chat.subject)?.name, chat.topic].some(text => text && text.toLowerCase().includes(wanted))
+    function flushAll() {
+        for (const id in live)
+            live[id]?.flushSave()
     }
 
     function inSidebar(chat) {
@@ -474,27 +482,61 @@ QtObject {
     }
 
     function subjectOf(id) {
-        return subjects.find(subject => subject.id === id) ?? null
-    }
-
-    function usedAt(subject, chats) {
-        return chats.find(chat => chat.subject === subject.id && !chat.archived)?.updated ?? subject.created
+        return subjectMap[id] ?? null
     }
 
     function refresh() {
         const chats = ChatStore.list()
         const newest = chats.find(chat => !chat.archived) ?? null
-        subjectOrder = subjects.slice().sort((a, b) => usedAt(b, chats).localeCompare(usedAt(a, chats)))
-        const shown = chats.filter(matches)
-        const open = shown.filter(chat => !chat.archived && (query.trim() || inSidebar(chat)))
-        plans = chats.reduce((found, chat) => chat.plan ? Object.assign(found, { [chat.chatId]: chat.plan }) : found, {})
+        const lastUsed = {}
+        const nextPlans = {}
+        for (const chat of chats) {
+            if (!chat.archived && chat.subject && !(chat.subject in lastUsed))
+                lastUsed[chat.subject] = chat.updated
+            if (chat.plan)
+                nextPlans[chat.chatId] = chat.plan
+        }
+        const usedAt = subject => lastUsed[subject.id] ?? subject.created
+        subjectOrder = subjects.slice().sort((a, b) => usedAt(b).localeCompare(usedAt(a)))
+        const wanted = query.trim().toLowerCase()
+        const nextPlansKey = JSON.stringify(nextPlans)
+        if (nextPlansKey !== plansKey) {
+            plansKey = nextPlansKey
+            plans = nextPlans
+        }
+        const pinned = []
+        const bySubject = new Map()
+        const free = []
+        const archivedList = []
+        for (const chat of chats) {
+            if (wanted && ![chat.title, subjectOf(chat.subject)?.name, chat.topic].some(text => text && text.toLowerCase().includes(wanted)))
+                continue
+            if (chat.archived) {
+                archivedList.push(chat)
+                continue
+            }
+            if (!wanted && !inSidebar(chat))
+                continue
+            if (chat.pinned) {
+                pinned.push(chat)
+            } else if (subjectOf(chat.subject)) {
+                let bucket = bySubject.get(chat.subject)
+                if (!bucket) {
+                    bucket = []
+                    bySubject.set(chat.subject, bucket)
+                }
+                bucket.push(chat)
+            } else {
+                free.push(chat)
+            }
+        }
         recent.clear()
         archived.clear()
-        addGroup(qsTr("Pinned"), "pinned", "", open.filter(chat => chat.pinned))
+        addGroup(qsTr("Pinned"), "pinned", "", pinned)
         for (const subject of subjectOrder)
-            addGroup(subject.name, subject.id, subject.id, open.filter(chat => !chat.pinned && chat.subject === subject.id), !query.trim())
-        addGroup(qsTr("Free study"), "free", "", open.filter(chat => !chat.pinned && !subjectOf(chat.subject)))
-        for (const chat of shown.filter(chat => chat.archived))
+            addGroup(subject.name, subject.id, subject.id, bySubject.get(subject.id) ?? [], !wanted)
+        addGroup(qsTr("Free study"), "free", "", free)
+        for (const chat of archivedList)
             archived.append(rowOf(chat))
         latest = newest ? updateRow(newest.chatId, {}) ?? newest : null
     }
