@@ -13,7 +13,7 @@ OutputBaseFilename=Skyra-Setup-x64
 SetupIconFile=icon.ico
 UninstallDisplayIcon={app}\skyra.exe
 WizardStyle=modern
-Compression=lzma2
+Compression=lzma2/ultra64
 SolidCompression=yes
 CloseApplications=force
 

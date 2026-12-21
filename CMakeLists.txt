@@ -8,6 +8,17 @@ endif()
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+if(MSVC)
+    add_link_options("$<$<CONFIG:Release>:/OPT:REF;/OPT:ICF>")
+else()
+    add_compile_options("$<$<CONFIG:Release>:-ffunction-sections;-fdata-sections>")
+    if(APPLE)
+        add_link_options("$<$<CONFIG:Release>:-Wl,-dead_strip>")
+    else()
+        add_link_options("$<$<CONFIG:Release>:-Wl,--gc-sections>")
+    endif()
+endif()
+
 find_package(Qt6 6.11 REQUIRED COMPONENTS Quick LinguistTools)
 qt_standard_project_setup(REQUIRES 6.11)
 

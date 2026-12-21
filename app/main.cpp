@@ -112,6 +112,8 @@ int main(int argc, char *argv[])
     QCoreApplication::setApplicationVersion(QStringLiteral(SKYRA_VERSION));
     keepCrashLogs(QFileInfo(ChatStore::settingsPath()).path() + QStringLiteral("/crashes"));
     App::useZoom();
+    if (!qEnvironmentVariableIsSet("QT_QUICK_CONTROLS_STYLE"))
+        qputenv("QT_QUICK_CONTROLS_STYLE", "Basic");
     QGuiApplication app(argc, argv);
     QGuiApplication::setDesktopFileName(QStringLiteral("skyra"));
     QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);

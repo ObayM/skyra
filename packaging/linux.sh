@@ -16,11 +16,26 @@ QMAKE="$QT_ROOT_DIR/bin/qmake" QML_SOURCES_PATHS="$PWD/skyra/app:$PWD/limn/rende
 EXTRA_PLATFORM_PLUGINS="libqwayland.so" EXTRA_QT_MODULES="waylandcompositor" \
   linuxdeploy --appdir "$app" --executable "$bin/skyra" --executable "$bin/skyra-figure" \
     --desktop-file skyra/packaging/skyra.desktop --icon-file tools/skyra.svg --plugin qt
-mkdir -p "$bin/helper/vendor"
+rm -rf "$app/usr/translations" \
+  "$app/usr/qml/QtWayland" \
+  "$app/usr/qml/QtQuick/Pdf" \
+  "$app/usr/qml/QtQuick/Controls/"{designer,FluentWinUI3,Fusion,Imagine,Material,Universal} \
+  "$app/usr/qml/QtQuick/Dialogs/quickimpl/qml/"+{FluentWinUI3,Fusion,Imagine,Material,Universal} \
+  "$app/usr/plugins/"{wayland-graphics-integration-server,sqldrivers,qmltooling,position,sensors,texttospeech,multimedia,geoservices,sceneparsers,geometryloaders,renderers,renderplugins,webview} \
+  "$app/usr/lib/"libQt6QuickControls2{FluentWinUI3,Fusion,Imagine,Material,Universal}* \
+  "$app/usr/lib/"libQt6WaylandCompositor* \
+  "$app/usr/lib/"libQt6WaylandEglCompositorHwIntegration* \
+  "$app/usr/lib/"libQt6PdfQuick* \
+  "$app/usr/lib/"libQt6PdfWidgets*
+find "$app/usr/plugins/imageformats" -type f ! -name 'libqjpeg.so' ! -name 'libqsvg.so' ! -name 'libqico.so' -delete 2>/dev/null || true
+strip --strip-unneeded "$bin/skyra" "$bin/skyra-figure"
+find "$app/usr/lib" "$app/usr/plugins" "$app/usr/qml" -type f -name '*.so*' -exec strip --strip-unneeded {} + 2>/dev/null || true
+mkdir -p "$bin/helper/vendor" "$bin/limn"
 cp "$(command -v bun)" "$bin/bun"
 cp -r skyra/helper/src "$bin/helper/src"
 cp skyra/helper/package.json "$bin/helper/"
-cp skyra/helper/vendor/agent.js "$bin/helper/vendor/"
-cp -r limn/dist "$bin/limn"
+bun build skyra/helper/vendor/agent.js --target=bun --format=esm --minify --outfile="$bin/helper/vendor/agent.js"
+printf 'export { compile, compileLesson, CompileError, formatCompileError } from "../limn/dist/index.js"\n' > tools/limn-entry.js
+bun build tools/limn-entry.js --target=bun --format=esm --minify --outfile="$bin/limn/index.js"
 LDAI_OUTPUT=dist/Skyra-x86_64.AppImage linuxdeploy-plugin-appimage --appdir "$app"
 ls -la dist
