@@ -16,31 +16,45 @@ static QString dataRoot()
     return custom.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) : custom;
 }
 
-static QVariantMap examOf(const QVariantMap &chat)
+static QJsonObject readJson(const QString &path)
 {
-    QVariantMap exam = chat["exam"].toMap();
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object() : QJsonObject();
+}
+
+static QVariantMap examOf(const QJsonObject &chat)
+{
+    const QJsonValue raw = chat.value(u"exam");
+    if (!raw.isObject())
+        return {};
+    QVariantMap exam = raw.toObject().toVariantMap();
     if (exam.isEmpty())
         return {};
     int marked = 0;
-    for (const QVariant &message : chat["messages"].toList()) {
-        const QVariantMap entry = message.toMap();
-        if (entry["role"].toString() == QLatin1String("mark"))
+    const QJsonArray messages = chat.value(u"messages").toArray();
+    for (const QJsonValue &message : messages) {
+        const QJsonObject entry = message.toObject();
+        const QString role = entry.value(u"role").toString();
+        if (role == QLatin1String("mark"))
             ++marked;
-        else if (entry["role"].toString() == QLatin1String("exam_done"))
-            exam["done"] = entry;
+        else if (role == QLatin1String("exam_done"))
+            exam[QStringLiteral("done")] = entry.toVariantMap();
     }
-    exam["marked"] = marked;
+    exam[QStringLiteral("marked")] = marked;
     return exam;
 }
 
-static QVariantMap header(const QVariantMap &chat)
+static QVariantMap header(const QJsonObject &chat)
 {
-    return {{"chatId", chat["id"]}, {"title", chat["title"]}, {"created", chat["created"]}, {"updated", chat["updated"]},
-            {"subject", chat["subject"].toString()}, {"lesson", chat["lesson"].toString()}, {"page", chat["page"].toInt()}, {"topic", chat["topic"].toString()},
-            {"provider", chat.value("provider", QStringLiteral("claude")).toString()},
-            {"unseen", chat["unseen"].toBool()}, {"pinned", chat["pinned"].toBool()}, {"archived", chat["archived"].toBool()},
-            {"named", chat["named"].toBool()}, {"plan", chat["plan"]}, {"language", chat["language"].toString()},
-            {"mathly", chat.contains(QStringLiteral("mathly"))}, {"exam", examOf(chat)}};
+    return {{"chatId", chat.value(u"id").toVariant()}, {"title", chat.value(u"title").toVariant()},
+            {"created", chat.value(u"created").toVariant()}, {"updated", chat.value(u"updated").toVariant()},
+            {"subject", chat.value(u"subject").toString()}, {"lesson", chat.value(u"lesson").toString()},
+            {"page", chat.value(u"page").toInt()}, {"topic", chat.value(u"topic").toString()},
+            {"provider", chat.contains(u"provider") ? chat.value(u"provider").toString() : QStringLiteral("claude")},
+            {"unseen", chat.value(u"unseen").toBool()}, {"pinned", chat.value(u"pinned").toBool()},
+            {"archived", chat.value(u"archived").toBool()}, {"named", chat.value(u"named").toBool()},
+            {"plan", chat.value(u"plan").toVariant()}, {"language", chat.value(u"language").toString()},
+            {"mathly", chat.contains(u"mathly")}, {"exam", examOf(chat)}};
 }
 
 ChatStore::ChatStore(QObject *parent)
@@ -55,7 +69,7 @@ ChatStore::ChatStore(QObject *parent)
     connect(&Sync::instance(), &Sync::arrived, this, [this](const QVariantMap &what) {
         if (m_scanned) {
             for (const QString &id : what.value(QStringLiteral("chats")).toStringList()) {
-                const QVariantMap chat = load(id);
+                const QJsonObject chat = readJson(m_chats.filePath(id + QStringLiteral(".json")));
                 if (!chat.isEmpty())
                     m_headers.insert(id, header(chat));
             }
@@ -106,22 +120,23 @@ QVariantList ChatStore::list()
         for (const QString &name : m_chats.entryList({QStringLiteral("*.json")}, QDir::Files)) {
             if (name.chopped(5).contains(u'.'))
                 continue;
-            const QVariantMap chat = load(name.chopped(5));
+            const QJsonObject chat = readJson(m_chats.filePath(name));
             if (!chat.isEmpty())
-                m_headers.insert(chat["id"].toString(), header(chat));
+                m_headers.insert(chat.value(u"id").toString(), header(chat));
         }
     }
-    QVariantList chats(m_headers.cbegin(), m_headers.cend());
-    std::sort(chats.begin(), chats.end(), [](const QVariant &a, const QVariant &b) {
-        return a.toMap()["updated"].toString() > b.toMap()["updated"].toString();
+    QList<const QVariantMap *> ordered;
+    ordered.reserve(m_headers.size());
+    for (auto it = m_headers.cbegin(); it != m_headers.cend(); ++it)
+        ordered.append(&it.value());
+    std::sort(ordered.begin(), ordered.end(), [](const QVariantMap *a, const QVariantMap *b) {
+        return a->value(QStringLiteral("updated")).toString() > b->value(QStringLiteral("updated")).toString();
     });
+    QVariantList chats;
+    chats.reserve(ordered.size());
+    for (const QVariantMap *item : ordered)
+        chats.append(*item);
     return chats;
-}
-
-static QJsonObject readJson(const QString &path)
-{
-    QFile file(path);
-    return file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object() : QJsonObject();
 }
 
 static bool writeJson(const QString &path, const QJsonObject &json)
@@ -214,7 +229,7 @@ void ChatStore::save(const QVariantMap &chat)
     if (!writeJson(path, json))
         return;
     m_known.insert(id, idsOf(mine));
-    m_headers.insert(id, header(json.toVariantMap()));
+    m_headers.insert(id, header(json));
     Sync::instance().poke();
 }
 
