@@ -386,9 +386,10 @@ function skyraTools(chat: Chat) {
     async ({ limn, scene, guess, number, total }) => {
       if (chat.posed) return turnOver(chat, "ask_exercise")
       if (chat.exam && guess) return refuse("An exam has no guesses. Ask the question as a card without guess.")
-      if (!chat.exam && !guess && chat.provider !== "codex" && !chat.wrote && !chat.taught && !chat.nudged) {
+      if (!chat.exam && !(guess && scene) && chat.provider !== "codex" && !chat.wrote && !chat.taught && !chat.nudged) {
         chat.nudged = true
-        return refuse("The learner can't see your thinking, and nothing was taught since their last message. Teach what this card checks in your reply first, then call ask_exercise again.")
+        return refuse(guess ? "The learner sees only this card, with nothing above it to set it up. Say in a sentence or two what the situation is, and show the scene first if it names something to look at, then call ask_exercise again."
+                            : "The learner can't see your thinking, and nothing was taught since their last message. Teach what this card checks in your reply first, then call ask_exercise again.")
       }
       const compiled = await compileExercise(limn, !!guess, scene)
       if ("error" in compiled) {

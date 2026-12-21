@@ -247,7 +247,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
   test("an exercise is shown under the agent's text only when there is some", async () => {
     const h = startHelper(name)
     await open(h)
-    await turn(h, say(tools({ call: "ask_exercise", args: { limn: quiz, guess: true } })))
+    await turn(h, say(tools({ call: "ask_exercise", args: { limn: quiz, guess: true, scene } })))
     expect(lastResult(h).content[0].text).toBe("Shown. The learner sees it now, so don't send it again. Their answer comes back as your next message. End your turn here, one short line at most.")
     await turn(h, say(tools({ say: "Guess first." }, { call: "ask_exercise", args: { limn: quiz } })))
     expect(lastResult(h).content[0].text).toBe("Shown under your text. The learner sees it now, so don't send it again. Their answer comes back as your next message. End your turn here, one short line at most.")
@@ -262,6 +262,10 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     expect(toolResults(h).at(-2).result).toEqual(refusal("The learner can't see your thinking, and nothing was taught since their last message. Teach what this card checks in your reply first, then call ask_exercise again."))
     const shown = await turn(h, say(tools({ call: "show_scene", args: { limn: scene } }, ask)))
     expect(shape(shown)).toEqual(["drawing", "scene", "drawing", "exercise", "done"])
+    const guess = { call: "ask_exercise", args: { limn: quiz, guess: true } }
+    const unset = await turn(h, say(tools(guess, guess)))
+    expect(unset.filter(m => m.type === "exercise")).toHaveLength(1)
+    expect(toolResults(h).at(-2).result).toEqual(refusal("The learner sees only this card, with nothing above it to set it up. Say in a sentence or two what the situation is, and show the scene first if it names something to look at, then call ask_exercise again."))
   })
 
   test("the learner's pronouns reach the prompt", async () => {
