@@ -10,11 +10,12 @@ ListView {
     property bool stick: true
     property bool pinning
     property Item anchor
+    property real margin: Theme.sideGutter
     readonly property real anchorGap: 24
     readonly property real anchorEnd: anchor ? anchor.y - anchorGap + height - bottomMargin : 0
     readonly property real endY: contentEnd()
     readonly property bool atEnd: contentY >= endY - 48
-    readonly property real columnWidth: Math.min(Theme.columnWidth, width - 2 * Theme.sideGutter)
+    readonly property real columnWidth: Math.min(Theme.columnWidth, width - 2 * margin)
 
     signal exerciseFinished
     signal padWanted

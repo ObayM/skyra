@@ -26,7 +26,6 @@ Window {
     readonly property bool studying: introduced && !!library.current && !library.settingsOpen && !library.browsing
     readonly property bool homeShown: introduced && !library.current && !library.settingsOpen && !library.browsing && !library.mapOpen
     property real sidebarShown: sidebarOpen ? 1 : 0
-    readonly property real pathSpace: path.visible ? path.width : 0
     property int zoom: 125
     readonly property var zoomSteps: [100, 110, 125, 150]
     readonly property bool padShown: padOpen && introduced && library.current !== null && !library.settingsOpen && !library.browsing
@@ -282,7 +281,8 @@ Window {
     LessonPath {
         id: path
 
-        visible: window.studying && !chat?.exam && names.length > 0 && window.room - (window.padShown ? window.padSpace : 0) >= 880
+        z: 1
+        visible: window.studying && !chat?.exam && names.length > 0 && window.room - (window.padShown ? window.padSpace : 0) - 2 * (width + Theme.sideGutter) >= 600
         chat: library.current
         width: Math.min(248, window.room * 0.23)
         anchors.left: parent.left
@@ -303,8 +303,8 @@ Window {
 
         visible: window.introduced
         anchors.left: parent.left
-        anchors.leftMargin: window.sidebarSpace + window.pathSpace + (window.padBySidebar && window.padShown && !window.padOverlays ? window.padSpace : 0)
-        width: window.room - window.pathSpace - (window.padShown && !window.padOverlays ? window.padSpace : 0)
+        anchors.leftMargin: window.sidebarSpace + (window.padBySidebar && window.padShown && !window.padOverlays ? window.padSpace : 0)
+        width: window.room - (window.padShown && !window.padOverlays ? window.padSpace : 0)
         anchors.top: parent.top
         anchors.bottom: parent.bottom
 
@@ -322,9 +322,7 @@ Window {
         TopBar {
             id: topBar
 
-            anchors.left: parent.left
-            anchors.leftMargin: -window.pathSpace
-            width: parent.width + window.pathSpace
+            width: parent.width
             chat: library.settingsOpen || library.browsing ? null : library.current
             mathlyShown: library.mathlyOn
             padOpen: window.padOpen
@@ -380,6 +378,7 @@ Window {
             anchors.bottomMargin: composer.height - composer.boxHeight
             bottomMargin: composer.boxHeight + 32
             width: parent.width
+            margin: path.visible ? path.width + Theme.sideGutter : Theme.sideGutter
             chat: library.current
             onExerciseFinished: composer.focusInput()
             onPadWanted: window.padOpen = true
@@ -482,7 +481,7 @@ Window {
             enabled: visible
             anchors.bottom: parent.bottom
             anchors.horizontalCenter: parent.horizontalCenter
-            width: Math.min(parent.width, Theme.columnWidth + 2 * Theme.sideGutter)
+            width: chatView.columnWidth + 2 * Theme.sideGutter
             placeholder: library.current?.busy ? (library.current.canSteer ? qsTr("Steer this reply, or press Ctrl+Enter to queue") : qsTr("Queue a message. This agent finishes its reply first."))
                        : library.current?.exam && !library.current.examEnd ? qsTr("Answer here, or work it out on the pad")
                        : library.current ? qsTr("Ask anything, or work it out on the pad") : qsTr("What do you want to learn today?")
