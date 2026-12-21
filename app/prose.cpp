@@ -238,6 +238,49 @@ qsizetype Prose::settledLength(const QString &markdown) const
     return 0;
 }
 
+QStringList Prose::settledBlocks(const QString &markdown) const
+{
+    const qsizetype end = markdown.size();
+    if (end <= 0)
+        return {};
+    static const QRegularExpression listItem(QStringLiteral(R"(^([-*+]|\d+[.)])\s)"));
+    const QStringView view(markdown);
+    QStringList blocks;
+    qsizetype start = 0;
+    qsizetype scanned = 0;
+    bool inMath = false;
+    bool inFence = false;
+    for (qsizetype at = view.indexOf(u"\n\n"); at >= 0; at = view.indexOf(u"\n\n", at + 2)) {
+        const QStringView segment = view.mid(scanned, at - scanned);
+        if (segment.count(u"$$") % 2 != 0)
+            inMath = !inMath;
+        if (segment.count(u"```") % 2 != 0)
+            inFence = !inFence;
+        scanned = at + 2;
+        if (inMath || inFence)
+            continue;
+        qsizetype nextStart = at + 2;
+        while (nextStart < end && view[nextStart] == u'\n')
+            ++nextStart;
+        if (nextStart >= end)
+            continue;
+        const QStringView prev = view.mid(start, at - start).trimmed();
+        const QStringView rest = view.mid(nextStart);
+        const qsizetype lineEnd = rest.indexOf(u'\n');
+        const QString nextLine = (lineEnd >= 0 ? rest.first(lineEnd) : rest).toString();
+        const QString trimmedNext = nextLine.trimmed();
+        if (prev.isEmpty() || prev.endsWith(u"$$") || nextLine.isEmpty() || nextLine.front().isSpace()
+            || trimmedNext.startsWith(u"$$") || listItem.match(nextLine).hasMatch() || wordLead(nextLine) == 0)
+            continue;
+        blocks.append(view.mid(start, at - start).toString());
+        start = nextStart;
+    }
+    const QString last = view.mid(start).toString();
+    if (!last.isEmpty())
+        blocks.append(last);
+    return blocks;
+}
+
 struct MathCut
 {
     QString text;

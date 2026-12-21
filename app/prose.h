@@ -24,6 +24,7 @@ public:
     Q_INVOKABLE QString isolated(const QString &text) const;
     Q_INVOKABLE QString bookText(const QString &text) const;
     Q_INVOKABLE qsizetype settledLength(const QString &markdown) const;
+    Q_INVOKABLE QStringList settledBlocks(const QString &markdown) const;
 };
 
 class ProseText : public QQuickPaintedItem

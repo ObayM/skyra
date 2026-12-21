@@ -179,12 +179,21 @@ Item {
             id: mathColumn
 
             readonly property int settled: message.live ? Prose.settledLength(message.text) : message.text.length
+            readonly property string settledText: message.text.slice(0, settled)
+            readonly property var blocks: Prose.settledBlocks(settledText)
             readonly property string tail: message.text.slice(settled).replace(/^\n+/, "")
 
             spacing: Theme.paragraphGap
 
-            MathProse {
-                markdown: message.text.slice(0, mathColumn.settled)
+            Repeater {
+                model: mathColumn.blocks.length
+
+                delegate: MathProse {
+                    required property int index
+
+                    width: mathColumn.width
+                    markdown: mathColumn.blocks[index] ?? ""
+                }
             }
 
             Loader {
