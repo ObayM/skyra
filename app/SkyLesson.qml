@@ -27,6 +27,7 @@ Pressable {
         skill: star.skill,
         kind: star.kind,
         planned: stars[i].planned,
+        faded: !!stars[i].faded,
         x: width / 2 + (points[i].x - (minX + maxX) / 2) * fit,
         y: height / 2 + (points[i].y - (minY + maxY) / 2) * fit
     })) : [{ skill: "", kind: 1, planned: true, x: width / 2, y: height / 2 }]
@@ -77,7 +78,7 @@ Pressable {
 
             x: modelData.x
             y: modelData.y
-            opacity: root.unlit ? (root.bright || root.lifted ? 0.7 : 0.4) : modelData.planned ? 0.35 : root.starOpacity
+            opacity: root.unlit ? (root.bright || root.lifted ? 0.7 : 0.4) : modelData.planned ? 0.35 : modelData.faded ? root.starOpacity * 0.45 : root.starOpacity
 
             Behavior on opacity {
                 NumberAnimation {

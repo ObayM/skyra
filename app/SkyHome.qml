@@ -12,6 +12,7 @@ Item {
 
     signal offerDismissed
     property var sky: ({ groups: [], last: "" })
+    property var fading: ({})
     readonly property var lessons: [].concat(...sky.groups.map(group => group.lessons))
     readonly property var lastLesson: lessons.find(lesson => lesson.id === sky.last) ?? null
     readonly property var lastStars: lastLesson ? lastLesson.stars.filter(star => !star.dropped) : []
@@ -20,6 +21,10 @@ Item {
     readonly property real columnWidth: Math.min(width, Theme.columnWidth + 2 * Theme.sideGutter) - 2 * Theme.sideGutter
     readonly property real columnX: (width - columnWidth) / 2
     readonly property real dock: height - covered - 14
+
+    function fades(chat, skill) {
+        return !!fading[`${chat}\n${Sky.key(skill)}`]
+    }
 
     function earnedIn(chat) {
         return Sky.stars.filter(star => star.skill !== Sky.landing && Sky.lessonOf(star) === chat.chatId)
@@ -30,8 +35,8 @@ Item {
             id: chat.chatId,
             title: chat.title,
             started: chat.created || chat.updated,
-            stars: chat.plan ? chat.plan.concepts.map(concept => ({ skill: concept.name, planned: !Sky.lit(chat.chatId, concept.name), dropped: !!concept.dropped }))
-                             : earnedIn(chat).map(star => ({ skill: star.skill, planned: false }))
+            stars: chat.plan ? chat.plan.concepts.map(concept => ({ skill: concept.name, planned: !Sky.lit(chat.chatId, concept.name), dropped: !!concept.dropped, faded: home.fades(chat.chatId, concept.name) }))
+                             : earnedIn(chat).map(star => ({ skill: star.skill, planned: false, faded: home.fades(chat.chatId, star.skill) }))
         }
     }
 
@@ -56,8 +61,10 @@ Item {
     }
 
     function rebuild() {
-        if (visible)
-            sky = realSky()
+        if (!visible)
+            return
+        fading = Reviews.fadingStars()
+        sky = realSky()
     }
 
     onVisibleChanged: rebuild()
