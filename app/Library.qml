@@ -34,6 +34,7 @@ QtObject {
     property string teaching
     property var live: ({})
     property var plans: ({})
+    property string kept
     property var naming: ({})
     property var unnamed: []
     property ListModel recent: ListModel {}
@@ -288,6 +289,10 @@ QtObject {
     onCurrentChanged: {
         current?.open()
         rest()
+        const left = ChatStore.list().find(chat => chat.chatId === kept)
+        kept = current?.chatId ?? ""
+        if (left && !inSidebar(left))
+            refresh()
     }
     onNextChanged: rest()
 
@@ -343,6 +348,14 @@ QtObject {
         return !wanted || [chat.title, subjectOf(chat.subject)?.name, chat.topic].some(text => text && text.toLowerCase().includes(wanted))
     }
 
+    function inSidebar(chat) {
+        if (chat.pinned || chat.unseen || chat.chatId === current?.chatId || live[chat.chatId]?.busy)
+            return true
+        const progress = Sky.progress(chat.chatId, chat.plan ?? null)
+        const done = progress.total > 0 && progress.lit === progress.total
+        return !done && Date.parse(chat.updated) > Date.now() - 14 * 24 * 3600 * 1000
+    }
+
     function subjectOf(id) {
         return subjects.find(subject => subject.id === id) ?? null
     }
@@ -356,7 +369,7 @@ QtObject {
         const newest = chats.find(chat => !chat.archived) ?? null
         subjectOrder = subjects.slice().sort((a, b) => usedAt(b, chats).localeCompare(usedAt(a, chats)))
         const shown = chats.filter(matches)
-        const open = shown.filter(chat => !chat.archived)
+        const open = shown.filter(chat => !chat.archived && (query.trim() || inSidebar(chat)))
         plans = chats.reduce((found, chat) => chat.plan ? Object.assign(found, { [chat.chatId]: chat.plan }) : found, {})
         recent.clear()
         archived.clear()
