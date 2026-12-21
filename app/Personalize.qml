@@ -9,7 +9,7 @@ Controls.Popup {
     property string learner
     property int paletteIndex
     property int picked
-    readonly property var skies: ["art/twilight.jpg", "art/aurora.jpg", "art/ember.jpg"]
+    readonly property var skies: Theme.light ? ["art/twilight-day.jpg", "art/aurora-day.jpg", "art/ember-day.jpg"] : ["art/twilight.jpg", "art/aurora.jpg", "art/ember.jpg"]
 
     width: 440
     padding: 24
