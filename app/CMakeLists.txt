@@ -113,6 +113,7 @@ qt_add_qml_module(skyra
         fonts/IBMPlexSansArabic-Bold.ttf
         logos/claude.svg
         logos/codex.svg
+        logos/codex-ink.svg
         logos/gemini.png
 )
 

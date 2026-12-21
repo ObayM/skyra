@@ -12,7 +12,7 @@ Item {
     Image {
         visible: logo.provider !== "api"
         anchors.fill: parent
-        source: logo.provider === "codex" ? "logos/codex.svg" : logo.provider === "agy" ? "logos/gemini.png" : logo.provider === "api" ? "" : "logos/claude.svg"
+        source: logo.provider === "codex" ? (Theme.light ? "logos/codex-ink.svg" : "logos/codex.svg") : logo.provider === "agy" ? "logos/gemini.png" : logo.provider === "api" ? "" : "logos/claude.svg"
         sourceSize: Qt.size(logo.size * 2, logo.size * 2)
         fillMode: Image.PreserveAspectFit
         smooth: true
