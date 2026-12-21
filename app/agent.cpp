@@ -324,6 +324,13 @@ void Agent::mathly(const QVariantMap &message)
     write(json);
 }
 
+void Agent::syllabus(const QString &subject, const QString &folder, const QVariantMap &choice)
+{
+    start();
+    write({{"type", "syllabus"}, {"subject", subject}, {"folder", folder}, {"provider", choice["provider"].toString()},
+           {"model", choice["model"].toString()}, {"effort", choice["effort"].toString()}});
+}
+
 void Agent::signIn(const QString &provider)
 {
     setStatus(provider, QStringLiteral("checking"));
@@ -433,6 +440,8 @@ void Agent::handle(const QJsonObject &message)
         emit fieldGuessed(chat, message["field"].toString());
     } else if (type == QLatin1String("mathly")) {
         emit mathlyAnswered(message.toVariantMap());
+    } else if (type == QLatin1String("syllabus")) {
+        emit syllabusAnswered(message.toVariantMap());
     }
 }
 

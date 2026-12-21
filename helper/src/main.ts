@@ -8,6 +8,7 @@ import { compileScene } from "./scene.ts"
 import { compileExercise } from "./exercise.ts"
 import { examFiles, examFrom, examiner, examTools, questionAt, type Exam } from "./exam.ts"
 import { Mathly, MathlyError, boundFrom, slidesFrom, type Bound } from "./mathly.ts"
+import { syllabusPrompt, syllabusRule, syllabusTool, type Lesson } from "./syllabus.ts"
 import { canRead, folderFiles, isPdf, readPagesTool, type Listing } from "./providers/pages.ts"
 import { cropFigureTool } from "./providers/figure.ts"
 import { ApiSession, apiData, apiStatus, readApiConfig } from "./providers/api.ts"
@@ -281,11 +282,15 @@ async function permit(chat: Chat, name: string, input: Record<string, unknown>) 
   return { behavior: "deny" as const, message: outsideFolder }
 }
 
+function readDenied(who: unknown, folder: string | null, input: Record<string, unknown>) {
+  if (canRead(folder, input.file_path)) return null
+  log("denied", who, "Read", JSON.stringify(input).slice(0, 200))
+  return { hookSpecificOutput: { hookEventName: "PreToolUse" as const, permissionDecision: "deny" as const, permissionDecisionReason: outsideFolder } }
+}
+
 async function guardRead(chat: Chat, input: Record<string, unknown>) {
-  if (!canRead(chat.folder, input.file_path)) {
-    log("denied", chat.id, "Read", JSON.stringify(input).slice(0, 200))
-    return { hookSpecificOutput: { hookEventName: "PreToolUse" as const, permissionDecision: "deny" as const, permissionDecisionReason: outsideFolder } }
-  }
+  const denied = readDenied(chat.id, chat.folder, input)
+  if (denied) return denied
   if (isPdf(String(input.file_path))) out({ type: "reading", chat: chat.id, ...pageSpan(input.pages) })
   return {}
 }
@@ -887,6 +892,10 @@ function dispatch(line: string) {
     return void nameChat(msg)
       .catch(error => log("title failed", msg.chat, error))
       .then(title => out({ type: "title", chat: msg.chat, title: title || "" }))
+  if (msg?.type === "syllabus")
+    return void splitFolder(msg)
+      .catch(error => (log("syllabus failed", msg.subject, error), { problem: "unknown" }))
+      .then(answer => out({ type: "syllabus", subject: msg.subject, ...answer }))
   deliver(msg, line)
 }
 
@@ -1048,6 +1057,42 @@ async function nameChat(msg: any) {
   const said = await askAside(namingRule, msg.text, providerOf(msg.provider), msg.model, msg.effort)
   const title = said?.replace(/\s+/g, " ").replace(/^["'“”«»]+|["'“”«»]+$/g, "").replace(/[\s.。]+$/, "").trim() ?? ""
   return title.length <= 80 && !/^none$/i.test(title) ? title : ""
+}
+
+async function splitFolder(msg: any) {
+  await firstCheck
+  if (!claude || !states.get("claude")?.signedIn) return { problem: "signed_out" }
+  const folder = String(msg.folder)
+  let lessons = null as Lesson[] | null
+  const q = query({
+    prompt: syllabusPrompt(folder, await folderFiles(folder)),
+    options: {
+      pathToClaudeCodeExecutable: claude,
+      model: msg.provider === "claude" && msg.model ? msg.model : "sonnet",
+      ...(msg.provider === "claude" && msg.effort ? { effort: msg.effort } : {}),
+      cwd: folder,
+      tools: ["Read"],
+      mcpServers: { skyra: createSdkMcpServer({ name: "skyra", alwaysLoad: true, tools: [syllabusTool(folder, found => (lessons = found))] }) },
+      canUseTool: async (name, input) =>
+        name === "mcp__skyra__set_syllabus" || (name === "Read" && canRead(folder, input.file_path))
+          ? { behavior: "allow" as const, updatedInput: input }
+          : { behavior: "deny" as const, message: outsideFolder },
+      hooks: { PreToolUse: [{ matcher: "Read", hooks: [async hook => readDenied("syllabus", folder, (hook as { tool_input: Record<string, unknown> }).tool_input) ?? {}] }] },
+      settingSources: [],
+      strictMcpConfig: true,
+      persistSession: false,
+      env: { ...process.env, ENABLE_CLAUDEAI_MCP_SERVERS: "false" },
+      systemPrompt: syllabusRule,
+      stderr: (data: string) => process.stderr.write(data),
+    },
+  })
+  try {
+    for await (const m of q) if (m.type === "result") break
+  } finally {
+    q.close()
+  }
+  log("syllabus", msg.subject, lessons?.length ?? "none set")
+  return lessons ? { lessons } : { problem: "unknown" }
 }
 
 async function claudeAside(path: string, rule: string, text: string) {

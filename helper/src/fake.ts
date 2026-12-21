@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 import { compileScene } from "./scene.ts"
 import { compileExercise } from "./exercise.ts"
 
@@ -406,14 +406,15 @@ const conceptQuiz = (concept: string) =>
 }`, false)
 
 async function plan(chat: string, turn: { stopped: boolean }, text: string) {
-  const next = text.includes("<next_lesson>")
+  const started = /<lesson_start>The learner pressed Start on "(.+?)"/.exec(text)?.[1]
+  const next = !!started || text.includes("<next_lesson>")
   const base = next ? practicePlan : keplerPlan
   const concepts = /\breplan\b/.test(text) ? [...base.slice(0, 4), "Tidal locking"] : base
   await stream(chat, turn, next ? "Picking up where the last lesson stopped: all three laws are yours. This lesson puts them to work on real orbits." : "I read the chapter. Here is the plan for this lesson.")
   if (turn.stopped) return
   await sleep(400)
   plans.set(chat, concepts)
-  out({ type: "planned", chat, plan: { title: next ? "Kepler's laws in practice" : "Kepler's laws", concepts: [...base, ...concepts.filter(c => !base.includes(c))].map(name => (concepts.includes(name) ? { name } : { name, dropped: true })) } })
+  out({ type: "planned", chat, plan: { title: started ?? (next ? "Kepler's laws in practice" : "Kepler's laws"), concepts: [...base, ...concepts.filter(c => !base.includes(c))].map(name => (concepts.includes(name) ? { name } : { name, dropped: true })) } })
   await sleep(900)
   if (/\breplan\b/.test(text)) out({ type: "text", chat, delta: "\n\n" })
   await stream(chat, turn, next ? "We start with the Moon. It takes about $27.3$ days to go round the Earth once." : "We start with the first law. A planet's orbit is an ellipse, and the sun sits at one focus.")
@@ -435,6 +436,16 @@ async function wrapUp(chat: string, turn: { stopped: boolean }) {
   if (turn.stopped) return
   await sleep(400)
   out({ type: "next", chat, title: "Kepler's laws in practice" })
+}
+
+async function syllabus(msg: any) {
+  await sleep(1500)
+  if (process.env.SKYRA_FAKE_SYLLABUS === "problem") return out({ type: "syllabus", subject: msg.subject, problem: "unknown" })
+  const books = process.env.SKYRA_FAKE_SYLLABUS === "empty" ? [] : readdirSync(msg.folder).filter(name => /\.pdf$/i.test(name) && !name.includes("درجات"))
+  const lessons = books.flatMap((file, book) =>
+    Array.from({ length: 2 + (book % 2) }, (_, part) => ({ title: `${file.replace(/\.pdf$/i, "").replace(/[-_]+/g, " ")}, part ${part + 1}`, unit: `Unit ${book + 1}`, file, from: 1 + part * 12, to: 12 + part * 12 })),
+  )
+  out({ type: "syllabus", subject: msg.subject, lessons })
 }
 
 const row = (key: string, title: string, summary: string | null = null) => ({ key, title, summary })
@@ -751,7 +762,7 @@ async function reply(chat: string, text: string) {
   else if (text.includes('"plan_complete":true')) await wrapUp(chat, turn)
   else if (text.includes("<exercise_result>")) await react(chat, turn, text)
   else if (text.includes("<mathly_start>")) await mathlyLesson(chat, turn, /[؀-ۿ]/.test(bound.get(chat)?.title ?? ""))
-  else if (folders.has(chat) && (text.includes("<next_lesson>") || /\b(re)?plan\b/.test(text))) await plan(chat, turn, text)
+  else if (folders.has(chat) && (text.includes("<next_lesson>") || text.includes("<lesson_start>") || /\b(re)?plan\b/.test(text))) await plan(chat, turn, text)
   else if (asked) await quizOn(chat, turn, asked)
   else if (/\bfigure\b/i.test(text)) await showFigure(chat, turn)
   else if (picked) await pose(chat, turn, inArabic, picked[1], picked[2])
@@ -895,6 +906,7 @@ for await (const line of console) {
   if (msg.type === "send" || msg.type === "check_pad") languages.set(msg.chat, msg.language ?? "")
   if (msg.type === "send") reply(msg.chat, msg.text)
   if (msg.type === "mathly") askMathly(msg)
+  if (msg.type === "syllabus") syllabus(msg)
   if (msg.type === "title") out({ type: "title", chat: msg.chat, title: process.env.SKYRA_FAKE_TITLE ?? "" })
   if (msg.type === "stop") { const t = running.get(msg.chat); if (t) t.stopped = true }
   if (msg.type === "steer") running.get(msg.chat)?.steers?.push({ id: msg.id, text: msg.text })

@@ -433,7 +433,9 @@ When a figure in the book shows the idea, show the figure: call crop_figure with
 
 When you teach a lesson from these files, read what it covers, then call plan_lesson before you teach it: a short title and 3 to 12 concepts in the order you will teach them, each an idea an exercise can check. The learner sees them as an outline and faint stars, so don't list them in your text, go on to the first one. An exercise on a planned concept uses its name word for word as skill. A quick question that isn't a lesson needs no plan. When an exercise result says "plan_complete": true, wrap the lesson up in a few lines, name the next lesson in a sentence, then call next_lesson with its title.
 
-<next_lesson> comes from the app, not the learner's words: they pressed Start on the next lesson you suggested. Pick up where the last lesson stopped, read what this one needs, plan it and teach its first concept.`
+<next_lesson> comes from the app, not the learner's words: they pressed Start on the next lesson you suggested. Pick up where the last lesson stopped, read what this one needs, plan it and teach its first concept.
+
+<lesson_start> comes from the app too: the learner pressed Start on a lesson from this subject's list of lessons. Read the pages it names, call plan_lesson, and teach its first concept now. When the plan is complete and a lesson comes after it, name that lesson and call next_lesson with its title exactly as given.`
 
 export const fileList = ({ files, cut }: Listing) =>
   files.length ? files.map(file => `- ${file}`).join("\n") + (cut ? `\nOnly the first ${listLimit} files are listed, the folder has more.` : "") : "(none yet, the folder is empty)"
