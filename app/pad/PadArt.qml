@@ -7,7 +7,7 @@ Shape {
     preferredRendererType: Shape.CurveRenderer
 
     ShapePath {
-        strokeColor: Qt.rgba(1, 1, 1, 0.3)
+        strokeColor: Qt.alpha(PadTheme.text, 0.3)
         strokeWidth: 0.8
         fillColor: "transparent"
 
@@ -18,7 +18,7 @@ Shape {
 
     ShapePath {
         strokeColor: "transparent"
-        fillColor: "white"
+        fillColor: PadTheme.text
 
         PathAngleArc {
             centerX: 18

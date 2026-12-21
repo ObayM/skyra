@@ -17,12 +17,12 @@ Pressable {
         if (!enabled)
             return Theme.raised
         if (kind === "light")
-            return containsMouse ? "#ffffff" : Theme.text
+            return containsMouse ? Theme.textHover : Theme.text
         if (kind === "primary")
             return containsMouse ? Qt.lighter(Theme.blue, 1.12) : Theme.blue
         if (checked)
-            return containsMouse ? Qt.lighter(Theme.surfaceInputLineHover, 1.2) : Theme.surfaceInputLineHover
-        return containsMouse ? Theme.surfaceInputLine : Theme.raised
+            return containsMouse ? Theme.buttonCheckedHover : Theme.buttonChecked
+        return containsMouse ? Theme.buttonHover : Theme.raised
     }
 
     implicitWidth: content.implicitWidth + (small ? 24 : 36)
@@ -36,7 +36,7 @@ Pressable {
         width: root.width
         height: root.height
         radius: Theme.radiusButton
-        color: "#55000000"
+        color: Theme.lift
     }
 
     Rectangle {
@@ -53,7 +53,7 @@ Pressable {
         }
 
         EdgeLight {
-            visible: root.lifted
+            visible: root.lifted && !Theme.light
             y: 0
             inset: Theme.radiusButton
             color: root.kind === "second" ? Theme.inputLine : Theme.inputLineHover

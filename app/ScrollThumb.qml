@@ -9,7 +9,7 @@ ScrollBar {
     contentItem: Rectangle {
         implicitWidth: bar.thickness
         radius: bar.thickness / 2
-        color: Qt.rgba(1, 1, 1, bar.pressed ? 0.22 : 0.14)
+        color: Qt.alpha(Theme.contrast, bar.pressed ? 0.22 : 0.14)
         opacity: bar.size < 1 && (bar.active || bar.hovered) ? 1 : 0
 
         Behavior on opacity {

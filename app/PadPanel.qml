@@ -154,7 +154,7 @@ FocusScope {
                     Rectangle {
                         anchors.fill: parent
                         radius: Theme.radiusRow - 3
-                        color: option.chosen ? Qt.rgba(1, 1, 1, 0.1) : option.containsMouse ? Theme.hover : "transparent"
+                        color: option.chosen ? Qt.alpha(Theme.contrast, 0.1) : option.containsMouse ? Theme.hover : "transparent"
 
                         Behavior on color {
                             ColorAnimation {

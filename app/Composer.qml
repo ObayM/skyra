@@ -76,7 +76,7 @@ Item {
         offset.y: 4
         blur: 20
         radius: box.radius
-        color: Qt.rgba(0, 0, 0, 0.45)
+        color: Theme.composerShadow
     }
 
     Rectangle {

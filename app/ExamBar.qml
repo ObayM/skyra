@@ -83,7 +83,7 @@ Item {
                     width: (bar.columnWidth - (bar.total - 1) * bar.segmentGap) / bar.total
                     height: 2
                     radius: 1
-                    color: bar.finished || index < bar.marks.length ? Qt.rgba(1, 1, 1, 0.7) : index === bar.marks.length ? Theme.inputLineHover : Theme.line
+                    color: bar.finished || index < bar.marks.length ? Qt.alpha(Theme.contrast, 0.7) : index === bar.marks.length ? Theme.inputLineHover : Theme.line
 
                     Behavior on color {
                         ColorAnimation {

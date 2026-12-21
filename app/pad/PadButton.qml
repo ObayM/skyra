@@ -32,7 +32,7 @@ MouseArea {
         width: root.width
         height: root.height
         radius: PadTheme.radiusButton
-        color: "#55000000"
+        color: PadTheme.lift
     }
 
     Rectangle {

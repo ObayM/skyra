@@ -22,7 +22,7 @@ Controls.Popup {
     onOpened: field.forceActiveFocus()
 
     Controls.Overlay.modal: Rectangle {
-        color: Qt.rgba(0, 0, 0, 0.6)
+        color: Qt.alpha("black", Theme.light ? 0.3 : 0.6)
     }
 
     background: Rectangle {

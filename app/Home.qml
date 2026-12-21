@@ -292,7 +292,7 @@ Item {
                             wrapMode: Text.Wrap
                             font.pixelSize: Theme.sizeNote
                             font.weight: Font.DemiBold
-                            color: lesson.containsMouse ? "#ffffff" : Theme.text
+                            color: lesson.containsMouse ? Theme.textHover : Theme.text
                         }
                     }
                 }

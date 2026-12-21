@@ -4,23 +4,25 @@ import QtQuick
 
 QtObject {
     property bool motion: true
+    property bool light: false
 
-    readonly property color surface: "#1a1a1a"
-    readonly property color raised: "#242424"
-    readonly property color text: "#f5f5f5"
-    readonly property color secondText: "#a8a8a8"
-    readonly property color faintText: "#787878"
-    readonly property color line: Qt.rgba(1, 1, 1, 0.08)
-    readonly property color surfaceLine: "#2c2c2c"
-    readonly property color inputLine: Qt.rgba(1, 1, 1, 0.11)
-    readonly property color inputLineHover: Qt.rgba(1, 1, 1, 0.22)
-    readonly property color hover: Qt.rgba(1, 1, 1, 0.04)
-    readonly property color selected: Qt.rgba(1, 1, 1, 0.06)
-    readonly property color dots: Qt.rgba(1, 1, 1, 0.09)
-    readonly property color night: "#121212"
+    readonly property color surface: light ? "#ffffff" : "#1a1a1a"
+    readonly property color raised: light ? "#f0f0f0" : "#242424"
+    readonly property color text: light ? "#1a1a1a" : "#f5f5f5"
+    readonly property color secondText: light ? "#5e5e5e" : "#a8a8a8"
+    readonly property color faintText: light ? "#8f8f8f" : "#787878"
+    readonly property color line: light ? Qt.rgba(0, 0, 0, 0.08) : Qt.rgba(1, 1, 1, 0.08)
+    readonly property color surfaceLine: light ? "#e6e6e6" : "#2c2c2c"
+    readonly property color inputLine: light ? Qt.rgba(0, 0, 0, 0.13) : Qt.rgba(1, 1, 1, 0.11)
+    readonly property color inputLineHover: light ? Qt.rgba(0, 0, 0, 0.26) : Qt.rgba(1, 1, 1, 0.22)
+    readonly property color hover: light ? Qt.rgba(0, 0, 0, 0.04) : Qt.rgba(1, 1, 1, 0.04)
+    readonly property color selected: light ? Qt.rgba(0, 0, 0, 0.06) : Qt.rgba(1, 1, 1, 0.06)
+    readonly property color dots: light ? Qt.rgba(0, 0, 0, 0.12) : Qt.rgba(1, 1, 1, 0.09)
+    readonly property color night: light ? "#ffffff" : "#121212"
     readonly property color blue: "#346bf1"
-    readonly property color softRed: "#ff8f8f"
-    readonly property color softRedFill: Qt.rgba(1, 0.561, 0.561, 0.08)
+    readonly property color softRed: light ? "#d23f3f" : "#ff8f8f"
+    readonly property color lift: light ? "#14000000" : "#55000000"
+    readonly property color softRedFill: light ? Qt.rgba(0.824, 0.247, 0.247, 0.07) : Qt.rgba(1, 0.561, 0.561, 0.08)
 
     readonly property int radiusRow: 6
     readonly property int radiusButton: 6

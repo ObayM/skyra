@@ -44,7 +44,7 @@ Controls.Popup {
     onOpened: field.forceActiveFocus()
 
     Controls.Overlay.modal: Rectangle {
-        color: Qt.rgba(0, 0, 0, 0.5)
+        color: Theme.scrim
     }
 
     background: Item {
@@ -54,7 +54,7 @@ Controls.Popup {
             blur: 40
             spread: -12
             radius: Theme.radiusButton
-            color: Qt.rgba(0, 0, 0, 0.95)
+            color: Theme.menuShadow
         }
 
         Rectangle {

@@ -21,7 +21,7 @@ Pressable {
     Rectangle {
         anchors.fill: parent
         radius: height / 2
-        color: toggle.on ? Theme.blue : Qt.rgba(1, 1, 1, 0.14)
+        color: toggle.on ? Theme.blue : Qt.alpha(Theme.contrast, Theme.light ? 0.18 : 0.14)
 
         Behavior on color {
             ColorAnimation {

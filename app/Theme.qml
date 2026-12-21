@@ -4,30 +4,42 @@ import QtQuick
 
 QtObject {
     property bool motion: true
+    property bool light: false
 
-    readonly property color night: "#121212"
-    readonly property color sidebar: "#0d0d0d"
-    readonly property color surface: "#1b1b1b"
-    readonly property color raised: "#242424"
-    readonly property color text: "#ececec"
-    readonly property color secondText: "#a8a8a8"
-    readonly property color faintText: "#787878"
-    readonly property color line: Qt.rgba(1, 1, 1, 0.08)
-    readonly property color inputLine: Qt.rgba(1, 1, 1, 0.11)
-    readonly property color inputLineHover: Qt.rgba(1, 1, 1, 0.22)
-    readonly property color surfaceLine: "#2a2a2a"
-    readonly property color surfaceInputLine: "#343434"
-    readonly property color surfaceInputLineHover: "#4b4b4b"
-    readonly property color edgeLight: Qt.rgba(1, 1, 1, 0.05)
-    readonly property color hover: Qt.rgba(1, 1, 1, 0.04)
-    readonly property color selected: Qt.rgba(1, 1, 1, 0.06)
+    readonly property color night: light ? "#ffffff" : "#121212"
+    readonly property color sidebar: light ? "#f7f7f7" : "#0d0d0d"
+    readonly property color surface: light ? "#ffffff" : "#1b1b1b"
+    readonly property color raised: light ? "#f0f0f0" : "#242424"
+    readonly property color text: light ? "#1a1a1a" : "#ececec"
+    readonly property color secondText: light ? "#5e5e5e" : "#a8a8a8"
+    readonly property color faintText: light ? "#8f8f8f" : "#787878"
+    readonly property color line: light ? Qt.rgba(0, 0, 0, 0.08) : Qt.rgba(1, 1, 1, 0.08)
+    readonly property color inputLine: light ? Qt.rgba(0, 0, 0, 0.13) : Qt.rgba(1, 1, 1, 0.11)
+    readonly property color inputLineHover: light ? Qt.rgba(0, 0, 0, 0.26) : Qt.rgba(1, 1, 1, 0.22)
+    readonly property color surfaceLine: light ? "#e6e6e6" : "#2a2a2a"
+    readonly property color surfaceInputLine: light ? "#d9d9d9" : "#343434"
+    readonly property color surfaceInputLineHover: light ? "#b8b8b8" : "#4b4b4b"
+    readonly property color edgeLight: light ? Qt.rgba(1, 1, 1, 0) : Qt.rgba(1, 1, 1, 0.05)
+    readonly property color hover: light ? Qt.rgba(0, 0, 0, 0.04) : Qt.rgba(1, 1, 1, 0.04)
+    readonly property color selected: light ? Qt.rgba(0, 0, 0, 0.06) : Qt.rgba(1, 1, 1, 0.06)
     readonly property color blue: "#346bf1"
-    readonly property color blueLight: "#5a91ff"
+    readonly property color blueLight: light ? "#3d73f2" : "#5a91ff"
     readonly property color selection: Qt.rgba(0.353, 0.569, 1, 0.35)
-    readonly property color gold: "#ffd479"
-    readonly property color softRed: "#ff8f8f"
-    readonly property color softRedFill: Qt.rgba(1, 0.561, 0.561, 0.08)
-    readonly property color softRedLine: Qt.rgba(1, 0.561, 0.561, 0.28)
+    readonly property color gold: light ? "#c98a0b" : "#ffd479"
+    readonly property color softRed: light ? "#d23f3f" : "#ff8f8f"
+    readonly property color softRedFill: light ? Qt.rgba(0.824, 0.247, 0.247, 0.07) : Qt.rgba(1, 0.561, 0.561, 0.08)
+    readonly property color softRedLine: light ? Qt.rgba(0.824, 0.247, 0.247, 0.3) : Qt.rgba(1, 0.561, 0.561, 0.28)
+    readonly property color contrast: light ? "black" : "white"
+    readonly property color textHover: light ? "#000000" : "#ffffff"
+    readonly property color lift: light ? "#14000000" : "#55000000"
+    readonly property color menuShadow: light ? Qt.rgba(0, 0, 0, 0.22) : Qt.rgba(0, 0, 0, 0.95)
+    readonly property color composerShadow: light ? Qt.rgba(0, 0, 0, 0.07) : Qt.rgba(0, 0, 0, 0.45)
+    readonly property color buttonHover: light ? "#e6e6e6" : "#343434"
+    readonly property color buttonChecked: light ? "#d9d9d9" : "#4b4b4b"
+    readonly property color buttonCheckedHover: light ? "#cccccc" : "#5a5a5a"
+    readonly property color starInk: light ? "#262626" : "white"
+    readonly property color starLine: light ? "#4a4a4a" : Qt.rgba(0.725, 0.784, 1, 1)
+    readonly property color scrim: light ? Qt.rgba(0, 0, 0, 0.3) : Qt.rgba(0, 0, 0, 0.5)
 
     readonly property int radiusRow: 10
     readonly property int radiusButton: 6
