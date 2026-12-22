@@ -572,10 +572,14 @@ QtObject {
         examWanted(subject ?? "", scope ?? "")
     }
 
+    function lastLanguage(subject) {
+        return teaching === "follow" && subject ? ChatStore.list().find(chat => chat.subject === subject && chat.language)?.language ?? "" : ""
+    }
+
     function startExam(settings, from) {
         const subject = subjectOf(settings.subject)
         const exam = { difficulty: settings.difficulty, scope: settings.scope.trim(), count: settings.count }
-        const copied = from ? { picked: true, provider: from.provider, model: from.model, effort: from.effort, language: from.language } : {}
+        const copied = from ? { picked: true, provider: from.provider, model: from.model, effort: from.effort, language: from.language } : { language: lastLanguage(subject?.id) }
         const lesson = fresh(Object.assign({ subject: subject?.id ?? "", cwd: subject?.folder ?? ChatStore.freeDir, named: true, exam }, copied))
         lesson.title = Exam.title(exam.difficulty, exam.scope ? lesson.titleFrom(exam.scope) : subject?.name ?? qsTr("Free study"))
         settingsOpen = false
@@ -694,7 +698,7 @@ QtObject {
         const subject = subjectOf(subjectId)
         const at = subject.lessons.findIndex(lesson => lesson.id === lessonId)
         const lesson = subject.lessons[at]
-        const copied = from ? { picked: true, provider: from.provider, model: from.model, effort: from.effort, language: from.language } : {}
+        const copied = from ? { picked: true, provider: from.provider, model: from.model, effort: from.effort, language: from.language } : { language: lastLanguage(subject.id) }
         const bound = subject.mathly ? { mathly: { kind: "lesson", key: lesson.id, course: subject.mathly.course, title: lesson.title, courseTitle: subject.mathly.title, subject: subject.mathly.subject } } : {}
         const started = fresh(Object.assign({ subject: subject.id, cwd: subject.folder, title: lesson.title, named: true, lesson: lesson.id }, copied, bound))
         settingsOpen = false
