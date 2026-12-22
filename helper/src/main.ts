@@ -2,14 +2,14 @@ import { existsSync, readFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { basename, join } from "node:path"
 import { query, getSessionInfo, createSdkMcpServer, tool, z, USAGE_LIMIT_ERROR_PREFIXES } from "../vendor/agent.js"
-import { teacher, subjectContext, pagesSubjectContext, memoryContext, mathlyLines, mathlyContext, fields, fieldOf, fieldIn, limnLines, cardRules, type Field } from "./teacher.ts"
+import { teacher, subjectContext, memoryContext, mathlyLines, mathlyContext, fields, fieldOf, fieldIn, limnLines, cardRules, type Field } from "./teacher.ts"
 import { readNotes, writeNotes } from "./memory.ts"
 import { compileScene } from "./scene.ts"
 import { compileExercise } from "./exercise.ts"
 import { examFiles, examFrom, examiner, examTools, questionAt, type Exam } from "./exam.ts"
 import { Mathly, MathlyError, boundFrom, slidesFrom, type Bound } from "./mathly.ts"
 import { syllabusPrompt, syllabusRule, syllabusTool, type Lesson } from "./syllabus.ts"
-import { canRead, folderFiles, isPdf, readPagesTool, type Listing } from "./providers/pages.ts"
+import { findFilesTool, folderFiles, readPagesTool, type Listing } from "./providers/pages.ts"
 import { cropFigureTool } from "./providers/figure.ts"
 import { ApiSession, apiData, apiStatus, readApiConfig } from "./providers/api.ts"
 import type { AgySession } from "./providers/agy.ts"
@@ -198,7 +198,7 @@ function finish(chat: Chat, m: any) {
 }
 
 const shows = ["mcp__skyra__show_scene", "mcp__skyra__ask_exercise"]
-const allowed = ["mcp__skyra__note_place", "mcp__skyra__mark_pad", "mcp__skyra__remember", "mcp__skyra__set_language", "mcp__skyra__plan_lesson", "mcp__skyra__next_lesson", "mcp__skyra__crop_figure", "mcp__skyra__limn_lines", "mcp__skyra__find_mathly", "mcp__skyra__read_mathly", "mcp__skyra__mark_question", "mcp__skyra__finish_exam", "mcp__skyra__propose_cards", ...shows]
+const allowed = ["mcp__skyra__read_pages", "mcp__skyra__find_files", "mcp__skyra__note_place", "mcp__skyra__mark_pad", "mcp__skyra__remember", "mcp__skyra__set_language", "mcp__skyra__plan_lesson", "mcp__skyra__next_lesson", "mcp__skyra__crop_figure", "mcp__skyra__limn_lines", "mcp__skyra__find_mathly", "mcp__skyra__read_mathly", "mcp__skyra__mark_question", "mcp__skyra__finish_exam", "mcp__skyra__propose_cards", ...shows]
 
 function handle(chat: Chat, m: any) {
   if (m.type === "stream_event") {
@@ -268,31 +268,10 @@ async function pump(chat: Chat, q: ReturnType<typeof query>) {
   }
 }
 
-function pageSpan(pages: unknown) {
-  const [first, last] = String(pages ?? "1").split("-").map(p => Number.parseInt(p, 10))
-  const page = first || 1
-  return { page, last: Math.max(page, last || page) }
-}
-
-const outsideFolder = "Skyra only allows reading files inside this subject's folder."
-
 async function permit(chat: Chat, name: string, input: Record<string, unknown>) {
-  if (allowed.includes(name) || (name === "Read" && canRead(chat.folder, input.file_path))) return { behavior: "allow" as const, updatedInput: input }
+  if (allowed.includes(name)) return { behavior: "allow" as const, updatedInput: input }
   log("denied", chat.id, name, JSON.stringify(input).slice(0, 200))
-  return { behavior: "deny" as const, message: outsideFolder }
-}
-
-function readDenied(who: unknown, folder: string | null, input: Record<string, unknown>) {
-  if (canRead(folder, input.file_path)) return null
-  log("denied", who, "Read", JSON.stringify(input).slice(0, 200))
-  return { hookSpecificOutput: { hookEventName: "PreToolUse" as const, permissionDecision: "deny" as const, permissionDecisionReason: outsideFolder } }
-}
-
-async function guardRead(chat: Chat, input: Record<string, unknown>) {
-  const denied = readDenied(chat.id, chat.folder, input)
-  if (denied) return denied
-  if (isPdf(String(input.file_path))) out({ type: "reading", chat: chat.id, ...pageSpan(input.pages) })
-  return {}
+  return { behavior: "deny" as const, message: "Only Skyra's own tools work here." }
 }
 
 const refuse = (text: string) => ({ content: [{ type: "text" as const, text }], isError: true })
@@ -627,8 +606,8 @@ async function systemPrompt(chat: Chat) {
   if (chat.folder && listing && (chat.field ?? "other") === "other") chat.field = await subjectField(chat, chat.folder, listing)
   const field = chat.field ?? "other"
   const parts = [chat.exam ? examiner(chat.exam, field, !!chat.folder) : teacher({ guess: chat.guess, field, figures: !!chat.folder })]
-  if (chat.folder && listing && chat.exam) parts.push(examFiles(chat.name, chat.folder, listing, chat.provider === "claude"))
-  else if (chat.folder && listing) parts.push(chat.provider === "claude" ? subjectContext(chat.name, chat.folder, listing) : pagesSubjectContext(chat.name, listing))
+  if (chat.folder && listing && chat.exam) parts.push(examFiles(chat.name, listing))
+  else if (chat.folder && listing) parts.push(subjectContext(chat.name, listing))
   if (chat.mathly) parts.push(mathlyLines)
   parts.push(addressing[chat.pronouns])
   if (chat.bound) {
@@ -657,10 +636,9 @@ async function start(chat: Chat, claude: string, resume?: string) {
       ...(chat.effort ? { effort: chat.effort } : {}),
       cwd: chat.cwd,
       includePartialMessages: true,
-      tools: chat.folder ? ["Read"] : [],
-      mcpServers: { skyra: createSdkMcpServer({ name: "skyra", alwaysLoad: true, tools: skyraTools(chat) }) },
+      tools: [],
+      mcpServers: { skyra: createSdkMcpServer({ name: "skyra", alwaysLoad: true, tools: chatTools(chat) }) },
       canUseTool: (name, input) => permit(chat, name, input),
-      hooks: { PreToolUse: [{ matcher: "Read", hooks: [async hook => guardRead(chat, (hook as { tool_input: Record<string, unknown> }).tool_input)] }] },
       settingSources: [],
       strictMcpConfig: true,
       env: { ...process.env, ENABLE_CLAUDEAI_MCP_SERVERS: "false" },
@@ -807,7 +785,8 @@ async function openApi(chat: Chat, resume?: string) {
 }
 
 function chatTools(chat: Chat) {
-  return [...skyraTools(chat), ...(chat.folder ? [readPagesTool(chat.folder, (page, last) => out({ type: "reading", chat: chat.id, page, last }))] : [])]
+  if (!chat.folder) return skyraTools(chat)
+  return [...skyraTools(chat), readPagesTool(chat.folder, (page, last) => out({ type: "reading", chat: chat.id, page, last })), findFilesTool(chat.folder)]
 }
 
 function fromAgent(chat: Chat, message: any) {
@@ -1116,19 +1095,16 @@ async function splitFolder(msg: any) {
   const folder = String(msg.folder)
   let lessons = null as Lesson[] | null
   const q = query({
-    prompt: syllabusPrompt(folder, await folderFiles(folder)),
+    prompt: syllabusPrompt(await folderFiles(folder)),
     options: {
       pathToClaudeCodeExecutable: claude,
       model: msg.provider === "claude" && msg.model ? msg.model : "sonnet",
       ...(msg.provider === "claude" && msg.effort ? { effort: msg.effort } : {}),
       cwd: folder,
-      tools: ["Read"],
-      mcpServers: { skyra: createSdkMcpServer({ name: "skyra", alwaysLoad: true, tools: [syllabusTool(folder, found => (lessons = found))] }) },
+      tools: [],
+      mcpServers: { skyra: createSdkMcpServer({ name: "skyra", alwaysLoad: true, tools: [syllabusTool(folder, found => (lessons = found)), readPagesTool(folder), findFilesTool(folder)] }) },
       canUseTool: async (name, input) =>
-        name === "mcp__skyra__set_syllabus" || (name === "Read" && canRead(folder, input.file_path))
-          ? { behavior: "allow" as const, updatedInput: input }
-          : { behavior: "deny" as const, message: outsideFolder },
-      hooks: { PreToolUse: [{ matcher: "Read", hooks: [async hook => readDenied("syllabus", folder, (hook as { tool_input: Record<string, unknown> }).tool_input) ?? {}] }] },
+        name.startsWith("mcp__skyra__") ? { behavior: "allow" as const, updatedInput: input } : { behavior: "deny" as const, message: "Only Skyra's own tools work here." },
       settingSources: [],
       strictMcpConfig: true,
       persistSession: false,

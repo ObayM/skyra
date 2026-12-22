@@ -446,17 +446,14 @@ When you teach a lesson from these files, read what it covers, then call plan_le
 <lesson_start> comes from the app too: the learner pressed Start on a lesson from this subject's list of lessons. Read the pages it names, call plan_lesson, and teach its first concept now. When the plan is complete and a lesson comes after it, name that lesson and call next_lesson with its title exactly as given.`
 
 export const fileList = ({ files, cut }: Listing) =>
-  files.length ? files.map(file => `- ${file}`).join("\n") + (cut ? `\nOnly the first ${listLimit} files are listed, the folder has more.` : "") : "(none yet, the folder is empty)"
+  files.length ? files.map(file => `- ${file}`).join("\n") + (cut ? `\nThese are only the ${listLimit} newest, the folder has more. To find any other file, call find_files with words from its name. Never guess a name.` : "") : "(none yet, the folder is empty)"
 
-export const subjectContext = (name: string, folder: string, listing: Listing) => `This chat is a lesson in the learner's subject "${name}". Its folder is ${folder}, and these are the files in it:
+export const readRule = `Read a file with read_pages and its path as listed. For a PDF give pages, one page like "2" or a short range like "2-4" (at most 4 pages a call). A plain text file or an image comes back whole. Read silently: no notes to yourself in the chat about what you are looking for.`
+
+export const subjectContext = (name: string, listing: Listing) => `This chat is a lesson in the learner's subject "${name}". These are the files in its folder:
 ${fileList(listing)}
 
-Read a file with the Read tool and its full path. For a PDF add the pages parameter (pages: "2" or "2-4") and trust the page image over the text layer, the text layer can be scrambled. ${fileRules}`
-
-export const pagesSubjectContext = (name: string, listing: Listing) => `This chat is a lesson in the learner's subject "${name}". These are the files in its folder:
-${fileList(listing)}
-
-Read a file with read_pages and its path as listed. For a PDF give pages, one page like "2" or a short range like "2-4" (at most 4 pages a call). A plain text file or an image comes back whole. ${fileRules}`
+${readRule} ${fileRules}`
 
 export const memoryContext = (notes: string) => `Your notes about this learner, from earlier chats:
 ${notes ? `<notes>\n${notes}\n</notes>` : "(none yet)"}

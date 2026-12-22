@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { tool, z } from "../vendor/agent.js"
-import { fileList } from "./teacher.ts"
+import { fileList, readRule } from "./teacher.ts"
 import type { Listing } from "./providers/pages.ts"
 
 export type Lesson = { title: string; unit: string; file: string; from: number; to: number }
@@ -12,10 +12,10 @@ Skim cheaply. Go by the file names and page counts first, then read the first pa
 
 Make lessons of 20 to 40 minutes each, in the books' order. Give each one a short title in the books' language that names what it teaches, never only "part 2" or "continued" (look at the lesson's first page when the contents don't say), its file as listed, the page it starts on and the page it ends on, and the unit or chapter it belongs to in the books' language, or "" when there is none. Then call set_syllabus once with the whole list. If no file teaches anything, call it with an empty list.`
 
-export const syllabusPrompt = (folder: string, listing: Listing) => `The folder is ${folder}, and these are the files in it:
+export const syllabusPrompt = (listing: Listing) => `These are the files in the folder:
 ${fileList(listing)}
 
-Read a file with the Read tool and its full path. For a PDF add the pages parameter (pages: "1" or "1-3") and trust the page image over the text layer, the text layer can be scrambled.`
+${readRule}`
 
 const refuse = (text: string) => ({ content: [{ type: "text" as const, text }], isError: true })
 

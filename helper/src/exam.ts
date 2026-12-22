@@ -1,5 +1,5 @@
 import { tool, z } from "../vendor/agent.js"
-import { fileList, teacher, type Field } from "./teacher.ts"
+import { fileList, readRule, teacher, type Field } from "./teacher.ts"
 import type { Listing } from "./providers/pages.ts"
 
 const difficulties = ["exam", "hard", "brutal"] as const
@@ -155,12 +155,7 @@ Checking the pad:
 - Write these lines in the exam's language, never the language of the <pad_check> note. In Arabic, "I read your working on the pad." is "قرأت حلك على اللوح."`
 }
 
-const readWith = (claude: boolean) =>
-  claude
-    ? `Read a file with the Read tool and its full path. For a PDF add the pages parameter (pages: "2" or "2-4") and trust the page image over the text layer, the text layer can be scrambled.`
-    : `Read a file with read_pages and its path as listed. For a PDF give pages, one page like "2" or a short range like "2-4" (at most 4 pages a call). A plain text file or an image comes back whole.`
-
-export const examFiles = (name: string, folder: string, listing: Listing, claude: boolean) => `This chat is an exam in the learner's subject "${name}". ${claude ? `Its folder is ${folder}, and these are the files in it` : "These are the files in its folder"}:
+export const examFiles = (name: string, listing: Listing) => `This chat is an exam in the learner's subject "${name}". These are the files in its folder:
 ${fileList(listing)}
 
-${readWith(claude)} When a page can't be read, try another one.`
+${readRule} When a page can't be read, try another one.`
