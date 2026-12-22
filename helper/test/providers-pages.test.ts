@@ -2,8 +2,8 @@ import { afterAll, expect, test } from "bun:test"
 import { mkdirSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { startMcpServer } from "../src/providers/mcp-http.ts"
-import { canRead, folderFiles, listLimit, maxPages, pageCount, parseRange, readPagesTool } from "../src/providers/pages.ts"
-import { pagesSubjectContext, subjectContext } from "../src/teacher.ts"
+import { canRead, findFiles, folderFiles, listLimit, maxPages, pageCount, parseRange, readPagesTool } from "../src/providers/pages.ts"
+import { subjectContext } from "../src/teacher.ts"
 import { figureBinary, removeTempDirs, tempDir } from "./fakes/kit.ts"
 import { makePdf } from "./pdf.ts"
 
@@ -73,23 +73,32 @@ test("the file list has relative paths and page counts, skips dot entries and is
   writeFileSync(join(folder, ".hidden.pdf"), makePdf(["x"]))
   const listing = await folderFiles(folder)
   expect(listing).toEqual({ files: ["alias.pdf (3 pages)", "book.pdf (3 pages)", "data.bin", "diagram.png", "escape.txt", "notes/summary.txt", "settings.txt"], cut: false })
-  expect(subjectContext("Physics", folder, listing)).toContain(`subject "Physics". Its folder is ${folder}, and these are the files in it:\n- alias.pdf (3 pages)\n- book.pdf (3 pages)\n`)
-  expect(pagesSubjectContext("Physics", listing)).not.toContain(folder)
+  expect(subjectContext("Physics", listing)).toContain(`subject "Physics". These are the files in its folder:\n- alias.pdf (3 pages)\n- book.pdf (3 pages)\n`)
+  expect(subjectContext("Physics", listing)).not.toContain(folder)
 
   const big = tempDir("skyra-pages-big-")
-  for (let i = 1; i <= listLimit + 5; i++) writeFileSync(join(big, `sheet ${i}.txt`), "")
+  const add = (name: string, day: number) => {
+    writeFileSync(join(big, name), "")
+    utimesSync(join(big, name), new Date(2026, 0, day), new Date(2026, 0, day))
+  }
+  mkdirSync(join(big, "a deep folder"))
+  for (let i = 1; i <= listLimit + 5; i++) add(`sheet ${i}.txt`, i)
+  for (let i = 1; i <= 5; i++) add(`setup ${i}.exe`, 400)
+  for (let i = 1; i <= listLimit; i++) add(`a deep folder/part ${i}.txt`, 300)
   const capped = await folderFiles(big)
   expect(capped.files).toHaveLength(listLimit)
-  expect(capped.files.slice(0, 3)).toEqual(["sheet 1.txt", "sheet 2.txt", "sheet 3.txt"])
+  expect(capped.files[0]).toBe("sheet 6.txt")
+  expect(capped.files.at(-1)).toBe(`sheet ${listLimit + 5}.txt`)
   expect(capped.cut).toBe(true)
-  expect(subjectContext("Big", big, capped)).toContain(`Only the first ${listLimit} files are listed, the folder has more.`)
-  expect(subjectContext("Empty", outside, { files: [], cut: false })).toContain("(none yet, the folder is empty)")
+  expect(subjectContext("Big", capped)).toContain(`These are only the ${listLimit} newest, the folder has more. To find any other file, call find_files`)
+  expect(await findFiles(big, "Part 7")).toContain("a deep folder/part 7.txt")
+  expect(await findFiles(big, "sheet-3.txt")).toContain("sheet 3.txt")
+  expect(await findFiles(big, "prolapse")).toEqual([])
+  expect(subjectContext("Empty", { files: [], cut: false })).toContain("(none yet, the folder is empty)")
 })
 
-test("both book contexts ask the teacher to name the page it teaches from", () => {
-  for (const context of [subjectContext("Nursing", folder, { files: [], cut: false }), pagesSubjectContext("Nursing", { files: [], cut: false })]) {
-    expect(context).toContain('When you teach from a page, name it in your text, like "on page 34"')
-  }
+test("the book context asks the teacher to name the page it teaches from", () => {
+  expect(subjectContext("Nursing", { files: [], cut: false })).toContain('When you teach from a page, name it in your text, like "on page 34"')
 })
 
 test("page counts are kept until the file's time or size changes", async () => {

@@ -1,10 +1,13 @@
-import { mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs"
+import { mkdtempSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs"
+import { readdir } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { extname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { tool, z } from "../../vendor/agent.js"
 
 export const maxPages = 4
 export const listLimit = 200
+const searchLimit = 100_000
+const matchLimit = 30
 export const maxTextBytes = 256_000
 export const maxImageBytes = 5_000_000
 
@@ -76,33 +79,71 @@ async function renderPages(path: string, numbers: number[], look: Look) {
   }
 }
 
-function walk(folder: string, at: string, found: string[]) {
-  let entries
-  try {
-    entries = readdirSync(join(folder, at), { withFileTypes: true })
-  } catch {
-    return
+const byName = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true })
+const teachable = (path: string) => isPdf(path) || !!imageTypes[extname(path).toLowerCase()] || /\.(txt|md)$/i.test(path)
+const changed = (path: string) => statSync(path, { throwIfNoEntry: false })?.mtimeMs ?? 0
+
+async function walk(folder: string, enough: number) {
+  const found: string[] = []
+  const folders = [""]
+  for (const at of folders) {
+    if (found.length > enough) return { found, cut: true }
+    const entries = await readdir(join(folder, at), { withFileTypes: true }).catch(() => [])
+    for (const entry of entries) {
+      if (entry.name.startsWith(".")) continue
+      const path = at ? join(at, entry.name) : entry.name
+      if (entry.isDirectory()) folders.push(path)
+      else found.push(path)
+    }
   }
-  entries.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
-  for (const entry of entries) {
-    if (found.length > listLimit) return
-    if (entry.name.startsWith(".")) continue
-    const path = at ? join(at, entry.name) : entry.name
-    if (entry.isDirectory()) walk(folder, path, found)
-    else found.push(path)
-  }
+  return { found, cut: found.length > enough }
 }
 
-export async function folderFiles(folder: string) {
-  const found: string[] = []
-  walk(folder, "", found)
-  const files = await Promise.all(
-    found.slice(0, listLimit).map(async path => {
+function newest(folder: string, paths: string[]) {
+  const ranked = paths.map(path => ({ path, teachable: teachable(path), at: changed(join(folder, path)) }))
+  return ranked.sort((a, b) => Number(b.teachable) - Number(a.teachable) || b.at - a.at).map(({ path }) => path)
+}
+
+const withPages = (folder: string, paths: string[]) =>
+  Promise.all(
+    paths.map(async path => {
       const pages = isPdf(path) ? await pageCount(join(folder, path)) : 0
       return pages ? `${path} (${pages} ${pages === 1 ? "page" : "pages"})` : path
     }),
   )
-  return { files, cut: found.length > listLimit }
+
+export async function folderFiles(folder: string) {
+  const { found, cut } = await walk(folder, listLimit)
+  const listed = cut ? newest(folder, found).slice(0, listLimit) : found
+  return { files: await withPages(folder, listed.sort(byName)), cut }
+}
+
+const wordsOf = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+
+export async function findFiles(folder: string, text: string) {
+  const words = wordsOf(text)
+  const { found } = await walk(folder, searchLimit)
+  const scored = found.map(path => {
+    const whole = new Set(wordsOf(path))
+    return { path, score: words.reduce((sum, word) => sum + (whole.has(word) ? 2 : Number(path.toLowerCase().includes(word))), 0) }
+  })
+  const best = Math.max(0, ...scored.map(({ score }) => score))
+  const matches = best ? scored.filter(({ score }) => score === best).map(({ path }) => path) : []
+  return withPages(folder, newest(folder, matches).slice(0, matchLimit))
+}
+
+export function findFilesTool(folder: string) {
+  return tool(
+    "find_files",
+    "Find files anywhere in the learner's subject folder by words from their names. Use it when the file you need is not in your list, before you say it isn't there.",
+    {
+      words: z.string().describe('Words from the file\'s name, like "prolapse" or "abnormal labor"'),
+    },
+    async ({ words }) => {
+      const files = await findFiles(folder, words)
+      return { content: [{ type: "text" as const, text: files.length ? files.map(file => `- ${file}`).join("\n") : `No file in the folder has "${words}" in its name. Try another word, or its name in another language.` }] }
+    },
+  )
 }
 
 export type Listing = Awaited<ReturnType<typeof folderFiles>>
