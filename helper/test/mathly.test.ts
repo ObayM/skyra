@@ -203,7 +203,7 @@ test("through main.ts: a chat bound to a Mathly unit gets its lessons, the plan 
   h.write({
     type: "send",
     chat: "c1",
-    text: `replies ${JSON.stringify([{ calls: [{ name: "read_mathly", args: { key: "slope-1" } }] }, { say: ["Drag it."], calls: [{ name: "show_scene", args: { limn: scene } }] }, { say: ["never"] }])}`,
+    text: `replies ${JSON.stringify([{ calls: [{ name: "read_mathly", args: { key: "slope-1" } }] }, { calls: [{ name: "show_scene", args: { teach: "Drag it.", limn: scene } }] }, { say: ["never"] }])}`,
   })
   await done
   const [first, second] = api.requests.slice(from)

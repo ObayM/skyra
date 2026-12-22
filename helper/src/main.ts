@@ -4,6 +4,7 @@ import { basename, join } from "node:path"
 import { query, getSessionInfo, createSdkMcpServer, tool, z, USAGE_LIMIT_ERROR_PREFIXES } from "../vendor/agent.js"
 import { teacher, subjectContext, memoryContext, mathlyLines, mathlyContext, fields, fieldOf, fieldIn, limnLines, cardRules, type Field } from "./teacher.ts"
 import { readNotes, writeNotes } from "./memory.ts"
+import { Teaching } from "./teaching.ts"
 import { compileScene } from "./scene.ts"
 import { compileExercise } from "./exercise.ts"
 import { examFiles, examFrom, examiner, examTools, questionAt, type Exam } from "./exam.ts"
@@ -50,8 +51,7 @@ type Chat = {
   guess: boolean
   pronouns: keyof typeof addressing
   wrote: boolean
-  taught: boolean
-  nudged: boolean
+  teaching: Teaching
   posed: boolean
   card: object | null
   padLines: number
@@ -153,7 +153,8 @@ function report(chat: unknown, kind: Kind, message: string, resetsAt?: string | 
 }
 
 function resetTurn(chat: Chat) {
-  chat.busy = chat.stopping = chat.wrote = chat.taught = chat.nudged = chat.posed = false
+  chat.busy = chat.stopping = chat.wrote = chat.posed = false
+  chat.teaching.done()
   chat.steers.clear()
   chat.held = null
   chat.padLines = 0
@@ -206,8 +207,11 @@ function handle(chat: Chat, m: any) {
     if (chat.stopping || chat.posed || m.parent_tool_use_id !== null) return
     if (e.type === "content_block_start" && e.content_block.type === "text" && chat.wrote)
       out({ type: "text", chat: chat.id, delta: "\n\n" })
-    if (e.type === "content_block_start" && e.content_block.type === "tool_use" && shows.includes(e.content_block.name))
+    if (e.type === "content_block_start" && e.content_block.type === "tool_use" && shows.includes(e.content_block.name)) {
       out({ type: "drawing", chat: chat.id })
+      chat.teaching.begin(e.content_block.name.replace("mcp__skyra__", ""))
+    }
+    if (e.type === "content_block_delta" && e.delta.type === "input_json_delta") chat.teaching.stream(e.delta.partial_json)
     if (e.type === "content_block_delta" && e.delta.type === "text_delta") {
       chat.wrote = true
       out({ type: "text", chat: chat.id, delta: e.delta.text })
@@ -315,6 +319,15 @@ function cardsProblem(cards: { concept: string; front: string; back: string; ver
   return null
 }
 
+function tell(chat: Chat, text: string, first: boolean) {
+  if (chat.stopping) return
+  out({ type: "text", chat: chat.id, delta: first && chat.wrote ? `\n\n${text}` : text })
+  chat.wrote = true
+}
+
+const teachField = (chat: Chat, about: string) =>
+  chat.exam ? {} : { teach: z.string().describe(`${about} Write it like your replies, in the lesson's language, with Markdown and $...$ math. Write it first and only here: text you write between tool calls never reaches the learner.`) }
+
 const shownWhere = (chat: Chat) => (chat.wrote ? "Shown under your text." : "Shown.")
 const shownPlan = (plan: Plan) => ({ title: plan.title, concepts: plan.concepts.map(({ name, dropped }) => (dropped ? { name, dropped } : { name })) })
 
@@ -333,45 +346,47 @@ function skyraTools(chat: Chat) {
   )
   const showScene = tool(
     "show_scene",
-    "Show the learner one interactive Limn scene in the chat, right after what you have written so far. If the scene doesn't compile, you get the error back and the learner sees nothing, so fix it and call again.",
+    "Show the learner one interactive Limn scene in the chat, right after what you have written so far. If the scene doesn't compile, you get the error back and the learner sees no scene, so fix it and call again.",
     {
+      ...teachField(chat, "What the learner reads right above the scene: the teaching that leads to it, then one sentence on what to do and what to watch."),
       limn: z.string().describe("Limn source for exactly one scene block, like scene plane { ... } or scene flow { ... }"),
       title: z.string().optional().describe("A short caption above the scene, in the language of your reply, in plain text with no $...$"),
     },
-    async ({ limn, title }) => {
+    async ({ limn, title, teach }: { limn: string; title?: string; teach?: string }) => {
       if (chat.posed) return turnOver(chat, "show_scene")
+      if (teach) chat.teaching.say("show_scene", teach)
       const compiled = await compileScene(limn)
       if ("error" in compiled) {
+        chat.teaching.miss()
         log("scene refused", chat.id, compiled.error.replaceAll("\n", " / "))
         return { content: [{ type: "text", text: compiled.error }], isError: true }
       }
       if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
       out({ type: "scene", chat: chat.id, scene: compiled.scene, ...(title ? { title } : {}) })
-      chat.taught = true
+      chat.teaching.done()
       chat.wrote = false
       return { content: [{ type: "text", text: "Shown." }] }
     },
   )
   const askExercise = tool(
     "ask_exercise",
-    "Show the learner one exercise card in the chat. The app checks the answer itself. It returns at once, then end your turn: the result comes back as the next message. If it doesn't compile, you get the error and the learner sees nothing.",
+    "Show the learner one exercise card in the chat. The app checks the answer itself. It returns at once, then end your turn: the result comes back as the next message. If it doesn't compile, you get the error and the learner sees no card.",
     {
+      ...teachField(chat, "What the learner reads right above the card, all of it: the idea and every term, fact and list the card asks about, explained in full as if they have never seen them. The card alone teaches nothing. On a guess, only the situation, never the answer."),
       limn: z.string().describe("Limn source for exactly one quiz, numeric, match, order, sort, table, build, hotspot, mark, moves, place or reach block"),
       scene: z.string().optional().describe("Limn source for one scene shown above the exercise, like a figure or graph it asks about. A hotspot, place or reach needs one"),
       guess: z.boolean().optional().describe("true for a guess before you explain. Mark the real answer with * as usual. The learner sees no right or wrong and earns no star"),
       number: z.number().int().positive().optional().describe("Its place in a set of exercises, like 2 in 2 of 3"),
       total: z.number().int().positive().optional().describe("How many exercises the set has"),
     },
-    async ({ limn, scene, guess, number, total }) => {
+    async ({ limn, scene, guess, number, total, teach }: { limn: string; scene?: string; guess?: boolean; number?: number; total?: number; teach?: string }) => {
       if (chat.posed) return turnOver(chat, "ask_exercise")
       if (chat.exam && guess) return refuse("An exam has no guesses. Ask the question as a card without guess.")
-      if (!chat.exam && !(guess && scene) && chat.provider !== "codex" && !chat.wrote && !chat.taught && !chat.nudged) {
-        chat.nudged = true
-        return refuse(guess ? "The learner sees only this card, with nothing above it to set it up. Say in a sentence or two what the situation is, and show the scene first if it names something to look at, then call ask_exercise again."
-                            : "The learner can't see your thinking, and nothing was taught since their last message. Teach what this card checks in your reply first, then call ask_exercise again.")
-      }
+      if (!chat.exam && !teach?.trim()) return refuse("teach is empty, so the learner would see a bare card. Put the teaching this card checks in teach, then call ask_exercise again.")
+      if (teach) chat.teaching.say("ask_exercise", teach)
       const compiled = await compileExercise(limn, !!guess, scene)
       if ("error" in compiled) {
+        chat.teaching.miss()
         log("exercise refused", chat.id, compiled.error.replaceAll("\n", " / "))
         return { content: [{ type: "text", text: compiled.error }], isError: true }
       }
@@ -399,7 +414,6 @@ function skyraTools(chat: Chat) {
       if (line && !chat.wrote) return refuse("Write your first sentence before you point at the line.")
       if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
       out({ type: "pad", chat: chat.id, wrong: line ?? null })
-      if (line) chat.taught = true
       if (line) chat.wrote = false
       return { content: [{ type: "text", text: line ? `Line ${line} is marked on the pad, and the learner sees a pointer to it under your text.` : "Every line is marked right on the pad." }] }
     },
@@ -443,10 +457,13 @@ function skyraTools(chat: Chat) {
       const refused = planProblem(chat.plan, title, concepts)
       if (refused) return refuse(refused)
       if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
-      if (!chat.plan) chat.wrote = false
-      chat.plan = replan(chat.plan, title, concepts)
-      out({ type: "planned", chat: chat.id, plan: shownPlan(chat.plan) })
-      const done = chat.plan.concepts.every(c => c.dropped || c.earned)
+      const first = !chat.plan
+      const plan = (chat.plan = replan(chat.plan, title, concepts))
+      chat.teaching.between(() => {
+        if (first) chat.wrote = false
+        out({ type: "planned", chat: chat.id, plan: shownPlan(plan) })
+      })
+      const done = plan.concepts.every(c => c.dropped || c.earned)
       return { content: [{ type: "text", text: done ? "Saved. Every concept in the plan is earned, so the lesson is done. Wrap it up in a few lines, call propose_cards, then name the next lesson and call next_lesson." : "Saved. The learner sees the outline. Teach the concepts in this order, starting now, and give each exercise on one of them its name word for word as skill." }] }
     },
   )
@@ -704,8 +721,10 @@ function open(msg: any) {
     guess: msg.guess !== false,
     pronouns: Object.hasOwn(addressing, msg.pronouns) ? msg.pronouns : "",
     wrote: false,
-    taught: false,
-    nudged: false,
+    teaching: new Teaching(
+      (text, first) => tell(chat, text, first),
+      () => out({ type: "drawing", chat: chat.id }),
+    ),
     posed: false,
     card: null,
     padLines: 0,

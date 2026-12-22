@@ -386,12 +386,12 @@ test("through main.ts: hello, models, and a lesson turn with a scene and an exer
   const events = await h.turn({
     type: "send",
     text: `replies ${JSON.stringify([
-      { say: ["Look."], calls: [{ name: "read_pages", args: { file: "notes.txt" } }, { name: "show_scene", args: { limn: lessonScene, title: "Parabola" } }] },
-      { say: ["Now guess."], calls: [{ name: "ask_exercise", args: { limn: lessonQuiz } }] },
+      { say: ["Look."], calls: [{ name: "read_pages", args: { file: "notes.txt" } }, { name: "show_scene", args: { teach: "Drag the point.", limn: lessonScene, title: "Parabola" } }] },
+      { calls: [{ name: "ask_exercise", args: { teach: "Now guess.", limn: lessonQuiz } }] },
       { say: ["never"] },
     ])}`,
   })
-  expect(events.map(m => (m.type === "text" ? m.delta : m.type))).toEqual(["Look.", "drawing", "scene", "Now guess.", "drawing", "exercise", "done"])
+  expect(events.map(m => (m.type === "text" ? m.delta : m.type))).toEqual(["Look.", "drawing", "\n\nDrag the point.", "scene", "drawing", "Now guess.", "exercise", "done"])
   expect(events.find(m => m.type === "exercise").exercise.prompt).toBe("Which is bigger?")
   const [first, second] = api.requests.slice(from)
   expect(api.requests.length - from).toBe(2)

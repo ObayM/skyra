@@ -217,18 +217,16 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
       h,
       say(
         tools(
-          { say: "Drag the point." },
-          { call: "show_scene", args: { limn: scene, title: "Slope" } },
-          { say: "Now guess." },
+          { call: "show_scene", args: { teach: "Drag the point.", limn: scene, title: "Slope" } },
           { call: "note_place", args: { topic: "Slopes" } },
           { call: "remember", args: { notes: "Likes pictures." } },
-          { call: "ask_exercise", args: { limn: quiz } },
+          { call: "ask_exercise", args: { teach: "Three beats two.", limn: quiz } },
           { say: "Codex teaches here." },
         ),
       ),
     )
     const after = name === "codex" ? ["\n\n", "Codex teaches here.", "exercise"] : ["exercise"]
-    expect(shape(events)).toEqual(["Drag the point.", "drawing", "scene", "Now guess.", "place", "drawing", ...after, "done"])
+    expect(shape(events)).toEqual(["drawing", "Drag the point.", "scene", "place", "drawing", "Three beats two.", ...after, "done"])
     const shown = events.find(m => m.type === "scene")
     expect(shown).toEqual({ type: "scene", chat: "c1", scene: expect.objectContaining({ space: { type: "plane", xDomain: [-1, 3], yDomain: [-1, 9] } }), title: "Slope" })
     expect(events.find(m => m.type === "place")).toEqual({ type: "place", chat: "c1", topic: "Slopes" })
@@ -244,28 +242,18 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
   const plan = (title: string, concepts: string[]) => ({ call: "plan_lesson", args: { title, concepts } })
   const lastResult = (h: Helper) => toolResults(h).at(-1).result
 
-  test("an exercise is shown under the agent's text only when there is some", async () => {
+  test("a card always shows its teaching above it, and is sent back when it has none", async () => {
     const h = startHelper(name)
     await open(h)
-    await turn(h, say(tools({ call: "ask_exercise", args: { limn: quiz, guess: true, scene } })))
-    expect(lastResult(h).content[0].text).toBe("Shown. The learner sees it now, so don't send it again. Their answer comes back as your next message. End your turn here, one short line at most.")
-    await turn(h, say(tools({ say: "Guess first." }, { call: "ask_exercise", args: { limn: quiz } })))
+    const ask = (teach: string, limn = quiz) => ({ call: "ask_exercise", args: { teach, limn } })
+    const shown = await turn(h, say(tools(ask("Three is one more than two."))))
+    expect(shape(shown)).toEqual(["drawing", "Three is one more than two.", "exercise", "done"])
     expect(lastResult(h).content[0].text).toBe("Shown under your text. The learner sees it now, so don't send it again. Their answer comes back as your next message. End your turn here, one short line at most.")
-  })
-
-  test.skipIf(name === "codex")("a lesson card with nothing taught before it in the turn is sent back once", async () => {
-    const h = startHelper(name)
-    await open(h)
-    const ask = { call: "ask_exercise", args: { limn: quiz } }
-    const bare = await turn(h, say(tools(ask, ask)))
-    expect(bare.filter(m => m.type === "exercise")).toHaveLength(1)
-    expect(toolResults(h).at(-2).result).toEqual(refusal("The learner can't see your thinking, and nothing was taught since their last message. Teach what this card checks in your reply first, then call ask_exercise again."))
-    const shown = await turn(h, say(tools({ call: "show_scene", args: { limn: scene } }, ask)))
-    expect(shape(shown)).toEqual(["drawing", "scene", "drawing", "exercise", "done"])
-    const guess = { call: "ask_exercise", args: { limn: quiz, guess: true } }
-    const unset = await turn(h, say(tools(guess, guess)))
-    expect(unset.filter(m => m.type === "exercise")).toHaveLength(1)
-    expect(toolResults(h).at(-2).result).toEqual(refusal("The learner sees only this card, with nothing above it to set it up. Say in a sentence or two what the situation is, and show the scene first if it names something to look at, then call ask_exercise again."))
+    const bare = await turn(h, say(tools(ask(" "), ask(" "))))
+    expect(bare.filter(m => m.type === "exercise")).toHaveLength(0)
+    expect(lastResult(h)).toEqual(refusal("teach is empty, so the learner would see a bare card. Put the teaching this card checks in teach, then call ask_exercise again."))
+    const fixed = await turn(h, say(tools(ask("Compare them.", "quiz {"), ask("Compare them again."))))
+    expect(shape(fixed)).toEqual(["drawing", "Compare them.", "drawing", "exercise", "done"])
   })
 
   test("the learner's pronouns reach the prompt", async () => {
