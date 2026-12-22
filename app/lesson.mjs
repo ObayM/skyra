@@ -1,15 +1,20 @@
-const ARABIC = /[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]/g
-const LATIN = /[A-Za-zÀ-ɏ]/g
+const ARABIC = /[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]+/g
+const LATIN = /[A-Za-zÀ-ɏ]+/g
+
+const FILES = /"[^"\n]*[\\/][^"\n]*"|(?:[A-Za-z]:)?[\\/][^\n"]*?\.\w{2,4}\b|[\w ()-]+\.(?:pdf|docx?|pptx?|txt|md|png|jpe?g)\b/gi
 
 export function languageOf(teaching, text, fallback) {
     if (teaching && teaching !== "follow")
         return teaching
     const words = (text ?? "").replace(/\$[^$]*\$/g, "")
-    const arabic = (words.match(ARABIC) ?? []).length
-    const latin = (words.match(LATIN) ?? []).length
+    const typed = words.replace(FILES, " ")
+    const said = typed.search(ARABIC) < 0 && typed.search(LATIN) < 0 ? words : typed
+    const arabic = said.match(ARABIC)?.length ?? 0
+    const latin = said.match(LATIN)?.length ?? 0
     if (!arabic && !latin)
         return fallback
-    return arabic > latin ? "ar" : "en"
+    const opensInArabic = arabic && (!latin || said.search(ARABIC) < said.search(LATIN))
+    return arabic > latin || (opensInArabic && arabic * 2 >= latin) ? "ar" : "en"
 }
 
 export function firstLanguage(messages) {

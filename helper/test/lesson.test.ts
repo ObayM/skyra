@@ -12,6 +12,20 @@ test("follow me takes the script of the first message", () => {
   expect(languageOf("follow", "ازيك", "en")).toBe("ar")
 })
 
+test("a file's path or name doesn't pick the language", () => {
+  expect(languageOf("follow", '"C:\\Users\\a\\Downloads\\Abnormal-Labor-and-Induction-Explained (1).pdf"\nيلا هنذاكر دي', "en")).toBe("ar")
+  expect(languageOf("follow", "Arterial Blood Gases Interpretation.pdf دا", "en")).toBe("ar")
+  expect(languageOf("follow", '"C:\\كتب\\فيزياء.pdf" explain this', "ar")).toBe("en")
+  expect(languageOf("follow", "Explain chapter 1 of chem.pdf", "ar")).toBe("en")
+})
+
+test("an Arabic sentence full of English terms is Arabic, a question about an Arabic word is not", () => {
+  expect(languageOf("follow", "هنذاكر محاضرة hifh risk pregnancy", "en")).toBe("ar")
+  expect(languageOf("follow", "هنذاكر chest tube من ملف ال critical care 2", "en")).toBe("ar")
+  expect(languageOf("follow", "What does كتاب mean?", "ar")).toBe("en")
+  expect(languageOf("follow", "translate كتاب", "ar")).toBe("en")
+})
+
 test("a message with no letters falls back to the interface language", () => {
   expect(languageOf("follow", "$2 + 2$", "ar")).toBe("ar")
   expect(languageOf("follow", "12 + 3 = ?", "en")).toBe("en")
