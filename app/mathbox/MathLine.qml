@@ -18,6 +18,7 @@ Item {
     property bool faded
     property real mathSize: 18
     property string notation
+    readonly property bool rightToLeft: notation === "ar"
     readonly property alias input: input
     readonly property bool editing: input.activeFocus && !resting
     readonly property real textX: 44
@@ -63,8 +64,11 @@ Item {
     }
 
     PadLineMark {
-        line: ({ x: row.textX, y: row.gap, width: row.editing ? Math.max(input.contentWidth, row.shown.width) : row.shown.width, height: body.height })
+        readonly property real inkWidth: row.editing ? Math.max(input.contentWidth, row.shown.width) : row.shown.width
+
+        line: ({ x: row.rightToLeft ? row.width - row.textX - inkWidth : row.textX, y: row.gap, width: inkWidth, height: body.height })
         sheetWidth: row.width
+        mirrored: row.rightToLeft
         wrong: row.wrong
         correct: row.correct
     }
@@ -72,10 +76,10 @@ Item {
     Text {
         readonly property Item anchor: row.editing ? input : row.shown
 
-        x: 14
+        x: row.rightToLeft ? row.width - width - 14 : 14
         y: body.y + anchor.y + anchor.baselineOffset - baselineOffset
         width: 20
-        horizontalAlignment: Text.AlignRight
+        horizontalAlignment: row.rightToLeft ? Text.AlignLeft : Text.AlignRight
         text: row.index + 1
         visible: row.editing || row.source !== "" || !row.alone
         color: row.editing ? PadTheme.secondText : PadTheme.faintText
@@ -90,7 +94,7 @@ Item {
         readonly property bool previewing: !row.editing || row.source !== ""
         readonly property real rawHeight: row.editing ? input.height + (previewing ? 6 : 0) : 0
 
-        x: row.textX
+        x: row.rightToLeft ? 20 : row.textX
         y: row.gap
         width: row.width - row.textX - 20
         height: rawHeight + (previewing ? Math.max(row.shown.height, row.source ? row.minLine : 0) : 0)
@@ -116,7 +120,7 @@ Item {
             selectionColor: Qt.rgba(PadTheme.blue.r, PadTheme.blue.g, PadTheme.blue.b, 0.55)
             selectedTextColor: PadTheme.text
             selectByMouse: true
-            horizontalAlignment: TextInput.AlignLeft
+            horizontalAlignment: row.rightToLeft ? TextInput.AlignRight : TextInput.AlignLeft
             font.pixelSize: PadTheme.sizeBody
             onTextEdited: row.typed(text)
             Keys.onShortcutOverride: event => event.accepted = true
@@ -154,6 +158,7 @@ Item {
             }
 
             objectName: row.editing ? "preview" : ""
+            x: row.rightToLeft ? body.width - width : 0
             y: body.rawHeight + Math.max(0, (row.minLine - height) / 2)
             visible: row.typesets
             tex: row.typesets ? row.display : ""
@@ -167,6 +172,7 @@ Item {
         Text {
             id: plain
 
+            x: row.rightToLeft ? body.width - width : 0
             y: body.rawHeight + Math.max(0, (row.minLine - height) / 2)
             width: Math.min(implicitWidth, body.width)
             visible: !row.typesets && !row.editing

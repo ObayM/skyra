@@ -7,6 +7,7 @@ Item {
     property var line
     property bool wrong
     property bool correct
+    property bool mirrored
     property real sheetWidth
 
     readonly property real corner: PadTheme.radiusMark
@@ -21,6 +22,10 @@ Item {
     Item {
         anchors.fill: parent
         opacity: mark.wrong ? 1 : 0
+        transform: Scale {
+            origin.x: mark.width / 2
+            xScale: mark.mirrored ? -1 : 1
+        }
 
         Behavior on opacity {
             NumberAnimation {
@@ -50,7 +55,7 @@ Item {
     }
 
     PadIcon {
-        x: Math.min(mark.line.x + mark.line.width + 10, mark.sheetWidth - PadTheme.iconSize - 10) - mark.x
+        x: (mark.mirrored ? Math.max(mark.line.x - 10 - PadTheme.iconSize, 10) : Math.min(mark.line.x + mark.line.width + 10, mark.sheetWidth - PadTheme.iconSize - 10)) - mark.x
         anchors.verticalCenter: parent.verticalCenter
         path: PadTheme.tickPath
         opacity: mark.correct ? 1 : 0
