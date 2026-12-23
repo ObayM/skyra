@@ -16,6 +16,7 @@ import { ApiSession, apiData, apiStatus, readApiConfig } from "./providers/api.t
 import type { AgySession } from "./providers/agy.ts"
 import type { CodexSession } from "./providers/codex.ts"
 import { findDesktopClaude, searchPath, spot, type Found } from "./providers/find.ts"
+import { newerThan } from "./providers/claude.ts"
 import type { McpHttp } from "./providers/mcp-http.ts"
 import type { Block, Model } from "./providers/types.ts"
 
@@ -99,6 +100,8 @@ async function claudeVersion(claude: string) {
   const { text, code } = await run([claude, "--version"])
   return code === 0 ? text.trim().split(/\s+/)[0] || null : null
 }
+
+const newerModel = (alias: string) => newerThan(states.get("claude")?.version, alias)
 
 async function isSignedIn(claude: string) {
   const { text, code } = await run([claude, "auth", "status", "--json"])
@@ -642,14 +645,14 @@ async function systemPrompt(chat: Chat) {
 }
 
 async function start(chat: Chat, claude: string, resume?: string) {
-  const [known, prompt] = await Promise.all([resume ? getSessionInfo(resume, { dir: chat.cwd }).catch(() => undefined) : undefined, systemPrompt(chat)])
+  const [known, prompt] = await Promise.all([resume ? getSessionInfo(resume, { dir: chat.cwd }).catch(() => undefined) : undefined, systemPrompt(chat), firstCheck])
   if (chat.closed) return
   log("start", chat.id, chat.model, `effort ${chat.effort ?? "default"}`)
   const q = query({
     prompt: chat.inbox as AsyncIterable<any>,
     options: {
       pathToClaudeCodeExecutable: claude,
-      model: chat.model,
+      model: newerModel(chat.model)?.model ?? chat.model,
       ...(chat.effort ? { effort: chat.effort } : {}),
       cwd: chat.cwd,
       includePartialMessages: true,
@@ -1026,7 +1029,7 @@ async function claudeModels(path: string): Promise<Model[] | null> {
   })
   try {
     const { models } = await Promise.race([q.initializationResult(), Bun.sleep(20_000).then(() => Promise.reject(new Error("no answer in 20 s")))])
-    return models.filter(m => m.value !== "default" && !m.overflow).map(m => ({ id: m.value, name: m.displayName, efforts: m.supportedEffortLevels ?? [], defaultEffort: null }))
+    return models.filter(m => m.value !== "default" && !m.overflow).map(m => ({ id: m.value, name: newerModel(m.value)?.name ?? m.displayName, efforts: m.supportedEffortLevels ?? [], defaultEffort: null }))
   } catch (error) {
     log("claude models failed", (error as Error).message)
     return null
@@ -1113,11 +1116,12 @@ async function splitFolder(msg: any) {
   if (!claude || !states.get("claude")?.signedIn) return { problem: "signed_out" }
   const folder = String(msg.folder)
   let lessons = null as Lesson[] | null
+  const model = msg.provider === "claude" && msg.model ? msg.model : "sonnet"
   const q = query({
     prompt: syllabusPrompt(await folderFiles(folder)),
     options: {
       pathToClaudeCodeExecutable: claude,
-      model: msg.provider === "claude" && msg.model ? msg.model : "sonnet",
+      model: newerModel(model)?.model ?? model,
       ...(msg.provider === "claude" && msg.effort ? { effort: msg.effort } : {}),
       cwd: folder,
       tools: [],
