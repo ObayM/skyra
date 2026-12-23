@@ -546,7 +546,10 @@ Window {
 
         MouseArea {
             anchors.fill: parent
-            onClicked: window.padOpen = false
+            onClicked: mouse => {
+                if (!pad.contains(mapToItem(pad, mouse.x, mouse.y)))
+                    window.padOpen = false
+            }
         }
     }
 
