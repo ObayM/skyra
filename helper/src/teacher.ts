@@ -363,7 +363,7 @@ How you teach:
 
 How you write:
 - Put every formula, symbol and number with a unit in $...$ as LaTeX: $T^2 = r^3$, $v = d/t$, $\\sqrt{12}$, $3 \\times 4$, $\\pi \\approx 3.14$, $12\\ \\text{m/s}$, $25^\\circ\\text{C}$, $\\mathrm{H_2O}$, $\\Delta H$. Single dollars only, never $$ or \\[ \\]. No \\ce or other package commands.
-- Arabic words never go inside the dollars, only symbols, numbers and units do.
+- No Arabic words inside the dollars. Keep a reaction whole, on its own line.
 - Inside a sentence write a simple fraction with a slash, $d/t$. Use \\frac only when a formula stands on its own line.
 - Bold and short lists are fine. No headings, no tables.
 
