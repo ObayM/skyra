@@ -9,6 +9,7 @@ FocusScope {
 
     property string checkBlocked
     property string title: qsTr("Pad")
+    property bool wide
     property int current
     property bool resting
     property bool marked
@@ -198,6 +199,7 @@ FocusScope {
         id: header
 
         z: 1
+        y: box.wide ? parent.height - height : 0
         width: parent.width
         height: 56
 
@@ -211,10 +213,24 @@ FocusScope {
             font.weight: Font.DemiBold
         }
 
-        PadTool {
+        PadButton {
+            id: smallCheck
+
+            visible: box.wide
+            small: true
             anchors.right: parent.right
             anchors.rightMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            label: qsTr("Check my work")
+            enabled: !box.checkReason
+            onClicked: box.check()
+        }
+
+        PadTool {
+            anchors.right: box.wide ? smallCheck.left : parent.right
+            anchors.rightMargin: 12
             y: 12
+            tipAbove: box.wide
             icon: PadTheme.clearPath
             name: qsTr("Clear pad")
             enabled: !box.empty
@@ -232,8 +248,8 @@ FocusScope {
                 contentY = Math.min(row.y + row.height + 12 - height, contentHeight - height)
         }
 
-        anchors.top: header.bottom
-        anchors.bottom: footer.top
+        y: box.wide ? 12 : header.height
+        height: (box.wide ? header.y : footer.y) - y
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.leftMargin: 1
@@ -361,6 +377,7 @@ FocusScope {
         anchors.bottom: parent.bottom
         width: parent.width
         height: checkButton.height + 24
+        visible: !box.wide
 
         PadButton {
             id: checkButton
@@ -390,13 +407,13 @@ FocusScope {
         z: 3
         anchors.right: parent.right
         anchors.rightMargin: 12
-        y: header.height - 4
+        y: box.wide ? header.y - height + 4 : header.height - 4
         width: Math.max(question.implicitWidth, choices.implicitWidth) + 32
         height: confirmColumn.implicitHeight + 32
         radius: PadTheme.radiusCard
         color: PadTheme.raised
         border.color: PadTheme.inputLine
-        transformOrigin: LayoutMirroring.enabled ? Item.TopLeft : Item.TopRight
+        transformOrigin: box.wide ? Item.Bottom : LayoutMirroring.enabled ? Item.TopLeft : Item.TopRight
         opacity: shown ? 1 : 0
         scale: shown || !PadTheme.motion ? 1 : 0.96
         visible: opacity > 0

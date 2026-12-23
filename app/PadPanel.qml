@@ -11,7 +11,8 @@ FocusScope {
     property string loadedId
     property bool inkDirty
     property bool typedDirty
-    property alias wide: pen.wide
+    property alias penHeight: pen.penHeight
+    property bool wide
     readonly property alias inkRight: pen.inkRight
     readonly property bool typing: side === "type"
 
@@ -71,6 +72,7 @@ FocusScope {
     Pad {
         id: pen
 
+        wide: panel.wide
         anchors.fill: parent
         title: ""
         checkBlocked: panel.checkBlocked
@@ -97,6 +99,7 @@ FocusScope {
     MathBox {
         id: box
 
+        wide: panel.wide
         anchors.fill: parent
         z: panel.typing ? 1 : 0
         title: ""
@@ -122,7 +125,7 @@ FocusScope {
         z: 2
         anchors.left: parent.left
         anchors.leftMargin: 12
-        y: 14
+        y: panel.wide ? parent.height - height - 12 : 14
         width: sides.width + 6
         height: 32
         radius: Theme.radiusRow

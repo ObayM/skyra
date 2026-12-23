@@ -9,6 +9,7 @@ Rectangle {
     property string title: qsTr("Pad")
     property string checkBlocked
     property bool wide
+    property real penHeight
     readonly property alias ink: ink
     readonly property bool empty: ink.empty
     readonly property var lines: ink.lines
@@ -17,8 +18,10 @@ Rectangle {
 
     readonly property real inkBottom: ink.lines.reduce((bottom, line) => Math.max(bottom, line.y + line.height), 0)
     readonly property real inkRight: ink.lines.reduce((right, line) => Math.max(right, line.x + line.width), 0)
-    readonly property real paperHeight: wide || inkBottom > sheet.height ? Math.ceil((inkBottom + sheet.height) / PadTheme.paperStep) * PadTheme.paperStep : sheet.height
-    readonly property real furthest: Math.max(0, paperHeight - sheet.height)
+    readonly property real view: penHeight > 0 ? Math.min(sheet.height, penHeight - header.height) : sheet.height
+    readonly property real above: sheet.height - view
+    readonly property real paperHeight: wide || inkBottom > view ? Math.ceil((inkBottom + view) / PadTheme.paperStep) * PadTheme.paperStep : view
+    readonly property real furthest: Math.max(0, paperHeight - view)
     readonly property real scrolled: Math.min(scroll, furthest)
     property real scroll
 
@@ -28,8 +31,8 @@ Rectangle {
     function markWrong(line) {
         const found = ink.markWrong(line)
         const box = found ? ink.lines[line - 1] : null
-        if (box && (box.y < scrolled || box.y + box.height > scrolled + sheet.height))
-            scrollTo(box.y + box.height / 2 - sheet.height / 2)
+        if (box && (box.y < scrolled - above || box.y + box.height > scrolled + view))
+            scrollTo(box.y + box.height / 2 - view / 2)
         return found
     }
 
@@ -54,9 +57,21 @@ Rectangle {
             scroll = Math.max(0, Math.min(y, furthest))
     }
 
+    function slideUp() {
+        const last = lines[lines.length - 1]
+        const room = scrolled + view - inkBottom
+        if (!last || drawing || above === 0 || room < 0 || room > PadTheme.lineRoom || last.height > view / 3)
+            return
+        slide.to = Math.max(scrolled, Math.min(last.y - PadTheme.dotSpacing, furthest))
+        slide.restart()
+    }
+
     function load(json) {
-        scroll = 0
-        return ink.fromJson(json)
+        slide.stop()
+        const loaded = ink.fromJson(json)
+        const last = lines[lines.length - 1]
+        scroll = above > 0 && last && inkBottom > view - PadTheme.lineRoom ? Math.max(0, Math.min(last.y - PadTheme.dotSpacing, furthest)) : 0
+        return loaded
     }
 
     function exportImage(path) {
@@ -72,10 +87,30 @@ Rectangle {
     radius: PadTheme.radiusPad
     border.color: PadTheme.surfaceLine
 
+    onDrawingChanged: if (drawing) slide.stop()
+
+    NumberAnimation {
+        id: slide
+
+        target: pad
+        property: "scroll"
+        duration: PadTheme.motion ? PadTheme.slideDuration : 0
+        easing.type: Easing.Bezier
+        easing.bezierCurve: PadTheme.ease
+    }
+
+    Timer {
+        id: rest
+
+        interval: PadTheme.restBeforeSlide
+        onTriggered: pad.slideUp()
+    }
+
     Item {
         id: header
 
         z: 1
+        y: pad.wide ? parent.height - height : 0
         width: parent.width
         height: 56
 
@@ -98,6 +133,7 @@ Rectangle {
             PadTool {
                 icon: PadTheme.penPath
                 name: qsTr("Pen")
+                tipAbove: pad.wide
                 selected: pad.tool === "pen"
                 onClicked: pad.tool = "pen"
             }
@@ -105,6 +141,7 @@ Rectangle {
             PadTool {
                 icon: PadTheme.eraserPath
                 name: qsTr("Eraser")
+                tipAbove: pad.wide
                 selected: pad.tool === "eraser"
                 onClicked: pad.tool = "eraser"
             }
@@ -117,6 +154,7 @@ Rectangle {
             PadTool {
                 icon: PadTheme.undoPath
                 name: qsTr("Undo")
+                tipAbove: pad.wide
                 enabled: ink.canUndo
                 onClicked: ink.undo()
             }
@@ -124,6 +162,7 @@ Rectangle {
             PadTool {
                 icon: PadTheme.clearPath
                 name: qsTr("Clear pad")
+                tipAbove: pad.wide
                 enabled: !ink.empty
                 onClicked: pad.askClear()
             }
@@ -158,26 +197,30 @@ Rectangle {
             return pad.tool === "eraser" || point.device.pointerType === PointerDevice.Eraser
         }
 
-        anchors.top: header.bottom
-        anchors.bottom: footer.top
+        y: pad.wide ? 1 : header.height
+        height: (pad.wide ? header.y : footer.y) - y
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.leftMargin: 1
         anchors.rightMargin: pad.furthest > 0 ? PadTheme.scrollWidth : 1
         clip: true
 
+        PadSheet {
+            readonly property real before: Math.ceil(pad.above / PadTheme.dotSpacing) * PadTheme.dotSpacing
+
+            y: paper.y - before
+            width: parent.width
+            height: paper.height + before
+            color: PadTheme.dots
+            spacing: PadTheme.dotSpacing
+        }
+
         Item {
             id: paper
 
-            y: -pad.scrolled
+            y: pad.above - pad.scrolled
             width: parent.width
             height: pad.paperHeight
-
-            PadSheet {
-                anchors.fill: parent
-                color: PadTheme.dots
-                spacing: PadTheme.dotSpacing
-            }
 
             Repeater {
                 model: ink.lines
@@ -198,7 +241,10 @@ Rectangle {
                 anchors.fill: parent
                 color: PadTheme.text
                 fadedOpacity: marked && wrongLine > 0 ? PadTheme.fadedLines : 1
-                onEdited: pad.edited()
+                onEdited: {
+                    pad.edited()
+                    rest.restart()
+                }
 
                 Behavior on fadedOpacity {
                     NumberAnimation {
@@ -231,12 +277,22 @@ Rectangle {
             HoverHandler {
                 id: hover
 
+                onPointChanged: if (rest.running) rest.restart()
                 cursorShape: sheet.erasing ? Qt.BlankCursor : Qt.CrossCursor
             }
         }
 
+        Rectangle {
+            visible: pad.above > 0
+            width: parent.width
+            height: pad.above
+            topLeftRadius: PadTheme.radiusPad
+            color: Qt.alpha(PadTheme.surface, 0.5)
+        }
+
         Column {
-            anchors.centerIn: parent
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: pad.above + (pad.view - height) / 2
             width: parent.width - 80
             spacing: 14
             opacity: ink.empty ? 1 : 0
@@ -290,6 +346,15 @@ Rectangle {
         }
     }
 
+    Rectangle {
+        visible: pad.above > 0
+        x: 1
+        y: sheet.y + pad.above - 1
+        width: parent.width - 2
+        height: 1
+        color: PadTheme.inputLineHover
+    }
+
     MouseArea {
         id: scroller
 
@@ -299,8 +364,8 @@ Rectangle {
             pad.scrollTo((mouseY - grip) / (height - thumb.height) * pad.furthest)
         }
 
-        anchors.top: sheet.top
-        anchors.bottom: sheet.bottom
+        y: sheet.y + pad.above
+        height: pad.view
         anchors.right: parent.right
         width: PadTheme.scrollWidth
         visible: pad.furthest > 0
@@ -317,7 +382,7 @@ Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             y: pad.furthest > 0 ? pad.scrolled / pad.furthest * (parent.height - height) : 0
             width: 6
-            height: Math.max(48, parent.height * sheet.height / pad.paperHeight)
+            height: Math.max(48, parent.height * pad.view / pad.paperHeight)
             radius: 3
             color: scroller.pressed ? PadTheme.secondText : scroller.containsMouse ? PadTheme.faintText : PadTheme.inputLineHover
         }
@@ -328,7 +393,7 @@ Rectangle {
 
         anchors.bottom: parent.bottom
         width: parent.width
-        height: pad.wide ? 1 : check.height + 24
+        height: check.height + 24
         visible: !pad.wide
 
         PadButton {
@@ -359,13 +424,13 @@ Rectangle {
         z: 3
         anchors.right: parent.right
         anchors.rightMargin: 12
-        y: header.height - 4
+        y: pad.wide ? header.y - height + 4 : header.height - 4
         width: Math.max(question.implicitWidth, choices.implicitWidth) + 32
         height: column.implicitHeight + 32
         radius: PadTheme.radiusCard
         color: PadTheme.raised
         border.color: PadTheme.inputLine
-        transformOrigin: LayoutMirroring.enabled ? Item.TopLeft : Item.TopRight
+        transformOrigin: pad.wide ? Item.Bottom : LayoutMirroring.enabled ? Item.TopLeft : Item.TopRight
         opacity: shown ? 1 : 0
         scale: shown || !PadTheme.motion ? 1 : 0.96
         visible: opacity > 0

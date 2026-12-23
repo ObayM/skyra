@@ -36,10 +36,11 @@ QtObject {
     readonly property int sizeSmall: 13
 
     readonly property int padWidth: 400
-    readonly property int wideWidth: 800
+    readonly property int wideWidth: 680
     readonly property int wideMinimum: 560
     readonly property int paperStep: 800
     readonly property int scrollWidth: 20
+    readonly property int lineRoom: 90
     readonly property int dotSpacing: 22
     readonly property int iconSize: 18
     readonly property real fadedLines: 0.45
@@ -47,6 +48,8 @@ QtObject {
     readonly property int pressDuration: 140
     readonly property int hoverDuration: 150
     readonly property int dialogDuration: 260
+    readonly property int slideDuration: 420
+    readonly property int restBeforeSlide: 900
     readonly property real leaveFactor: 0.7
     readonly property real pressScale: 0.97
     readonly property var spring: [0.2, 1.3, 0.4, 1, 1, 1]

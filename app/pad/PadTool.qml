@@ -6,6 +6,7 @@ MouseArea {
     property string icon
     property string name
     property bool selected
+    property bool tipAbove
 
     width: 36
     height: 36
@@ -55,8 +56,7 @@ MouseArea {
 
         property bool shown
 
-        anchors.top: parent.bottom
-        anchors.topMargin: 6
+        y: root.tipAbove ? -height - 6 : parent.height + 6
         anchors.horizontalCenter: parent.horizontalCenter
         width: label.implicitWidth + 20
         height: label.implicitHeight + 10

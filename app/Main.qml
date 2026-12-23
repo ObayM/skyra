@@ -40,11 +40,10 @@ Window {
     readonly property real sidebarSpace: sidebar.width * sidebarShown
     readonly property real room: width - sidebarSpace
     readonly property bool padWide: PenArea.shape > 0 || pad.inkRight > PadTheme.padWidth
-    readonly property real padShape: PenArea.shape || 1.6
     readonly property real padBeside: room - Theme.mainMinimum - Theme.padGap
-    readonly property real padWidth: !padWide ? PadTheme.padWidth : Math.floor(Math.min(PadTheme.wideWidth, (height - 2 * Theme.padGap) * padShape, padBeside < PadTheme.wideMinimum ? room - 2 * Theme.padGap : padBeside))
+    readonly property real padWidth: !padWide ? PadTheme.padWidth : Math.floor(Math.min(PadTheme.wideWidth, (height - 2 * Theme.padGap) * (PenArea.shape || 1.6), padBeside < PadTheme.wideMinimum ? room - 2 * Theme.padGap : padBeside))
     readonly property real padSpace: padWidth + Theme.padGap
-    readonly property rect penArea: active && padShown && pad.slide === 1 && !pad.typing && PenArea.shape > 0 ? Qt.rect(pad.x, pad.y, pad.width, pad.height) : Qt.rect(0, 0, 0, 0)
+    readonly property rect penArea: active && padShown && pad.slide === 1 && !pad.typing && PenArea.shape > 0 ? Qt.rect(pad.x, pad.y + pad.height - pad.penHeight, pad.width, pad.penHeight) : Qt.rect(0, 0, 0, 0)
     readonly property bool padOverlays: room - padSpace < Theme.mainMinimum
     readonly property bool padOnRight: (padEdge || (Language.rightToLeft ? "left" : "right")) === "right"
     readonly property bool padBySidebar: padOnRight === Language.rightToLeft
@@ -567,10 +566,11 @@ Window {
         readonly property real shown: Theme.motion || slide === 0 ? slide : 1
 
         x: window.padOnRight ? window.areaLeft + window.room - shown * window.padSpace : window.areaLeft + Theme.padGap - (1 - shown) * window.padSpace
-        y: window.height - Theme.padGap - height
+        y: Theme.padGap
         width: window.padWidth
-        height: window.padWide ? width / window.padShape : window.height - 2 * Theme.padGap
+        height: window.height - 2 * Theme.padGap
         wide: window.padWide
+        penHeight: PenArea.shape > 0 ? width / PenArea.shape : 0
         opacity: Theme.motion ? 1 : slide
         visible: slide > 0
         chat: library.current
