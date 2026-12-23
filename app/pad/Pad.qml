@@ -8,17 +8,29 @@ Rectangle {
     property string tool: "pen"
     property string title: qsTr("Pad")
     property string checkBlocked
+    property bool wide
     readonly property alias ink: ink
     readonly property bool empty: ink.empty
     readonly property var lines: ink.lines
     readonly property bool drawing: input.active
     readonly property string checkReason: ink.empty ? qsTr("Write on the pad first") : checkBlocked
 
+    readonly property real inkBottom: ink.lines.reduce((bottom, line) => Math.max(bottom, line.y + line.height), 0)
+    readonly property real inkRight: ink.lines.reduce((right, line) => Math.max(right, line.x + line.width), 0)
+    readonly property real paperHeight: wide || inkBottom > sheet.height ? Math.ceil((inkBottom + sheet.height) / PadTheme.paperStep) * PadTheme.paperStep : sheet.height
+    readonly property real furthest: Math.max(0, paperHeight - sheet.height)
+    readonly property real scrolled: Math.min(scroll, furthest)
+    property real scroll
+
     signal checkRequested
     signal edited
 
     function markWrong(line) {
-        return ink.markWrong(line)
+        const found = ink.markWrong(line)
+        const box = found ? ink.lines[line - 1] : null
+        if (box && (box.y < scrolled || box.y + box.height > scrolled + sheet.height))
+            scrollTo(box.y + box.height / 2 - sheet.height / 2)
+        return found
     }
 
     function markRight() {
@@ -37,7 +49,13 @@ Rectangle {
         return ink.toJson()
     }
 
+    function scrollTo(y) {
+        if (!drawing)
+            scroll = Math.max(0, Math.min(y, furthest))
+    }
+
     function load(json) {
+        scroll = 0
         return ink.fromJson(json)
     }
 
@@ -109,6 +127,21 @@ Rectangle {
                 enabled: !ink.empty
                 onClicked: pad.askClear()
             }
+
+            Item {
+                visible: pad.wide
+                width: 8
+                height: 1
+            }
+
+            PadButton {
+                visible: pad.wide
+                small: true
+                anchors.verticalCenter: parent.verticalCenter
+                label: qsTr("Check my work")
+                enabled: !pad.checkReason
+                onClicked: pad.checkRequested()
+            }
         }
     }
 
@@ -130,40 +163,75 @@ Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.leftMargin: 1
-        anchors.rightMargin: 1
+        anchors.rightMargin: pad.furthest > 0 ? PadTheme.scrollWidth : 1
         clip: true
 
-        PadSheet {
-            anchors.fill: parent
-            color: PadTheme.dots
-            spacing: PadTheme.dotSpacing
-        }
+        Item {
+            id: paper
 
-        Repeater {
-            model: ink.lines
+            y: -pad.scrolled
+            width: parent.width
+            height: pad.paperHeight
 
-            delegate: PadLineMark {
-                required property var modelData
-
-                line: modelData
-                sheetWidth: sheet.width
-                wrong: ink.marked && ink.wrongLine === modelData.number
-                correct: ink.marked && (ink.wrongLine === 0 || modelData.number < ink.wrongLine)
+            PadSheet {
+                anchors.fill: parent
+                color: PadTheme.dots
+                spacing: PadTheme.dotSpacing
             }
-        }
 
-        PadInk {
-            id: ink
+            Repeater {
+                model: ink.lines
 
-            anchors.fill: parent
-            color: PadTheme.text
-            fadedOpacity: marked && wrongLine > 0 ? PadTheme.fadedLines : 1
-            onEdited: pad.edited()
+                delegate: PadLineMark {
+                    required property var modelData
 
-            Behavior on fadedOpacity {
-                NumberAnimation {
-                    duration: PadTheme.dialogDuration
+                    line: modelData
+                    sheetWidth: sheet.width
+                    wrong: ink.marked && ink.wrongLine === modelData.number
+                    correct: ink.marked && (ink.wrongLine === 0 || modelData.number < ink.wrongLine)
                 }
+            }
+
+            PadInk {
+                id: ink
+
+                anchors.fill: parent
+                color: PadTheme.text
+                fadedOpacity: marked && wrongLine > 0 ? PadTheme.fadedLines : 1
+                onEdited: pad.edited()
+
+                Behavior on fadedOpacity {
+                    NumberAnimation {
+                        duration: PadTheme.dialogDuration
+                    }
+                }
+            }
+
+            Rectangle {
+                readonly property point at: input.active ? input.point.position : hover.point.position
+
+                x: at.x - width / 2
+                y: at.y - height / 2
+                width: 2 * ink.eraserRadius
+                height: width
+                radius: width / 2
+                color: "transparent"
+                border.color: PadTheme.secondText
+                visible: sheet.erasing && (hover.hovered || input.active)
+            }
+
+            PointHandler {
+                id: input
+
+                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.Stylus | PointerDevice.Airbrush
+                onActiveChanged: active ? ink.press(point.position, sheet.pressure(point), sheet.erases(point)) : ink.release()
+                onPointChanged: if (active) ink.move(point.position, sheet.pressure(point))
+            }
+
+            HoverHandler {
+                id: hover
+
+                cursorShape: sheet.erasing ? Qt.BlankCursor : Qt.CrossCursor
             }
         }
 
@@ -216,31 +284,42 @@ Rectangle {
             }
         }
 
+        WheelHandler {
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: event => pad.scrollTo(pad.scrolled - (event.pixelDelta.y || event.angleDelta.y / 2))
+        }
+    }
+
+    MouseArea {
+        id: scroller
+
+        property real grip
+
+        function follow() {
+            pad.scrollTo((mouseY - grip) / (height - thumb.height) * pad.furthest)
+        }
+
+        anchors.top: sheet.top
+        anchors.bottom: sheet.bottom
+        anchors.right: parent.right
+        width: PadTheme.scrollWidth
+        visible: pad.furthest > 0
+        hoverEnabled: true
+        onPressed: {
+            grip = mouseY >= thumb.y && mouseY <= thumb.y + thumb.height ? mouseY - thumb.y : thumb.height / 2
+            follow()
+        }
+        onPositionChanged: if (pressed) follow()
+
         Rectangle {
-            readonly property point at: input.active ? input.point.position : hover.point.position
+            id: thumb
 
-            x: at.x - width / 2
-            y: at.y - height / 2
-            width: 2 * ink.eraserRadius
-            height: width
-            radius: width / 2
-            color: "transparent"
-            border.color: PadTheme.secondText
-            visible: sheet.erasing && (hover.hovered || input.active)
-        }
-
-        PointHandler {
-            id: input
-
-            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.Stylus | PointerDevice.Airbrush
-            onActiveChanged: active ? ink.press(point.position, sheet.pressure(point), sheet.erases(point)) : ink.release()
-            onPointChanged: if (active) ink.move(point.position, sheet.pressure(point))
-        }
-
-        HoverHandler {
-            id: hover
-
-            cursorShape: sheet.erasing ? Qt.BlankCursor : Qt.CrossCursor
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: pad.furthest > 0 ? pad.scrolled / pad.furthest * (parent.height - height) : 0
+            width: 6
+            height: Math.max(48, parent.height * sheet.height / pad.paperHeight)
+            radius: 3
+            color: scroller.pressed ? PadTheme.secondText : scroller.containsMouse ? PadTheme.faintText : PadTheme.inputLineHover
         }
     }
 
@@ -249,7 +328,8 @@ Rectangle {
 
         anchors.bottom: parent.bottom
         width: parent.width
-        height: check.height + 24
+        height: pad.wide ? 1 : check.height + 24
+        visible: !pad.wide
 
         PadButton {
             id: check

@@ -36,6 +36,10 @@ QtObject {
     readonly property int sizeSmall: 13
 
     readonly property int padWidth: 400
+    readonly property int wideWidth: 800
+    readonly property int wideMinimum: 560
+    readonly property int paperStep: 800
+    readonly property int scrollWidth: 20
     readonly property int dotSpacing: 22
     readonly property int iconSize: 18
     readonly property real fadedLines: 0.45
