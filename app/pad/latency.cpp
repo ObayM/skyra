@@ -189,7 +189,7 @@ void runLatencyTest(QQuickWindow *window, PadInk *ink, const QString &prefix, st
     }, Qt::DirectConnection);
 
     QTimer::singleShot(1500, window, [run] {
-        run->path = cursive(run->ink->size());
+        run->path = cursive({run->ink->width(), std::min(run->ink->height(), 360.0)});
         for (int i = 0; i < points; i++)
             run->pressure.append(0.3 + 0.25 * std::sin(i * 0.05));
         stroke(run, false, [run] {
