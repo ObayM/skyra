@@ -1491,8 +1491,8 @@ Two things and you&apos;re in.</source>
         <translation>أقصى</translation>
     </message>
     <message>
-        <source>Switch agents after this reply.</source>
-        <translation>بدّل المساعد بعد انتهاء هذا الرد.</translation>
+        <source>Takes over after this reply.</source>
+        <translation>يكمل معك بعد انتهاء هذا الرد.</translation>
     </message>
     <message>
         <source>Search models</source>

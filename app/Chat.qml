@@ -53,6 +53,8 @@ QtObject {
     property var movedScenes: []
     property int steers
     property bool halted
+    property var nextAgent: null
+    readonly property var agent: nextAgent?.choice ?? ({ provider, model, effort })
     property string draft
     readonly property bool canSteer: provider !== "agy"
     readonly property bool busy: waiting || streaming
@@ -195,7 +197,8 @@ QtObject {
     }
 
     function choose(choice, byLearner, name) {
-        if (busy && choice.provider !== provider)
+        nextAgent = busy && choice.provider !== provider ? { choice, byLearner, name } : null
+        if (nextAgent)
             return
         const switching = started && choice.provider !== provider
         provider = choice.provider
@@ -206,6 +209,11 @@ QtObject {
         if (switching)
             noteSwitch(name)
         save()
+    }
+
+    function switchAgent() {
+        if (nextAgent)
+            choose(nextAgent.choice, nextAgent.byLearner, nextAgent.name)
     }
 
     function noteSwitch(name) {
@@ -592,6 +600,7 @@ QtObject {
             queued = [...unread, ...queued]
         }
         halted = false
+        switchAgent()
         if (failed())
             return
         payOwed()

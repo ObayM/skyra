@@ -270,10 +270,10 @@ Item {
                 visible: composer.chat !== null
                 anchors.verticalCenter: parent.verticalCenter
                 library: composer.library
-                provider: composer.chat?.provider ?? ""
-                model: composer.chat?.model ?? ""
-                effort: composer.chat?.effort ?? ""
-                locked: composer.chat?.busy ?? false
+                provider: composer.chat?.agent.provider ?? ""
+                model: composer.chat?.agent.model ?? ""
+                effort: composer.chat?.agent.effort ?? ""
+                replying: composer.chat?.busy ? composer.chat.provider : ""
                 lift: tools.y + y
                 onChosen: choice => composer.chat.choose(choice, true, composer.library.modelName(choice.provider, choice.model))
             }

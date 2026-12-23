@@ -7,7 +7,7 @@ Pressable {
     property string provider
     property string model
     property string effort
-    property bool locked
+    property string replying
     property bool outlined
     property bool below
     property real lift
@@ -72,7 +72,7 @@ Pressable {
         provider: chip.provider
         model: chip.model
         effort: chip.effort
-        locked: chip.locked
+        replying: chip.replying
         x: chip.below !== chip.LayoutMirroring.enabled ? chip.width - width : 0
         y: chip.below ? chip.height + 6 : -height - 8 - chip.lift
         onChosen: choice => chip.chosen(choice)

@@ -11,7 +11,7 @@ Controls.Popup {
     property string provider
     property string model
     property string effort
-    property bool locked
+    property string replying
     property string viewing
     property string query
 
@@ -103,16 +103,12 @@ Controls.Popup {
                     id: agent
 
                     required property string modelData
-                    readonly property bool allowed: !picker.locked || modelData === picker.provider
                     readonly property string status: picker.library.statusOf(modelData)
 
                     width: 44
                     height: 44
-                    enabled: allowed
-                    cursorShape: allowed ? Qt.PointingHandCursor : Qt.ArrowCursor
                     Accessible.role: Accessible.PageTab
                     Accessible.name: picker.library.nameOf(modelData)
-                    Accessible.description: allowed ? "" : qsTr("Switch agents after this reply.")
                     onClicked: {
                         picker.viewing = modelData
                         picker.query = ""
@@ -139,7 +135,7 @@ Controls.Popup {
                         anchors.centerIn: parent
                         provider: agent.modelData
                         size: 22
-                        opacity: agent.allowed && agent.status !== "signed_out" && agent.status !== "missing" ? 1 : 0.35
+                        opacity: agent.status !== "signed_out" && agent.status !== "missing" ? 1 : 0.35
                     }
                 }
             }
@@ -335,14 +331,14 @@ Controls.Popup {
             }
 
             Text {
-                visible: picker.locked
+                visible: picker.usable && picker.replying !== "" && picker.viewing !== picker.replying
                 width: parent.width - 16
                 leftPadding: 10
                 rightPadding: 10
                 topPadding: 4
                 bottomPadding: 4
                 wrapMode: Text.Wrap
-                text: qsTr("Switch agents after this reply.")
+                text: qsTr("Takes over after this reply.")
                 color: Theme.faintText
                 font.pixelSize: Theme.sizeSmall
                 lineHeightMode: Text.FixedHeight
