@@ -239,7 +239,7 @@ Flickable {
             Row {
                 id: actions
 
-                anchors.right: parent.right
+                anchors.horizontalCenter: parent.horizontalCenter
                 spacing: 12
 
                 Button {
@@ -319,6 +319,7 @@ Flickable {
 
         Row {
             visible: !view.finished && !view.asking
+            anchors.horizontalCenter: parent.horizontalCenter
             spacing: 16
 
             Repeater {
