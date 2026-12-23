@@ -15,6 +15,7 @@
 #include <QTextTable>
 
 static constexpr char16_t leftToRightIsolate = 0x2066;
+static constexpr char16_t rightToLeftIsolate = 0x2067;
 static constexpr char16_t popIsolate = 0x2069;
 static constexpr char16_t firstPlaceholder = 0xE000;
 static constexpr qreal displayScale = 1.12;
@@ -121,6 +122,75 @@ static QString keepBreaks(const QString &markdown)
     return lines.join(u'\n');
 }
 
+static const QString arrowPattern = QStringLiteral(R"(\\(?:x?rightarrow|longrightarrow|to|Rightarrow|implies)(?![A-Za-z])(?:\[[^\]$]*\])?(?:\{[^{}$]*\})?)");
+
+static QString turned(QString arrow)
+{
+    if (arrow.startsWith(QStringLiteral("\\to")))
+        return QStringLiteral("\\leftarrow");
+    if (arrow.startsWith(QStringLiteral("\\implies")))
+        return QStringLiteral("\\Leftarrow");
+    return arrow.replace(QStringLiteral("right"), QStringLiteral("left")).replace(QStringLiteral("Right"), QStringLiteral("Left"));
+}
+
+static QString turnArrows(const QString &line)
+{
+    static const QRegularExpression ending(QStringLiteral(R"(\$([^$]*?)\s*(%1)\s*\$(?=\s*[^\s.،؛:؟!]))").arg(arrowPattern));
+    static const QRegularExpression leading(QStringLiteral(R"((?<=\S)(\s*)\$\s*(%1)([^$]+)\$)").arg(arrowPattern));
+    static const QRegularExpression typed(QStringLiteral(R"((?<![A-Za-z])(\s*)→(?!\s*[A-Za-z]))"));
+    QString out;
+    qsizetype from = 0;
+    for (const QRegularExpressionMatch &match : ending.globalMatch(line)) {
+        const QString before = match.captured(1).trimmed();
+        out += line.mid(from, match.capturedStart() - from) + (before.isEmpty() ? QString() : u'$' + before + QStringLiteral("$ ")) + u'$' + turned(match.captured(2)) + u'$';
+        from = match.capturedEnd();
+    }
+    const QString ended = out + line.mid(from);
+    out.clear();
+    from = 0;
+    for (const QRegularExpressionMatch &match : leading.globalMatch(ended)) {
+        out += ended.mid(from, match.capturedStart() - from) + match.captured(1) + u'$' + turned(match.captured(2)) + QStringLiteral("$ $") + match.captured(3).trimmed() + u'$';
+        from = match.capturedEnd();
+    }
+    return (out + ended.mid(from)).replace(typed, QStringLiteral("\\1←"));
+}
+
+static QString standReactions(const QString &line)
+{
+    static const QRegularExpression reaction(QStringLiteral(R"((\$[^$]*[^$\s][^$]*%1\s*\$)\s*((?:\$[^$]+\$|\.(?=\d)|[^$.؟!؛])*[^\s$.؟!؛،:](?:\$[^$]+\$|\.(?=\d)|[^$.؟!؛])*)(?:\.|([؟!؛])|$)\s*)").arg(arrowPattern));
+    QString out;
+    qsizetype from = 0;
+    for (const QRegularExpressionMatch &match : reaction.globalMatch(line)) {
+        if (match.captured(2).count(QStringLiteral("**")) % 2 != 0)
+            continue;
+        out += line.mid(from, match.capturedStart() - from).trimmed() + QStringLiteral("\n\n") + QChar{leftToRightIsolate} + match.captured(1) + u' '
+            + QChar{rightToLeftIsolate} + turnArrows(match.captured(2).trimmed()) + match.captured(3) + QChar{popIsolate} + QChar{popIsolate} + QStringLiteral("\n\n");
+        from = match.capturedEnd();
+    }
+    return out + turnArrows(line.mid(from));
+}
+
+static QString faceArabic(const QString &markdown)
+{
+    static const QRegularExpression math(QStringLiteral(R"(\$[^$]*\$)"));
+    static const QRegularExpression joined(QStringLiteral(R"((%1)\s*\$[ \t]*\$)").arg(arrowPattern));
+    static const QRegularExpression structured(QStringLiteral(R"(^\s*(?:[-*+>|#]|\d+[.)])\s|\|)"));
+    QStringList lines = markdown.split(u'\n');
+    for (QString &line : lines) {
+        if (line.contains(QStringLiteral("$$")) || wordLead(QString(line).remove(math)) <= 0)
+            continue;
+        line.replace(joined, QStringLiteral("\\1 "));
+        line = structured.match(line).hasMatch() ? turnArrows(line) : standReactions(line);
+    }
+    return lines.join(u'\n');
+}
+
+static bool standing(const QTextBlock &block)
+{
+    const QString text = block.text();
+    return text.startsWith(leftToRightIsolate) && text.contains(rightToLeftIsolate);
+}
+
 static void dropIsolates(QTextCursor &cursor, const QTextBlock &block)
 {
     const QString text = block.text();
@@ -206,7 +276,7 @@ static void shape(QTextDocument *document, qreal lineHeight, qreal paragraphGap,
         if (!display && lead != 0)
             rtl = lead > 0;
         QTextBlockFormat format = block.blockFormat();
-        format.setLayoutDirection(rtl ? Qt::RightToLeft : Qt::LeftToRight);
+        format.setLayoutDirection(rtl && !standing(block) ? Qt::RightToLeft : Qt::LeftToRight);
         format.setAlignment(Qt::AlignAbsolute | (rtl ? Qt::AlignRight : Qt::AlignLeft));
         const bool arabic = rtl && !display;
         format.setLineHeight(arabic ? lineHeight * arabicScale : lineHeight, QTextBlockFormat::FixedHeight);
@@ -227,7 +297,7 @@ void Prose::render(QQuickTextDocument *target, const QString &markdown, qreal li
 {
     QTextDocument *document = target->textDocument();
     document->setUndoRedoEnabled(false);
-    document->setMarkdown(isolateMath(keepBreaks(closeBold(markdown))));
+    document->setMarkdown(isolateMath(keepBreaks(faceArabic(closeBold(markdown)))));
     shape(document, lineHeight, paragraphGap);
 }
 
@@ -384,7 +454,7 @@ void ProseText::componentComplete()
 
 void ProseText::rebuild()
 {
-    const MathCut cut = cutMath(keepBreaks(closeBold(m_markdown)), m_live);
+    const MathCut cut = cutMath(keepBreaks(faceArabic(closeBold(m_markdown))), m_live);
     m_document = std::make_unique<QTextDocument>();
     m_document->setUndoRedoEnabled(false);
     m_document->setDocumentMargin(0);
