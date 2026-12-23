@@ -12,6 +12,7 @@
 #include <QTextCursor>
 #include <QTextDocument>
 #include <QTextList>
+#include <QTextTable>
 
 static constexpr char16_t leftToRightIsolate = 0x2066;
 static constexpr char16_t popIsolate = 0x2069;
@@ -71,13 +72,26 @@ static bool setApart(const QTextCharFormat &format)
     return format.fontWeight() > QFont::Normal || format.fontItalic() || format.fontFixedPitch();
 }
 
-static int arabicLead(const QTextBlock &block)
+static QString ownWords(const QTextBlock &block)
 {
     QString own;
     for (auto it = block.begin(); !it.atEnd(); ++it)
         own += setApart(it.fragment().charFormat()) ? QStringLiteral(" ") : it.fragment().text();
-    const int lead = wordLead(own);
+    return own;
+}
+
+static int arabicLead(const QTextBlock &block)
+{
+    const int lead = wordLead(ownWords(block));
     return lead != 0 ? lead : wordLead(block.text());
+}
+
+static int arabicLead(const QTextTable *table)
+{
+    int total = 0;
+    for (QTextBlock block = table->firstCursorPosition().block(); block.position() <= table->lastPosition(); block = block.next())
+        total += wordLead(ownWords(block));
+    return total;
 }
 
 static QString closeBold(QString markdown)
@@ -120,9 +134,14 @@ static void dropIsolates(QTextCursor &cursor, const QTextBlock &block)
     }
 }
 
+static bool inTable(const QTextBlock &block)
+{
+    return QTextCursor(block).currentTable() != nullptr;
+}
+
 static bool alone(const QTextBlock &block)
 {
-    return block.text().size() == 1 && !block.textList();
+    return block.text().size() == 1 && !block.textList() && !inTable(block);
 }
 
 static bool sameList(const QTextBlock &block)
@@ -169,7 +188,7 @@ static void enlarge(QTextCursor &cursor, const QTextBlock &block, qreal pixelSiz
     cursor.mergeBlockCharFormat(bigger);
 }
 
-static void shape(QTextDocument *document, qreal lineHeight, qreal paragraphGap)
+static void shape(QTextDocument *document, qreal lineHeight, qreal paragraphGap, bool rightToLeft = false)
 {
     document->setIndentWidth(24);
     QTextCursor cursor(document);
@@ -177,10 +196,14 @@ static void shape(QTextDocument *document, qreal lineHeight, qreal paragraphGap)
     int total = 0;
     for (QTextBlock block = document->begin(); block.isValid(); block = block.next())
         total += arabicLead(block);
-    bool rtl = total > 0;
+    bool rtl = total > 0 || (total == 0 && rightToLeft);
+    const QTextTable *table = nullptr;
     for (QTextBlock block = document->begin(); block.isValid(); block = block.next()) {
         const bool display = alone(block) && block.text().front() == QChar::ObjectReplacementCharacter;
-        if (const int lead = arabicLead(block); !display && lead != 0)
+        const QTextTable *around = QTextCursor(block).currentTable();
+        const int lead = !around ? arabicLead(block) : around != table ? arabicLead(around) : 0;
+        table = around;
+        if (!display && lead != 0)
             rtl = lead > 0;
         QTextBlockFormat format = block.blockFormat();
         format.setLayoutDirection(rtl ? Qt::RightToLeft : Qt::LeftToRight);
@@ -188,7 +211,7 @@ static void shape(QTextDocument *document, qreal lineHeight, qreal paragraphGap)
         const bool arabic = rtl && !display;
         format.setLineHeight(arabic ? lineHeight * arabicScale : lineHeight, QTextBlockFormat::FixedHeight);
         format.setTopMargin(display && block.previous().isValid() ? displayGap : 0);
-        format.setBottomMargin(!block.next().isValid() ? 0 : display ? displayGap : sameList(block) ? paragraphGap / 2 : paragraphGap);
+        format.setBottomMargin(!block.next().isValid() || table ? 0 : display ? displayGap : sameList(block) ? paragraphGap / 2 : paragraphGap);
         cursor.setPosition(block.position());
         cursor.setBlockFormat(format);
         if (arabic)
@@ -305,6 +328,11 @@ static MathCut cutMath(const QString &markdown, bool live)
     return cut;
 }
 
+QString Prose::bookNames(const QString &markdown) const
+{
+    return limn::bookNames(cutMath(markdown, true).math.join(u'\n'));
+}
+
 static bool hasArabic(const QString &tex)
 {
     return std::ranges::any_of(tex, [](QChar c) { return c.script() == QChar::Script_Arabic; });
@@ -365,7 +393,7 @@ void ProseText::rebuild()
     m_layout = new limn::MathLayout(m_document.get());
     m_layout->setWrapWidth(width());
     typeset(cut.math);
-    shape(m_document.get(), m_lineHeight, m_paragraphGap);
+    shape(m_document.get(), m_lineHeight, m_paragraphGap, m_notation == u"ar");
     m_document->setDocumentLayout(m_layout);
     setImplicitHeight(m_layout->documentSize().height());
     update();
@@ -375,6 +403,7 @@ void ProseText::typeset(const QStringList &math)
 {
     static const QRegularExpression placeholder(QStringLiteral("[\\x{E000}-\\x{F8FF}]"));
     const bool book = m_notation == u"ar";
+    const QString names = !book ? QString() : m_names.isEmpty() ? limn::bookNames(math.join(u'\n')) : m_names;
     for (QTextCursor hit = m_document->find(placeholder); !hit.isNull(); hit = m_document->find(placeholder, hit)) {
         const QString tex = math.value(hit.selectedText().front().unicode() - firstPlaceholder);
         const bool display = alone(hit.block());
@@ -383,7 +412,7 @@ void ProseText::typeset(const QStringList &math)
         const QString source = arabic && !rightToLeft ? arabicWordsReversed(tex) : tex;
         if (limn::Formula::parsesStrictly(source, rightToLeft))
             m_layout->insertFormula(hit, std::make_unique<limn::Formula>(display ? QStringLiteral("\\displaystyle ") + source : source,
-                                                                         m_font.pixelSize() * limn::mathBesideInter * (display ? displayScale : 1), m_color, rightToLeft));
+                                                                         m_font.pixelSize() * limn::mathBesideInter * (display ? displayScale : 1), m_color, rightToLeft, names));
         else
             hit.insertText(tex);
     }

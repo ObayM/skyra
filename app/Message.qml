@@ -182,6 +182,7 @@ Item {
             readonly property string settledText: message.text.slice(0, settled)
             readonly property var blocks: Prose.settledBlocks(settledText)
             readonly property string tail: message.text.slice(settled).replace(/^\n+/, "")
+            readonly property string names: message.notation === "ar" ? Prose.bookNames(message.text) : ""
 
             spacing: Theme.paragraphGap
 
@@ -193,6 +194,7 @@ Item {
 
                     width: mathColumn.width
                     markdown: mathColumn.blocks[index] ?? ""
+                    names: mathColumn.names
                 }
             }
 
@@ -203,6 +205,7 @@ Item {
 
                 sourceComponent: MathProse {
                     markdown: mathColumn.tail
+                    names: mathColumn.names
                     live: true
                 }
             }
