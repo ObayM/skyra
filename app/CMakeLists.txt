@@ -96,6 +96,7 @@ qt_add_qml_module(skyra
         chatstore.h chatstore.cpp
         crash.h crash.cpp
         language.h language.cpp
+        penarea.h penarea.cpp
         prose.h prose.cpp
         sync.h sync.cpp
         updater.h updater.cpp

@@ -11,6 +11,8 @@ FocusScope {
     property string loadedId
     property bool inkDirty
     property bool typedDirty
+    property alias wide: pen.wide
+    readonly property alias inkRight: pen.inkRight
     readonly property bool typing: side === "type"
 
     signal checked(int lines, string typed)

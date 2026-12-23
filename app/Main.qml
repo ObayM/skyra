@@ -39,7 +39,12 @@ Window {
     readonly property string agentBlock: agentStatus === "stopped" ? qsTr("Your agents stopped") : agentStatus !== "signed_out" && agentStatus !== "missing" ? "" : onApi ? qsTr("Add an API key first") : agentStatus === "missing" ? qsTr("Install an agent first") : qsTr("Sign in to an agent first")
     readonly property real sidebarSpace: sidebar.width * sidebarShown
     readonly property real room: width - sidebarSpace
-    readonly property real padSpace: PadTheme.padWidth + Theme.padGap
+    readonly property bool padWide: PenArea.shape > 0 || pad.inkRight > PadTheme.padWidth
+    readonly property real padShape: PenArea.shape || 1.6
+    readonly property real padBeside: room - Theme.mainMinimum - Theme.padGap
+    readonly property real padWidth: !padWide ? PadTheme.padWidth : Math.floor(Math.min(PadTheme.wideWidth, (height - 2 * Theme.padGap) * padShape, padBeside < PadTheme.wideMinimum ? room - 2 * Theme.padGap : padBeside))
+    readonly property real padSpace: padWidth + Theme.padGap
+    readonly property rect penArea: active && padShown && pad.slide === 1 && !pad.typing && PenArea.shape > 0 ? Qt.rect(pad.x, pad.y, pad.width, pad.height) : Qt.rect(0, 0, 0, 0)
     readonly property bool padOverlays: room - padSpace < Theme.mainMinimum
     readonly property bool padOnRight: (padEdge || (Language.rightToLeft ? "left" : "right")) === "right"
     readonly property bool padBySidebar: padOnRight === Language.rightToLeft
@@ -63,6 +68,8 @@ Window {
         else
             composer.focusInput()
     }
+    onActiveChanged: if (active) PenArea.findTablet()
+    onPenAreaChanged: PenArea.keepIn(penArea, width)
     onPadShownChanged: if (!padShown && pad.activeFocus) composer.focusInput()
     onSidebarOpenChanged: {
         if (sidebarOpen)
@@ -560,8 +567,10 @@ Window {
         readonly property real shown: Theme.motion || slide === 0 ? slide : 1
 
         x: window.padOnRight ? window.areaLeft + window.room - shown * window.padSpace : window.areaLeft + Theme.padGap - (1 - shown) * window.padSpace
-        y: Theme.padGap
-        height: window.height - 2 * Theme.padGap
+        y: window.height - Theme.padGap - height
+        width: window.padWidth
+        height: window.padWide ? width / window.padShape : window.height - 2 * Theme.padGap
+        wide: window.padWide
         opacity: Theme.motion ? 1 : slide
         visible: slide > 0
         chat: library.current
