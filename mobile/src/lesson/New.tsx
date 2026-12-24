@@ -34,9 +34,10 @@ export function New({ store, computer: { live, link }, withPhoto, onOpen, onClos
   const parts = partsLeft(store, subject)
 
   useEffect(() => {
+    if (taking) return
     const back = BackHandler.addEventListener("hardwareBackPress", () => (onClose(), true))
     return () => back.remove()
-  }, [])
+  }, [taking])
 
   const start = async () => {
     setStarting(true)
