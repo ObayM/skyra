@@ -8,7 +8,7 @@ import { groupsOf, missingPage, skyPage, type Chat, type Star, type Subject } fr
 
 export type Mailer = (to: string, code: string) => Promise<void>
 export type Google = { client: string; auth: string; exchange: (code: string, verifier: string, redirect: string) => Promise<string | null> }
-type Options = { db: string; secret: string; mail: Mailer; port?: number; now?: () => number; newCode?: () => string; blobs?: string; quota?: number; google?: Google }
+type Options = { db: string; secret: string; mail: Mailer; port?: number; now?: () => number; newCode?: () => string; blobs?: string; quota?: number; google?: Google; app?: string }
 
 const minute = 60_000
 const hour = 60 * minute
@@ -50,7 +50,7 @@ function replaces(change: Change, kept: Kept, device: string) {
 
 const randomCode = () => String(randomInt(0, 1_000_000)).padStart(6, "0")
 
-export function serve({ db: path, secret, mail, port = 8787, now = Date.now, newCode = randomCode, blobs = "blobs", quota = 2 * 1024 ** 3, google }: Options) {
+export function serve({ db: path, secret, mail, port = 8787, now = Date.now, newCode = randomCode, blobs = "blobs", quota = 2 * 1024 ** 3, google, app }: Options) {
   const db = new Database(path, { create: true, strict: true })
   db.run("pragma journal_mode = wal")
   db.run("create table if not exists accounts (id text primary key, email text unique not null, created integer not null)")
@@ -315,6 +315,16 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
     return head ? new Response(null) : new Response(Bun.file(blobPath(sha)))
   }
 
+  async function getApp(request: Request, wantsFile: boolean) {
+    if (!signedIn(request)) return problem("signed_out", 401)
+    const found = app && (await Bun.file(join(app, "android.json")).json().catch(() => null))
+    if (!found) return problem("not_found", 404)
+    const { version, build, sha256, size } = found
+    if (!wantsFile) return reply({ version, build, sha256, size })
+    const file = Bun.file(join(app, `${sha256}.apk`))
+    return (await file.exists()) ? new Response(file, { headers: { etag: `"${sha256}"` } }) : problem("not_found", 404)
+  }
+
   function link(request: Request, server: Server<Seat>) {
     const account = signedIn(request)
     if (!account) return problem("signed_out", 401)
@@ -344,6 +354,8 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
       if (route === "POST /v1/pair/claim") return claimPair(request, address)
       const pair = /^\/v1\/pair\/([0-9a-f-]{36})$/.exec(pathname)?.[1]
       if (pair && request.method === "GET") return pairState(request, pair)
+      if (route === "GET /v1/app/android") return getApp(request, false)
+      if (route === "GET /v1/app/android/apk") return getApp(request, true)
       if (route === "GET /v1/link") return link(request, server)
       if (route === "GET /v1/me") return me(request)
       if (route === "DELETE /v1/me") return deleteAccount(request)
@@ -407,7 +419,7 @@ export const mailtrap = (token: string, from: string): Mailer => async (to, code
 }
 
 if (import.meta.main) {
-  const { SKYRA_DB, SKYRA_SECRET, MAILTRAP_API_TOKEN, SKYRA_MAIL_FROM, SKYRA_DEV, SKYRA_DEV_CODE, SKYRA_DEV_GOOGLE, SKYRA_BLOBS, SKYRA_QUOTA_MB, PORT } = process.env
+  const { SKYRA_DB, SKYRA_SECRET, MAILTRAP_API_TOKEN, SKYRA_MAIL_FROM, SKYRA_DEV, SKYRA_DEV_CODE, SKYRA_DEV_GOOGLE, SKYRA_BLOBS, SKYRA_QUOTA_MB, SKYRA_APP_DIR, PORT } = process.env
   const { SKYRA_GOOGLE_CLIENT, SKYRA_GOOGLE_SECRET } = process.env
   if (!SKYRA_SECRET) throw new Error("SKYRA_SECRET is not set")
   if (!MAILTRAP_API_TOKEN && SKYRA_DEV !== "1") throw new Error("MAILTRAP_API_TOKEN is not set")
@@ -415,6 +427,6 @@ if (import.meta.main) {
   const fixed = SKYRA_DEV === "1" && SKYRA_DEV_CODE ? () => SKYRA_DEV_CODE : undefined
   const quota = SKYRA_QUOTA_MB ? Number(SKYRA_QUOTA_MB) * 1024 * 1024 : undefined
   const google = SKYRA_GOOGLE_CLIENT && SKYRA_GOOGLE_SECRET ? realGoogle(SKYRA_GOOGLE_CLIENT, SKYRA_GOOGLE_SECRET) : SKYRA_DEV === "1" && SKYRA_DEV_GOOGLE ? devGoogle(SKYRA_DEV_GOOGLE) : undefined
-  const { server } = serve({ db: SKYRA_DB ?? "skyra.db", secret: SKYRA_SECRET, mail, port: Number(PORT ?? 8787), newCode: fixed, blobs: SKYRA_BLOBS ?? "blobs", quota, google })
+  const { server } = serve({ db: SKYRA_DB ?? "skyra.db", secret: SKYRA_SECRET, mail, port: Number(PORT ?? 8787), newCode: fixed, blobs: SKYRA_BLOBS ?? "blobs", quota, google, app: SKYRA_APP_DIR })
   console.log(`skyra server on ${server.port}`)
 }
