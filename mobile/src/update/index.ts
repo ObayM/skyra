@@ -12,6 +12,7 @@ const native = requireNativeModule<{ build(): number; version(): string; onFreeW
 const memory = { read: () => Storage.getItemSync("update"), write: (text: string) => Storage.setItemSync("update", text) }
 
 export const appVersion = native.version
+export const onFreeWifi = native.onFreeWifi
 export const useUpdateWords = () => wordsIn(useLook().language)
 
 export type Updates = ReturnType<typeof useUpdates>

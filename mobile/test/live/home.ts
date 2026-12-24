@@ -7,6 +7,7 @@ import { startServer } from "../../../server/test/devices.ts"
 import type { Database } from "../../src/data/database"
 import { openStore } from "../../src/data/store"
 import { openSync } from "../../src/data/sync"
+import { openBooks, type Cellar } from "../../src/live/books"
 import { openKeyRing } from "../../src/live/key"
 import type { Key } from "../../src/live/key"
 import { openLink } from "../../src/live/link"
@@ -61,7 +62,7 @@ export async function openHome({ speed = 20 } = {}) {
   async function phone({ db = bunDatabase(), language = "en", key, vault = new Map<string, string | null>() }: { db?: Database; language?: string; key?: Key; vault?: Map<string, string | null> } = {}) {
     if (key) vault.set("key", JSON.stringify(key))
     const sockets: Socket[] = []
-    const reach = { on: true }
+    const reach = { on: true, wifi: false }
     const store = openStore(db)
     const files = memoryFiles()
     const sync = openSync({ store, server: url(""), token: mine.token, email: "a@b.co", files, fetch })
@@ -87,7 +88,27 @@ export async function openHome({ speed = 20 } = {}) {
       deliver(message)
     }
     link.onHeard(message => heard.push(message))
-    const ring = openKeyRing({ store, vault: { read: name => vault.get(name) ?? null, write: (name, value) => void vault.set(name, value) }, load })
+    const brought = new Map<string, string>()
+    const cellar: Cellar = {
+      has: sha => (brought.has(sha) ? sha : null),
+      async bring(sha) {
+        const response = await fetch(url(`/v1/blobs/${sha}`), { headers: { authorization: `Bearer ${mine.token}` } })
+        if (!response.ok) throw new Error("the phone could not download it")
+        brought.set(sha, await response.text())
+        fetches.push(sha)
+        return sha
+      },
+      text: async sha => brought.get(sha)!,
+      base64: async sha => btoa(brought.get(sha)!),
+    }
+    const pagesOf = (sha: string) => brought.get(sha)!.split("\f")
+    const reader = {
+      count: async (sha: string) => pagesOf(sha).length,
+      draw: async (sha: string, numbers: number[]) => numbers.map(number => btoa(pagesOf(sha)[number - 1]!)),
+      texts: async (sha: string, first: number, last: number) => pagesOf(sha).slice(first - 1, last),
+    }
+    const fetches: string[] = []
+    const ring = openKeyRing({ store, vault: { read: name => vault.get(name) ?? null, write: (name, value) => void vault.set(name, value) }, shelf: openBooks({ store, cellar, reader, onFreeWifi: () => reach.wifi }), load })
     const live = openLive({ store, link, spare: ring.spare, language: () => language, readFile: url => Buffer.from(files.saved.get(url.slice("file:///pictures/".length))!).toString("base64") })
     link.foreground()
     const opened = {
@@ -108,6 +129,8 @@ export async function openHome({ speed = 20 } = {}) {
       said: () => [...said.values()],
       events: () => heard.filter(message => message.type === "event"),
       cut: () => sockets.at(-1)?.close(),
+      fetches,
+      wifi: () => void (reach.wifi = true),
       reach(on: boolean) {
         reach.on = on
         if (!on) sockets.at(-1)?.close()

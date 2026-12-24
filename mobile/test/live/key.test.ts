@@ -152,3 +152,32 @@ test("a refused key says so, and the computer hands over its own key and model",
   await fresh.keys.receive({ type: "key", preset: "custom", baseUrl: api.url, key: "sk-good" })
   expect(fresh.keys.current()).toMatchObject({ model: "fake-2", name: "fake-2" })
 }, 40_000)
+
+test("the key reads a book from the account, once, and leaves a big one for Wi-Fi", async () => {
+  const home = await openHome({ speed: 40 })
+  const put = async (path: string, text: string, size = text.length) => {
+    const sha = new Bun.CryptoHasher("sha256").update(text).digest("hex")
+    await fetch(home.url(`/v1/blobs/${sha}`), { method: "PUT", headers: { authorization: `Bearer ${home.laptop.token}` }, body: text })
+    await home.post({ since: 0, changes: [{ kind: "file", id: `s1/${path}`, at: Date.now(), data: { subject: "s1", path, sha, size } }] })
+  }
+  await put("unit 1/forces.pdf", "Contents\fPush and pull\fWeight")
+  await put("atlas.pdf", "Maps", 60_000_000)
+  await put("old.zip", "zip")
+  const phone = await home.phone({ key })
+  await at(phone, "away")
+  const chat = phone.live.start({ subject: "s1" })
+  const read = (file: string, pages: string) => ({ name: "read_pages", args: { file, pages } })
+  const answers = () => api.requests.at(-1).messages.filter(({ role }: any) => role === "tool").map(({ content }: any) => content)
+  chat.send(replies({ calls: [read("unit 1/forces.pdf", "2")] }, { calls: [read("unit 1/forces.pdf", "3"), read("atlas.pdf", "1")] }, { say: ["On page 3."] }))
+  await quiet(chat)
+  const rules = api.requests.at(-1).messages[0].content
+  expect(rules).toContain("- atlas.pdf\n- unit 1/forces.pdf")
+  expect(rules).not.toContain("old.zip")
+  expect(answers()[1]).toContain("Page 3 of unit 1/forces.pdf.")
+  expect(answers()[2]).toContain("it is 60 MB and the phone is on mobile data")
+  expect(phone.fetches).toHaveLength(1)
+  phone.wifi()
+  chat.send(replies({ calls: [read("atlas.pdf", "1")] }, { say: ["Here."] }))
+  await quiet(chat)
+  expect(answers().at(-1)).toContain("Page 1 of atlas.pdf.")
+}, 40_000)

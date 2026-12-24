@@ -1,3 +1,4 @@
+import type { Shelf } from "../../../helper/src/book.ts"
 import type { AgentEvent, HostMessage } from "../../../helper/src/wire.ts"
 import { dayOf } from "../../../app/reviews.mjs"
 import type { Subject } from "../data/records"
@@ -20,12 +21,13 @@ type Setup = {
   tell: Tell
   spent: (usage: Usage) => void
   subject: (id: string) => { name?: string; field?: string } | null
+  shelf: (subject: string) => Shelf | null
   notes: { read(subject: string): string; write(subject: string, notes: string): null }
 }
 export type Teacher = { openPocket(setup: Setup): Pocket; apiStatus(address: Address): Promise<Found> }
-type Options = { store: Store; vault: Vault; load: () => Teacher }
+type Options = { store: Store; vault: Vault; shelf: Setup["shelf"]; load: () => Teacher }
 
-export function openKeyRing({ store, vault, load }: Options) {
+export function openKeyRing({ store, vault, shelf, load }: Options) {
   const listeners = new Set<() => void>()
   let key: Key | null = JSON.parse(vault.read("key") ?? "null")
   let pocket: Pocket | null = null
@@ -70,6 +72,7 @@ export function openKeyRing({ store, vault, load }: Options) {
         tell,
         spent: count,
         subject: id => (store.subjects().find(subject => subject.id === id) as (Subject & { field?: string }) | undefined) ?? null,
+        shelf,
         notes: { read: store.notes, write: (subject, notes) => (store.keepNotes(subject, notes), null) },
       }))
     return {

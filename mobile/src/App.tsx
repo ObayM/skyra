@@ -5,6 +5,7 @@ import { ActivityIndicator, AppState, BackHandler, Pressable, StatusBar, useColo
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated"
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context"
 import { scheduleOnRN } from "react-native-worklets"
+import { clearBooks } from "./cellar"
 import { fetch, files, forgetAccount, savedAccount, server, type Account } from "./account"
 import { CardPage, type Opened } from "./cards/CardPage"
 import { Cards } from "./cards/Cards"
@@ -58,6 +59,7 @@ export function App() {
     if (!forced && account) fetch(`${server}/v1/signout`, { method: "POST", headers: { authorization: `Bearer ${account.token}` }, body: "{}" }).catch(() => {})
     forgetDays()
     forgetAccount()
+    clearBooks()
     setSignedOut(forced)
     setAccount(null)
   }, [account])

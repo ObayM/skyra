@@ -2,7 +2,10 @@ import { useEffect, useMemo } from "react"
 import { AppState } from "react-native"
 import nacl from "tweetnacl"
 import { fetch, readBase64, server, vault, type Account } from "../account"
+import { openCellar, reader } from "../cellar"
 import type { Store } from "../data/store"
+import { onFreeWifi } from "../update"
+import { openBooks } from "./books"
 import { openKeyRing, type Teacher } from "./key"
 import { openLink, type Socket } from "./link"
 import { openLive } from "./live"
@@ -17,7 +20,7 @@ export type Computer = ReturnType<typeof useComputer>
 export function useComputer(store: Store, account: Account, language: () => string) {
   const computer = useMemo(() => {
     const link = openLink({ server, account, nacl, dial, fetch })
-    const keys = openKeyRing({ store, vault, load })
+    const keys = openKeyRing({ store, vault, shelf: openBooks({ store, cellar: openCellar(account.token), reader, onFreeWifi }), load })
     link.onHeard(message => {
       if (message.type !== "key") return
       void keys.receive(message)

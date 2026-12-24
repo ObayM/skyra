@@ -341,6 +341,11 @@ export function openStore(db: Database, now: () => number = Date.now) {
       return loadRecords<{ text: string }>("memory", [id]).get(id)?.text.trim() ?? ""
     },
 
+    books(subject: string) {
+      const rows = db.all<Row>("select id, data from records where kind = 'file' and owner = ? and deleted = 0", [subject])
+      return [...parsed<Picture & { size: number }>("file", rows).values()].filter(({ path }) => /\.(pdf|png|jpe?g|gif|webp|txt|md)$/i.test(path))
+    },
+
     keepNotes(subject: string, text: string) {
       transact(() => save("memory", subject || "free", { text: `${text.trim()}\n` }))
     },
