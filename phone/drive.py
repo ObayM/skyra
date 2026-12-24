@@ -16,18 +16,18 @@ def nodes():
     x0, y0, x1, y1 = map(int, close[2:])
     adb("shell", "input", "tap", str((x0 + x1) // 2), str((y0 + y1) // 2)); time.sleep(1)
     return nodes()
-def find(*wanted, wait=20):
+def find(*wanted, wait=20, last=False):
     end = time.time() + wait
     while time.time() < end:
-        for text, label, *box in nodes():
+        for text, label, *box in (nodes()[::-1] if last else nodes()):
             if any(re.search(want, text) or re.search(want, label) for want in wanted):
                 x0, y0, x1, y1 = map(int, box)
                 return (x0 + x1) // 2, (y0 + y1) // 2
         time.sleep(0.5)
     print("NOT FOUND", wanted, [n[:2] for n in nodes() if n[0] or n[1]][:40], flush=True)
     return None
-def tap(*wanted, wait=20):
-    at = find(*wanted, wait=wait)
+def tap(*wanted, wait=20, last=False):
+    at = find(*wanted, wait=wait, last=last)
     if at: adb("shell", "input", "tap", str(at[0]), str(at[1]))
     return at
 WATCH = """(() => { const t0 = performance.now(), log = window.log = []; const note = (...what) => log.push([Math.round(performance.now() - t0), ...what]);
@@ -135,7 +135,7 @@ def mathly():
     adb("shell", "am", "set-debug-app", "--persistent", "com.android.chrome")
     step("m0-lessons", "^Lessons$", "^الدروس$")
     step("m1-add", "^Add (a )?Mathly course$", "^إضافة مقرر من Mathly$")
-    step("m2-sign-in", "^Sign in to Mathly$", "^تسجيل الدخول إلى Mathly$"); time.sleep(8); shot("m3-browser")
+    step("m2-sign-in", "^Sign in to Mathly$", "^تسجيل الدخول إلى Mathly$"); time.sleep(8); tap("^No thanks$", wait=6); time.sleep(1); shot("m3-browser")
     step("m4-allowed", "^Allow$", wait=30); time.sleep(3); shot("m5-courses")
     step("m6-added", "Algebra basics"); time.sleep(2); shot("m7-course")
     seen("the units", "Linear equations")
@@ -165,7 +165,7 @@ def key():
     mathly()
     step("g1-lessons", "^Lessons$", "^الدروس$")
     step("g2-new", "^New lesson$", "^درس جديد$")
-    step("g2b-subject", "^Calculus$")
+    step("g2b-subject", "^Calculus$", last=True)
     field("g3-text", "What do you want to learn?", "ماذا تريد أن تتعلّم؟", text="hills"); adb_back()
     step("g4-started", "^Start$", "^بدء$")
     seen("switched to the key", "Switched to", "تم التبديل"); shot("g5-switched")
@@ -195,8 +195,8 @@ def key():
     step("i6-large", "Lab Large"); adb_back(); shot("i7-today")
 w, h = map(int, re.search(r"(\d+)x(\d+)", adb("shell", "wm", "size")).groups())
 steps = []
-def step(name, *wanted, wait=20):
-    ok = tap(*wanted, wait=wait)
+def step(name, *wanted, wait=20, last=False):
+    ok = tap(*wanted, wait=wait, last=last)
     time.sleep(1.2)
     shot(name)
     steps.append((name, bool(ok)))
@@ -277,7 +277,7 @@ try:
     back = lambda name: (adb("shell", "input", "keyevent", "BACK"), time.sleep(1), shot(name))
     step("90-lessons", "^Lessons$", "^الدروس$")
     step("91-new", "^New lesson$", "^درس جديد$")
-    step("92-subject", "^Calculus$")
+    step("92-subject", "^Calculus$", last=True)
     step("93-field", "^What do you want to learn\\?$", "^ماذا تريد أن تتعلّم؟$")
     adb("shell", "input", "text", "orbits"); time.sleep(1); shot("94-written")
     adb("shell", "input", "keyevent", "BACK"); time.sleep(0.8)
