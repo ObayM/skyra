@@ -9,12 +9,14 @@ import { compileScene } from "./scene.ts"
 import { builtCards, cardFields, cardsProblem } from "./cards.ts"
 import { compileExercise } from "./exercise.ts"
 import { examFiles, examFrom, examiner, examTools, questionAt, type Exam } from "./exam.ts"
-import { Phones } from "./phones.ts"
+import { Phones, type News } from "./phones.ts"
 import { Mathly, MathlyError, boundFrom, slidesFrom, type Bound } from "./mathly.ts"
 import { syllabusPrompt, syllabusRule, syllabusTool, type Lesson } from "./syllabus.ts"
 import { findFilesTool, folderFiles, readPagesTool, type Listing } from "./providers/pages.ts"
 import { cropFigureTool } from "./providers/figure.ts"
-import { ApiSession, apiData, apiStatus, readApiConfig } from "./providers/api.ts"
+import { apiData } from "./data.ts"
+import { keepService } from "./service.ts"
+import { ApiSession, apiStatus, readApiConfig } from "./providers/api.ts"
 import type { AgySession } from "./providers/agy.ts"
 import type { CodexSession } from "./providers/codex.ts"
 import { findDesktopClaude, searchPath, spot, type Found } from "./providers/find.ts"
@@ -954,7 +956,7 @@ function dispatch(line: string) {
   if (msg?.type === "look") return look()
   if (msg?.type === "signin") return signIn(providerOf(msg.provider))
   if (msg?.type === "mathly") return void askMathly(msg)
-  if (msg?.type === "phone") return void phones.answer(msg, news => out({ type: "phone", ...news }))
+  if (msg?.type === "phone") return void phones.answer(msg, tellPhones)
   if (msg?.type === "title")
     return void nameChat(msg)
       .catch(error => log("title failed", msg.chat, error))
@@ -964,6 +966,11 @@ function dispatch(line: string) {
       .catch(error => (log("syllabus failed", msg.subject, error), { problem: "unknown" }))
       .then(answer => out({ type: "syllabus", subject: msg.subject, ...answer }))
   deliver(msg, line)
+}
+
+function tellPhones(news: News) {
+  out({ type: "phone", ...news })
+  if ("phones" in news) keepService(news.phones.length > 0).catch(error => log("service failed", (error as Error).message))
 }
 
 function deliver(msg: any, line: string) {

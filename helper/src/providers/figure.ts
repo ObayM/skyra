@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os"
 import { extname, join, relative, resolve } from "node:path"
 import { tool, z } from "../../vendor/agent.js"
-import { apiData } from "./api.ts"
+import { apiData } from "../data.ts"
 import { canRead, figureTool, isPdf } from "./pages.ts"
 
 const croppable = [".pdf", ".png", ".jpg", ".jpeg"]

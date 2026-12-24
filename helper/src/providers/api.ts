@@ -1,5 +1,4 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
-import { homedir } from "node:os"
 import { dirname, join } from "node:path"
 import { z } from "../../vendor/agent.js"
 import { apiKind, type Kind } from "./errors.ts"
@@ -44,10 +43,6 @@ class ApiError extends Error {
   ) {
     super(message)
   }
-}
-
-export function apiData(env = process.env) {
-  return env.SKYRA_DATA || join(env.XDG_DATA_HOME || join(env.HOME || homedir(), ".local/share"), "skyra")
 }
 
 export function readApiConfig(file: string): ApiConfig | null {

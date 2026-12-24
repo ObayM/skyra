@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import { compileScene } from "./scene.ts"
 import { compileExercise } from "./exercise.ts"
 import { Phones } from "./phones.ts"
-import { apiData } from "./providers/api.ts"
+import { apiData } from "./data.ts"
 
 const out = (msg: object) => process.stdout.write(JSON.stringify(msg) + "\n")
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))

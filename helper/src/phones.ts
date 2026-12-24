@@ -8,7 +8,7 @@ export type Phone = { device: string; name: string; key: string; at: string }
 export type Problem = "signed_out" | "offline" | "server" | "unsafe"
 export type News = { state: "code"; path: string; size: number } | { state: "paired"; name: string } | { state: "failed"; problem: Problem } | { phones: Phone[] }
 
-type Host = { publicKey: string; secretKey: string; phones: Phone[] }
+export type Host = { publicKey: string; secretKey: string; phones: Phone[] }
 
 const pollEvery = 2_000
 
@@ -25,6 +25,24 @@ async function freshHost(): Promise<Host> {
   const pair = (await crypto.subtle.generateKey("X25519", true, ["deriveBits"])) as CryptoKeyPair
   const { x, d } = await crypto.subtle.exportKey("jwk", pair.privateKey)
   return { publicKey: x!, secretKey: d!, phones: [] }
+}
+
+export function readHost(dir: string): Host | null {
+  try {
+    const host = JSON.parse(readFileSync(join(dir, "host.json"), "utf8"))
+    return typeof host?.publicKey === "string" && typeof host.secretKey === "string" && Array.isArray(host.phones) ? host : null
+  } catch {
+    return null
+  }
+}
+
+export function readToken(dir: string): string | null {
+  try {
+    const { token } = JSON.parse(readFileSync(join(dir, "account.json"), "utf8"))
+    return typeof token === "string" && token ? token : null
+  } catch {
+    return null
+  }
 }
 
 export function linkOf(parts: { code: string; host: string; key: string; secret: string; name: string }) {
@@ -51,13 +69,8 @@ export class Phones {
     return join(this.dir, "host.json")
   }
 
-  private saved(): Host | null {
-    try {
-      const host = JSON.parse(readFileSync(this.file, "utf8"))
-      return typeof host?.publicKey === "string" && typeof host.secretKey === "string" && Array.isArray(host.phones) ? host : null
-    } catch {
-      return null
-    }
+  private saved() {
+    return readHost(this.dir)
   }
 
   private save(host: Host) {
@@ -68,11 +81,9 @@ export class Phones {
   }
 
   private token() {
-    try {
-      const { token } = JSON.parse(readFileSync(join(this.dir, "account.json"), "utf8"))
-      if (typeof token === "string" && token) return token
-    } catch {}
-    throw new PhoneError("signed_out")
+    const token = readToken(this.dir)
+    if (!token) throw new PhoneError("signed_out")
+    return token
   }
 
   private async ask(method: "GET" | "POST", path: string, body?: object, stop?: AbortSignal): Promise<any> {
