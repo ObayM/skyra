@@ -10,6 +10,18 @@ export function seenOf(data) {
     return data.seen ?? { [data.provider ?? "claude"]: (data.messages ?? []).length }
 }
 
+export function behindOf(messages, known, seen, behind) {
+    const ids = new Set(known)
+    const first = ids.size ? messages.findIndex(message => !ids.has(message.id)) : -1
+    if (first < 0)
+        return behind
+    return Object.fromEntries(Object.entries(seen).map(([provider, count]) => [provider, Math.min(first, count, behind[provider] ?? count)]))
+}
+
+export function movedOn(messages, at) {
+    return at === undefined ? messages : [...messages.slice(0, at), { role: "switch", text: "another device" }, ...messages.slice(at)]
+}
+
 function exerciseLine(pose, progress) {
     const { exercise, guess } = JSON.parse(pose)
     const choices = exercise.options ? ` Choices: ${exercise.options.map(option => option.text).join(" | ")}.` : ""

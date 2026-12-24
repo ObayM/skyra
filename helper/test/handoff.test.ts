@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { handoff, seenOf, sessionsOf } from "../../app/handoff.mjs"
+import { behindOf, handoff, movedOn, seenOf, sessionsOf } from "../../app/handoff.mjs"
 
 const quiz = JSON.stringify({ exercise: { kind: "quiz", prompt: "Which law ties a year to a distance?", options: [{ text: "Newton's first" }, { text: "Kepler's third" }], correct: 1, skill: "Kepler's third law" } })
 const numeric = JSON.stringify({ exercise: { kind: "numeric", prompt: "How long is a year at 4 AU?", answers: [8], unit: "years", skill: "Kepler's third law" } })
@@ -53,6 +53,17 @@ test("switching back gets only what happened since that provider last saw the ch
   expect(note.startsWith("<handoff>\nThe learner switched this chat back to you. This is what happened since you last saw it.")).toBe(true)
   expect(note).toContain("[Switched to Gemini 4 Neon]\n\nLearner: And the moon?\n\nSkyra: About 27 days.\n\n[Switched to Haiku 5.5]")
   expect(note).not.toContain("far planet")
+})
+
+test("what another device added is handed over, what this one wrote isn't", () => {
+  const messages = ["Why?", "Because.", "And the moon?", "27 days."].map((text, at) => ({ id: `m${at}`, role: at % 2 ? "agent" : "learner", text }))
+  const behind = behindOf(messages, ["m0", "m1"], { claude: 2, agy: 1 }, {})
+  expect(behind).toEqual({ claude: 2, agy: 1 })
+  const note = handoff(movedOn(messages, behind.claude), behind.claude, null)
+  expect(note).toContain("[Switched to another device]\n\nLearner: And the moon?\n\nSkyra: 27 days.")
+  expect(note).not.toContain("Why?")
+  expect(behindOf(messages, messages.map(({ id }) => id), { claude: 4 }, {})).toEqual({})
+  expect(behindOf(messages, [], { claude: 4 }, {})).toEqual({})
 })
 
 test("no handoff without a switch since the provider last saw the chat", () => {

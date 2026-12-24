@@ -19,6 +19,7 @@
 
 static const QStringList localChatKeys = {QStringLiteral("messages"), QStringLiteral("session"), QStringLiteral("sessions"),
                                           QStringLiteral("seen"),     QStringLiteral("cwd"),     QStringLiteral("replying"),
+                                          QStringLiteral("behind"),   QStringLiteral("known"),
                                           QStringLiteral("book"),     QStringLiteral("bookTitle"), QStringLiteral("pages")};
 static const QStringList syncedSettings = {QStringLiteral("language"), QStringLiteral("guessFirst"), QStringLiteral("pronouns"),
                                            QStringLiteral("motion"),   QStringLiteral("interfaceLanguage"), QStringLiteral("mathly"),

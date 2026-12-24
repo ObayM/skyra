@@ -18,6 +18,7 @@ QtObject {
     property bool archived
     property var sessions: ({})
     property var seen: ({})
+    property var behind: ({})
     readonly property string session: sessions[provider] ?? ""
     property string cwd
     property string subject
@@ -132,6 +133,7 @@ QtObject {
             if (message.id)
                 messages.setProperty(messages.count - 1, "key", message.id)
         }
+        behind = Handoff.behindOf(saved(), data.known ?? [], seen, data.behind ?? {})
         if (data.replying)
             messages.append(entry("error", "", "cut"))
     }
@@ -235,7 +237,8 @@ QtObject {
     }
 
     function handingOver(text, at) {
-        const note = Handoff.handoff(saved(at), seen[provider], starred())
+        const since = behind[provider]
+        const note = Handoff.handoff(Handoff.movedOn(saved(at), since), since ?? seen[provider], starred())
         return [note, text].filter(Boolean).join("\n\n")
     }
 
@@ -614,8 +617,10 @@ QtObject {
         if (newSession)
             keepSession(newSession)
         lightMarks()
-        if (!failed())
+        if (!failed()) {
             seen = Object.assign({}, seen, { [provider]: saved().length })
+            behind = Object.fromEntries(Object.entries(behind).filter(([name]) => name !== provider))
+        }
         save()
         const unread = steering.map(s => s.text)
         steering = []
@@ -704,7 +709,7 @@ QtObject {
             return
         if (!quietly)
             touch()
-        ChatStore.save(Object.assign({ id: chatId, provider, model, effort, title, named, unseen, pinned, archived, session, sessions, seen, cwd, subject, page, topic, created, updated, messages: kept }, busy ? { replying: true } : {}, language ? { language } : {}, lesson ? { lesson } : {}, plan ? { plan } : {}, mathly ? { mathly } : {}, exam ? { exam } : {}, oldBook))
+        ChatStore.save(Object.assign({ id: chatId, provider, model, effort, title, named, unseen, pinned, archived, session, sessions, seen, behind, known: kept.map(message => message.id), cwd, subject, page, topic, created, updated, messages: kept }, busy ? { replying: true } : {}, language ? { language } : {}, lesson ? { lesson } : {}, plan ? { plan } : {}, mathly ? { mathly } : {}, exam ? { exam } : {}, oldBook))
     }
 
     function titleFrom(text) {
