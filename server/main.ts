@@ -24,6 +24,7 @@ const smallSize = 64 * 1024
 const reservedNames = new Set(["api", "v1", "admin", "skyra", "www", "help", "about", "support", "settings", "download", "privacy", "terms"])
 
 type Change = { kind: string; id: string; at: number; deleted: boolean; data: unknown }
+type Kept = { at: number; device: string; deleted: number }
 type Row = { kind: string; id: string; seq: number; at: number; deleted: number; data: string | null }
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex")
@@ -34,6 +35,11 @@ const looksLikeEmail = (email: string) => email.length <= 254 && /^[^\s@]+@[^\s@
 const nameOf = (value: unknown) => (typeof value === "string" ? value.trim().toLowerCase() : "")
 const goodName = (name: string) => /^[a-z0-9][a-z0-9_-]{2,29}$/.test(name) && !reservedNames.has(name)
 const htmlPage = (html: string, status = 200) => new Response(html, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'" } })
+
+function replaces(change: Change, kept: Kept, device: string) {
+  if (change.kind === "review") return change.deleted && !kept.deleted
+  return change.at > kept.at || (change.at === kept.at && device >= kept.device)
+}
 
 const randomCode = () => String(randomInt(0, 1_000_000)).padStart(6, "0")
 
@@ -188,14 +194,14 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
     const device = account.hash.slice(0, 16)
     const written = new Set<string>()
     const lost = new Set<string>()
-    const current = db.query("select at, device from records where account = ? and kind = ? and id = ?")
+    const current = db.query("select at, device, deleted from records where account = ? and kind = ? and id = ?")
     const lastSeq = () => (db.query("select coalesce(max(seq), 0) as seq from records where account = ?").get(account.id) as { seq: number }).seq
     db.transaction(() => {
       let seq = lastSeq()
       for (const change of changes) {
         const key = `${change.kind}/${change.id}`
-        const kept = current.get(account.id, change.kind, change.id) as { at: number; device: string } | null
-        if (kept && (kept.at > change.at || (kept.at === change.at && kept.device > device))) {
+        const kept = current.get(account.id, change.kind, change.id) as Kept | null
+        if (kept && !replaces(change, kept, device)) {
           lost.add(key)
           continue
         }
