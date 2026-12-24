@@ -66,6 +66,7 @@ async function open() {
   const root = createRoot(document.getElementById("stage")!, { onUncaughtError: error => fault(String(error)) })
   flushSync(() => root.render(<Stage receiver={receiver} />))
   window.stage = { post: json => flushSync(() => receiver.current!.take(JSON.parse(json))) }
+  window.addEventListener("error", event => fault(event.message))
   document.addEventListener("contextmenu", event => event.preventDefault())
   await Promise.allSettled(FONTS.map(font => document.fonts.load(font, "aس")))
   tell({ type: "ready" })

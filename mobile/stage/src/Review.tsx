@@ -110,10 +110,10 @@ function Verdicts() {
   const { again, good } = useWords()
   return (
     <>
-      <span className="verdict" data-side="left">
+      <span className="verdict" aria-hidden data-side="left">
         {again}
       </span>
-      <span className="verdict" data-side="right">
+      <span className="verdict" aria-hidden data-side="right">
         {good}
       </span>
     </>
