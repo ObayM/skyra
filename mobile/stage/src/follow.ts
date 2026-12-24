@@ -43,6 +43,7 @@ export function follow(area: HTMLElement, swipe: { current: Swipe }) {
     const { from, x, trail } = held
     held = null
     if (from === null) return
+    if (event.type === "pointerup" && event.clientX !== trail.at(-1)!.x) trail.push({ at: event.timeStamp, x: event.clientX })
     const travel = trail.at(-1)!.x - x
     if (event.type === "pointerup") swipe.current.end(from + travel, speedOf(trail, event.timeStamp))
     else swipe.current.cancel(from + travel)
