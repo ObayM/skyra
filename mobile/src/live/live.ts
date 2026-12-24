@@ -98,7 +98,7 @@ export function openLive({ store, link, language, clock = realClock }: Options) 
   }
 
   const subjectOf = (id?: string) => store.subjects().find(subject => subject.id === id) as Course | undefined
-  const lessonChat = (subject: string | undefined, lesson: string) => store.allChats().find(known => known.subject === subject && known.lesson === lesson)
+  const lessonChat = (subject: string | undefined, lesson: string) => store.allChats().find(known => known.subject === subject && known.lesson === lesson && (known.plan || !known.archived))
 
   function lastLanguage(subject: string) {
     const follows = (store.setting("language") || "follow") === "follow"

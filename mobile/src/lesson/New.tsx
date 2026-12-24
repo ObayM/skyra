@@ -78,6 +78,6 @@ export function New({ store, computer: { live, link }, onOpen, onClose }: Props)
 
 function partsLeft(store: Store, subject: string): Part[] {
   const { lessons = [] } = (store.subjects().find(({ id }) => id === subject) ?? {}) as { lessons?: Part[] }
-  const started = new Set(store.allChats().filter(chat => chat.subject === subject).map(chat => chat.lesson))
+  const started = new Set(store.allChats().filter(chat => chat.subject === subject && (chat.plan || !chat.archived)).map(chat => chat.lesson))
   return lessons.filter(({ id }) => !started.has(id))
 }

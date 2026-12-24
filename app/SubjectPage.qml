@@ -108,7 +108,7 @@ Flickable {
         const chats = ChatStore.list().filter(chat => chat.subject === subject.id)
         const ids = lessons.map(lesson => lesson.id)
         rows = lessons.map(lesson => {
-            const chat = chats.find(known => known.lesson === lesson.id) ?? null
+            const chat = chats.find(known => known.lesson === lesson.id && (known.plan || !known.archived)) ?? null
             const progress = chat ? Sky.progress(chat.chatId, chat.plan ?? null) : { lit: 0, total: 0 }
             return { lesson, chat, lit: progress.lit, total: progress.total, done: progress.total > 0 && progress.lit === progress.total }
         })

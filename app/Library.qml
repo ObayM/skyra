@@ -748,7 +748,7 @@ QtObject {
     }
 
     function lessonChat(subjectId, id) {
-        return ChatStore.list().find(chat => chat.subject === subjectId && chat.lesson === id) ?? null
+        return ChatStore.list().find(chat => chat.subject === subjectId && chat.lesson === id && (chat.plan || !chat.archived)) ?? null
     }
 
     function startLesson(subjectId, lessonId, from) {
