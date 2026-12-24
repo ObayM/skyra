@@ -42,7 +42,7 @@ def js(code):
     try:
         if not page:
             import urllib.request, websocket
-            socket = re.search(r"@(webview_devtools_remote_\d+)", adb("shell", "cat", "/proc/net/unix"))[1]
+            socket = "webview_devtools_remote_" + adb("shell", "pidof", PKG).split()[0]
             adb("forward", "tcp:9333", f"localabstract:{socket}")
             target = json.load(urllib.request.urlopen("http://127.0.0.1:9333/json"))[0]
             page = websocket.create_connection(target["webSocketDebuggerUrl"], suppress_origin=True, timeout=30)
@@ -122,7 +122,7 @@ try:
     step("20-exercise", "^Continue$", "^متابعة$")
     step("20b-picked", "At the bottom")
     step("20c-checked", "^Check$", "^تحقق$")
-    seen("the reply in an old lesson", "At twice the distance"); time.sleep(2); shot("20d-replied")
+    seen("the reply in an old lesson", "Then it handed"); time.sleep(2); shot("20d-replied")
     step("21-picture", "^Continue$", "^متابعة$")
     step("22-end", "^Continue$", "^متابعة$")
     swipe(w // 2, h // 3, w // 2, h * 4 // 5, 300); swipe(w // 2, h // 3, w // 2, h * 4 // 5, 300); time.sleep(1); shot("22b-scrolled-back")
