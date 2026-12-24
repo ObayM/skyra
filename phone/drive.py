@@ -136,6 +136,7 @@ def key():
     field("f7-key", "Key", "المفتاح", text="x"); adb("shell", "input", "keyevent", *["DEL"] * 12); adb("shell", "input", "text", "sk-good"); time.sleep(0.6); adb_back()
     tap("^Connect$", "^اتصال$")
     seen("the models", "Lab Small"); shot("f8-models")
+    adb_back(); seen("back from the models", "^Connect$", "^اتصال$"); tap("^Connect$", "^اتصال$")
     step("f9-picked", "Lab Small")
     seen("the key in settings", "Lab Small"); adb_back()
     computer("off"); time.sleep(3); shot("g0-off")
