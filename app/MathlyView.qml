@@ -119,7 +119,7 @@ Flickable {
                 width: parent.width
                 first: true
                 label: qsTr("Sign in to Mathly")
-                detail: view.library.mathlySigningIn ? qsTr("Skyra opened your browser. Finish signing in there.") : qsTr("Its courses show here once you sign in.")
+                detail: view.library.mathlySigningIn ? qsTr("Skyra opened your browser. Finish signing in there.") : view.library.mathlyWaiting ? qsTr("Your lesson starts once you sign in.") : qsTr("Its courses show here once you sign in.")
                 problem: view.library.mathlyProblemText
 
                 Button {

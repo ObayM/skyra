@@ -17,6 +17,7 @@ QtObject {
     property bool reviewsOpen
     property bool mathlyOn
     property bool mathlySignedIn
+    property var mathlyWaiting: null
     property bool mathlySigningIn
     property string mathlyProblem
     readonly property string mathlyProblemText: ({
@@ -213,6 +214,8 @@ QtObject {
                 return Qt.openUrlExternally(answer.url)
             library.mathlySignedIn = answer.state === "signed_in"
             library.mathlyProblem = answer.problem ?? ""
+            if (library.mathlySignedIn && library.mathlyWaiting)
+                library.startLesson(library.mathlyWaiting.subject, library.mathlyWaiting.lesson, library.mathlyWaiting.from)
         }
         function onTitled(chat, title) {
             delete library.naming[chat]
@@ -313,7 +316,12 @@ QtObject {
     }
 
     onQueryChanged: refresh()
-    onBrowsingChanged: if (!browsing) reviewsOpen = false
+    onBrowsingChanged: {
+        if (browsing)
+            return
+        reviewsOpen = false
+        mathlyWaiting = null
+    }
     onCurrentChanged: {
         if (current)
             subjectPage = ""
@@ -345,6 +353,7 @@ QtObject {
     }
 
     function openMathly() {
+        mathlyWaiting = null
         settingsOpen = false
         reviewsOpen = false
         browsing = true
@@ -749,6 +758,11 @@ QtObject {
             return known.chatId
         }
         const subject = subjectOf(subjectId)
+        if (subject.mathly && mathlyOn && !mathlySignedIn) {
+            openMathly()
+            mathlyWaiting = { subject: subjectId, lesson: lessonId, from }
+            return ""
+        }
         const at = subject.lessons.findIndex(lesson => lesson.id === lessonId)
         const lesson = subject.lessons[at]
         const copied = from ? { picked: true, provider: from.provider, model: from.model, effort: from.effort, language: from.language } : { language: lastLanguage(subject.id) }
@@ -760,7 +774,7 @@ QtObject {
         lastChat = started.chatId
         lastSubject = subject.id
         started.fixLanguage(lesson.title)
-        started.report(subject.mathly ? "<mathly_start>The learner picked this from Mathly to learn now.</mathly_start>" : lessonOpening(lesson, subject.lessons[at - 1], subject.lessons[at + 1]))
+        started.report(subject.mathly ? Lesson.mathlyOpening(lesson.title, subject.mathly.title) : lessonOpening(lesson, subject.lessons[at - 1], subject.lessons[at + 1]))
         refresh()
         return started.chatId
     }
@@ -932,7 +946,10 @@ QtObject {
             return openChat(card.text)
         const following = followingLesson(from)
         if (following) {
-            from.messages.setProperty(index, "text", startLesson(from.subject, following.id, from))
+            const started = startLesson(from.subject, following.id, from)
+            if (!started)
+                return
+            from.messages.setProperty(index, "text", started)
             return from.save(true)
         }
         const bound = card.bound ? JSON.parse(card.bound) : from.mathly?.kind === "lesson" ? null : from.mathly
