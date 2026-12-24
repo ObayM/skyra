@@ -3,6 +3,7 @@ name: lab
 on:
   push:
     branches: [lab]
+    paths-ignore: ['phone/**', '.github/workflows/phone.yml']
   workflow_dispatch:
     inputs:
       skyra:

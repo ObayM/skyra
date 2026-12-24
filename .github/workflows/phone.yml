@@ -1,0 +1,47 @@
+name: phone
+
+on:
+  push:
+    branches: [lab]
+    paths: ['phone/**', '.github/workflows/phone.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phone
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ObayM/skyra
+          ref: main
+          path: skyra
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Install
+        working-directory: skyra/mobile
+        run: |
+          if [ -f package-lock.json ]; then npm ci --ignore-scripts --no-audit --no-fund; else npm install --ignore-scripts --no-audit --no-fund; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lock
+          path: skyra/mobile/package-lock.json
+      - name: Versions
+        working-directory: skyra/mobile
+        run: npx expo install --check || true
+      - name: Types
+        working-directory: skyra/mobile
+        run: npm run typecheck
+      - name: Tests
+        working-directory: skyra/mobile
+        run: bun test test
