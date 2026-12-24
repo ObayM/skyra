@@ -90,7 +90,7 @@ const ar: typeof en = {
 const counted = {
   en: {
     cards: ["0 cards", "1 card", "# cards", "# cards", "# cards", "# cards"],
-    due: ["", "1 due", "# due", "# due", "# due", "# due"],
+    due: ["", "1 review due", "# reviews due", "# reviews due", "# reviews due", "# reviews due"],
     review: ["", "Review 1 card", "Review # cards", "Review # cards", "Review # cards", "Review # cards"],
     returning: ["No cards come back in the next 30 days.", "1 card comes back in the next 30 days.", "# cards come back in the next 30 days.", "# cards come back in the next 30 days.", "# cards come back in the next 30 days.", "# cards come back in the next 30 days."],
     missed: ["never missed", "missed 1 time", "missed # times", "missed # times", "missed # times", "missed # times"],
@@ -100,7 +100,7 @@ const counted = {
   },
   ar: {
     cards: ["0 بطاقات", "بطاقة واحدة", "بطاقتان", "# بطاقات", "# بطاقة", "# بطاقة"],
-    due: ["", "واحدة مستحقة", "اثنتان مستحقتان", "# مستحقة", "# مستحقة", "# مستحقة"],
+    due: ["", "مراجعة واحدة مستحقة", "مراجعتان مستحقتان", "# مراجعات مستحقة", "# مراجعة مستحقة", "# مراجعة مستحقة"],
     review: ["", "مراجعة بطاقة واحدة", "مراجعة بطاقتين", "مراجعة # بطاقات", "مراجعة # بطاقة", "مراجعة # بطاقة"],
     returning: ["لا توجد بطاقات تعود خلال الأيام الـ 30 القادمة.", "تعود بطاقة واحدة خلال الأيام الـ 30 القادمة.", "تعود بطاقتان خلال الأيام الـ 30 القادمة.", "تعود # بطاقات خلال الأيام الـ 30 القادمة.", "تعود # بطاقة خلال الأيام الـ 30 القادمة.", "تعود # بطاقة خلال الأيام الـ 30 القادمة."],
     missed: ["لم تنسها أبدًا", "نسيتها مرة واحدة", "نسيتها مرتين", "نسيتها # مرات", "نسيتها # مرة", "نسيتها # مرة"],

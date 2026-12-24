@@ -59,7 +59,6 @@ const en = {
   appearance: "Appearance",
   synced: "Synced",
   syncing: "Syncing",
-  syncedAgo: (minutes: number) => (minutes < 60 ? `Synced ${minutes} min ago` : minutes < 1440 ? `Synced ${Math.floor(minutes / 60)} h ago` : `Synced ${Math.floor(minutes / 1440)} d ago`),
   waiting: "Waiting for a connection",
   aDay: "Reviews a day",
   aDayMore: "You can keep going after that.",
@@ -136,7 +135,6 @@ const ar: typeof en = {
   appearance: "المظهر",
   synced: "تمت المزامنة",
   syncing: "تجري المزامنة",
-  syncedAgo: minutes => (minutes < 60 ? `آخر مزامنة قبل ${minutes} د` : minutes < 1440 ? `آخر مزامنة قبل ${Math.floor(minutes / 60)} س` : `آخر مزامنة قبل ${Math.floor(minutes / 1440)} ي`),
   waiting: "بانتظار الاتصال بالإنترنت",
   aDay: "المراجعات يوميًا",
   aDayMore: "يمكنك المواصلة بعد ذلك.",
@@ -167,6 +165,9 @@ const counted = {
     days: ["today", "1 day", "# days", "# days", "# days", "# days"],
     months: ["", "1 month", "# months", "# months", "# months", "# months"],
     years: ["", "1 year", "# years", "# years", "# years", "# years"],
+    syncedMinutes: ["", "Synced 1 minute ago", "Synced # minutes ago", "Synced # minutes ago", "Synced # minutes ago", "Synced # minutes ago"],
+    syncedHours: ["", "Synced 1 hour ago", "Synced # hours ago", "Synced # hours ago", "Synced # hours ago", "Synced # hours ago"],
+    syncedDays: ["", "Synced 1 day ago", "Synced # days ago", "Synced # days ago", "Synced # days ago", "Synced # days ago"],
   },
   ar: {
     due: ["لا توجد مراجعات مستحقة", "مراجعة واحدة مستحقة", "مراجعتان مستحقتان", "# مراجعات مستحقة", "# مراجعة مستحقة", "# مراجعة مستحقة"],
@@ -177,6 +178,9 @@ const counted = {
     days: ["اليوم", "يوم واحد", "يومان", "# أيام", "# يومًا", "# يوم"],
     months: ["", "شهر واحد", "شهران", "# أشهر", "# شهرًا", "# شهر"],
     years: ["", "سنة واحدة", "سنتان", "# سنوات", "# سنة", "# سنة"],
+    syncedMinutes: ["", "آخر مزامنة منذ دقيقة واحدة", "آخر مزامنة منذ دقيقتين", "آخر مزامنة منذ # دقائق", "آخر مزامنة منذ # دقيقة", "آخر مزامنة منذ # دقيقة"],
+    syncedHours: ["", "آخر مزامنة منذ ساعة واحدة", "آخر مزامنة منذ ساعتين", "آخر مزامنة منذ # ساعات", "آخر مزامنة منذ # ساعة", "آخر مزامنة منذ # ساعة"],
+    syncedDays: ["", "آخر مزامنة منذ يوم واحد", "آخر مزامنة منذ يومين", "آخر مزامنة منذ # أيام", "آخر مزامنة منذ # يومًا", "آخر مزامنة منذ # يوم"],
   },
 } satisfies Record<string, Record<string, Plural>>
 
@@ -189,6 +193,10 @@ export function wordsIn(language: "en" | "ar") {
     count,
     knew: (first: number, total: number) => (language === "ar" ? `انتهيت. عرفت ${first} من ${total} من البطاقات من المرة الأولى.` : `Done. You knew ${first} of ${total} ${total === 1 ? "card" : "cards"} the first time.`),
     connect: (name: string) => (language === "ar" ? `الاتصال بـ \u2068${name}\u2069` : `Connect to ${name}`),
+    syncedAgo(minutes: number) {
+      if (minutes < 60) return count("syncedMinutes", minutes)
+      return minutes < 1440 ? count("syncedHours", Math.floor(minutes / 60)) : count("syncedDays", Math.floor(minutes / 1440))
+    },
     step: (at: number, total: number) => (language === "ar" ? `الخطوة ${at} من ${total}` : `Step ${at} of ${total}`),
     wait(days: number) {
       if (days === 1) return language === "ar" ? ar.tomorrow : en.tomorrow
