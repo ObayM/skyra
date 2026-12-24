@@ -1,10 +1,16 @@
 #include "chatstore.h"
 #include "sync.h"
 
+#include <QBuffer>
+#include <QClipboard>
+#include <QCryptographicHash>
 #include <QDateTime>
+#include <QGuiApplication>
+#include <QImageReader>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMimeData>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QStandardPaths>
@@ -61,6 +67,7 @@ ChatStore::ChatStore(QObject *parent)
     : QObject(parent)
     , m_root(dataRoot())
     , m_chats(m_root.filePath(QStringLiteral("chats")))
+    , m_cardChats(m_root.filePath(QStringLiteral("card-chats")))
 {
     m_root.mkpath(QStringLiteral("chats"));
     m_root.mkpath(QStringLiteral("free"));
@@ -156,9 +163,19 @@ static QSet<QString> idsOf(const QJsonArray &messages)
     return ids;
 }
 
+static bool besideCard(const QString &id)
+{
+    return id.startsWith(u"card-");
+}
+
+QString ChatStore::chatPath(const QString &id) const
+{
+    return (besideCard(id) ? m_cardChats : m_chats).filePath(id + ".json");
+}
+
 QVariantMap ChatStore::load(const QString &id) const
 {
-    const QString path = m_chats.filePath(id + ".json");
+    const QString path = chatPath(id);
     QJsonObject chat = readJson(path);
     if (Sync::giveIds(chat))
         writeJson(path, chat);
@@ -221,7 +238,9 @@ static QJsonArray merged(QJsonArray mine, const QJsonArray &file, const QSet<QSt
 void ChatStore::save(const QVariantMap &chat)
 {
     const QString id = chat["id"].toString();
-    const QString path = m_chats.filePath(id + ".json");
+    const QString path = chatPath(id);
+    if (besideCard(id))
+        m_root.mkpath(QStringLiteral("card-chats"));
     QVariantMap fields = chat;
     const QJsonArray mine = stored(fields.take(QStringLiteral("messages")).toList());
     QJsonObject json = QJsonObject::fromVariantMap(fields);
@@ -229,6 +248,8 @@ void ChatStore::save(const QVariantMap &chat)
     if (!writeJson(path, json))
         return;
     m_known.insert(id, idsOf(mine));
+    if (besideCard(id))
+        return;
     m_headers.insert(id, header(json));
     Sync::instance().poke();
 }
@@ -426,7 +447,82 @@ void ChatStore::saveCards(const QString &json) const
     if (cards.isObject() && file.open(QIODevice::WriteOnly)) {
         file.write(cards.toJson());
         file.commit();
+        Sync::instance().poke();
     }
+}
+
+QVariantList ChatStore::loadReviews() const
+{
+    return reviewsIn(m_root);
+}
+
+QVariantList ChatStore::reviewsIn(const QDir &root)
+{
+    QFile file(root.filePath(QStringLiteral("reviews.jsonl")));
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    QList<QJsonObject> lines;
+    QSet<QString> seen;
+    while (!file.atEnd()) {
+        const QJsonObject line = QJsonDocument::fromJson(file.readLine()).object();
+        if (const QString undone = line[u"undo"].toString(); !undone.isEmpty())
+            seen.insert(undone);
+        else if (!line.isEmpty())
+            lines.append(line);
+    }
+    QVariantList answers;
+    for (const QJsonObject &line : std::as_const(lines)) {
+        const QString id = line[u"id"].toString();
+        if (seen.contains(id))
+            continue;
+        seen.insert(id);
+        answers.append(line.toVariantMap());
+    }
+    return answers;
+}
+
+void ChatStore::appendReview(const QVariantMap &line) const
+{
+    QFile file(m_root.filePath(QStringLiteral("reviews.jsonl")));
+    if (file.open(QIODevice::Append))
+        file.write(QJsonDocument(QJsonObject::fromVariantMap(line)).toJson(QJsonDocument::Compact) + '\n');
+    Sync::instance().poke();
+}
+
+bool ChatStore::pictureCopied() const
+{
+    return QGuiApplication::clipboard()->mimeData()->hasImage();
+}
+
+QString ChatStore::pastePicture() const
+{
+    return keep(QGuiApplication::clipboard()->image());
+}
+
+QString ChatStore::keepPicture(const QUrl &url) const
+{
+    QImageReader reader(url.toLocalFile());
+    reader.setAutoTransform(true);
+    return keep(reader.read());
+}
+
+QString ChatStore::keep(const QImage &picture) const
+{
+    if (picture.isNull())
+        return {};
+    const int side = 1600;
+    const bool big = picture.width() > side || picture.height() > side;
+    QByteArray png;
+    QBuffer buffer(&png);
+    buffer.open(QIODevice::WriteOnly);
+    (big ? picture.scaled(side, side, Qt::KeepAspectRatio, Qt::SmoothTransformation) : picture).save(&buffer, "PNG");
+    const QString name = QString::fromLatin1(QCryptographicHash::hash(png, QCryptographicHash::Sha256).toHex().first(16)) + QStringLiteral(".png");
+    m_root.mkpath(QStringLiteral("figures"));
+    QSaveFile file(m_root.filePath(QStringLiteral("figures/") + name));
+    if (!file.open(QIODevice::WriteOnly))
+        return {};
+    file.write(png);
+    return file.commit() ? name : QString();
 }
 
 QVariantList ChatStore::loadSubjects() const

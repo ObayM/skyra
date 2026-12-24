@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QDir>
+#include <QImage>
 #include <QQmlEngine>
 #include <QSet>
 #include <QUrl>
@@ -24,6 +25,7 @@ public:
     static QString settingsPath();
     static QString dataPath();
     static QString notesPath(const QString &folder);
+    static QVariantList reviewsIn(const QDir &root);
     static QString folderFor(const QString &name);
 
     Q_INVOKABLE QString newId() const;
@@ -41,6 +43,11 @@ public:
     Q_INVOKABLE void saveStars(const QVariantList &stars) const;
     Q_INVOKABLE QVariantMap loadCards() const;
     Q_INVOKABLE void saveCards(const QString &json) const;
+    Q_INVOKABLE QVariantList loadReviews() const;
+    Q_INVOKABLE void appendReview(const QVariantMap &line) const;
+    Q_INVOKABLE bool pictureCopied() const;
+    Q_INVOKABLE QString pastePicture() const;
+    Q_INVOKABLE QString keepPicture(const QUrl &url) const;
     Q_INVOKABLE QVariantList loadSubjects() const;
     Q_INVOKABLE void saveSubjects(const QVariantList &subjects) const;
     Q_INVOKABLE QString notesFile(const QString &folder) const;
@@ -60,11 +67,14 @@ signals:
 private:
     void adoptBookChats();
     void carryNotes(const QVariantList &subjects) const;
+    QString keep(const QImage &picture) const;
+    QString chatPath(const QString &id) const;
     QString readSidecar(const QString &name) const;
     void writeSidecar(const QString &name, const QString &json) const;
 
     QDir m_root;
     QDir m_chats;
+    QDir m_cardChats;
     QHash<QString, QVariantMap> m_headers;
     QHash<QString, QSet<QString>> m_known;
     QHash<QString, QSet<QString>> m_knownStrokes;
