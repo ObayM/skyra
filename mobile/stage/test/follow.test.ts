@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { follow } from "../src/swipe"
+import { follow } from "../src/follow"
 
 function flick(...xs: number[]) {
   const area = Object.assign(new EventTarget(), { setPointerCapture() {} })
