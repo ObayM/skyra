@@ -129,7 +129,7 @@ try:
     swipe(w // 4, h // 2, w * 7 // 8, h // 2); time.sleep(1); shot("43-stays")
     seen("the card after a swipe", "^Edit card$", "^تعديل البطاقة$")
     step("44-edit", "^Edit card$", "^تعديل البطاقة$")
-    step("45-field", "^Differentiate")
+    step("45-field", r"^Differentiate \$")
     adb("shell", "input", "text", "now"); time.sleep(1); shot("46-typed")
     adb("shell", "input", "keyevent", "BACK"); time.sleep(1)
     step("47-preview", "^Preview$", "^معاينة$")
