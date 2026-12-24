@@ -35,5 +35,6 @@ endif()
 qt_add_translations(skyra
     SOURCE_TARGETS skyra limn pad mathbox
     TS_FILES i18n/skyra_ar.ts
+    PLURALS_TS_FILE i18n/skyra_en.ts
     RESOURCE_PREFIX /i18n
     LUPDATE_OPTIONS -no-obsolete -locations none)
