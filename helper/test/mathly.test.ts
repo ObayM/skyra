@@ -1,7 +1,8 @@
 import { afterAll, afterEach, expect, test } from "bun:test"
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { Mathly, boundFrom, slidesFrom } from "../src/mathly.ts"
+import { boundFrom, slidesFrom } from "../src/mathly.ts"
+import { DeskMathly } from "../src/mathlydesk.ts"
 import { mathlyContext } from "../src/teacher.ts"
 import { collector, removeTempDirs, tempDir } from "./fakes/kit.ts"
 import { slopeSource, startFakeMathly } from "./fakes/mathly.ts"
@@ -33,13 +34,13 @@ const browser = (url: string) => fetch(url).then(response => response.text()).ca
 function signedIn(server: ReturnType<typeof fake>) {
   const file = join(tempDir("skyra-mathly-"), "mathly.json")
   writeFileSync(file, JSON.stringify(server.grant()), { mode: 0o600 })
-  return new Mathly(file, server.origin)
+  return new DeskMathly(file, server.origin)
 }
 
 test("signs in with dynamic registration and PKCE, and keeps the tokens in a file only the learner can read", async () => {
   const server = fake()
   const file = join(tempDir("skyra-mathly-"), "data", "mathly.json")
-  const mathly = new Mathly(file, server.origin)
+  const mathly = new DeskMathly(file, server.origin)
   let shown = ""
   await mathly.signIn(url => void browser(url).then(page => (shown = page)), "You can close this tab.")
   expect(mathly.signedIn()).toBe(true)
@@ -58,7 +59,7 @@ test("signs in with dynamic registration and PKCE, and keeps the tokens in a fil
 
 test("a sign in the learner turns down says denied and saves nothing", async () => {
   const server = fake({ deny: true })
-  const mathly = new Mathly(join(tempDir("skyra-mathly-"), "mathly.json"), server.origin)
+  const mathly = new DeskMathly(join(tempDir("skyra-mathly-"), "mathly.json"), server.origin)
   const failed = await mathly.signIn(url => void browser(url), "").catch(error => error)
   expect(failed.problem).toBe("denied")
   expect(mathly.signedIn()).toBe(false)
@@ -66,7 +67,7 @@ test("a sign in the learner turns down says denied and saves nothing", async () 
 
 test("signing out stops a sign in that is waiting on the browser", async () => {
   const server = fake()
-  const mathly = new Mathly(join(tempDir("skyra-mathly-"), "mathly.json"), server.origin)
+  const mathly = new DeskMathly(join(tempDir("skyra-mathly-"), "mathly.json"), server.origin)
   const opened = Promise.withResolvers<string>()
   const waiting = mathly.signIn(url => opened.resolve(url), "").catch(error => error)
   await opened.promise
@@ -109,7 +110,7 @@ test("a refresh Mathly refuses signs out, and a 403 says the account is not allo
 })
 
 test("Mathly out of reach is offline", async () => {
-  const mathly = new Mathly(join(tempDir("skyra-mathly-"), "mathly.json"), "http://127.0.0.1:9")
+  const mathly = new DeskMathly(join(tempDir("skyra-mathly-"), "mathly.json"), "http://127.0.0.1:9")
   writeFileSync(mathly.file, JSON.stringify({ origin: "http://127.0.0.1:9", clientId: "c", tokenUrl: "http://127.0.0.1:9/t", access: "a", refresh: "r", expires: Date.now() + 3600_000 }))
   expect((await mathly.call("browse_catalog", {}).catch(error => error)).problem).toBe("offline")
 })

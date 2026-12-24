@@ -1,5 +1,3 @@
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
-import { dirname } from "node:path"
 import type { Bound } from "./wire.ts"
 
 export type Problem = "signed_out" | "denied" | "offline" | "unknown"
@@ -10,8 +8,11 @@ type Tokens = Pick<Saved, "access" | "refresh" | "expires">
 type Lesson = { key: string; title: string | null; summary: string | null }
 type Unit = { name: string | null; lessons: Lesson[] }
 
+export type Vault = { read(): string | null; write(text: string): void; clear(): void }
+export type Craft = { random(bytes: number): string; challenge(verifier: string): Promise<string> }
+export type Pending = { url: string; redirect: string; clientId: string; tokenUrl: string; state: string; verifier: string }
+
 const scope = "mcp:read offline_access"
-const signInLimit = 300_000
 const cacheLife = 600_000
 
 export class MathlyError extends Error {
@@ -23,14 +24,7 @@ export class MathlyError extends Error {
   }
 }
 
-export const mathlyOrigin = (env = process.env) => (env.SKYRA_MATHLY || "https://en.mathly.obayy.dev").replace(/\/+$/, "")
-
-const base64url = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64url")
-const random = (size: number) => base64url(crypto.getRandomValues(new Uint8Array(size)))
-const challenge = async (verifier: string) => base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))))
-
-const page = (text: string) =>
-  `<!doctype html><meta charset="utf-8"><title>Skyra</title><body style="background:#000;color:#f5f5f5;font:16px system-ui,sans-serif;display:grid;place-items:center;height:90vh"><p>${Bun.escapeHTML(text)}</p></body>`
+export const troubleOf = (error: unknown): Problem => (error as MathlyError)?.problem ?? "unknown"
 
 async function reach(url: string, init?: RequestInit) {
   try {
@@ -56,12 +50,12 @@ async function rpcResult(response: Response) {
 
 export class Mathly {
   private refreshing: Promise<Saved> | null = null
-  private signing: AbortController | null = null
   private cache = new Map<string, { at: number; text: string }>()
 
   constructor(
-    readonly file: string,
-    readonly origin = mathlyOrigin(),
+    readonly origin: string,
+    private vault: Vault,
+    private craft: Craft,
   ) {}
 
   get resource() {
@@ -70,7 +64,7 @@ export class Mathly {
 
   private saved(): Saved | null {
     try {
-      const saved = JSON.parse(readFileSync(this.file, "utf8"))
+      const saved = JSON.parse(this.vault.read() ?? "null")
       return saved?.origin === this.origin && typeof saved.access === "string" && typeof saved.clientId === "string" && typeof saved.tokenUrl === "string" ? saved : null
     } catch {
       return null
@@ -81,66 +75,35 @@ export class Mathly {
     return !!this.saved()
   }
 
-  private save(saved: Saved) {
-    mkdirSync(dirname(this.file), { recursive: true })
-    const temp = `${this.file}.${process.pid}.tmp`
-    writeFileSync(temp, JSON.stringify(saved), { mode: 0o600 })
-    renameSync(temp, this.file)
-  }
-
   private forget() {
-    rmSync(this.file, { force: true })
+    this.vault.clear()
     this.cache.clear()
   }
 
   signOut() {
-    this.signing?.abort()
     this.forget()
   }
 
-  async signIn(open: (url: string) => void, done: string) {
-    this.signing?.abort()
-    const stop = new AbortController()
-    this.signing = stop
-    const answer = Promise.withResolvers<URLSearchParams>()
-    answer.promise.catch(() => {})
-    const server = Bun.serve({
-      hostname: "127.0.0.1",
-      port: 0,
-      fetch(request) {
-        const url = new URL(request.url)
-        if (url.pathname !== "/callback") return new Response("", { status: 404 })
-        answer.resolve(url.searchParams)
-        return new Response(page(done), { headers: { "content-type": "text/html; charset=utf-8" } })
-      },
+  async begin(redirect: string): Promise<Pending> {
+    const meta = await this.discover()
+    const client = await json(meta.registration_endpoint, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ client_name: "Skyra", redirect_uris: [redirect], grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none", type: "native" }),
     })
-    const timer = setTimeout(() => answer.reject(new MathlyError("signed_out", "no answer from the browser in 5 minutes")), signInLimit)
-    stop.signal.addEventListener("abort", () => answer.reject(new MathlyError("signed_out", "sign in stopped")))
-    try {
-      const meta = await this.discover()
-      const redirect = `http://127.0.0.1:${server.port}/callback`
-      const client = await json(meta.registration_endpoint, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ client_name: "Skyra", redirect_uris: [redirect], grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none", type: "native" }),
-      })
-      const verifier = random(32)
-      const state = random(16)
-      const url = new URL(meta.authorization_endpoint)
-      url.search = new URLSearchParams({ response_type: "code", client_id: client.client_id, redirect_uri: redirect, scope, state, code_challenge: await challenge(verifier), code_challenge_method: "S256", resource: this.resource }).toString()
-      if (stop.signal.aborted) return
-      open(url.toString())
-      const params = await answer.promise
-      if (params.get("state") !== state) throw new MathlyError("unknown", "the browser came back with another state")
-      if (params.get("error")) throw new MathlyError(params.get("error") === "access_denied" ? "denied" : "unknown", `authorize said ${params.get("error")}`)
-      const tokens = await this.token(meta.token_endpoint, { grant_type: "authorization_code", code: params.get("code") ?? "", redirect_uri: redirect, client_id: client.client_id, code_verifier: verifier })
-      this.save({ origin: this.origin, clientId: client.client_id, tokenUrl: meta.token_endpoint, ...tokens })
-      this.cache.clear()
-    } finally {
-      clearTimeout(timer)
-      server.stop()
-      if (this.signing === stop) this.signing = null
-    }
+    const verifier = this.craft.random(32)
+    const state = this.craft.random(16)
+    const query = new URLSearchParams({ response_type: "code", client_id: client.client_id, redirect_uri: redirect, scope, state, code_challenge: await this.craft.challenge(verifier), code_challenge_method: "S256", resource: this.resource })
+    return { url: `${meta.authorization_endpoint}?${query}`, redirect, clientId: client.client_id, tokenUrl: meta.token_endpoint, state, verifier }
+  }
+
+  async finish({ redirect, clientId, tokenUrl, state, verifier }: Pending, answer: URLSearchParams) {
+    const failed = answer.get("error")
+    if (answer.get("state") !== state) throw new MathlyError("unknown", "the browser came back with another state")
+    if (failed) throw new MathlyError(failed === "access_denied" ? "denied" : "unknown", `authorize said ${failed}`)
+    const tokens = await this.token(tokenUrl, { grant_type: "authorization_code", code: answer.get("code") ?? "", redirect_uri: redirect, client_id: clientId, code_verifier: verifier })
+    this.vault.write(JSON.stringify({ origin: this.origin, clientId, tokenUrl, ...tokens }))
+    this.cache.clear()
   }
 
   private async discover() {
@@ -150,7 +113,7 @@ export class Mathly {
   }
 
   private async token(url: string, form: Record<string, string>): Promise<Tokens> {
-    const response = await reach(url, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ ...form, resource: this.resource }) })
+    const response = await reach(url, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ ...form, resource: this.resource }).toString() })
     const body: any = await response.json().catch(() => ({}))
     if (!response.ok || typeof body.access_token !== "string") {
       throw new MathlyError(body.error === "invalid_grant" || body.error === "invalid_client" ? "signed_out" : "unknown", `token endpoint answered ${response.status} ${body.error ?? ""}`)
@@ -174,7 +137,7 @@ export class Mathly {
     try {
       const tokens = await this.token(latest.tokenUrl, { grant_type: "refresh_token", refresh_token: latest.refresh, client_id: latest.clientId })
       const next = { ...latest, ...tokens, refresh: tokens.refresh ?? latest.refresh }
-      this.save(next)
+      this.vault.write(JSON.stringify(next))
       return next
     } catch (error) {
       if ((error as MathlyError).problem === "signed_out") this.forget()
