@@ -85,6 +85,9 @@ test("settings read as text, empty when missing", () => {
   pull(store, [{ kind: "setting", id: "dailyReviews", at: time, data: { value: "30" } }])
   expect(store.setting("dailyReviews")).toBe("30")
   expect(store.setting("language")).toBe("")
+  store.set("dailyReviews", "50")
+  expect(store.setting("dailyReviews")).toBe("50")
+  expect(store.remote.outgoing()).toMatchObject([{ kind: "setting", id: "dailyReviews", deleted: false, data: { value: "50" } }])
 })
 
 test("schedules saved by other rules are worked out again", () => {

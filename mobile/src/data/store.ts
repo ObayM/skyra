@@ -283,6 +283,10 @@ export function openStore(db: Database, now: () => number = Date.now) {
       return loadRecords<{ value: string }>("setting", [key]).get(key)?.value ?? ""
     },
 
+    set(key: string, value: string) {
+      transact(() => save("setting", key, { value }))
+    },
+
     pictureUrl(name?: string) {
       const sha = name && figures([name])[0]?.sha
       return sha ? db.all<{ url: string }>("select url from pictures where sha = ?", [sha])[0]?.url : undefined
