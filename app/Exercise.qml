@@ -97,7 +97,7 @@ Item {
     function report(next) {
         const marked = exercise.correct !== undefined
         const body = guess ? Object.assign({ guess: next.tries[0] }, marked ? { matches_your_answer: isRight(next.tries[0]) } : {})
-                           : Object.assign({ skill: exercise.skill, result: next.outcome, answers: placing ? next.tries.map(given => Answers.describePlacement(exercise, given, pose.scene)) : next.tries, hints_seen: next.hints ?? 0 },
+                           : Object.assign({ skill: exercise.skill, result: next.outcome, answers: placing ? (next.tries ?? []).map(given => Answers.describePlacement(exercise, given, pose.scene)) : next.tries, hints_seen: next.hints ?? 0 },
                                            next.outcome === "right" ? { new_star: next.star } : {},
                                            next.star && Sky.inPlan(plan, exercise.skill) && Sky.complete(chatId, plan) ? { plan_complete: true } : {})
         finished(`<exercise_result>${JSON.stringify(body)}</exercise_result>`)
