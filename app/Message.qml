@@ -293,7 +293,7 @@ Item {
         CardRewrite {
             offer: JSON.parse(message.text)
             progress: JSON.parse(message.progress || "{}")
-            notation: /[؀-ۿ]/.test(offer.cards[0]?.front ?? "") ? message.notation : "latin"
+            notation: message.notation
             onChosen: progress => message.rewriteChosen(progress)
         }
     }

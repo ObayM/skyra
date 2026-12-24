@@ -416,13 +416,20 @@ QtObject {
     }
 
     function cardNotation(card) {
-        return Lesson.mathNotation(/[؀-ۿ]/.test(card.concept + card.front) ? "ar" : "en", subjectOf(card.subject))
+        return Lesson.mathNotation(cardLanguage(card, ""), subjectOf(card.subject))
+    }
+
+    function cardLanguage(card, taught) {
+        if (/[؀-ۿ]/.test(card.concept + card.front))
+            return "ar"
+        return taught && taught !== "ar" ? taught : "en"
     }
 
     function cardChat(card) {
         const id = `card-${card.id}`
         if (!live[id]) {
             const created = besideCards(id, "card", card.subject, card.chat)
+            created.language = cardLanguage(card, created.language)
             const saved = ChatStore.open(id)
             if (saved.id)
                 created.load(saved)
