@@ -19,7 +19,7 @@ type Compiled = { scene: any } | { error: string }
 
 const figurePath = /^\/figures\/([\w-]+\.png)$/
 
-function figureName(src: string) {
+export function figureName(src: string) {
   const name = figurePath.exec(src)?.[1]
   return name && existsSync(join(figuresDir(), name)) ? name : null
 }

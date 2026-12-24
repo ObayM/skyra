@@ -2,10 +2,11 @@ import { existsSync, readFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { basename, join } from "node:path"
 import { query, getSessionInfo, createSdkMcpServer, tool, z, USAGE_LIMIT_ERROR_PREFIXES } from "../vendor/agent.js"
-import { teacher, subjectContext, memoryContext, mathlyLines, mathlyContext, fields, fieldOf, fieldIn, limnLines, cardRules, type Field } from "./teacher.ts"
+import { teacher, subjectContext, memoryContext, mathlyLines, mathlyContext, fields, fieldOf, fieldIn, limnLines, cardRules, cardWriting, type Field } from "./teacher.ts"
 import { readNotes, writeNotes } from "./memory.ts"
 import { Teaching } from "./teaching.ts"
 import { compileScene } from "./scene.ts"
+import { builtCards, cardFields, cardsProblem } from "./cards.ts"
 import { compileExercise } from "./exercise.ts"
 import { examFiles, examFrom, examiner, examTools, questionAt, type Exam } from "./exam.ts"
 import { Mathly, MathlyError, boundFrom, slidesFrom, type Bound } from "./mathly.ts"
@@ -44,6 +45,7 @@ type Chat = {
   memory: string | null
   plan: Plan | null
   exam: Exam | null
+  review: "card" | "draft" | null
   mathly: boolean
   bound: Bound | null
   following: Bound | null
@@ -202,7 +204,7 @@ function finish(chat: Chat, m: any) {
 }
 
 const shows = ["mcp__skyra__show_scene", "mcp__skyra__ask_exercise"]
-const allowed = ["mcp__skyra__read_pages", "mcp__skyra__find_files", "mcp__skyra__note_place", "mcp__skyra__mark_pad", "mcp__skyra__remember", "mcp__skyra__set_language", "mcp__skyra__plan_lesson", "mcp__skyra__next_lesson", "mcp__skyra__crop_figure", "mcp__skyra__limn_lines", "mcp__skyra__find_mathly", "mcp__skyra__read_mathly", "mcp__skyra__mark_question", "mcp__skyra__finish_exam", "mcp__skyra__propose_cards", ...shows]
+const allowed = ["mcp__skyra__read_pages", "mcp__skyra__find_files", "mcp__skyra__note_place", "mcp__skyra__mark_pad", "mcp__skyra__remember", "mcp__skyra__set_language", "mcp__skyra__plan_lesson", "mcp__skyra__next_lesson", "mcp__skyra__crop_figure", "mcp__skyra__limn_lines", "mcp__skyra__find_mathly", "mcp__skyra__read_mathly", "mcp__skyra__mark_question", "mcp__skyra__finish_exam", "mcp__skyra__propose_cards", "mcp__skyra__rewrite_card", ...shows]
 
 function handle(chat: Chat, m: any) {
   if (m.type === "stream_event") {
@@ -311,15 +313,6 @@ function replan(plan: Plan | null, title: string, names: string[]): Plan {
       ...names.filter((_, i) => !known.includes(keys[i])).map(name => ({ name: name.trim().replace(/\s+/g, " ") })),
     ],
   }
-}
-
-function cardsProblem(cards: { concept: string; front: string; back: string; versions?: { front: string; back: string }[] }[]) {
-  if (cards.length < 1 || cards.length > 24) return `Offer 1 to 24 cards at a time. You gave ${cards.length}.`
-  const blank = cards.findIndex(card => !card.concept.trim() || !card.front.trim() || !card.back.trim())
-  if (blank >= 0) return `Card ${blank + 1} needs a concept, a question and an answer.`
-  const odd = cards.findIndex(card => card.versions && (card.versions.length > 4 || card.versions.some(v => !v.front.trim() || !v.back.trim())))
-  if (odd >= 0) return `Card ${odd + 1} can have up to 4 versions, each with a question and an answer.`
-  return null
 }
 
 function tell(chat: Chat, text: string, first: boolean) {
@@ -495,10 +488,7 @@ function skyraTools(chat: Chat) {
       cards: z
         .array(
           z.object({
-            concept: z.string().describe("The concept it reviews, the plan's name for it word for word when it has one, in plain text with no $...$"),
-            front: z.string().describe("The question: one idea, short, able to stand alone months from now. Markdown and $...$ math"),
-            back: z.string().describe("The answer, as short as it can be. Markdown and $...$ math"),
-            versions: z.array(z.object({ front: z.string(), back: z.string() })).optional().describe("Only for a card that asks to work something out: 2 to 4 more versions with other numbers or cases, so each review asks a new one"),
+            ...cardFields,
             lesson: z.string().optional().describe("Only for cards on past lessons: the id of the lesson it comes from, as given in <past_lessons>"),
           }),
         )
@@ -506,13 +496,34 @@ function skyraTools(chat: Chat) {
     },
     async ({ cards }) => {
       if (chat.posed) return turnOver(chat, "propose_cards")
-      const refused = cardsProblem(cards)
+      const refused = cardsProblem(cards, 24)
       if (refused) return refuse(refused)
+      const built = await builtCards(cards)
+      if ("error" in built) return refuse(built.error)
       if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
-      out({ type: "cards", chat: chat.id, cards })
+      out({ type: "cards", chat: chat.id, cards: built.cards })
       chat.wrote = false
       log("cards", chat.id, cards.length)
       return { content: [{ type: "text", text: `${shownWhere(chat)} The learner keeps the ones they want and saves them. Don't repeat the cards in your text.` }] }
+    },
+  )
+  const rewriteCard = tool(
+    "rewrite_card",
+    chat.review === "draft"
+      ? "Give the learner the review card they asked for. It fills the card's fields in the editor, where they can still change it before saving."
+      : "Offer a better version of the review card this chat is about, or 2 or 3 cards when it holds more than one idea. The learner sees it beside the old one and picks. The first card replaces the old one and keeps its schedule. Send the whole card, with everything it should still have.",
+    { cards: z.array(z.object(cardFields)).describe(chat.review === "draft" ? "One card" : "1 to 3 cards") },
+    async ({ cards }) => {
+      if (chat.posed) return turnOver(chat, "rewrite_card")
+      const refused = cardsProblem(cards, chat.review === "draft" ? 1 : 3)
+      if (refused) return refuse(refused)
+      const built = await builtCards(cards)
+      if ("error" in built) return refuse(built.error)
+      if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
+      out({ type: "rewrite", chat: chat.id, cards: built.cards })
+      chat.wrote = false
+      log("rewrite", chat.id, cards.length)
+      return { content: [{ type: "text", text: `${shownWhere(chat)} The learner picks whether to use it. Don't repeat the card in your text.` }] }
     },
   )
   const lines = tool(
@@ -527,6 +538,7 @@ function skyraTools(chat: Chat) {
       return "error" in found ? refuse(found.error) : { content: [{ type: "text", text: found.text }] }
     },
   )
+  if (chat.review) return [showScene, askExercise, remember, setLanguage, lines, rewriteCard, ...(chat.folder ? [cropFigureTool(chat.folder)] : [])]
   return [
     notePlace,
     showScene,
@@ -716,6 +728,7 @@ function open(msg: any) {
     memory: typeof msg.memory === "string" && msg.memory ? msg.memory : null,
     plan: planFrom(msg.plan),
     exam,
+    review: msg.review === "card" || msg.review === "draft" ? msg.review : null,
     mathly: learnsMathly,
     bound,
     following: null,
@@ -856,8 +869,8 @@ function withStuckNote(chat: Chat, content: string | object[]) {
 function cardsNote(text: string) {
   if (text.includes('"plan_complete":true')) return `The lesson's plan is complete. After your wrap-up, call propose_cards with the 3 to 5 cards that matter most (fewer for a short lesson, a few more for a long one), then name the next lesson and call next_lesson.\n${cardRules}`
   if (text.includes("<past_lessons>")) return `<past_lessons> lists lessons the learner finished before Skyra had review cards, each with its id, its concepts and where they struggled. Write one short line, then call propose_cards once with 2 to 4 cards per lesson, each with lesson: set to its id.\n${cardRules}`
-  if (text.includes("<review_card>")) return "The learner pressed Ask on this saved review card during a review, and their message is about it. Answer it. If the card itself is unclear or wrong, offer a better one with propose_cards."
-  if (text.includes("<review_missed>")) return "The learner missed this saved review card in a review and asked to be taught it again. Teach the idea again briefly, a new way if you can (a scene when it has a shape), then check it with one exercise."
+  if (text.includes("<review_card>")) return `The learner opened this chat beside a saved review card, and their message is about it. It is a narrow panel in the middle of a review, so keep it short. To teach the idea again, take a new way in (a scene when it has a shape), then check it with one exercise. When they ask for a better card, or the card is unclear or wrong, call rewrite_card.\n${cardWriting}`
+  if (text.includes("<draft_card>")) return `The learner is adding a review card of their own and wants you to write it. Call rewrite_card once with one card on what they typed, in the language they typed it in, and write no text.\n${cardWriting}`
   return ""
 }
 

@@ -463,6 +463,23 @@ async function changeCards(chat: string, turn: { stopped: boolean }) {
   out({ type: "cards", chat, cards: [{ ...keplerCards[0], front: "Why isn't a planet's year proportional to its distance from the sun?" }, keplerCards[1], keplerCards[2]] })
 }
 
+async function reviewCard(chat: string, turn: { stopped: boolean }, text: string) {
+  const said = text.split("</review_card>")[1] ?? ""
+  if (/fix|عدّل|عدل/i.test(said)) {
+    await stream(chat, turn, "This card asks for two things at once. Here is one that asks for the reason only.")
+    if (turn.stopped) return
+    await sleep(400)
+    return out({ type: "rewrite", chat, cards: [{ concept: "Kepler's third law", front: "Why isn't a planet's year proportional to its distance from the sun?", back: "$T^2 = r^3$, so the year grows faster than the distance." }] })
+  }
+  if (/again|من جديد/i.test(said)) return quizOn(chat, turn, "1")
+  await stream(chat, turn, "Good question. The card asks for the reason, not the number: the year grows faster than the distance because $T = r^{3/2}$.")
+}
+
+async function draftCard(chat: string) {
+  await sleep(900)
+  out({ type: "rewrite", chat, cards: [keplerCards[0]] })
+}
+
 async function pastCards(chat: string, turn: { stopped: boolean }, text: string) {
   const lessons = [...text.matchAll(/\(id ([0-9a-z-]+)\)/g)].map(found => found[1])
   await stream(chat, turn, `I went through ${lessons.length} past lessons. Here are the cards worth keeping.`)
@@ -793,8 +810,8 @@ async function reply(chat: string, text: string) {
   else if (exam?.pending) await answerExam(chat, turn, exam, text)
   else if (handoff) await stream(chat, turn, `${opened.get(chat)?.provider} here. The app told me: "${handoff}" Then it handed me ${text.split("</handoff>")[0].split("\n\n").length - 1} more parts.`)
   else if (text.includes("<past_lessons>")) await pastCards(chat, turn, text)
-  else if (text.includes("<review_missed>")) await quizOn(chat, turn, "1")
-  else if (text.includes("<review_card>")) await stream(chat, turn, "Good question. The card asks for the reason, not the number: the year grows faster than the distance because $T = r^{3/2}$.")
+  else if (text.includes("<review_card>")) await reviewCard(chat, turn, text)
+  else if (text.includes("<draft_card>")) await draftCard(chat)
   else if (/\bcards?\b/.test(text) && !text.startsWith("<")) await changeCards(chat, turn)
   else if (text.includes('"plan_complete":true')) await wrapUp(chat, turn)
   else if (text.includes("<exercise_result>")) await react(chat, turn, text)

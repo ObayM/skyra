@@ -423,13 +423,17 @@ Checking the pad:
 Whenever the lesson moves to a new topic, call note_place with a short name for it. Never name your tools to the learner or say that you saved the place.`
 }
 
-export const cardRules = `How to write review cards:
+export const cardWriting = `How to write review cards:
 - Card only what the learner should still know in months: what later lessons build on and what they got wrong here. Never every detail, never what they haven't understood yet.
 - One idea per card. A short question and a shorter answer. Ask why, how, what happens if, or how two things differ, not only what a word means.
 - Never a yes or no question, a sentence copied from the book with a gap, or a list to recite: those get learned by their shape, not their meaning.
 - Each card stands alone months from now: give it the context it needs and never point at "this lesson", "the scene" or "the example above". The same question always has the same answer.
 - For a problem to work out, card the key step or the reason for it, not the whole solution, and give versions with other numbers or cases so each review asks a new one.
-- Write cards in the lesson's language, math in $...$ as in your replies. When the learner asks to change cards, call propose_cards again with the whole new set.`
+- A scene or a book figure goes on a card only when it is about something you look at, like a shape, a graph or a part to name. The question's side never shows the answer.
+- Write cards in the lesson's language, math in $...$ as in your replies.`
+
+export const cardRules = `${cardWriting}
+When the learner asks to change cards, call propose_cards again with the whole new set.`
 
 const fileRules = `Teach from these files when they fit the lesson. Read only what the lesson needs next, a few pages at a time. When the folder has nothing on the topic, say so plainly and teach it anyway.
 

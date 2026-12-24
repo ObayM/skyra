@@ -201,6 +201,14 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     expect(firstStart(h).developerInstructions ?? firstStart(h)._meta.antigravity.systemPrompt.append).not.toContain("read_pages")
   })
 
+  test("a chat beside a review card can rewrite it but not plan a lesson", async () => {
+    const h = startHelper(name)
+    await open(h, { review: "card" })
+    if (name === "codex") expect(firstStart(h).config["mcp_servers.skyra"].enabled_tools).toEqual(["show_scene", "ask_exercise", "remember", "set_language", "limn_lines", "rewrite_card"])
+    await turn(h, say("<draft_card>\n</draft_card>\n\nwhy ice floats"))
+    expect(prompts(h).at(-1)[0].text).toContain("Call rewrite_card once with one card")
+  })
+
   test("a reply streams the way Claude's does", async () => {
     const h = startHelper(name)
     await open(h)
@@ -513,7 +521,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     await turn(h, say(`<past_lessons>\nLesson "Moles" (id abc). Concepts: Mole ratio.\n</past_lessons>\n\nMake review cards for my past lessons.`))
     expect(prompts(h).at(-1)[0].text).toContain("each with lesson: set to its id.\nHow to write review cards:")
     await turn(h, say(`<review_card>\nQuestion: Why?\nAnswer: Because.\n</review_card>\n\nwhy though`))
-    expect(prompts(h).at(-1)[0].text).toEndWith("offer a better one with propose_cards.</teaching_note>")
+    expect(prompts(h).at(-1)[0].text).toContain("the card is unclear or wrong, call rewrite_card.\nHow to write review cards:")
   })
 
   test("a language subject gets no note to show a scene", async () => {

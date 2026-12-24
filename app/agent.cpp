@@ -421,6 +421,8 @@ void Agent::handle(const QJsonObject &message)
         emit planned(chat, message["plan"].toObject().toVariantMap());
     } else if (type == QLatin1String("cards")) {
         emit cardsProposed(chat, message["cards"].toArray().toVariantList());
+    } else if (type == QLatin1String("rewrite")) {
+        emit cardRewritten(chat, message["cards"].toArray().toVariantList());
     } else if (type == QLatin1String("next")) {
         emit suggested(chat, message["title"].toString(), message.contains(QLatin1String("mathly")) ? QString::fromUtf8(QJsonDocument(message["mathly"].toObject()).toJson(QJsonDocument::Compact)) : QString());
     } else if (type == QLatin1String("exam_mark")) {
