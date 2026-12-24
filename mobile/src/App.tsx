@@ -157,6 +157,8 @@ function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolea
     else if (reading?.kind !== "review") open({ kind: "review" })
   })
 
+  const covered = settings || browsing || !!subject || !!starting
+
   const goBack = useRef<() => boolean>(() => false)
   goBack.current = () => {
     if (reading) close()
@@ -181,25 +183,27 @@ function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolea
       {reading?.kind === "card" ? <CardPage store={store} opened={reading.opened} onClose={close} /> : null}
       {reading?.kind === "lesson" ? <Lesson key={reading.chat.id} store={store} computer={computer} chat={reading.chat} onOpen={read} onClose={close} /> : null}
       <Animated.View pointerEvents={reading ? "none" : "auto"} style={[{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, backgroundColor: colors.night }, covering]}>
-        <View style={{ flex: 1 }}>
-          {tab === "today" ? (
-            <Today store={store} updates={updates} onReview={() => open({ kind: "review" })} onLesson={readLesson} onPhoto={() => setStarting({ photo: true })} onSettings={() => setSettings(true)} />
-          ) : tab === "lessons" ? (
-            <Lessons store={store} onLesson={readLesson} onSubject={setSubject} onCourses={() => setBrowsing(true)} onNew={() => setStarting({})} />
-          ) : tab === "sky" ? (
-            <Sky store={store} onLesson={readLesson} onReview={ids => open({ kind: "review", ids })} />
-          ) : (
-            <Cards store={store} active={!reading} onReview={ids => open({ kind: "review", ids })} onOpen={opened => open({ kind: "card", opened })} />
-          )}
+        <View importantForAccessibility={covered ? "no-hide-descendants" : "auto"} style={{ flex: 1 }}>
+          <View style={{ flex: 1 }}>
+            {tab === "today" ? (
+              <Today store={store} updates={updates} onReview={() => open({ kind: "review" })} onLesson={readLesson} onPhoto={() => setStarting({ photo: true })} onSettings={() => setSettings(true)} />
+            ) : tab === "lessons" ? (
+              <Lessons store={store} onLesson={readLesson} onSubject={setSubject} onCourses={() => setBrowsing(true)} onNew={() => setStarting({})} />
+            ) : tab === "sky" ? (
+              <Sky store={store} onLesson={readLesson} onReview={ids => open({ kind: "review", ids })} />
+            ) : (
+              <Cards store={store} active={!reading} onReview={ids => open({ kind: "review", ids })} onOpen={opened => open({ kind: "card", opened })} />
+            )}
+          </View>
+          <Tabs tab={tab} onPick={setTab} />
         </View>
-        <Tabs tab={tab} onPick={setTab} />
         {settings ? (
           <View style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }}>
             <Settings store={store} keys={computer.keys} library={computer.library} email={account.email} state={state} updates={updates} onClose={() => setSettings(false)} onSignOut={() => onLeave(false)} />
           </View>
         ) : null}
         {subject ? (
-          <View style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }}>
+          <View importantForAccessibility={starting ? "no-hide-descendants" : "auto"} style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }}>
             <SubjectPage key={subject} store={store} computer={computer} id={subject} covered={!!reading || !!starting} onLesson={readLesson} onOpen={read} onNew={() => setStarting({ subject })} onClose={() => setSubject(null)} />
           </View>
         ) : null}
