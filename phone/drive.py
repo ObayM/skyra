@@ -134,7 +134,7 @@ def mathly():
     adb("shell", "echo '_ --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line")
     adb("shell", "am", "set-debug-app", "--persistent", "com.android.chrome")
     step("m0-lessons", "^Lessons$", "^الدروس$")
-    step("m1-add", "^Add a Mathly course$", "^إضافة مقرر من Mathly$")
+    step("m1-add", "^Add (a )?Mathly course$", "^إضافة مقرر من Mathly$")
     step("m2-sign-in", "^Sign in to Mathly$", "^تسجيل الدخول إلى Mathly$"); time.sleep(8); shot("m3-browser")
     step("m4-allowed", "^Allow$", wait=30); time.sleep(3); shot("m5-courses")
     step("m6-added", "Algebra basics"); time.sleep(2); shot("m7-course")
