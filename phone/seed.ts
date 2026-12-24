@@ -97,7 +97,7 @@ const numeric = await pose(`numeric {
   skill: "قانون كبلر الثالث"
 }`)
 const ideas = ["Derivative as slope", "Tangent line", "Product rule", "Where the slope is zero", "Velocity"]
-await lesson("l1", { title: "Derivatives as slopes", subject: "calc", language: "en", plan: { concepts: ideas.map(name => ({ name })) } }, [
+await lesson("l1", { title: "Derivatives as slopes", subject: "calc", language: "en", plan: { title: "Derivatives as slopes", concepts: ideas.map(name => ({ name })) } }, [
   { role: "learner", text: "teach me what a derivative is" },
   { role: "agent", text: "Pick a point on $y = x^2$ and zoom in. Close up, the curve looks like a straight line. **The derivative is the slope of that line.**\n\nDrag the point and watch the slope." },
   { role: "scene", title: "Slope of a curve", scene: slope },

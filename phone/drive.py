@@ -8,7 +8,14 @@ def shot(name):
     open(f"{OUT}/{name}.png", "wb").write(adb("exec-out", "screencap", "-p", raw=True))
 def nodes():
     adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
-    return re.findall(r'text="([^"]*)"[^>]*?content-desc="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', adb("shell", "cat", "/sdcard/ui.xml"))
+    shown = re.findall(r'text="([^"]*)"[^>]*?content-desc="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', adb("shell", "cat", "/sdcard/ui.xml"))
+    stuck = next((text for text, *_ in shown if "isn't responding" in text and "Skyra" not in text), None)
+    close = next((node for node in shown if node[0] == "Close app"), None)
+    if not stuck or not close: return shown
+    print("CLOSED", stuck, flush=True)
+    x0, y0, x1, y1 = map(int, close[2:])
+    adb("shell", "input", "tap", str((x0 + x1) // 2), str((y0 + y1) // 2)); time.sleep(1)
+    return nodes()
 def find(*wanted, wait=20):
     end = time.time() + wait
     while time.time() < end:
@@ -115,6 +122,7 @@ try:
     step("20-exercise", "^Continue$", "^متابعة$")
     step("20b-picked", "At the bottom")
     step("20c-checked", "^Check$", "^تحقق$")
+    seen("the reply in an old lesson", "At twice the distance"); time.sleep(2); shot("20d-replied")
     step("21-picture", "^Continue$", "^متابعة$")
     step("22-end", "^Continue$", "^متابعة$")
     swipe(w // 2, h // 3, w // 2, h * 4 // 5, 300); swipe(w // 2, h // 3, w // 2, h * 4 // 5, 300); time.sleep(1); shot("22b-scrolled-back")

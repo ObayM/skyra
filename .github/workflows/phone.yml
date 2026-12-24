@@ -22,6 +22,11 @@ jobs:
           repository: ObayM/skyra
           ref: main
           path: skyra
+      - uses: actions/checkout@v4
+        with:
+          repository: ObayM/limn
+          ref: main
+          path: limn
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -32,6 +37,10 @@ jobs:
         working-directory: skyra/mobile
         run: |
           if [ -f package-lock.json ]; then npm ci --ignore-scripts --no-audit --no-fund; else npm install --ignore-scripts --no-audit --no-fund; fi
+      - name: Helper
+        run: |
+          (cd limn && bun install && node tools/build.mjs)
+          (cd skyra/helper && bun install --omit optional && bun build node_modules/tweetnacl/nacl-fast.js --target=bun --format=esm --outfile=vendor/nacl.js)
       - uses: actions/upload-artifact@v4
         with:
           name: lock
