@@ -22,6 +22,10 @@ const said: [RegExp, object[]][] = [
     { calls: [{ name: "show_scene", args: { teach: "Walk along the hill. **Drag the point** and watch the height, $h$.", limn: hill, title: "A hill" } }] },
     { say: ["Where does ", 400, "the height ", 400, "stop changing?"] },
   ]],
+  [/open my book/, [
+    { calls: [{ name: "read_pages", args: { file: "unit 1/hills.pdf", pages: "2" } }] },
+    { say: ["On page 2 your book says the top is flat."] },
+  ]],
   [/quiz me/, [{ calls: [{ name: "ask_exercise", args: { teach: "Now you try.", limn: quiz } }] }]],
   [/"result"/, [{ say: ["Yes. At the top ", 300, "the ground is flat."] }]],
 ]
@@ -48,7 +52,9 @@ export function startKey(dir: string, port: number, turn: (on: boolean) => void)
       if (pathname === "/kept") return Response.json(readHost(dir)?.phones[0]?.apiKey ?? "")
       if (buttons[pathname]) return buttons[pathname](), new Response("ok")
       const body = request.method === "POST" ? await request.json() : null
-      console.log("key", pathname, body?.model ?? "", body?.messages.length ?? "")
+      const pictures = (body?.messages ?? []).flatMap((message: any) => (Array.isArray(message.content) ? message.content : [])).filter((part: any) => part.type === "image_url")
+      console.log("key", pathname, body?.model ?? "", body?.messages.length ?? "", pictures.length)
+      pictures.forEach((part: any, at: number) => writeFileSync(`${process.env.OUT ?? "."}/page-${at}.jpg`, Buffer.from(part.image_url.url.split(",")[1], "base64")))
       return fetch(api.url + pathname.replace("/v1", ""), { method: request.method, headers: { authorization: request.headers.get("authorization") ?? "", "content-type": "application/json" }, body: body && JSON.stringify({ ...body, messages: body.messages.map(script) }) })
     },
   })

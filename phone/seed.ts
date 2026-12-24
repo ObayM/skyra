@@ -7,6 +7,7 @@ import nacl from "../../skyra/helper/vendor/nacl.js"
 import { linkOf, proven } from "../../skyra/helper/src/phones.ts"
 import { compileScene } from "../../skyra/helper/src/scene.ts"
 import { serve } from "../../skyra/server/main.ts"
+import { pdfOf } from "./book.ts"
 import { startKey } from "./key.ts"
 
 const out = process.env.OUT ?? "."
@@ -124,6 +125,11 @@ const sha = createHash("sha256").update(bytes).digest("hex")
 const sent = await fetch(`http://127.0.0.1:${server.port}/v1/blobs/${sha}`, { method: "PUT", headers: { authorization: `Bearer ${token}` }, body: bytes })
 if (!sent.ok) throw new Error(`blob ${sent.status}`)
 put("file", "figures/icon.png", { subject: "figures", path: "icon.png", sha, size: bytes.length })
+const book = pdfOf(["Contents", "The top of a hill is flat"])
+const bookSha = createHash("sha256").update(book).digest("hex")
+const kept = await fetch(`http://127.0.0.1:${server.port}/v1/blobs/${bookSha}`, { method: "PUT", headers: { authorization: `Bearer ${token}` }, body: book })
+if (!kept.ok) throw new Error(`book ${kept.status}`)
+put("file", "calc/unit 1/hills.pdf", { subject: "calc", path: "unit 1/hills.pdf", sha: bookSha, size: book.length })
 await call("POST", "/v1/sync", { since: 0, changes: records }, token)
 
 const { id, code, device } = await call("POST", "/v1/pair", {}, token)
