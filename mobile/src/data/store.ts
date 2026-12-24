@@ -29,11 +29,6 @@ function scheduleOf(card: SavedCard, answers: Answer[]): Schedule {
   return schedule
 }
 
-function picturesIn({ frontPicture, backPicture, frontScene, backScene }: Card) {
-  const inScenes = frontScene || backScene ? JSON.stringify([frontScene, backScene]).matchAll(/"src":"\/(?:figures\/)?([\w-]+\.png)"/g) : []
-  return [frontPicture, backPicture, ...[...inScenes].map(([, name]) => name)].filter(name => typeof name === "string").filter(Boolean)
-}
-
 function rulesInUse() {
   const start = { last: "2026-01-01", due: "2026-01-04", stability: 3, difficulty: 5, reps: 0, lapses: 0 }
   const probe = { id: "probe", start } as SavedCard
@@ -261,13 +256,13 @@ export function openStore(db: Database, now: () => number = Date.now) {
     })
   }
 
-  function figures(names: string[]) {
-    return [...loadRecords<Picture>("file", names.map(name => `figures/${name}`)).values()]
+  function figures(names?: string[]) {
+    return [...loadRecords<Picture & { subject: string }>("file", names?.map(name => `figures/${name}`)).values()]
   }
 
   function wantedPictures() {
     const here = new Set(db.all<{ sha: string }>("select sha from pictures").map(({ sha }) => sha))
-    return figures([...new Set(cards.list().flatMap(picturesIn))]).filter(({ path, sha }) => /\.(png|jpe?g|gif|webp)$/i.test(path) && !here.has(sha))
+    return figures().filter(({ subject, path, sha }) => subject === "figures" && /\.(png|jpe?g|gif|webp)$/i.test(path) && !here.has(sha))
   }
 
   return {

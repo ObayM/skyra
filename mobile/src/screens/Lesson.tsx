@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 import { View } from "react-native"
 import type { Store } from "../data/store"
 import { lessonNotation } from "../notation"
+import { withPictures } from "../pictures"
 import { keepStep, lastStep } from "../place"
 import { useStage } from "../stage"
 import { stepsOf } from "../steps.mjs"
@@ -14,7 +15,7 @@ export function Lesson({ store, id, onClose }: { store: Store; id: string; onClo
   const lesson = useMemo(() => {
     const chat = store.chats().find(known => known.id === id)!
     const messages = store.chat(id)
-    return { title: chat.title ?? "", steps: stepsOf(messages), notation: lessonNotation(store, chat, messages) }
+    return { title: chat.title ?? "", steps: withPictures(store, stepsOf(messages)), notation: lessonNotation(store, chat, messages) }
   }, [id])
   const last = Math.max(0, lesson.steps.length - 1)
   const [at, setAt] = useState(() => Math.min(last, lastStep(id)))

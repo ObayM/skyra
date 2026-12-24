@@ -374,7 +374,7 @@ test("closing while an answer is on its way leaves the data alone", async () => 
   expect(clock.waits()).toEqual([])
 })
 
-test("card pictures download by hash, and a wrong, missing or unrelated file does not", async () => {
+test("figures download by hash, and a wrong, missing or unrelated file does not", async () => {
   const blobs = mkdtempSync(join(tmpdir(), "skyra-blobs-"))
   cleanups.push(() => rmSync(blobs, { recursive: true }))
   const { post, url, token, phone } = await account({ blobs })
@@ -384,12 +384,12 @@ test("card pictures download by hash, and a wrong, missing or unrelated file doe
     return sha
   }
   const file = (subject: string, path: string, sha: string) => ({ kind: "file", id: `${subject}/${path}`, at: 5, data: { subject, path, sha, size: 4 } })
-  const [good, wrong, book, sneaky, inside] = await Promise.all(["good", "wrong", "book", "sneaky", "inside"].map(upload))
+  const [good, wrong, book, sneaky, inside, lesson] = await Promise.all(["good", "wrong", "book", "sneaky", "inside", "lesson"].map(upload))
   const seen = card("k1", 5)
   Object.assign(seen.data, { frontPicture: "a.png", backPicture: "b.png", backScene: { objects: [{ type: "image", src: "/inside.png" }] } })
   const other = card("k2", 5)
   Object.assign(other.data, { frontPicture: "c.png", backPicture: "../../d.png" })
-  await post({ since: 0, changes: [seen, other, file("figures", "unused.png", book), file("figures", "inside.png", inside), file("figures", "a.png", good), file("figures", "b.png", wrong), file("figures", "c.png", "0".repeat(64)), file("s1", "book.png", book), file("figures", "../../d.png", sneaky), file("figures", "notes.pdf", book)] })
+  await post({ since: 0, changes: [seen, other, file("figures", "lesson.png", lesson), file("figures", "inside.png", inside), file("figures", "a.png", good), file("figures", "b.png", wrong), file("figures", "c.png", "0".repeat(64)), file("s1", "book.png", book), file("figures", "../../d.png", sneaky), file("figures", "notes.pdf", book)] })
   const asked: string[] = []
   const twisted = (async (address: string, init: RequestInit) => {
     if (!address.endsWith("/v1/sync")) asked.push(address.slice(-64))
@@ -398,15 +398,15 @@ test("card pictures download by hash, and a wrong, missing or unrelated file doe
   const files = memoryFiles()
   const { store, sync } = await phone({ fetch: twisted, files })
   const arrived: string[] = []
-  const all = new Promise<void>(done => store.watch("picture", ids => void (arrived.push(...ids), files.saved.size === 3 && done())))
+  const all = new Promise<void>(done => store.watch("picture", ids => void (arrived.push(...ids), files.saved.size === 4 && done())))
   await sync.now()
   await all
-  expect([...files.saved.keys()].sort()).toEqual([`${good}.png`, `${sneaky}.png`, `${inside}.png`].sort())
+  expect([...files.saved.keys()].sort()).toEqual([`${good}.png`, `${sneaky}.png`, `${inside}.png`, `${lesson}.png`].sort())
   expect(store.pictureUrl("a.png")).toBe(`file:///pictures/${good}.png`)
-  for (const name of ["b.png", "c.png", "book.png", "unused.png", "", undefined]) expect(store.pictureUrl(name)).toBeUndefined()
+  for (const name of ["b.png", "c.png", "book.png", "", undefined]) expect(store.pictureUrl(name)).toBeUndefined()
   await sync.now()
   await Bun.sleep(5)
-  expect(asked.sort()).toEqual([good, wrong, "0".repeat(64), sneaky, inside].sort())
+  expect(asked.sort()).toEqual([good, wrong, "0".repeat(64), sneaky, inside, lesson].sort())
   await post({ since: 0, changes: [{ kind: "file", id: "figures/a.png", at: 9, deleted: true }] })
   await sync.now()
   expect(store.pictureUrl("a.png")).toBeUndefined()

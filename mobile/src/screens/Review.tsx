@@ -5,6 +5,7 @@ import type { Card, Grade } from "../data/records"
 import type { Store } from "../data/store"
 import { undo } from "../icons"
 import { notationOf } from "../notation"
+import { withPictures } from "../pictures"
 import { dueCards, today, useSession } from "../session"
 import { useStage, type Face } from "../stage"
 import { useLook } from "../theme"
@@ -18,8 +19,8 @@ function faceOf(store: Store, card: Card): Face {
     id: card.id,
     front: side.front,
     back: side.back,
-    frontScene: side.frontScene,
-    backScene: side.backScene,
+    frontScene: withPictures(store, side.frontScene),
+    backScene: withPictures(store, side.backScene),
     frontPicture: store.pictureUrl(side.frontPicture),
     backPicture: store.pictureUrl(side.backPicture),
     notation: notationOf(store, card),
