@@ -1,0 +1,48 @@
+import * as Crypto from "expo-crypto"
+import * as SecureStore from "expo-secure-store"
+import { Directory, File, Paths } from "expo-file-system"
+import { hmac } from "@noble/hashes/hmac.js"
+import { sha256 } from "@noble/hashes/sha2.js"
+import nacl from "tweetnacl"
+import type { Crypto as PairCrypto, Paired } from "./data/pair"
+import type { Files } from "./data/sync"
+
+export const server = process.env.EXPO_PUBLIC_SKYRA_SERVER || "https://skyra.obayy.dev"
+
+export type Account = { token: string; email: string; device: string; host: string; hostKey: string; publicKey: string; secretKey: string }
+
+const key = "account"
+const hex = (bytes: Uint8Array) => Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("")
+
+nacl.setPRNG((target, length) => target.set(Crypto.getRandomBytes(length)))
+
+export const pairCrypto: PairCrypto = {
+  keyPair: () => nacl.box.keyPair(),
+  hmacSha256: async (secret, message) => hmac(sha256, secret, message),
+}
+
+export const files: Files = {
+  async sha256(bytes) {
+    return hex(new Uint8Array(await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, bytes as Uint8Array<ArrayBuffer>)))
+  },
+  async save(name, bytes) {
+    const folder = new Directory(Paths.document, "pictures")
+    folder.create({ intermediates: true, idempotent: true })
+    const file = new File(folder, name)
+    file.write(bytes)
+    return file.uri
+  },
+}
+
+export function savedAccount(): Account | null {
+  const saved = SecureStore.getItem(key)
+  return saved ? JSON.parse(saved) : null
+}
+
+export function keepAccount({ hostKey, publicKey, secretKey, ...rest }: Paired): Account {
+  const account = { ...rest, hostKey: hex(hostKey), publicKey: hex(publicKey), secretKey: hex(secretKey) }
+  SecureStore.setItem(key, JSON.stringify(account))
+  return account
+}
+
+export const forgetAccount = () => SecureStore.deleteItemAsync(key)

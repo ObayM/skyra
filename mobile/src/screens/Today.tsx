@@ -1,0 +1,46 @@
+import { useMemo } from "react"
+import { Image, Pressable, View } from "react-native"
+import type { Store } from "../data/store"
+import { lastStep } from "../place"
+import { queue } from "../session"
+import { stepsOf } from "../steps.mjs"
+import { useLook } from "../theme"
+import { Button, Txt } from "../ui"
+import { useWords } from "../words"
+
+const paintings = { dark: require("../../assets/night.jpg"), light: require("../../assets/day.jpg") }
+
+export function Today({ store, onReview, onLesson }: { store: Store; onReview: () => void; onLesson: (id: string) => void }) {
+  const words = useWords()
+  const { colors, theme } = useLook()
+  const hour = new Date().getHours()
+  const due = queue(store).length
+  const latest = store.chats()[0]
+  const steps = useMemo(() => (latest ? stepsOf(store.chat(latest.id)).length : 0), [latest])
+  const stars = latest ? store.stars().filter(star => star.chat === latest.id).length : 0
+
+  return (
+    <View style={{ flex: 1 }}>
+      <Image source={paintings[theme]} style={{ flex: 1, width: "100%" }} resizeMode="cover" />
+      <View style={{ padding: 20, gap: 4 }}>
+        <Txt size={28} weight="semibold">{hour < 5 || hour >= 17 ? words.evening : hour < 12 ? words.morning : words.afternoon}</Txt>
+        <Txt size={17} color={colors.second}>{due ? words.count("due", due) : words.noneDue}</Txt>
+        {due ? <Button label={words.start} onPress={onReview} style={{ minHeight: 60, marginTop: 12 }} /> : null}
+        {latest && steps ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => onLesson(latest.id)}
+            style={({ pressed }) => ({ marginTop: 12, padding: 16, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: pressed ? colors.raised : colors.surface, gap: 2 })}
+          >
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              <Txt size={13} color={colors.second} style={{ flex: 1 }}>{words.continueLesson}</Txt>
+              {stars ? <Txt size={13} color={colors.gold}>{`${stars} ★`}</Txt> : null}
+            </View>
+            <Txt size={17} weight="medium" lines={2}>{latest.title || words.freeStudy}</Txt>
+            <Txt size={13} color={colors.second}>{words.step(Math.min(steps, lastStep(latest.id) + 1), steps)}</Txt>
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
+  )
+}
