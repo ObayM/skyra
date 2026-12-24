@@ -3,7 +3,7 @@ import { exercises } from "limn/components/lesson/exercises/index"
 type Pose = { exercise: any; scene?: any; guess?: boolean; number?: number; total?: number }
 type Progress = { tries?: any[]; draft?: any; outcome?: string; star?: boolean }
 
-export type Attempt = { value: any; state: "open" | "right" | "wrong" | "shown"; learned?: boolean }
+export type Attempt = { value: any; state: "open" | "given" | "right" | "wrong" | "shown" }
 
 export function slideOf(id: string, { exercise, scene }: Pose, value?: any) {
   return { id, exercise: { ...exercise, prompt: "", hints: undefined }, scene: exercise.kind === "reach" ? posed(scene, value) : scene } as any
@@ -19,8 +19,8 @@ export function blank(pose: Pose): Attempt {
 export function savedAttempt(pose: Pose, progress: Progress = {}): Attempt {
   const { exercise, guess } = pose
   const last = progress.tries?.at(-1)
-  if (progress.outcome && guess) return { value: fromSaved(exercise, last), state: "open" }
-  if (progress.outcome === "right" || progress.outcome === "with_misses") return { value: fromSaved(exercise, last), state: "right", learned: progress.star }
+  if (progress.outcome && guess) return { value: fromSaved(exercise, last), state: "given" }
+  if (progress.outcome === "right" || progress.outcome === "with_misses") return { value: fromSaved(exercise, last), state: "right" }
   if (progress.outcome) return { value: shownAnswer(pose, last), state: "shown" }
   return progress.draft ? { value: fromSaved(exercise, progress.draft), state: "open" } : blank(pose)
 }

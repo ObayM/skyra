@@ -5,7 +5,7 @@ import { blank, checkerOf, checksItself, savedAttempt, shownAnswer, slideOf, typ
 import { wordLead } from "./clean"
 import type { Message, Notation } from "./contract"
 import { Prose } from "./Prose"
-import { buzz } from "./shell"
+import { buzz, tell } from "./shell"
 import { useWords } from "./words"
 
 const SAYS_SO = new Set(["numeric", "name", "configuration", "hotspot", "sketch"])
@@ -18,8 +18,9 @@ export const Exercise = memo(function Exercise({ message, notation, onTurn }: Pr
   const words = useWords()
   const { pose } = message
   const { exercise, guess, number, total } = pose
+  const { outcome, star, hints: hinted = 0 } = message.progress ?? {}
   const [attempt, setAttempt] = useState<Attempt>(() => savedAttempt(pose, message.progress))
-  const [hints, setHints] = useState(0)
+  const [hints, setHints] = useState(hinted)
   const round = useRef(0)
   const { value, state } = attempt
   const slide = useMemo(() => slideOf(message.id, pose, attempt.value), [message.id, pose, round.current])
@@ -31,24 +32,44 @@ export const Exercise = memo(function Exercise({ message, notation, onTurn }: Pr
     setAttempt(next)
   }
 
+  const picks = guess && exercise.kind === "quiz"
+
   const check = (given: any) => {
+    tell({ type: "answered", id: message.id, value: given })
+    if (guess) return setAttempt({ value: given, state: "given" })
     const right = checker.check(slide, given)
     buzz(right ? "right" : "wrong")
     setAttempt({ value: given, state: right || checksItself(exercise) ? "right" : "wrong" })
   }
 
   const answer = (given: any) => {
-    if (checksItself(exercise) && checker.isComplete(slide, given)) check(given)
-    else setAttempt({ value: given, state: "open" })
+    if (state === "given") return
+    if ((picks || checksItself(exercise)) && checker.isComplete(slide, given)) return check(given)
+    setAttempt({ value: given, state: "open" })
+    if (!["quiz", "numeric", "reach"].includes(exercise.kind)) tell({ type: "drafted", id: message.id, value: given })
   }
 
   const followScene = (scope: Record<string, any>) => {
     if (exercise.kind === "reach" && state === "open") answer(Object.fromEntries(Object.keys(reachStart(pose.scene)).map(name => [name, scope[name]])))
   }
 
+  const hint = () => {
+    setHints(hints + 1)
+    tell({ type: "hinted", id: message.id })
+  }
+
+  const reveal = () => {
+    restart({ value: shownAnswer(pose), state: "shown" })
+    tell({ type: "revealed", id: message.id })
+  }
+
   const complete = !!checker.isComplete(slide, value)
-  const solved = guess ? complete : state === "right" || state === "shown"
-  const does = guess || solved ? null : state === "wrong" ? "retry" : checksItself(exercise) ? null : "check"
+  const solved = state === "given" || state === "right" || state === "shown"
+  const does = solved ? null : state === "wrong" ? "retry" : checksItself(exercise) ? null : "check"
+
+  useEffect(() => {
+    if (outcome && !solved) setAttempt(savedAttempt(pose, message.progress))
+  }, [outcome])
 
   useEffect(() => {
     onTurn?.({ id: message.id, solved, does, ready: does !== "check" || complete, act: () => (does === "check" ? check(value) : restart(blank(pose))) })
@@ -62,7 +83,7 @@ export const Exercise = memo(function Exercise({ message, notation, onTurn }: Pr
         key={round.current}
         slide={slide}
         value={value}
-        checked={state !== "open"}
+        checked={state === "right" || state === "wrong" || state === "shown"}
         correct={state === "right" || (state === "shown" && checker.check(slide, value))}
         revealAnswer={state === "right" || state === "shown"}
         onChange={answer}
@@ -89,11 +110,11 @@ export const Exercise = memo(function Exercise({ message, notation, onTurn }: Pr
         <span dir="auto">{exercise.skill}</span>
       </header>
       {body}
-      {state === "right" && <Learned star={attempt.learned} text={attempt.learned ? words.learned : words.right} />}
+      {state === "right" && <Learned star={star} text={star ? words.learned : words.right} />}
       {state === "wrong" && !SAYS_SO.has(exercise.kind) && <p className="missed"><bdi>{words.notYet}</bdi></p>}
       <footer>
         {left && (
-          <button className="ghost" onClick={() => setHints(hints + 1)}>
+          <button className="ghost" onClick={hint}>
             {words.hint}
           </button>
         )}
@@ -102,7 +123,7 @@ export const Exercise = memo(function Exercise({ message, notation, onTurn }: Pr
             {words.tryAgain}
           </button>
         ) : (
-          <button className="ghost" onClick={() => restart({ value: shownAnswer(pose), state: "shown" })}>
+          <button className="ghost" onClick={reveal}>
             {words.showAnswer}
           </button>
         )}

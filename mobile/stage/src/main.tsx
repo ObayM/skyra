@@ -2,6 +2,7 @@ import { useImperativeHandle, useRef, useState, type Ref, type SyntheticEvent } 
 import { createRoot } from "react-dom/client"
 import { flushSync } from "react-dom"
 import type { Look, ToStage } from "./contract"
+import { grown } from "./grow"
 import { Lesson, type LessonActions } from "./Lesson"
 import { Review, type ReviewActions } from "./Review"
 import { SettingsProvider } from "./Settings"
@@ -26,6 +27,9 @@ function Stage({ receiver }: { receiver: Ref<Receiver> }) {
         case "lesson":
           opened.current++
           return setLesson(message)
+        case "grow":
+          flushSync(() => setLesson(known => known && grown(known, message)))
+          return message.at === undefined ? undefined : reader.current?.go(message.at)
         case "press":
           return reader.current?.press()
         case "review":
@@ -44,7 +48,7 @@ function Stage({ receiver }: { receiver: Ref<Receiver> }) {
   return (
     <SettingsProvider value={look}>
       <div className="stage limn-root" data-look={look.theme} data-still={!look.motion || undefined} dir={look.language === "ar" ? "rtl" : "ltr"} lang={look.language} onErrorCapture={hidePicture}>
-        {lesson ? <Lesson key={opened.current} steps={lesson.steps} first={lesson.at} notation={lesson.notation} title={lesson.title} actions={reader} /> : <Review actions={review} />}
+        {lesson ? <Lesson key={opened.current} steps={lesson.steps} first={lesson.at} notation={lesson.notation} title={lesson.title} tail={lesson.tail} actions={reader} /> : <Review actions={review} />}
       </div>
     </SettingsProvider>
   )

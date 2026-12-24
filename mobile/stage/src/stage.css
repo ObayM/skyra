@@ -253,6 +253,99 @@ body {
   white-space: pre-wrap;
 }
 
+.tail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: rise 220ms ease-out;
+}
+
+.tail .bubble {
+  margin-block: 0;
+  opacity: 0.55;
+}
+
+.says {
+  font-size: 0.9375rem;
+  color: var(--look-second);
+}
+
+.says[data-busy] {
+  animation: breathe 1.8s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.cards header {
+  font-size: 0.875rem;
+  color: var(--look-second);
+}
+
+.cards [role="checkbox"] {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  width: 100%;
+  border-top: 1px solid var(--look-line);
+  padding-block: 12px;
+  text-align: start;
+}
+
+.cards header + [role="checkbox"] {
+  margin-top: 8px;
+}
+
+.cards [role="checkbox"] > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.cards .prose {
+  font-size: 0.9375rem;
+}
+
+.cards .behind {
+  margin-top: 4px;
+  color: var(--look-second);
+}
+
+.cards svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--look-input);
+  border-radius: 6px;
+  padding: 3px;
+  fill: transparent;
+}
+
+.cards [aria-checked="true"] svg {
+  border-color: #346bf1;
+  background: #346bf1;
+  fill: #ffffff;
+}
+
+.cards [aria-checked="false"] > div {
+  opacity: 0.45;
+}
+
+.cards .save {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 4px;
+  border-radius: 6px;
+  background: var(--raised);
+  font-weight: 500;
+}
+
+.cards .save:active {
+  scale: 0.98;
+}
+
 .quiet {
   font-size: 0.875rem;
   color: var(--look-second);

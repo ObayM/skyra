@@ -20,7 +20,9 @@ export type Face = {
 
 export type Message = { id: string; role: string; [field: string]: any }
 export type Step = { id: string; messages: Message[]; reply?: Message }
-export type Press = { does: "check" | "retry" | "next" | "done" | "return"; ready: boolean }
+export type Outline = { id: string; messages: string[]; reply?: string }
+export type Tail = { at: number; says: string; busy: boolean; held: string[] }
+export type Press = { does: "check" | "retry" | "next" | "done" | "return" | "exercise"; ready: boolean }
 
 export type ToStage =
   | ({ type: "look" } & Look)
@@ -28,7 +30,8 @@ export type ToStage =
   | { type: "go"; cards: Face[]; at: number; flipped?: boolean }
   | { type: "flip" }
   | { type: "grade"; grade: Grade }
-  | { type: "lesson"; steps: Step[]; at: number; notation: Notation; title: string }
+  | { type: "lesson"; steps: Step[]; at: number; notation: Notation; title: string; tail?: Tail }
+  | { type: "grow"; steps: Outline[]; messages: Message[]; at?: number; notation: Notation; title: string; tail?: Tail }
   | { type: "press" }
 
 export type ToShell =
@@ -37,5 +40,9 @@ export type ToShell =
   | { type: "graded"; id: string; grade: Grade }
   | { type: "step"; at: number }
   | ({ type: "button" } & Press)
+  | { type: "answered" | "drafted"; id: string; value: any }
+  | { type: "hinted" | "revealed" | "kept"; id: string }
+  | { type: "dropped"; id: string; at: number }
+  | { type: "moved"; id: string; values: Record<string, any> }
   | { type: "moment"; kind: "tick" | "right" | "wrong" | "grab" }
   | { type: "fault"; text: string }

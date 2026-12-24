@@ -1,7 +1,7 @@
 import { createContext, forwardRef, useContext, useEffect, useImperativeHandle, useRef, type RefObject } from "react"
 import { useWindowDimensions, type StyleProp, type ViewStyle } from "react-native"
 import { WebView } from "react-native-webview"
-import type { Message } from "./data/records"
+import { growth, type LessonOrder } from "./growth"
 import { useLook } from "./theme"
 import { buzz } from "./ui"
 
@@ -16,15 +16,14 @@ export type Face = {
   notation: "ar" | "latin"
   source: string
 }
-export type Step = { id: string; messages: Message[]; reply?: Message }
-export type Press = { does: "check" | "retry" | "next" | "done" | "return"; ready: boolean }
+export type Press = { does: "check" | "retry" | "next" | "done" | "return" | "exercise"; ready: boolean }
 
 type Order =
   | { type: "review"; cards: Face[]; at: number; flipped?: boolean; still?: boolean }
   | { type: "go"; cards: Face[]; at: number; flipped?: boolean }
   | { type: "flip" }
   | { type: "grade"; grade: number }
-  | { type: "lesson"; steps: Step[]; at: number; notation: "ar" | "latin"; title: string }
+  | LessonOrder
   | { type: "press" }
 
 export type News =
@@ -33,6 +32,10 @@ export type News =
   | { type: "graded"; id: string; grade: 1 | 2 | 3 | 4 }
   | { type: "step"; at: number }
   | ({ type: "button" } & Press)
+  | { type: "answered" | "drafted"; id: string; value: unknown }
+  | { type: "hinted" | "revealed" | "kept"; id: string }
+  | { type: "dropped"; id: string; at: number }
+  | { type: "moved"; id: string; values: Record<string, unknown> }
   | { type: "moment"; kind: keyof typeof buzz }
   | { type: "fault"; text: string }
 
@@ -69,8 +72,11 @@ export const Stage = forwardRef<StageHandle, { motion: boolean; style?: StylePro
 
   useImperativeHandle(ref, () => ({
     post(order) {
+      const before = shown.current
       remember(order)
-      if (ready.current) send(order)
+      if (!ready.current) return
+      const next = order.type === "lesson" && before?.type === "lesson" && before.id === order.id ? growth(before, order) : order
+      if (next) send(next)
     },
     listen(next) {
       hear.current = next
