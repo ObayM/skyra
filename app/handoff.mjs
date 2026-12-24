@@ -49,7 +49,7 @@ function checkLine(message) {
 function lineOf(message) {
     switch (message.role) {
     case "learner":
-        return `Learner: ${message.text}`
+        return `Learner: ${message.text}${message.photo ? " [sent with a photo]" : ""}`
     case "agent":
         return `Skyra: ${message.text}`
     case "check":

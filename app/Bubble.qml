@@ -4,12 +4,23 @@ Item {
     id: root
 
     property string text
+    property var photo: null
 
-    implicitHeight: bubble.height
+    implicitHeight: bubble.y + bubble.height
+
+    PhotoView {
+        id: shot
+
+        anchors.right: parent.right
+        visible: root.photo !== null
+        photo: root.photo
+        room: Math.min(320, root.width * 0.8)
+    }
 
     Rectangle {
         id: bubble
 
+        y: shot.visible ? shot.height + 8 : 0
         anchors.right: parent.right
         width: Math.min(words.implicitWidth, root.width * 0.8 - 32) + 32
         height: words.height + 20

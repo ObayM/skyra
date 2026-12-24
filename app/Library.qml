@@ -125,6 +125,9 @@ QtObject {
             library.subjects = library.subjects.map(subject => subject.id === id ? Object.assign({}, subject, { field }) : subject)
             ChatStore.saveSubjects(library.subjects)
         }
+        function onPhotoMarked(chat, box) {
+            library.live[chat]?.boxPhoto(box)
+        }
         function onPadMarked(chat, wrong) {
             library.live[chat]?.mark(wrong)
         }

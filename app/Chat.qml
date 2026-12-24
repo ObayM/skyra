@@ -129,7 +129,7 @@ QtObject {
             else if (message.role === "exam_done")
                 addExamEnd(message)
             else
-                messages.append(entry(message.role, message.text))
+                messages.append(entry(message.role, message.text, "", "", "", message.photo ? JSON.stringify(message.photo) : ""))
             if (message.id)
                 messages.setProperty(messages.count - 1, "key", message.id)
         }
@@ -296,8 +296,17 @@ QtObject {
         turnStart = messages.count
         const state = sceneState()
         const said = [added.length ? `<files_added>${added.join("\n")}</files_added>` : "", state ? `<scene_state>\n${state}\n</scene_state>` : "", context ?? "", text].filter(Boolean).join("\n\n")
-        Agent.send(chatId, handingOver(said, at ?? messages.count - 1))
+        const from = at ?? messages.count - 1
+        const { role, progress } = messages.get(from)
+        if (role === "learner" && progress)
+            sendPhoto(handingOver(said, from), JSON.parse(progress))
+        else
+            Agent.send(chatId, handingOver(said, from))
         added = []
+    }
+
+    function sendPhoto(said, photo) {
+        Agent.sendPhoto(chatId, said, ChatStore.figures + "/" + photo.name, photo.working ?? false)
     }
 
     function addFiles(names) {
@@ -422,6 +431,18 @@ QtObject {
             return
         waiting = true
         messages.append(entry("pad", "", "", "", "", "", wrong))
+    }
+
+    function boxPhoto(box) {
+        flush()
+        reading = 0
+        if (!box.length)
+            return
+        for (let i = messages.count - 1; i >= 0; i--) {
+            const { role, progress } = messages.get(i)
+            if (role === "learner" && progress)
+                return messages.setProperty(i, "progress", JSON.stringify(Object.assign(JSON.parse(progress), { box })))
+        }
     }
 
     function planned(newPlan) {
@@ -697,7 +718,7 @@ QtObject {
         if (message.role === "exam_done")
             return Object.assign({ role: "exam_done" }, JSON.parse(message.text))
         if (message.role !== "error")
-            return { role: message.role, text: message.text }
+            return Object.assign({ role: message.role, text: message.text }, message.progress ? { photo: JSON.parse(message.progress) } : {})
         return null
     }
 

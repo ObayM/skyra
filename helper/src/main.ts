@@ -433,7 +433,6 @@ function skyraTools(chat: Chat) {
       if (box && !chat.wrote) return refuse("Write your first sentence before you mark the photo.")
       if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
       out({ type: "photo_mark", chat: chat.id, box: box ?? null })
-      if (box) chat.wrote = false
       return { content: [{ type: "text", text: box ? "That line is boxed on the photo, and the learner sees it." : "The photo is marked right." }] }
     },
   )

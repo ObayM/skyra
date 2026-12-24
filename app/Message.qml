@@ -118,6 +118,7 @@ Item {
         id: bubble
 
         Bubble {
+            photo: message.role === "learner" && message.progress ? JSON.parse(message.progress) : null
             text: message.role === "check" && !message.text ? qsTr("Check my work") : message.text
         }
     }

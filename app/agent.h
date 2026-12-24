@@ -33,6 +33,7 @@ public:
     Q_INVOKABLE void send(const QString &chat, const QString &text);
     Q_INVOKABLE void steer(const QString &chat, const QString &id, const QString &text);
     Q_INVOKABLE void checkWork(const QString &chat, const QString &text, const QString &image, int lines);
+    Q_INVOKABLE void sendPhoto(const QString &chat, const QString &text, const QUrl &photo, bool working);
     Q_INVOKABLE void checkTyped(const QString &chat, const QString &text, const QString &typed, int lines);
     Q_INVOKABLE void stop(const QString &chat);
     Q_INVOKABLE void title(const QString &chat, const QString &text, const QVariantMap &choice);
@@ -59,6 +60,7 @@ signals:
     void sceneShown(const QString &chat, const QString &scene, const QString &title);
     void exercisePosed(const QString &chat, const QString &pose);
     void padMarked(const QString &chat, int wrong);
+    void photoMarked(const QString &chat, const QVariantList &box);
     void planned(const QString &chat, const QVariantMap &plan);
     void suggested(const QString &chat, const QString &title, const QString &mathly);
     void cardsProposed(const QString &chat, const QVariantList &cards);

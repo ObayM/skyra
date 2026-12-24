@@ -236,6 +236,15 @@ void Agent::send(const QString &chat, const QString &text)
     ask(chat, {{"type", "send"}, {"chat", chat}, {"text", text}});
 }
 
+void Agent::sendPhoto(const QString &chat, const QString &text, const QUrl &photo, bool working)
+{
+    QFile file(photo.toLocalFile());
+    if (!file.open(QIODevice::ReadOnly))
+        return send(chat, text);
+    const QJsonObject sent{{"data", QString::fromLatin1(file.readAll().toBase64())}, {"working", working}};
+    ask(chat, {{"type", "send"}, {"chat", chat}, {"text", text}, {"photo", sent}});
+}
+
 void Agent::steer(const QString &chat, const QString &id, const QString &text)
 {
     write({{"type", "steer"}, {"chat", chat}, {"id", id}, {"text", text}});
@@ -425,6 +434,8 @@ void Agent::handle(const QJsonObject &message)
         emit exercisePosed(chat, QString::fromUtf8(QJsonDocument(pose).toJson(QJsonDocument::Compact)));
     } else if (type == QLatin1String("pad")) {
         emit padMarked(chat, message["wrong"].toInt());
+    } else if (type == QLatin1String("photo_mark")) {
+        emit photoMarked(chat, message["box"].toArray().toVariantList());
     } else if (type == QLatin1String("planned")) {
         emit planned(chat, message["plan"].toObject().toVariantMap());
     } else if (type == QLatin1String("cards")) {

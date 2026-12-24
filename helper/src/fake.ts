@@ -894,7 +894,7 @@ async function photoReply(chat: string, working: boolean) {
   if (working && !turn.stopped) {
     out({ type: "photo_mark", chat, box: [0.1, 0.42, 0.72, 0.56] })
     await sleep(600)
-    await stream(chat, turn, "Look at the boxed line. You wrote $4^3 = 12$. What is $4 \\times 4 \\times 4$?")
+    await stream(chat, turn, "\n\nLook at the boxed line. You wrote $4^3 = 12$. What is $4 \\times 4 \\times 4$?")
   }
   running.delete(chat)
   out({ type: "done", chat, session: sessionOf(chat) })

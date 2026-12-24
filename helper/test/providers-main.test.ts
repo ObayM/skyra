@@ -482,7 +482,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     const box = [0.1, 0.4, 0.7, 0.55]
     const text = tools({ say: "I read your working." }, { call: "mark_photo", args: { box } }, { say: "Look at that line." })
     const events = await turn(h, { ...say(text), photo: { data: "/9j/AAAA", working: true } })
-    expect(shape(events)).toEqual(["I read your working.", "photo_mark", "Look at that line.", "done"])
+    expect(shape(events)).toEqual(["I read your working.", "photo_mark", "\n\n", "Look at that line.", "done"])
     expect(events.find(m => m.type === "photo_mark")).toEqual({ type: "photo_mark", chat: "c1", box })
     expect(prompts(h).at(-1)).toEqual([
       { type: "text", text: `${text}\n\n${workingPhoto}` },
