@@ -1,4 +1,4 @@
-import os, re, subprocess as sp, sys, time
+import json, os, re, subprocess as sp, sys, time
 OUT = os.environ["OUT"]
 PKG = "dev.obayy.skyra"
 def adb(*args, raw=False):
@@ -23,6 +23,32 @@ def tap(*wanted, wait=20):
     at = find(*wanted, wait=wait)
     if at: adb("shell", "input", "tap", str(at[0]), str(at[1]))
     return at
+WATCH = """(() => { const t0 = performance.now(), log = window.log = []; const note = (...what) => log.push([Math.round(performance.now() - t0), ...what]);
+for (const name of ['pointerdown','pointermove','pointerup','pointercancel','touchstart','touchmove','touchend','touchcancel','click','gotpointercapture','lostpointercapture'])
+  addEventListener(name, e => note(name, Math.round(e.clientX ?? e.touches[0]?.clientX ?? 0), Math.round(e.clientY ?? 0), e.cancelable, e.target.className?.toString().slice(0, 30)), { capture: true, passive: true });
+let last = performance.now(); const tick = () => { const now = performance.now(); if (now - last > 120) note('stall', Math.round(now - last)); last = now; requestAnimationFrame(tick) }; tick();
+new MutationObserver(all => all.forEach(m => m.attributeName === 'data-flipped' && note('flipped', m.target.dataset.flipped))).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-flipped'] });
+const post = window.stage.post; window.stage.post = json => { note('post', json.slice(0, 60)); post(json); note('posted') }; return innerWidth + 'x' + innerHeight + ' ' + devicePixelRatio + ' ' + navigator.userAgent })()"""
+page = None
+def js(code):
+    global page
+    try:
+        if not page:
+            import urllib.request, websocket
+            socket = re.search(r"@(webview_devtools_remote_\d+)", adb("shell", "cat", "/proc/net/unix"))[1]
+            adb("forward", "tcp:9333", f"localabstract:{socket}")
+            target = json.load(urllib.request.urlopen("http://127.0.0.1:9333/json"))[0]
+            page = websocket.create_connection(target["webSocketDebuggerUrl"], suppress_origin=True, timeout=30)
+        page.send(json.dumps({"id": 1, "method": "Runtime.evaluate", "params": {"expression": code, "returnByValue": True}}))
+        while True:
+            reply = json.loads(page.recv())
+            if reply.get("id") == 1: return reply["result"]["result"].get("value")
+    except Exception as error:
+        return f"no page: {error!r}"
+def log(name): print("PAGE", name, json.dumps(js("log.splice(0)")), flush=True)
+def slow_swipe(name, *path):
+    move = sp.Popen(["adb", "shell", "input", "swipe", *map(str, path), "3000"])
+    time.sleep(2); shot(name); move.wait()
 def seen(name, *wanted): steps.append((name, bool(find(*wanted, wait=6))))
 def swipe(x0, y0, x1, y1, ms=180): adb("shell", "input", "swipe", *map(str, (x0, y0, x1, y1, ms)))
 w, h = map(int, re.search(r"(\d+)x(\d+)", adb("shell", "wm", "size")).groups())
@@ -44,27 +70,33 @@ try:
     steps.append(("today", bool(find("^Start$", "^بدء$", wait=40)))); time.sleep(1); shot("04-today")
     step("05-review", "^Start$", "^بدء$")
     seen("the first question", "tell you about", "What does")
+    print("PAGE is", js(WATCH), flush=True)
     step("06-flipped", "Show answer", "عرض الإجابة")
+    time.sleep(3); shot("06-flipped-later"); log("flip")
     seen("the first answer", "The slope of the tangent")
-    step("07-good", "^Good,", "^جيد,")
+    step("07-good", "^Good", "^جيد")
     step("08-flipped", "Show answer", "عرض الإجابة")
-    swipe(w * 3 // 4, h // 2, w // 8, h // 2); time.sleep(1.2); shot("09-swiped-again")
+    swipe(w * 3 // 4, h // 2, w // 8, h // 2); time.sleep(1.2); shot("09-swiped-again"); log("swipe")
     seen("the next question after a swipe", "Show answer", "عرض الإجابة")
     step("10-undone", "^Undo$", "^تراجع$")
-    step("11-again", "^Again,", "^مجددًا,")
+    step("11-again", "^Again", "^مجددًا")
     step("12-flipped", "Show answer", "عرض الإجابة")
-    swipe(w // 4, h // 2, w * 7 // 8, h // 2); time.sleep(1.2); shot("13-swiped-good")
-    for i in range(6):
+    swipe(w // 4, h // 2, w * 7 // 8, h // 2); time.sleep(1.2); shot("13-swiped-good"); log("swipe good")
+    adb("shell", "input", "tap", str(w // 2), str(h // 3)); time.sleep(1); shot("13b-tapped"); log("tap")
+    seen("the answer after a tap", "^Good", "^جيد")
+    slow_swipe("13c-slow-swipe", w // 4, h // 3, w * 3 // 4, h // 3); time.sleep(1); shot("13d-swiped"); log("slow swipe")
+    for i in range(8):
         if not tap("Show answer", "عرض الإجابة", wait=6): break
         time.sleep(0.8)
         if i == 0: shot("14-scene")
-        tap("^Good,", "^جيد,"); time.sleep(0.9)
+        tap("^Good", "^جيد"); time.sleep(0.9)
     shot("15-end")
+    log("session")
     step("16-home", "^Finish$", "^إنهاء$")
     step("17-lessons", "^Lessons$", "^الدروس$")
     step("18-lesson", "Derivatives as slopes")
     seen("the lesson", "zoom in")
-    swipe(w // 2, h // 2, w // 2 + 160, h // 2, 500); time.sleep(0.8); shot("19-scene-dragged")
+    swipe(w // 2, h // 2, w // 2 + 160, h // 2, 500); time.sleep(0.8); shot("19-scene-dragged"); log("scene drag")
     for i in range(3): step(f"2{i}-step", "^Continue$", "^متابعة$")
     adb("shell", "input", "keyevent", "BACK"); time.sleep(1); shot("24-back")
     step("25-arabic", "كبلر الثالث")
