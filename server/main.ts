@@ -61,14 +61,18 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
   const codeHash = (email: string, code: string) => createHmac("sha256", secret).update(`${email}:${code}`).digest("hex")
   const sentSince = (key: string) => (db.query("select count(*) as n from sends where key = ? and at > ?").get(key, now() - hour) as { n: number }).n
 
+  function countSent(...keys: string[]) {
+    for (const key of keys) db.run("insert into sends values (?, ?)", [key, now()])
+    db.run("delete from sends where at < ?", [now() - hour])
+  }
+
   async function sendCode(request: Request, address: string) {
     const email = emailOf((await request.json().catch(() => ({})))?.email)
     if (!looksLikeEmail(email)) return problem("bad_email", 400)
     if (sentSince(`email:${email}`) >= codesPerEmail || sentSince(`address:${address}`) >= codesPerAddress) return problem("too_many", 429)
     const code = newCode()
     db.run("insert or replace into codes values (?, ?, ?, 0)", [email, codeHash(email, code), now() + codeLife])
-    db.run("insert into sends values (?, ?), (?, ?)", [`email:${email}`, now(), `address:${address}`, now()])
-    db.run("delete from sends where at < ?", [now() - hour])
+    countSent(`email:${email}`, `address:${address}`)
     try {
       await mail(email, code)
     } catch (error) {
