@@ -85,7 +85,7 @@ const tools: Record<string, (args: any) => { text: string; isError?: boolean }> 
 const base64url = (data: string) => createHash("sha256").update(data).digest("base64url")
 const isLoopback = (url: URL) => url.hostname === "127.0.0.1"
 
-export function startFakeMathly({ deny = false, forbidden = false, expiresIn = 3600 } = {}) {
+export function startFakeMathly({ deny = false, forbidden = false, expiresIn = 3600, port = 0, asks = false } = {}) {
   const clients = new Map<string, string[]>()
   const codes = new Map<string, { client: string; challenge: string; redirect: string }>()
   const access = new Map<string, number>()
@@ -113,7 +113,7 @@ export function startFakeMathly({ deny = false, forbidden = false, expiresIn = 3
 
   const server = Bun.serve({
     hostname: "127.0.0.1",
-    port: 0,
+    port,
     async fetch(request) {
       const url = new URL(request.url)
       const path = url.pathname
@@ -139,6 +139,7 @@ export function startFakeMathly({ deny = false, forbidden = false, expiresIn = 3
           codes.set(code, { client: q.get("client_id")!, challenge: q.get("code_challenge")!, redirect })
           back.searchParams.set("code", code)
         }
+        if (asks) return new Response(`<meta name="viewport" content="width=device-width"><button style="font-size:24px;padding:20px" onclick="fetch('/').then(() => location.assign('${back}'))">Allow</button>`, { headers: { "content-type": "text/html" } })
         return Response.redirect(back.toString(), 302)
       }
       if (path === "/api/auth/oauth2/token") {
