@@ -45,6 +45,9 @@ jobs:
       - name: Tests
         working-directory: skyra/mobile
         run: bun test test
+      - name: Bundle
+        working-directory: skyra/mobile
+        run: npx expo export --platform android --output-dir /tmp/bundle
 
   build:
     strategy:
