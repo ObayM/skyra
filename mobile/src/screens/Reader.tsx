@@ -1,5 +1,5 @@
-import type { ReactNode } from "react"
-import { View } from "react-native"
+import { useEffect, useState, type ReactNode } from "react"
+import { Keyboard, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { close } from "../icons"
 import { useWords } from "../words"
@@ -26,9 +26,23 @@ export function Header({ title, share, onClose, children }: { title: string; sha
 
 export const headerHeight = 58
 
+export function useBottom() {
+  const { bottom } = useSafeAreaInsets()
+  const [keyboard, setKeyboard] = useState(0)
+  useEffect(() => {
+    const shown = Keyboard.addListener("keyboardDidShow", ({ endCoordinates }) => setKeyboard(endCoordinates.height))
+    const hidden = Keyboard.addListener("keyboardDidHide", () => setKeyboard(0))
+    return () => {
+      shown.remove()
+      hidden.remove()
+    }
+  }, [])
+  return keyboard ? keyboard + bottom : bottom
+}
+
 export function Bar({ children }: { children: ReactNode }) {
   const { colors } = useLook()
-  const { bottom } = useSafeAreaInsets()
+  const bottom = useBottom()
   return (
     <View style={{ height: barHeight + bottom, paddingBottom: bottom, backgroundColor: colors.night, borderTopWidth: 1, borderColor: colors.line, justifyContent: "center", paddingHorizontal: 12 }}>
       {children}

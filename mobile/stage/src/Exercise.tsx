@@ -1,6 +1,6 @@
 import SlideView from "limn/components/lesson/SlideView"
 import { reachStart } from "limn/engine/checks/reach"
-import { memo, useMemo, useRef, useState } from "react"
+import { memo, useEffect, useMemo, useRef, useState } from "react"
 import { blank, checkerOf, checksItself, savedAttempt, shownAnswer, slideOf, type Attempt } from "./attempt"
 import { wordLead } from "./clean"
 import type { Message, Notation } from "./contract"
@@ -10,7 +10,11 @@ import { useWords } from "./words"
 
 const SAYS_SO = new Set(["numeric", "name", "configuration", "hotspot", "sketch"])
 
-export const Exercise = memo(function Exercise({ message, notation }: { message: Message; notation: Notation }) {
+export type Turn = { id: string; solved: boolean; does: "check" | "retry" | null; ready: boolean; act(): void }
+
+type Props = { message: Message; notation: Notation; onTurn?(turn: Turn): void }
+
+export const Exercise = memo(function Exercise({ message, notation, onTurn }: Props) {
   const words = useWords()
   const { pose } = message
   const { exercise, guess, number, total } = pose
@@ -41,6 +45,14 @@ export const Exercise = memo(function Exercise({ message, notation }: { message:
   const followScene = (scope: Record<string, any>) => {
     if (exercise.kind === "reach" && state === "open") answer(Object.fromEntries(Object.keys(reachStart(pose.scene)).map(name => [name, scope[name]])))
   }
+
+  const complete = !!checker.isComplete(slide, value)
+  const solved = guess ? complete : state === "right" || state === "shown"
+  const does = guess || solved ? null : state === "wrong" ? "retry" : checksItself(exercise) ? null : "check"
+
+  useEffect(() => {
+    onTurn?.({ id: message.id, solved, does, ready: does !== "check" || complete, act: () => (does === "check" ? check(value) : restart(blank(pose))) })
+  }, [onTurn, solved, does, complete, value])
 
   const left = exercise.hints?.length > hints && state !== "right" && state !== "shown"
   const body = (
@@ -80,22 +92,16 @@ export const Exercise = memo(function Exercise({ message, notation }: { message:
       {state === "right" && <Learned star={attempt.learned} text={attempt.learned ? words.learned : words.right} />}
       {state === "wrong" && !SAYS_SO.has(exercise.kind) && <p className="missed">{words.notYet}</p>}
       <footer>
-        {state === "open" && !checksItself(exercise) && (
-          <button className="main" disabled={!checker.isComplete(slide, value)} onClick={() => check(value)}>
-            {words.check}
-          </button>
-        )}
-        {state !== "open" && (
-          <button className={state === "wrong" ? "main" : "second"} onClick={() => restart(blank(pose))}>
-            {words.tryAgain}
-          </button>
-        )}
         {left && (
           <button className="ghost" onClick={() => setHints(hints + 1)}>
             {words.hint}
           </button>
         )}
-        {state === "wrong" && (
+        {solved ? (
+          <button className="ghost" onClick={() => restart(blank(pose))}>
+            {words.tryAgain}
+          </button>
+        ) : (
           <button className="ghost" onClick={() => restart({ value: shownAnswer(pose), state: "shown" })}>
             {words.showAnswer}
           </button>

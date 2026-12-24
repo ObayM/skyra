@@ -5,7 +5,7 @@ const PAUSE = 50
 export type Swipe = {
   start(): number
   move(x: number): void
-  end(x: number, speed: number, travel: number): void
+  end(x: number, speed: number): void
   cancel(x: number): void
 }
 
@@ -44,7 +44,7 @@ export function follow(area: HTMLElement, swipe: { current: Swipe }) {
     held = null
     if (from === null) return
     const travel = trail.at(-1)!.x - x
-    if (event.type === "pointerup") swipe.current.end(from + travel, speedOf(trail, event.timeStamp), travel)
+    if (event.type === "pointerup") swipe.current.end(from + travel, speedOf(trail, event.timeStamp))
     else swipe.current.cancel(from + travel)
   }
 

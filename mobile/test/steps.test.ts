@@ -65,3 +65,22 @@ test("nothing to show is no steps", () => {
     expect(stepsOf([])).toEqual([])
     expect(stepsOf([say("result"), say("plan")])).toEqual([])
 })
+
+test("the teacher's reply stays under the exercise it answers", () => {
+    const found = stepsOf([say("agent", "Look."), say("exercise"), say("agent", "Right, it doubles.\n\nNow the next idea.\n\n- one"), say("exercise")])
+    expect(found.map(step => [step.messages.map((message: Said) => message.text), step.reply?.text])).toEqual([
+        [["Look.", ""], "Right, it doubles."],
+        [["Now the next idea.\n\n- one", ""], undefined],
+    ])
+})
+
+test("a message that only replies does not leave an empty step", () => {
+    const found = stepsOf([say("exercise"), say("agent", "Right."), say("exercise")])
+    expect(found.map(step => [step.messages.map((message: Said) => message.role).join(" "), step.reply?.text])).toEqual([["exercise", "Right."], ["exercise", undefined]])
+    expect(stepsOf([say("exercise"), say("agent", "Right.")])).toHaveLength(1)
+})
+
+test("a text that leads into something else is not cut", () => {
+    for (const text of ["Remember this:\n\n$$x$$", "- one\n- two\n\nmore", "## Next\n\nmore", "Long. ".repeat(100)])
+        expect(stepsOf([say("exercise"), say("agent", text)]).map(step => step.reply)).toEqual([undefined, undefined])
+})

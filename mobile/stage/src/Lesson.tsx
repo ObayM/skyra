@@ -1,108 +1,96 @@
 import { memo, startTransition, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react"
-import type { Notation, Step } from "./contract"
+import type { Notation, Press, Step } from "./contract"
+import type { Turn } from "./Exercise"
 import { Message } from "./Message"
-import { glide, hold, place } from "./motion"
 import { useSettings } from "./Settings"
 import { tell } from "./shell"
-import { useSwipe } from "./swipe"
 import { useWide } from "./wide"
 
-export type LessonActions = { step(at: number): void }
+export type LessonActions = { press(): void }
 
 type Props = { steps: Step[]; first: number; notation: Notation; title: string; actions: Ref<LessonActions> }
 
-const FLICK = 0.35
-const TURN = 0.33
+const PEEK = 76
+const ROOM = 24
 
 export function Lesson({ steps, first, notation, title, actions }: Props) {
-  const { language, motion } = useSettings()
+  const { motion } = useSettings()
   const area = useRef<HTMLDivElement>(null)
-  const track = useRef<HTMLDivElement>(null)
-  const at = useRef(first)
-  const [near, setNear] = useState(first)
-  const forward = language === "ar" ? 1 : -1
-  const last = steps.length - 1
+  const [at, setAt] = useState(first)
+  const [from, setFrom] = useState(Math.max(0, first - 1))
+  const [turns, setTurns] = useState<Record<string, Turn>>({})
+  const [away, setAway] = useState(false)
+  const opened = useRef(false)
+  useWide(area)
 
-  const restOf = useCallback((step: number) => forward * step * area.current!.clientWidth, [forward])
+  const hear = useCallback((turn: Turn) => setTurns(known => ({ ...known, [turn.id]: turn })), [])
+  const turnOf = (step: Step) => turns[step.messages.at(-1)!.id]
+  const turn = turnOf(steps[at])
+  const press: Press = away ? { does: "return", ready: true } : turn?.does ? { does: turn.does, ready: turn.ready } : { does: at === steps.length - 1 ? "done" : "next", ready: true }
 
-  const turnTo = (step: number, from: number, speed = 0) => {
-    at.current = step
-    glide(track.current!, { from, to: restOf(step), speed, motion }).then(() => startTransition(() => setNear(at.current)))
-  }
+  const now = () => area.current!.querySelector<HTMLElement>(".beat[data-now]")!
+  const restOf = (beat: HTMLElement) => (at ? beat.offsetTop - PEEK : 0)
+  const goTo = (top: number, smooth = motion) => area.current!.scrollTo({ top, behavior: smooth ? "smooth" : "instant" })
 
   useLayoutEffect(() => {
-    at.current = first
-    setNear(first)
-    const watch = new ResizeObserver(() => place(track.current!, restOf(at.current)))
-    watch.observe(area.current!)
-    return () => watch.disconnect()
-  }, [first, steps, restOf])
+    goTo(restOf(now()), opened.current && motion)
+    opened.current = true
+  }, [at])
+
+  useEffect(() => {
+    if (from) startTransition(() => setFrom(from - 1))
+  }, [from])
+
+  useEffect(() => tell({ type: "button", ...press }), [press.does, press.ready])
+
+  useEffect(() => {
+    const reply = now().querySelector(".reply")
+    if (!reply || !turn?.solved) return
+    const below = reply.getBoundingClientRect().bottom + ROOM - area.current!.getBoundingClientRect().bottom
+    if (below > 0) goTo(area.current!.scrollTop + below)
+  }, [turn?.solved])
 
   useImperativeHandle(actions, () => ({
-    step: step => {
-      const beside = Math.abs(step - at.current) === 1
-      const from = hold(track.current!)
-      if (beside) return turnTo(step, from)
-      setNear(step)
-      turnTo(step, restOf(step))
+    press() {
+      if (away) return goTo(restOf(now()))
+      if (turn?.does) return turn.act()
+      if (at === steps.length - 1) return
+      setAt(at + 1)
+      tell({ type: "step", at: at + 1 })
     },
   }))
 
-  useSwipe(area, {
-    start: () => hold(track.current!),
-    move: x => place(track.current!, withinEnds(x, restOf(0), restOf(last))),
-    end: (x, speed, travel) => {
-      const pull = (x - restOf(at.current)) / area.current!.clientWidth
-      const flicked = Math.abs(speed) > FLICK && Math.sign(speed) === Math.sign(travel)
-      const turn = flicked ? Math.sign(travel) : Math.abs(speed) <= FLICK && Math.abs(pull) > TURN ? Math.sign(pull) : 0
-      const step = Math.max(0, Math.min(last, at.current + turn * forward))
-      if (step !== at.current) tell({ type: "step", at: step })
-      turnTo(step, withinEnds(x, restOf(0), restOf(last)), speed)
-    },
-    cancel: x => turnTo(at.current, withinEnds(x, restOf(0), restOf(last))),
-  })
+  const scrolled = () => setAway(restOf(now()) - area.current!.scrollTop > area.current!.clientHeight / 3)
 
   return (
-    <div ref={area} className="lesson">
-      <div ref={track} className="track">
-        {steps.map((step, index) =>
-          Math.abs(index - near) <= 1 ? (
-            <Page key={step.id} step={step} offset={-forward * index} notation={notation} title={index === 0 ? title : ""} whole={index === at.current} />
-          ) : null,
+    <div ref={area} className="lesson" onScroll={scrolled}>
+      <div>
+        {from === 0 && (
+          <h1 className="title" dir="auto">
+            {title}
+          </h1>
         )}
+        {steps.slice(from, at + 1).map((step, index) => (
+          <Beat key={step.id} step={step} notation={notation} now={from + index === at} replied={from + index < at || !!turnOf(step)?.solved} onTurn={hear} />
+        ))}
       </div>
     </div>
   )
 }
 
-function withinEnds(x: number, one: number, other: number) {
-  const [low, high] = [Math.min(one, other), Math.max(one, other)]
-  const near = Math.max(low, Math.min(high, x))
-  const over = x - near
-  return near + Math.sign(over) * 72 * (1 - 1 / (Math.abs(over) / 160 + 1))
-}
+type BeatProps = { step: Step; notation: Notation; now: boolean; replied: boolean; onTurn(turn: Turn): void }
 
-type PageProps = { step: Step; offset: number; notation: Notation; title: string; whole: boolean }
-
-const Page = memo(function Page({ step, offset, notation, title, whole }: PageProps) {
-  const [ready, setReady] = useState(whole ? step.messages.length : 1)
-  const page = useRef<HTMLDivElement>(null)
-  useWide(page)
-  useEffect(() => {
-    if (ready < step.messages.length) startTransition(() => setReady(ready + 1))
-  }, [ready, step])
+const Beat = memo(function Beat({ step, notation, now, replied, onTurn }: BeatProps) {
   return (
-    <div ref={page} className="page" style={{ left: `${offset * 100}%` }}>
-      <div className="column">
-        {title && (
-          <h1 className="title" dir="auto">
-            {title}
-          </h1>
-        )}
-        {step.messages.slice(0, ready).map(message => (
-          <Message key={message.id} message={message} notation={notation} />
-        ))}
-      </div>
-    </div>
+    <section className="beat" data-now={now || undefined}>
+      {step.messages.map(message => (
+        <Message key={message.id} message={message} notation={notation} onTurn={onTurn} />
+      ))}
+      {step.reply && replied && (
+        <div className="reply">
+          <Message message={step.reply} notation={notation} />
+        </div>
+      )}
+    </section>
   )
 })

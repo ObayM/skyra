@@ -13,7 +13,7 @@ import { book, sun } from "./icons"
 import { Lesson } from "./screens/Lesson"
 import { Lessons } from "./screens/Lessons"
 import { Pair } from "./screens/Pair"
-import { barHeight, headerHeight } from "./screens/Reader"
+import { barHeight, headerHeight, useBottom } from "./screens/Reader"
 import { Review } from "./screens/Review"
 import { Today } from "./screens/Today"
 import { Stage, StageContext, type StageHandle } from "./stage"
@@ -88,7 +88,8 @@ type Reading = { kind: "review" } | { kind: "lesson"; id: string }
 function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolean) => void }) {
   const { state, now } = useSync(account, () => onLeave(true))
   const { colors } = useLook()
-  const { top, bottom } = useSafeAreaInsets()
+  const { top } = useSafeAreaInsets()
+  const bottom = useBottom()
   const still = useReducedMotion()
   const motion = !still && store.setting("motion") !== "false"
   const stage = useRef<StageHandle>(null)

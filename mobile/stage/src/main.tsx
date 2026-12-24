@@ -15,6 +15,7 @@ function Stage({ receiver }: { receiver: Ref<Receiver> }) {
   const [lesson, setLesson] = useState<Opened | null>(null)
   const review = useRef<ReviewActions>(null)
   const reader = useRef<LessonActions>(null)
+  const opened = useRef(0)
 
   useImperativeHandle(receiver, () => ({
     take(message) {
@@ -23,9 +24,10 @@ function Stage({ receiver }: { receiver: Ref<Receiver> }) {
           document.documentElement.style.fontSize = `${16 * message.scale}px`
           return setLook(message)
         case "lesson":
+          opened.current++
           return setLesson(message)
-        case "step":
-          return reader.current?.step(message.at)
+        case "press":
+          return reader.current?.press()
         case "review":
           flushSync(() => setLesson(null))
           return review.current?.show(message.cards, message.at, message.flipped)
@@ -42,7 +44,7 @@ function Stage({ receiver }: { receiver: Ref<Receiver> }) {
   return (
     <SettingsProvider value={look}>
       <div className="stage limn-root" data-look={look.theme} data-still={!look.motion || undefined} dir={look.language === "ar" ? "rtl" : "ltr"} lang={look.language} onErrorCapture={hidePicture}>
-        {lesson ? <Lesson steps={lesson.steps} first={lesson.at} notation={lesson.notation} title={lesson.title} actions={reader} /> : <Review actions={review} />}
+        {lesson ? <Lesson key={opened.current} steps={lesson.steps} first={lesson.at} notation={lesson.notation} title={lesson.title} actions={reader} /> : <Review actions={review} />}
       </div>
     </SettingsProvider>
   )

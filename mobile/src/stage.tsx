@@ -16,7 +16,8 @@ export type Face = {
   notation: "ar" | "latin"
   source: string
 }
-export type Step = { id: string; messages: Message[] }
+export type Step = { id: string; messages: Message[]; reply?: Message }
+export type Press = { does: "check" | "retry" | "next" | "done" | "return"; ready: boolean }
 
 type Order =
   | { type: "review"; cards: Face[]; at: number }
@@ -24,13 +25,14 @@ type Order =
   | { type: "flip" }
   | { type: "grade"; grade: number }
   | { type: "lesson"; steps: Step[]; at: number; notation: "ar" | "latin"; title: string }
-  | { type: "step"; at: number }
+  | { type: "press" }
 
 export type News =
   | { type: "ready" }
   | { type: "flipped"; id: string }
   | { type: "graded"; id: string; grade: 1 | 2 | 3 | 4 }
   | { type: "step"; at: number }
+  | ({ type: "button" } & Press)
   | { type: "moment"; kind: keyof typeof buzz }
   | { type: "fault"; text: string }
 
@@ -63,7 +65,6 @@ export const Stage = forwardRef<StageHandle, { motion: boolean; style?: StylePro
   const remember = (order: Order) => {
     if (order.type === "review" || order.type === "lesson") shown.current = order
     else if (order.type === "go") shown.current = { type: "review", cards: order.cards, at: order.at }
-    else if (order.type === "step" && shown.current?.type === "lesson") shown.current = { ...shown.current, at: order.at }
   }
 
   useImperativeHandle(ref, () => ({
@@ -91,7 +92,7 @@ export const Stage = forwardRef<StageHandle, { motion: boolean; style?: StylePro
     } else if (news.type === "moment") {
       buzz[news.kind]?.()
     } else {
-      if (news.type === "step") remember(news)
+      if (news.type === "step" && shown.current?.type === "lesson") shown.current = { ...shown.current, at: news.at }
       if (news.type === "fault") console.warn(news.text)
       hear.current?.(news)
     }

@@ -19,7 +19,8 @@ export type Face = {
 }
 
 export type Message = { id: string; role: string; [field: string]: any }
-export type Step = { id: string; messages: Message[] }
+export type Step = { id: string; messages: Message[]; reply?: Message }
+export type Press = { does: "check" | "retry" | "next" | "done" | "return"; ready: boolean }
 
 export type ToStage =
   | ({ type: "look" } & Look)
@@ -28,12 +29,13 @@ export type ToStage =
   | { type: "flip" }
   | { type: "grade"; grade: Grade }
   | { type: "lesson"; steps: Step[]; at: number; notation: Notation; title: string }
-  | { type: "step"; at: number }
+  | { type: "press" }
 
 export type ToShell =
   | { type: "ready" }
   | { type: "flipped"; id: string }
   | { type: "graded"; id: string; grade: Grade }
   | { type: "step"; at: number }
+  | ({ type: "button" } & Press)
   | { type: "moment"; kind: "tick" | "right" | "wrong" | "grab" }
   | { type: "fault"; text: string }

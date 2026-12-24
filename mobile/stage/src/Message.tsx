@@ -2,27 +2,27 @@ import { memo, useEffect } from "react"
 import { Boundary } from "./Boundary"
 import { wordLead } from "./clean"
 import type { Message as Saved, Notation } from "./contract"
-import { Exercise } from "./Exercise"
+import { Exercise, type Turn } from "./Exercise"
 import { Figure } from "./Figure"
 import { Prose } from "./Prose"
 import { Notated } from "./Settings"
 import { fault } from "./shell"
 import { useWords } from "./words"
 
-type Props = { message: Saved; notation: Notation }
+type Props = { message: Saved; notation: Notation; onTurn?(turn: Turn): void }
 
-export const Message = memo(function Message({ message, notation }: Props) {
+export const Message = memo(function Message({ message, notation, onTurn }: Props) {
   const { noMessage } = useWords()
   return (
     <Boundary about={`${message.role} ${message.id}`} instead={<p className="quiet">{noMessage}</p>}>
       <Notated notation={notation} maths={textsIn(message.text ?? message.pose?.exercise).join("\n")}>
-        <Body message={message} notation={notation} />
+        <Body message={message} notation={notation} onTurn={onTurn} />
       </Notated>
     </Boundary>
   )
 })
 
-function Body({ message, notation }: Props) {
+function Body({ message, notation, onTurn }: Props) {
   const { padLine } = useWords()
   switch (message.role) {
     case "learner":
@@ -36,7 +36,7 @@ function Body({ message, notation }: Props) {
     case "scene":
       return <Figure about={`scene ${message.id}`} scene={message.scene} title={message.title} notation={notation} />
     case "exercise":
-      return <Exercise message={message} notation={notation} />
+      return <Exercise message={message} notation={notation} onTurn={onTurn} />
     case "pad":
       return <p className="quiet">{padLine(message.wrong)}</p>
     default:

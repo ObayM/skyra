@@ -59,6 +59,7 @@
       const buttons = {
         review: () => post({ type: "review", cards, at: 0 }),
         lesson: () => post({ type: "lesson", steps, at: 0, notation: "latin", title: "Circles" }),
+        press: () => post({ type: "press" }),
         flip: () => post({ type: "flip" }),
         again: () => post({ type: "grade", grade: 1 }),
         good: () => post({ type: "grade", grade: 3 }),

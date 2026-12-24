@@ -2,9 +2,34 @@ const HIDDEN = new Set(["result", "plan", "check", "switch", "next", "cards"])
 const LONG = 1200
 const HEADING = /^#{1,6}\s/
 const FENCE = /^\s*(```|~~~)/
+const BLOCK = /^\s*([-*+>|#]|\d+[.)]\s|\$\$|```|~~~)/
+const REPLY = 400
 
 export function stepsOf(messages) {
-    return gather(messages.filter(message => !HIDDEN.has(message.role))).flatMap(split)
+    return answered(gather(messages.filter(message => !HIDDEN.has(message.role))).flatMap(split))
+}
+
+function answered(steps) {
+    const kept = []
+    for (const next of steps) {
+        const before = kept.at(-1)
+        const [reply, rest] = before?.messages.at(-1).role === "exercise" ? replyIn(next.messages[0]) : []
+        if (reply)
+            before.reply = reply
+        const messages = reply ? [...(rest ? [rest] : []), ...next.messages.slice(1)] : next.messages
+        if (messages.length)
+            kept.push({ ...next, messages })
+    }
+    return kept
+}
+
+function replyIn(message) {
+    if (message.role !== "agent")
+        return []
+    const [first, ...rest] = textOf(message).trim().split(/\n\s*\n/)
+    if (first.length > REPLY || BLOCK.test(first) || /[:：]$/.test(first.trim()))
+        return []
+    return [{ ...message, id: `${message.id}:reply`, text: first }, rest.length ? { ...message, text: rest.join("\n\n") } : null]
 }
 
 function gather(messages) {
