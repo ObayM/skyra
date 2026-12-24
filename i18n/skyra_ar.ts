@@ -1949,6 +1949,81 @@ Two things and you&apos;re in.</source>
     </message>
 </context>
 <context>
+    <name>PhoneSettings</name>
+    <message>
+        <source>Your account signed out. Sign in again, then add your phone.</source>
+        <translation>تم تسجيل خروج حسابك. سجّل الدخول مجددًا، ثم أضف هاتفك.</translation>
+    </message>
+    <message>
+        <source>Skyra cannot reach its server. Check your connection and try again.</source>
+        <translation>لا يمكن لـ Skyra الوصول إلى خادمه. تحقّق من اتصالك وحاول مجددًا.</translation>
+    </message>
+    <message>
+        <source>Skyra cannot do that right now. Try again in a few minutes.</source>
+        <translation>لا يمكن لـ Skyra فعل ذلك الآن. حاول مجددًا بعد بضع دقائق.</translation>
+    </message>
+    <message>
+        <source>Skyra signed that phone out because its answer did not match this code. Try again with a new code.</source>
+        <translation>سجّل Skyra خروج ذلك الهاتف لأن رده لا يطابق هذا الرمز. حاول مجددًا برمز جديد.</translation>
+    </message>
+    <message>
+        <source>Skyra on your phone</source>
+        <translation>Skyra على هاتفك</translation>
+    </message>
+    <message>
+        <source>Sign in first. Your cards and lessons reach your phone through your account.</source>
+        <translation>سجّل الدخول أولًا. تصل بطاقاتك ودروسك إلى هاتفك عبر حسابك.</translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation>تسجيل الدخول</translation>
+    </message>
+    <message>
+        <source>%1 is signed in</source>
+        <translation>تم تسجيل الدخول على %1</translation>
+    </message>
+    <message>
+        <source>Add a phone</source>
+        <translation>إضافة هاتف</translation>
+    </message>
+    <message>
+        <source>Your cards and lessons are on their way to it.</source>
+        <translation>بطاقاتك ودروسك في الطريق إليه.</translation>
+    </message>
+    <message>
+        <source>Review your cards and reread your lessons on your phone.</source>
+        <translation>راجع بطاقاتك وأعد قراءة دروسك على هاتفك.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>إلغاء</translation>
+    </message>
+    <message>
+        <source>Add another</source>
+        <translation>إضافة هاتف آخر</translation>
+    </message>
+    <message>
+        <source>Show code</source>
+        <translation>عرض الرمز</translation>
+    </message>
+    <message>
+        <source>Code to scan with your phone</source>
+        <translation>رمز تمسحه بهاتفك</translation>
+    </message>
+    <message>
+        <source>Open Skyra on your phone, tap Scan code, and point the camera here. The code works once.</source>
+        <translation>افتح Skyra على هاتفك، واضغط على مسح الرمز، ثم وجّه الكاميرا إلى هنا. يعمل الرمز مرة واحدة.</translation>
+    </message>
+    <message>
+        <source>Added %1</source>
+        <translation>أُضيف في %1</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>إزالة</translation>
+    </message>
+</context>
+<context>
     <name>PlaceBoard</name>
     <message>
         <source>Spot %1 of %2</source>
@@ -2340,6 +2415,10 @@ Two things and you&apos;re in.</source>
         <translation>الحساب</translation>
     </message>
     <message>
+        <source>Phone</source>
+        <translation>الهاتف</translation>
+    </message>
+    <message>
         <source>Lessons</source>
         <translation>الدروس</translation>
     </message>
@@ -2573,6 +2652,10 @@ Two things and you&apos;re in.</source>
     <message>
         <source>Account</source>
         <translation>الحساب</translation>
+    </message>
+    <message>
+        <source>Phone</source>
+        <translation>الهاتف</translation>
     </message>
     <message>
         <source>General</source>

@@ -12,6 +12,7 @@ qt_add_qml_module(skyra
         Library.qml
         MathlyView.qml
         Chat.qml
+        PhoneSettings.qml
         Sidebar.qml
         SidebarRow.qml
         SubjectDialog.qml

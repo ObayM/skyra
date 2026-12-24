@@ -79,7 +79,7 @@ Flickable {
         Text {
             anchors.left: parent.left
             topPadding: 28
-            text: ({ account: qsTr("Account"), general: qsTr("General"), appearance: qsTr("Appearance"), agents: qsTr("Agents"), keyboard: qsTr("Keyboard"), experimental: qsTr("Experimental") })[view.section] ?? ""
+            text: ({ account: qsTr("Account"), phone: qsTr("Phone"), general: qsTr("General"), appearance: qsTr("Appearance"), agents: qsTr("Agents"), keyboard: qsTr("Keyboard"), experimental: qsTr("Experimental") })[view.section] ?? ""
             color: Theme.text
             font.pixelSize: Theme.sizeTitle
             font.weight: Font.DemiBold
@@ -90,6 +90,12 @@ Flickable {
             id: account
 
             visible: view.section === "account"
+            width: parent.width
+            library: view.library
+        }
+
+        PhoneSettings {
+            visible: view.section === "phone"
             width: parent.width
             library: view.library
         }

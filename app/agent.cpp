@@ -324,6 +324,14 @@ void Agent::mathly(const QVariantMap &message)
     write(json);
 }
 
+void Agent::phone(const QVariantMap &message)
+{
+    start();
+    QJsonObject json = QJsonObject::fromVariantMap(message);
+    json.insert(QStringLiteral("type"), QStringLiteral("phone"));
+    write(json);
+}
+
 void Agent::syllabus(const QString &subject, const QString &folder, const QVariantMap &choice)
 {
     start();
@@ -444,6 +452,8 @@ void Agent::handle(const QJsonObject &message)
         emit fieldGuessed(chat, message["field"].toString());
     } else if (type == QLatin1String("mathly")) {
         emit mathlyAnswered(message.toVariantMap());
+    } else if (type == QLatin1String("phone")) {
+        emit phoneAnswered(message.toVariantMap());
     } else if (type == QLatin1String("syllabus")) {
         emit syllabusAnswered(message.toVariantMap());
     }

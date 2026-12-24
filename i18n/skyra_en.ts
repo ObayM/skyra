@@ -6,8 +6,8 @@
     <message numerus="yes">
         <source>Waiting for a connection that isn&apos;t metered. %n book(s) to sync.</source>
         <translation>
-            <numerusform>Waiting for a connection that isn't metered. %n book to sync.</numerusform>
-            <numerusform>Waiting for a connection that isn't metered. %n books to sync.</numerusform>
+            <numerusform>Waiting for a connection that isn&apos;t metered. %n book to sync.</numerusform>
+            <numerusform>Waiting for a connection that isn&apos;t metered. %n books to sync.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
