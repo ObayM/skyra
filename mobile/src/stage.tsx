@@ -46,6 +46,7 @@ export function useStage(hear: (news: News) => void) {
   return (order: Order) => stage.current?.post(order)
 }
 
+const localServer = process.env.EXPO_PUBLIC_SKYRA_SERVER?.startsWith("http://") ?? false
 const page = "file:///android_asset/stage/index.html"
 
 export const Stage = forwardRef<StageHandle, { motion: boolean; style?: StyleProp<ViewStyle> }>(function Stage({ motion, style }, ref) {
@@ -115,7 +116,7 @@ export const Stage = forwardRef<StageHandle, { motion: boolean; style?: StylePro
       textZoom={100}
       showsVerticalScrollIndicator={false}
       showsHorizontalScrollIndicator={false}
-      webviewDebuggingEnabled={__DEV__}
+      webviewDebuggingEnabled={__DEV__ || localServer}
       style={{ backgroundColor: colors.night }}
       containerStyle={style}
     />
