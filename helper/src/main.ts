@@ -2,13 +2,12 @@ import { existsSync, readFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { basename, join } from "node:path"
 import { query, getSessionInfo, createSdkMcpServer, tool, z, USAGE_LIMIT_ERROR_PREFIXES } from "../vendor/agent.js"
-import { teacher, subjectContext, memoryContext, mathlyLines, mathlyContext, fields, fieldOf, fieldIn, limnLines, cardRules, cardWriting, problemPhoto, unsetLanguage, workingPhoto, type Field } from "./teacher.ts"
+import { teacher, subjectContext, memoryContext, mathlyLines, mathlyContext, fields, fieldOf, fieldIn, type Field } from "./teacher.ts"
 import { readNotes, writeNotes } from "./memory.ts"
+import { addressing, photoNote, withNotes } from "./notes.ts"
+import { lessonTools, planFrom, refuse, type Plan } from "./tools.ts"
 import { Teaching } from "./teaching.ts"
-import { compileScene } from "./scene.ts"
-import { builtCards, cardFields, cardsProblem } from "./cards.ts"
-import { compileExercise } from "./exercise.ts"
-import { examFiles, examFrom, examiner, examTools, questionAt, type Exam } from "./exam.ts"
+import { examFiles, examFrom, examiner, type Exam } from "./exam.ts"
 import { Phones, type News } from "./phones.ts"
 import { Mathly, MathlyError, boundFrom, slidesFrom, type Bound } from "./mathly.ts"
 import { syllabusPrompt, syllabusRule, syllabusTool, type Lesson } from "./syllabus.ts"
@@ -32,9 +31,6 @@ type AgentId = "codex" | "agy"
 type State = { id: Id; path: string | null; version: string | null; signedIn: boolean; problem?: string }
 
 type Inbox = ReturnType<typeof createInbox>
-
-type Concept = { name: string; dropped?: boolean; earned?: boolean }
-type Plan = { title: string; concepts: Concept[] }
 
 type Chat = {
   id: unknown
@@ -289,292 +285,16 @@ async function permit(chat: Chat, name: string, input: Record<string, unknown>) 
   return { behavior: "deny" as const, message: "Only Skyra's own tools work here." }
 }
 
-const refuse = (text: string) => ({ content: [{ type: "text" as const, text }], isError: true })
-function turnOver(chat: Chat, name: string) {
-  log("turn over", chat.id, name)
-  return refuse("The learner already has an exercise card from this turn. End your turn now.")
-}
-const conceptKey = (name: string) => name.trim().toLowerCase().replace(/\s+/g, " ")
-
-function planProblem(plan: Plan | null, title: string, names: string[]) {
-  if (!title.trim()) return "Give the lesson a short title."
-  if (names.length < 3 || names.length > 12) return `A plan has 3 to 12 concepts. You gave ${names.length}.`
-  if (names.some(name => !name.trim())) return "Every concept needs a name."
-  const keys = names.map(conceptKey)
-  const twice = names.find((_, i) => keys.indexOf(keys[i]) !== i)
-  if (twice) return `"${twice.trim()}" is in the plan twice. Give each concept once.`
-  const kept = plan?.concepts.filter(c => c.earned && !c.dropped && !keys.includes(conceptKey(c.name))).map(c => `"${c.name}"`) ?? []
-  if (kept.length) return `The learner already earned ${kept.join(", ")}. Earned concepts stay in the plan, so keep ${kept.length === 1 ? "it" : "them"} in the list.`
-  return null
-}
-
-function replan(plan: Plan | null, title: string, names: string[]): Plan {
-  const old = plan?.concepts ?? []
-  const keys = names.map(conceptKey)
-  const known = old.map(c => conceptKey(c.name))
-  return {
-    title: title.trim(),
-    concepts: [
-      ...old.map(c => (keys.includes(conceptKey(c.name)) ? { name: c.name, ...(c.earned ? { earned: true } : {}) } : { name: c.name, dropped: true })),
-      ...names.filter((_, i) => !known.includes(keys[i])).map(name => ({ name: name.trim().replace(/\s+/g, " ") })),
-    ],
-  }
-}
-
 function tell(chat: Chat, text: string, first: boolean) {
   if (chat.stopping) return
   out({ type: "text", chat: chat.id, delta: first && chat.wrote ? `\n\n${text}` : text })
   chat.wrote = true
 }
 
-const teachField = (chat: Chat, about: string) =>
-  chat.exam ? {} : { teach: z.string().describe(`${about} Write it like your replies, in the lesson's language, with Markdown and $...$ math. Write it first and only here: text you write between tool calls never reaches the learner.`) }
-
-const shownWhere = (chat: Chat) => (chat.wrote ? "Shown under your text." : "Shown.")
-const shownPlan = (plan: Plan) => ({ title: plan.title, concepts: plan.concepts.map(({ name, dropped }) => (dropped ? { name, dropped } : { name })) })
-
 function skyraTools(chat: Chat) {
-  const notePlace = tool(
-    "note_place",
-    "Save where the lesson is, so the learner can pick up there next time. Call it when the lesson moves to a new topic, or to a new page once you have read it.",
-    {
-      page: z.number().int().positive().optional().describe("The page of the file the lesson is on, if you are teaching from one"),
-      topic: z.string().describe("The concept being taught, in a few words and in the lesson's language, like \"Quantum numbers\", in plain text with no $...$. Never just the page number."),
-    },
-    async ({ page, topic }) => {
-      out({ type: "place", chat: chat.id, ...(page ? { page } : {}), topic })
-      return { content: [{ type: "text", text: "Saved." }] }
-    },
-  )
-  const showScene = tool(
-    "show_scene",
-    "Show the learner one interactive Limn scene in the chat, right after what you have written so far. If the scene doesn't compile, you get the error back and the learner sees no scene, so fix it and call again.",
-    {
-      ...teachField(chat, "What the learner reads right above the scene: the teaching that leads to it, then one sentence on what to do and what to watch."),
-      limn: z.string().describe("Limn source for exactly one scene block, like scene plane { ... } or scene flow { ... }"),
-      title: z.string().optional().describe("A short caption above the scene, in the language of your reply, in plain text with no $...$"),
-    },
-    async ({ limn, title, teach }: { limn: string; title?: string; teach?: string }) => {
-      if (chat.posed) return turnOver(chat, "show_scene")
-      if (teach) chat.teaching.say("show_scene", teach)
-      const compiled = await compileScene(limn)
-      if ("error" in compiled) {
-        chat.teaching.miss()
-        log("scene refused", chat.id, compiled.error.replaceAll("\n", " / "))
-        return { content: [{ type: "text", text: compiled.error }], isError: true }
-      }
-      if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
-      out({ type: "scene", chat: chat.id, scene: compiled.scene, ...(title ? { title } : {}) })
-      chat.teaching.done()
-      chat.wrote = false
-      return { content: [{ type: "text", text: "Shown." }] }
-    },
-  )
-  const askExercise = tool(
-    "ask_exercise",
-    "Show the learner one exercise card in the chat. The app checks the answer itself. It returns at once, then end your turn: the result comes back as the next message. If it doesn't compile, you get the error and the learner sees no card.",
-    {
-      ...teachField(chat, "What the learner reads right above the card, all of it: the idea and every term, fact and list the card asks about, explained in full as if they have never seen them. The card alone teaches nothing. On a guess, only the situation, never the answer."),
-      limn: z.string().describe("Limn source for exactly one quiz, numeric, match, order, sort, table, build, hotspot, mark, moves, place or reach block"),
-      scene: z.string().optional().describe("Limn source for one scene shown above the exercise, like a figure or graph it asks about. A hotspot, place or reach needs one"),
-      guess: z.boolean().optional().describe("true for a guess before you explain. Mark the real answer with * as usual. The learner sees no right or wrong and earns no star"),
-      number: z.number().int().positive().optional().describe("Its place in a set of exercises, like 2 in 2 of 3"),
-      total: z.number().int().positive().optional().describe("How many exercises the set has"),
-    },
-    async ({ limn, scene, guess, number, total, teach }: { limn: string; scene?: string; guess?: boolean; number?: number; total?: number; teach?: string }) => {
-      if (chat.posed) return turnOver(chat, "ask_exercise")
-      if (chat.exam && guess) return refuse("An exam has no guesses. Ask the question as a card without guess.")
-      if (!chat.exam && !teach?.trim()) return refuse("teach is empty, so the learner would see a bare card. Put the teaching this card checks in teach, then call ask_exercise again.")
-      if (teach) chat.teaching.say("ask_exercise", teach)
-      const compiled = await compileExercise(limn, !!guess, scene)
-      if ("error" in compiled) {
-        chat.teaching.miss()
-        log("exercise refused", chat.id, compiled.error.replaceAll("\n", " / "))
-        return { content: [{ type: "text", text: compiled.error }], isError: true }
-      }
-      if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
-      if (chat.exam) compiled.exercise.hints = []
-      const counted = chat.exam ? questionAt(chat.exam) : number && total ? { number, total } : {}
-      const card = { type: "exercise", chat: chat.id, exercise: compiled.exercise, ...(compiled.scene ? { scene: compiled.scene } : {}), ...(guess ? { guess } : {}), ...counted }
-      if (chat.provider === "codex") chat.card = card
-      else out(card)
-      chat.posed = true
-      return { content: [{ type: "text", text: `${shownWhere(chat)} The learner sees it now, so don't send it again. Their answer comes back as your next message. End your turn here, one short line at most.` }] }
-    },
-  )
-  const markPad = tool(
-    "mark_pad",
-    "After the learner presses Check my work, point at the first line of their pad that goes wrong, before you explain it. Call it with no line when every line is right.",
-    {
-      line: z.number().int().optional().describe("The first wrong line, as numbered in grey on the pad. Leave it out when every line is right."),
-    },
-    async ({ line }) => {
-      if (chat.posed) return turnOver(chat, "mark_pad")
-      if (!chat.padLines) return refuse("There is no pad to mark. Only call mark_pad in your reply to Check my work.")
-      if (line !== undefined && (line < 1 || line > chat.padLines))
-        return refuse(`The pad has ${chat.padLines} lines. Give a line from 1 to ${chat.padLines}, or no line if every line is right.`)
-      if (line && !chat.wrote) return refuse("Write your first sentence before you point at the line.")
-      if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
-      out({ type: "pad", chat: chat.id, wrong: line ?? null })
-      if (line) chat.wrote = false
-      return { content: [{ type: "text", text: line ? `Line ${line} is marked on the pad, and the learner sees a pointer to it under your text.` : "Every line is marked right on the pad." }] }
-    },
-  )
-  const markPhoto = tool(
-    "mark_photo",
-    "After the learner sends a photo of their own working, put a box around the first line that goes wrong, before you explain it. Call it with no box when every line is right.",
-    {
-      box: z.array(z.number().min(0).max(1)).length(4).optional().describe("[left, top, right, bottom] of that line, as shares of the photo's width and height from its top left corner. Leave it out when every line is right."),
-    },
-    async ({ box }) => {
-      if (chat.posed) return turnOver(chat, "mark_photo")
-      if (!chat.photo) return refuse("There is no photo to mark. Only call mark_photo in your reply to a photo of the learner's working.")
-      if (box && (box[0]! >= box[2]! || box[1]! >= box[3]!)) return refuse("Give the box as [left, top, right, bottom], with left under right and top under bottom.")
-      if (box && !chat.wrote) return refuse("Write your first sentence before you mark the photo.")
-      if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
-      out({ type: "photo_mark", chat: chat.id, box: box ?? null })
-      return { content: [{ type: "text", text: box ? "That line is boxed on the photo, and the learner sees it." : "The photo is marked right." }] }
-    },
-  )
-  const remember = tool(
-    "remember",
-    "Replace your notes about this learner with a new version: a few short plain lines on what they know, what trips them up and how they like to learn. Send the whole notes, not just the change.",
-    {
-      notes: z.string().describe("The full new notes, plain text, under 1500 characters"),
-    },
-    async ({ notes }) => {
-      if (!chat.memory) return refuse("Notes are not available in this chat.")
-      const problem = writeNotes(chat.memory, notes)
-      if (problem) return refuse(problem)
-      log("remembered", chat.id, notes.trim().length, "chars")
-      return { content: [{ type: "text", text: "Saved." }] }
-    },
-  )
-  const setLanguage = tool(
-    "set_language",
-    "Switch this lesson to the language the learner asked to be taught in. Only when they ask, not because they wrote a word in it. Teach in it from then on.",
-    {
-      language: z.enum(["en", "ar"]).describe("en for English, ar for Arabic"),
-    },
-    async ({ language }) => {
-      chat.language = language
-      out({ type: "language", chat: chat.id, language })
-      log("language", chat.id, language)
-      return { content: [{ type: "text", text: `Switched. Teach in ${languageNames.of(language)} from now on.` }] }
-    },
-  )
-  const planLesson = tool(
-    "plan_lesson",
-    "Plan a lesson you teach from the subject's files, after reading what it covers and before teaching it. The learner sees the concepts as an outline and as faint stars that light one by one. Call it again to add or drop concepts the learner hasn't earned yet.",
-    {
-      title: z.string().describe("The lesson's title, a few words in the lesson's language, in plain text with no $...$"),
-      concepts: z.array(z.string()).describe("3 to 12 concepts in the order you will teach them, a few words each, in the lesson's language, in plain text with no $...$"),
-    },
-    async ({ title, concepts }) => {
-      if (chat.posed) return turnOver(chat, "plan_lesson")
-      const refused = planProblem(chat.plan, title, concepts)
-      if (refused) return refuse(refused)
-      if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
-      const first = !chat.plan
-      const plan = (chat.plan = replan(chat.plan, title, concepts))
-      chat.teaching.between(() => {
-        if (first) chat.wrote = false
-        out({ type: "planned", chat: chat.id, plan: shownPlan(plan) })
-      })
-      const done = plan.concepts.every(c => c.dropped || c.earned)
-      return { content: [{ type: "text", text: done ? "Saved. Every concept in the plan is earned, so the lesson is done. Wrap it up in a few lines, call propose_cards, then name the next lesson and call next_lesson." : "Saved. The learner sees the outline. Teach the concepts in this order, starting now, and give each exercise on one of them its name word for word as skill." }] }
-    },
-  )
-  const nextLesson = tool(
-    "next_lesson",
-    "After you wrap up a finished lesson, suggest the next one. The learner sees its title under your text with a Start button that opens it as a new chat. Call it last, it ends your turn.",
-    {
-      title: z.string().describe("The next lesson's title, a few words in the lesson's language, in plain text with no $...$"),
-      ...(chat.bound ? { mathly: z.boolean().optional().describe("true to offer Mathly's next lesson or unit named in your instructions") } : {}),
-    },
-    async ({ title, mathly: offered }: { title: string; mathly?: boolean }) => {
-      if (chat.posed) return turnOver(chat, "next_lesson")
-      if (!chat.plan) return refuse("This chat has no lesson plan, so there is no next lesson to start. Suggest what to learn next in words.")
-      if (!title.trim()) return refuse("Give the next lesson a short title.")
-      if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
-      const following = offered ? chat.following : null
-      out({ type: "next", chat: chat.id, title: following?.title ?? title.trim(), ...(following ? { mathly: following } : {}) })
-      chat.posed = true
-      return { content: [{ type: "text", text: `${shownWhere(chat)} Your turn is over: write nothing more.` }] }
-    },
-  )
-  const proposeCards = tool(
-    "propose_cards",
-    "Offer the learner review cards on what this chat taught, when a lesson's plan is complete or when they ask. Saved cards come back on a spaced schedule for months, Anki style: they answer in their head, flip it and say whether they knew it. One idea per card, a short question that stands alone and a shorter answer, asking why or how rather than yes or no. The learner sees them under your text, keeps the ones they want and saves them. To change them, call it again with the whole new set.",
-    {
-      cards: z
-        .array(
-          z.object({
-            ...cardFields,
-            lesson: z.string().optional().describe("Only for cards on past lessons: the id of the lesson it comes from, as given in <past_lessons>"),
-          }),
-        )
-        .describe("1 to 24 cards"),
-    },
-    async ({ cards }) => {
-      if (chat.posed) return turnOver(chat, "propose_cards")
-      const refused = cardsProblem(cards, 24)
-      if (refused) return refuse(refused)
-      const built = await builtCards(cards)
-      if ("error" in built) return refuse(built.error)
-      if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
-      out({ type: "cards", chat: chat.id, cards: built.cards })
-      chat.wrote = false
-      log("cards", chat.id, cards.length)
-      return { content: [{ type: "text", text: `${shownWhere(chat)} The learner keeps the ones they want and saves them. Don't repeat the cards in your text.` }] }
-    },
-  )
-  const rewriteCard = tool(
-    "rewrite_card",
-    chat.review === "draft"
-      ? "Give the learner the review card they asked for. It fills the card's fields in the editor, where they can still change it before saving."
-      : "Offer a better version of the review card this chat is about, or 2 or 3 cards when it holds more than one idea. The learner sees it beside the old one and picks. The first card replaces the old one and keeps its schedule. Send the whole card, with everything it should still have.",
-    { cards: z.array(z.object(cardFields)).describe(chat.review === "draft" ? "One card" : "1 to 3 cards") },
-    async ({ cards }) => {
-      if (chat.posed) return turnOver(chat, "rewrite_card")
-      const refused = cardsProblem(cards, chat.review === "draft" ? 1 : 3)
-      if (refused) return refuse(refused)
-      const built = await builtCards(cards)
-      if ("error" in built) return refuse(built.error)
-      if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
-      out({ type: "rewrite", chat: chat.id, cards: built.cards })
-      chat.wrote = false
-      log("rewrite", chat.id, cards.length)
-      return { content: [{ type: "text", text: `${shownWhere(chat)} The learner picks whether to use it. Don't repeat the card in your text.` }] }
-    },
-  )
-  const lines = tool(
-    "limn_lines",
-    "Get the Limn lines for scenes or exercise kinds your instructions only name in their list of more Limn. Call it before you write one of them.",
-    {
-      names: z.array(z.string()).describe("Names from that list, like [\"timeline\"] or [\"3d\", \"mark\"]"),
-    },
-    async ({ names }) => {
-      const found = limnLines(names, chat.field ?? "other", !!chat.folder)
-      log("limn lines", chat.id, names.join(", "))
-      return "error" in found ? refuse(found.error) : { content: [{ type: "text", text: found.text }] }
-    },
-  )
-  if (chat.review) return [showScene, askExercise, remember, setLanguage, lines, rewriteCard, ...(chat.folder ? [cropFigureTool(chat.folder)] : [])]
-  return [
-    notePlace,
-    showScene,
-    askExercise,
-    markPad,
-    markPhoto,
-    remember,
-    setLanguage,
-    lines,
-    ...(chat.exam ? [] : [proposeCards]),
-    ...(chat.exam ? examTools(chat, chat.exam, out) : chat.folder || chat.bound ? [planLesson, nextLesson] : []),
-    ...(chat.folder ? [cropFigureTool(chat.folder)] : []),
-    ...(chat.mathly ? mathlyTools(chat) : []),
-  ]
+  const { memory } = chat
+  const keepNotes = memory ? (notes: string) => writeNotes(memory, notes) : null
+  return [...lessonTools(chat, { out, log, keepNotes }), ...(chat.folder ? [cropFigureTool(chat.folder)] : []), ...(chat.mathly && !chat.review ? mathlyTools(chat) : [])]
 }
 
 function mathlyTrouble(error: unknown) {
@@ -625,10 +345,6 @@ function mathlyTools(chat: Chat) {
   return [find, read]
 }
 
-function planFrom(value: any): Plan | null {
-  return value && typeof value.title === "string" && Array.isArray(value.concepts) ? { title: value.title, concepts: value.concepts } : null
-}
-
 const fieldsGuessed = new Map<string, Promise<Field | null>>()
 
 async function subjectField(chat: Chat, folder: string, listing: Listing) {
@@ -647,13 +363,6 @@ async function guessField(chat: Chat, listing: Listing) {
   const field = fieldOf(said?.replace(/["'.]/g, "")) ?? fieldIn(said ?? "")
   log("field", chat.id, field ?? `unclear: ${said}`)
   return field
-}
-
-const addressing = {
-  "": "When you write Arabic, address the learner in the masculine (اكتب، أجب), every time, unless they ask otherwise.",
-  he: "The learner's pronouns are he/him. When you write Arabic, address him in the masculine (اكتب، أجب), every time.",
-  she: "The learner's pronouns are she/her. When you write Arabic, address her in the feminine (اكتبي، أجيبي), every time.",
-  they: "The learner's pronouns are they/them. When you write Arabic, address them in the plural (اكتبوا، أجيبوا), every time.",
 }
 
 async function systemPrompt(chat: Chat) {
@@ -865,46 +574,8 @@ function asBlocks(content: string | any[]): Block[] {
   return content.map(b => (b.type === "image" ? { type: "image", data: b.source.data, mimeType: b.source.media_type } : b))
 }
 
-const languageNames = new Intl.DisplayNames(["en"], { type: "language" })
-
-function withLanguage(chat: Chat, content: string | object[]) {
-  if (!/^[a-z]{2,3}$/.test(chat.language)) return content
-  const notation = chat.notation === "ar" ? "<math_notation>arabic</math_notation>\n" : ""
-  const tag = `<lesson_language>${languageNames.of(chat.language)}</lesson_language>\n${notation}\n`
-  if (typeof content === "string") return tag + content
-  return content.map((block: any, i) => (i === 0 && block.type === "text" ? { ...block, text: tag + block.text } : block))
-}
-
-const missedCard = /<exercise_result>\{.*"result":"(out_of_tries|asked_for_answer)"/
-const lost = /مش فاهم|مفهمتش|تهت|مش واضح|\bI'?m lost\b|\b(don'?t|do not) (get|understand)\b|\bconfus/i
-
-function stuckNote(text: string) {
-  if (missedCard.test(text)) return "They missed this card. Before any new card, show the step they missed, in a scene set to their answer if the idea has a shape."
-  if (/<exercise_result>\{.*"matches_your_answer":false/.test(text)) return "Their guess was off. If the idea has a shape, the scene that shows why comes next."
-  if (!text.includes("<exercise_result>") && lost.test(text)) return "They say they're lost. If the idea has a shape, show it in a scene before more words."
-  return ""
-}
-
-function withStuckNote(chat: Chat, content: string | object[]) {
-  const note = typeof content === "string" && chat.field !== "languages" ? stuckNote(content) : ""
-  return note ? `${content}\n\n<teaching_note>${note}</teaching_note>` : content
-}
-
-function cardsNote(text: string) {
-  if (text.includes('"plan_complete":true')) return `The lesson's plan is complete. After your wrap-up, call propose_cards with the 3 to 5 cards that matter most (fewer for a short lesson, a few more for a long one), then name the next lesson and call next_lesson.\n${cardRules}`
-  if (text.includes("<past_lessons>")) return `<past_lessons> lists lessons the learner finished before Skyra had review cards, each with its id, its concepts and where they struggled. Write one short line, then call propose_cards once with 2 to 4 cards per lesson, each with lesson: set to its id.\n${cardRules}`
-  if (text.includes("<review_card>")) return `The learner opened this chat beside a saved review card, and their message is about it. It is a narrow panel in the middle of a review, so keep it short. To teach the idea again, take a new way in (a scene when it has a shape), then check it with one exercise. When they ask for a better card, or the card is unclear or wrong, call rewrite_card.\n${cardWriting}`
-  if (text.includes("<draft_card>")) return `The learner is adding a review card of their own and wants you to write it. Call rewrite_card once with one card on what they typed, in the language they typed it in, and write no text.\n${cardWriting}`
-  return ""
-}
-
-function withCardsNote(content: string | object[]) {
-  const note = typeof content === "string" ? cardsNote(content) : ""
-  return note ? `${content}\n\n<teaching_note>${note}</teaching_note>` : content
-}
-
 function send(chat: Chat, content: string | object[], claude: string) {
-  content = withLanguage(chat, withCardsNote(withStuckNote(chat, content)))
+  content = withNotes(chat, content)
   if (chat.dead) {
     chat.dead = false
     chat.inbox = createInbox()
@@ -945,8 +616,7 @@ function checkWork(chat: Chat, msg: any, claude: string) {
 }
 
 function sendPhoto(chat: Chat, text: string, { data, working }: Photo, claude: string) {
-  const note = [working ? workingPhoto : problemPhoto, ...(chat.language ? [] : [unsetLanguage])].join("\n\n")
-  send(chat, [{ type: "text", text: text ? `${text}\n\n${note}` : note }, { type: "image", source: { type: "base64", media_type: "image/jpeg", data } }], claude)
+  send(chat, [{ type: "text", text: photoNote(chat, text, working) }, { type: "image", source: { type: "base64", media_type: "image/jpeg", data } }], claude)
   chat.photo = working
 }
 
