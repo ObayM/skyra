@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { behindOf, handoff, movedOn, seenOf, sessionsOf } from "../../app/handoff.mjs"
+import { behindOf, caughtUp, handoff, movedOn, seenOf, sessionsOf } from "../../app/handoff.mjs"
 
 const quiz = JSON.stringify({ exercise: { kind: "quiz", prompt: "Which law ties a year to a distance?", options: [{ text: "Newton's first" }, { text: "Kepler's third" }], correct: 1, skill: "Kepler's third law" } })
 const numeric = JSON.stringify({ exercise: { kind: "numeric", prompt: "How long is a year at 4 AU?", answers: [8], unit: "years", skill: "Kepler's third law" } })
@@ -93,4 +93,9 @@ test("a placing exercise hands over its answer in words", () => {
   const note = handoff([{ role: "exercise", pose: match, progress: "{}" }, { role: "exercise", pose: hotspot, progress: "{}" }], undefined, null)
   expect(note).toContain("[Exercise: Match each drug. Answer: Metoprolol → Beta blocker; Lisinopril → ACE inhibitor. Not answered yet.]")
   expect(note).toContain("[Exercise: Tap the foramen ovale. Answer: tapped (6.2, 8.4). Not answered yet.]")
+})
+
+test("an agent that has replied is no longer behind", () => {
+  expect(caughtUp({ claude: 3, codex: 5 }, "claude")).toEqual({ codex: 5 })
+  expect(caughtUp({}, "claude")).toEqual({})
 })

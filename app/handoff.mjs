@@ -15,7 +15,11 @@ export function behindOf(messages, known, seen, behind) {
     const first = ids.size ? messages.findIndex(message => !ids.has(message.id)) : -1
     if (first < 0)
         return behind
-    return Object.fromEntries(Object.entries(seen).map(([provider, count]) => [provider, Math.min(first, count, behind[provider] ?? count)]))
+    return Object.assign({}, ...Object.entries(seen).map(([provider, count]) => ({ [provider]: Math.min(first, count, behind[provider] ?? count) })))
+}
+
+export function caughtUp(behind, provider) {
+    return Object.assign({}, ...Object.entries(behind).filter(([name]) => name !== provider).map(([name, at]) => ({ [name]: at })))
 }
 
 export function movedOn(messages, at) {

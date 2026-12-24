@@ -619,7 +619,7 @@ QtObject {
         lightMarks()
         if (!failed()) {
             seen = Object.assign({}, seen, { [provider]: saved().length })
-            behind = Object.fromEntries(Object.entries(behind).filter(([name]) => name !== provider))
+            behind = Handoff.caughtUp(behind, provider)
         }
         save()
         const unread = steering.map(s => s.text)
