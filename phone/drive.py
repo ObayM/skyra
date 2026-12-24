@@ -87,14 +87,19 @@ def uploaded():
             found.append((image.size, len(image.getexif()), image.convert("RGB").getpixel((40, 40)), os.path.getsize(path), b"SecretCamera" in open(path, "rb").read()))
     print("UPLOADED", found, flush=True)
     return found
+def take(name):
+    for _ in range(4):
+        tap("^Take photo$", "^التقاط صورة$"); time.sleep(1.2); shot(name)
+        if find("^Take again$", "^إعادة الالتقاط$", wait=6): break
+    steps.append((name, bool(find("^Take again$", "^إعادة الالتقاط$", wait=1))))
 def photos():
     sideways()
     step("c0-camera", "^Ask with a photo$", "^اسأل بصورة$")
     tap("While using the app", wait=8); time.sleep(4); shot("c1-camera")
-    step("c2-taken", "^Take photo$", "^التقاط صورة$"); time.sleep(3); shot("c3-crop")
+    take("c2-taken"); time.sleep(1); shot("c3-crop")
     swipe(w - 110, h // 2 + 100, w * 2 // 3, h // 2 + 100, 400); time.sleep(0.6); shot("c4-cropped")
     adb("shell", "input", "keyevent", "BACK"); seen("back from the crop", "^Choose from your photos$", "^الاختيار من صورك$")
-    step("c4b-taken", "^Take photo$", "^التقاط صورة$"); time.sleep(3)
+    take("c4b-taken")
     step("c5-again", "^Take again$", "^إعادة الالتقاط$")
     step("c6-picker", "^Choose from your photos$", "^الاختيار من صورك$"); time.sleep(2); shot("c6-picker-later")
     step("c7-picked", "^Photo taken", "Photo.*20", wait=10); time.sleep(3); shot("c8-upright")
@@ -107,7 +112,7 @@ def photos():
     tap("^Ask$", "^اسأل$"); time.sleep(1); shot("d5-ask"); adb("shell", "input", "text", "ask%s1"); time.sleep(0.6)
     step("d6-sent", *SEND); time.sleep(5); shot("d7-exercise")
     step("d8-photo", *ADD); time.sleep(3)
-    step("d9-taken", "^Take photo$", "^التقاط صورة$"); time.sleep(3); shot("e0-working")
+    take("d9-taken"); time.sleep(1); shot("e0-working")
     step("e1-sent", *SEND)
     seen("the reply to working", "I read your working")
     steps.append(("the box", bool(find("Look at the boxed line", wait=12)))); time.sleep(1); shot("e2-boxed")
