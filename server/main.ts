@@ -1,7 +1,9 @@
+import type { Server } from "bun"
 import { Database } from "bun:sqlite"
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto"
 import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs"
 import { dirname, join } from "node:path"
+import { relay, type Seat } from "./relay.ts"
 import { groupsOf, missingPage, skyPage, type Chat, type Star, type Subject } from "./sky.ts"
 
 export type Mailer = (to: string, code: string) => Promise<void>
@@ -62,6 +64,7 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
   db.run("create table if not exists profiles (account text primary key, name text unique not null, public integer not null)")
   db.run("create table if not exists pairs (device text primary key, account text not null, id text not null, hash text unique not null, expires integer not null, phone text, name text, key text, proof text)")
 
+  const devices = relay(now)
   const codeHash = (email: string, code: string) => createHmac("sha256", secret).update(`${email}:${code}`).digest("hex")
   const sentSince = (key: string) => (db.query("select count(*) as n from sends where key = ? and at > ?").get(key, now() - hour) as { n: number }).n
 
@@ -207,6 +210,7 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
       db.run("delete from codes where email = ?", [account.email])
       db.run("delete from accounts where id = ?", [account.id])
     })()
+    devices.signOut(account.id)
     for (const sha of shas) if (!db.query("select 1 from blobs where sha = ?").get(sha)) rmSync(blobPath(sha), { force: true })
     return reply({})
   }
@@ -218,6 +222,7 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
     const { changes } = db.query("delete from tokens where account = ? and substr(hash, 1, 16) = ?").run(account.id, device)
     if (!changes) return problem("not_found", 404)
     db.run("delete from pairs where device = ? or phone = ?", [device, device])
+    devices.signOut(account.id, device)
     return reply({})
   }
 
@@ -310,8 +315,17 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
     return head ? new Response(null) : new Response(Bun.file(blobPath(sha)))
   }
 
-  const server = Bun.serve({
+  function link(request: Request, server: Server<Seat>) {
+    const account = signedIn(request)
+    if (!account) return problem("signed_out", 401)
+    const seat = { account: account.id, device: deviceOf(account.hash) }
+    if (!devices.admits(seat)) return problem("too_many", 429)
+    return server.upgrade(request, { data: seat }) ? undefined : problem("bad_request", 400)
+  }
+
+  const server = Bun.serve<Seat>({
     port,
+    websocket: devices.websocket,
     maxRequestBodySize: blobSize + 1024,
     async fetch(request, server) {
       const direct = server.requestIP(request)?.address ?? ""
@@ -330,6 +344,7 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
       if (route === "POST /v1/pair/claim") return claimPair(request, address)
       const pair = /^\/v1\/pair\/([0-9a-f-]{36})$/.exec(pathname)?.[1]
       if (pair && request.method === "GET") return pairState(request, pair)
+      if (route === "GET /v1/link") return link(request, server)
       if (route === "GET /v1/me") return me(request)
       if (route === "DELETE /v1/me") return deleteAccount(request)
       if (route === "POST /v1/profile") return saveProfile(request)
