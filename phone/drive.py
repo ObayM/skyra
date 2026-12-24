@@ -123,6 +123,17 @@ def photos():
     steps.append(("the sideways one is upright", any(size[1] > size[0] and red > 150 and green < 90 for size, _, (red, green, _), _, _ in sent)))
     adb("shell", "input", "keyevent", "BACK"); time.sleep(1); shot("e3-back")
     tap("^Today$", "^اليوم$"); time.sleep(1)
+def many_photos():
+    for i in range(12):
+        tap("^Ask with a photo$", "^اسأل بصورة$"); time.sleep(3)
+        if i % 2:
+            tap("^Choose from your photos$", "^الاختيار من صورك$"); time.sleep(2); tap("^Photo taken", "Photo.*20", wait=10); time.sleep(3)
+            tap("^Rotate photo$", "^تدوير$"); time.sleep(2)
+        else: take(f"p{i}-taken")
+        tap("^Use photo$", "^استخدام الصورة$"); time.sleep(2)
+        tap("^Start$", "^بدء$")
+        ok = bool(find("^Ask$", "^اسأل$", wait=15)); steps.append((f"photo lesson {i}", ok)); shot(f"p{i}-lesson")
+        adb("shell", "input", "keyevent", "BACK"); time.sleep(1.5)
 def field(name, *wanted, text):
     adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
     boxes = re.findall(r'class="android.widget.EditText"[^>]*?content-desc="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', adb("shell", "cat", "/sdcard/ui.xml"))
@@ -307,6 +318,7 @@ try:
     adb("shell", "input", "keyevent", "BACK"); time.sleep(1)
     tap("^Today$", "^اليوم$"); time.sleep(1); shot("b1-today")
     photos()
+    many_photos()
     key()
     step("30-settings", "^Settings$", "^الإعدادات$")
     step("31-a-day", "^Reviews a day", "^المراجعات يوميًا")
