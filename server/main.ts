@@ -169,10 +169,12 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
     return reply({})
   }
 
-  function signOut(request: Request) {
+  async function signOut(request: Request) {
     const account = signedIn(request)
     if (!account) return problem("signed_out", 401)
-    db.run("delete from tokens where hash = ?", [account.hash])
+    const device = String((await request.json().catch(() => null))?.device ?? deviceOf(account.hash))
+    const { changes } = db.query("delete from tokens where account = ? and substr(hash, 1, 16) = ?").run(account.id, device)
+    if (!changes) return problem("not_found", 404)
     return reply({})
   }
 
