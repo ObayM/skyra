@@ -1,10 +1,10 @@
 import { useMemo } from "react"
-import { Alert, Pressable, SectionList, View } from "react-native"
+import { Pressable, SectionList } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import type { Chat } from "../data/records"
 import type { Store } from "../data/store"
 import { useLook } from "../theme"
-import { Button, Txt } from "../ui"
+import { Txt } from "../ui"
 import { useWords } from "../words"
 
 function groupsOf(store: Store, freeStudy: string) {
@@ -14,17 +14,15 @@ function groupsOf(store: Store, freeStudy: string) {
   return [...known, { key: "free", title: freeStudy, data: free }].filter(({ data }) => data.length)
 }
 
-type Props = { store: Store; email: string; onLesson: (id: string) => void; onSignOut: () => void }
+type Props = { store: Store; onLesson: (id: string) => void }
 
-export function Lessons({ store, email, onLesson, onSignOut }: Props) {
+export function Lessons({ store, onLesson }: Props) {
   const words = useWords()
   const { colors } = useLook()
   const { top } = useSafeAreaInsets()
   const chats = store.chats()
   const subjects = store.subjects()
   const groups = useMemo(() => groupsOf(store, words.freeStudy), [chats, subjects, words.freeStudy])
-
-  const confirm = () => Alert.alert(words.signOutTitle, words.signOutMore, [{ text: words.cancel }, { text: words.signOut, onPress: onSignOut }], { cancelable: true })
 
   return (
     <SectionList
@@ -36,12 +34,6 @@ export function Lessons({ store, email, onLesson, onSignOut }: Props) {
       ListEmptyComponent={<Txt size={17} color={colors.second} style={{ padding: 20 }}>{words.noLessons}</Txt>}
       renderSectionHeader={({ section }) => <Txt size={13} weight="medium" color={colors.second} style={{ paddingHorizontal: 20, paddingTop: 28, paddingBottom: 6 }}>{section.title}</Txt>}
       renderItem={({ item }) => <Row chat={item} fallback={words.freeStudy} onPress={() => onLesson(item.id)} />}
-      ListFooterComponent={
-        <View style={{ padding: 20, paddingTop: 40, gap: 4 }}>
-          <Txt size={13} color={colors.faint} style={{ textAlign: "center" }}>{email}</Txt>
-          <Button label={words.signOut} kind="ghost" onPress={confirm} />
-        </View>
-      }
     />
   )
 }

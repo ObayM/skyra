@@ -1,27 +1,34 @@
 import { useMemo } from "react"
 import { Image, Pressable, View } from "react-native"
+import { useSafeAreaInsets } from "react-native-safe-area-context"
 import type { Store } from "../data/store"
+import { gear } from "../icons"
 import { lastStep } from "../place"
 import { queue } from "../session"
 import { stepsOf } from "../steps.mjs"
 import { useLook } from "../theme"
-import { Button, Txt } from "../ui"
+import { Button, IconButton, Txt } from "../ui"
 import { useWords } from "../words"
 
 const paintings = { dark: require("../../assets/night.jpg"), light: require("../../assets/day.jpg") }
 
-export function Today({ store, onReview, onLesson }: { store: Store; onReview: () => void; onLesson: (id: string) => void }) {
+type Props = { store: Store; onReview: () => void; onLesson: (id: string) => void; onSettings: () => void }
+
+export function Today({ store, onReview, onLesson, onSettings }: Props) {
   const words = useWords()
+  const { top } = useSafeAreaInsets()
   const { colors, theme } = useLook()
   const hour = new Date().getHours()
   const due = queue(store).length
-  const latest = store.chats()[0]
-  const steps = useMemo(() => (latest ? stepsOf(store.chat(latest.id)).length : 0), [latest])
+  const [latest, steps] = useMemo(() => unfinished(store), [store.chats()])
   const stars = latest ? store.stars().filter(star => star.chat === latest.id).length : 0
 
   return (
     <View style={{ flex: 1 }}>
       <Image source={paintings[theme]} style={{ flex: 1, width: "100%" }} resizeMode="cover" />
+      <View style={{ position: "absolute", end: 8, top: top + 4 }}>
+        <IconButton path={gear} name={words.settings} color="#ffffff" onPress={onSettings} />
+      </View>
       <View style={{ padding: 20, gap: 4 }}>
         <Txt size={28} weight="semibold">{hour < 5 || hour >= 17 ? words.evening : hour < 12 ? words.morning : words.afternoon}</Txt>
         <Txt size={17} color={colors.second}>{due ? words.count("due", due) : words.noneDue}</Txt>
@@ -43,4 +50,12 @@ export function Today({ store, onReview, onLesson }: { store: Store; onReview: (
       </View>
     </View>
   )
+}
+
+function unfinished(store: Store) {
+  for (const chat of store.chats().slice(0, 10)) {
+    const steps = stepsOf(store.chat(chat.id)).length
+    if (lastStep(chat.id) + 1 < steps) return [chat, steps] as const
+  }
+  return [undefined, 0] as const
 }

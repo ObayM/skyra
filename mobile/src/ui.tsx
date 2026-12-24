@@ -51,7 +51,7 @@ export function Button({ label, detail, kind = "primary", disabled, onPress, sty
   )
 }
 
-export function IconButton({ path, name, disabled, onPress }: { path: string; name: string; disabled?: boolean; onPress: () => void }) {
+export function IconButton({ path, name, color, disabled, onPress }: { path: string; name: string; color?: string; disabled?: boolean; onPress: () => void }) {
   const { colors } = useLook()
   return (
     <Pressable
@@ -61,7 +61,7 @@ export function IconButton({ path, name, disabled, onPress }: { path: string; na
       onPress={onPress}
       style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", opacity: disabled ? 0.35 : 1, backgroundColor: pressed ? colors.raised : "transparent" })}
     >
-      <Icon path={path} />
+      <Icon path={path} color={color} />
     </Pressable>
   )
 }

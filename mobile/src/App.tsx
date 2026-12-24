@@ -14,7 +14,9 @@ import { Lesson } from "./screens/Lesson"
 import { Lessons } from "./screens/Lessons"
 import { Pair } from "./screens/Pair"
 import { barHeight, headerHeight, useBottom } from "./screens/Reader"
+import { themeChoice } from "./place"
 import { Review } from "./screens/Review"
+import { Settings, showTheme } from "./screens/Settings"
 import { Today } from "./screens/Today"
 import { Stage, StageContext, type StageHandle } from "./stage"
 import { LookContext, lookOf, useLook } from "./theme"
@@ -22,6 +24,7 @@ import { Button, Centred, Icon, Txt } from "./ui"
 import { useWords } from "./words"
 
 SplashScreen.preventAutoHideAsync()
+showTheme(themeChoice())
 
 const store = openStore(openDatabase("skyra.db"))
 const phoneLanguage = () => (Intl.DateTimeFormat().resolvedOptions().locale.startsWith("ar") ? "ar" : "en")
@@ -94,6 +97,7 @@ function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolea
   const motion = !still && store.setting("motion") !== "false"
   const stage = useRef<StageHandle>(null)
   const [tab, setTab] = useState<"today" | "lessons">("today")
+  const [settings, setSettings] = useState(false)
   const [reading, setReading] = useState<Reading | null>(null)
   const cover = useSharedValue(1)
   const covering = useAnimatedStyle(() => ({ opacity: cover.value }))
@@ -129,12 +133,17 @@ function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolea
       <Animated.View pointerEvents={reading ? "none" : "auto"} style={[{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, backgroundColor: colors.night }, covering]}>
         <View style={{ flex: 1 }}>
           {tab === "today" ? (
-            <Today store={store} onReview={() => open({ kind: "review" })} onLesson={id => open({ kind: "lesson", id })} />
+            <Today store={store} onReview={() => open({ kind: "review" })} onLesson={id => open({ kind: "lesson", id })} onSettings={() => setSettings(true)} />
           ) : (
-            <Lessons store={store} email={account.email} onLesson={id => open({ kind: "lesson", id })} onSignOut={() => onLeave(false)} />
+            <Lessons store={store} onLesson={id => open({ kind: "lesson", id })} />
           )}
         </View>
         <Tabs tab={tab} onPick={setTab} />
+        {settings ? (
+          <View style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }}>
+            <Settings store={store} email={account.email} state={state} onClose={() => setSettings(false)} onSignOut={() => onLeave(false)} />
+          </View>
+        ) : null}
       </Animated.View>
     </StageContext>
   )
