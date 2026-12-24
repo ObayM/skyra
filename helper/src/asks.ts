@@ -1,4 +1,4 @@
-import type { AgentId, Concept, Exam, Mark, Open, Photo, PhoneMessage, Plan } from "./wire.ts"
+import type { AgentId, Bound, Concept, Exam, Mark, Open, Photo, PhoneMessage, Plan } from "./wire.ts"
 
 const agents: AgentId[] = ["claude", "codex", "agy", "api"]
 const chatId = /^[\w-]{1,80}$/
@@ -75,6 +75,13 @@ function examOf(value: any): Exam {
   }
 }
 
+function boundOf(value: any): Bound {
+  const kind = oneOf(value?.kind, ["lesson", "unit", "course"])
+  const said = (name: string) => (value[name] ? { [name]: text(value[name], longestLine) } : {})
+  need(!!(kind === "lesson" ? value.key : value.course))
+  return { kind, title: text(value.title, longestLine), ...said("key"), ...said("course"), ...said("unit"), ...said("courseTitle"), ...said("subject") }
+}
+
 function photoOf(value: any): Photo {
   return { data: shaped(text(value?.data, longestPhoto), jpeg), working: yesNo(value.working) }
 }
@@ -91,6 +98,8 @@ function openOf(message: any): Open {
     ...(message.resume ? { resume: shaped(message.resume, session) } : {}),
     ...(message.plan ? { plan: planOf(message.plan) } : {}),
     ...(message.exam ? { exam: examOf(message.exam) } : {}),
+    ...(message.mathly ? { mathly: yesNo(message.mathly) } : {}),
+    ...(message.bound ? { bound: boundOf(message.bound) } : {}),
   }
 }
 

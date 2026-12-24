@@ -3,6 +3,7 @@ import { compileScene } from "./scene.ts"
 import { compileExercise } from "./exercise.ts"
 import { Phones } from "./phones.ts"
 import { apiData } from "./data.ts"
+import { boundFrom } from "./mathly.ts"
 
 const out = (msg: object) => process.stdout.write(JSON.stringify(msg) + "\n")
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -965,7 +966,8 @@ for await (const line of console) {
     console.error("[fake] open", JSON.stringify(msg))
     if (msg.folder) folders.set(msg.chat, msg.folder)
     else folders.delete(msg.chat)
-    if (msg.bound) bound.set(msg.chat, JSON.parse(msg.bound))
+    const lesson = boundFrom(msg.bound)
+    if (lesson) bound.set(msg.chat, lesson)
     else bound.delete(msg.chat)
     if (msg.language) languages.set(msg.chat, msg.language)
     if (msg.exam && !exams.has(msg.chat)) exams.set(msg.chat, resumeExam(msg.chat, msg.exam))

@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs"
+import { join } from "node:path"
 import { Outbox } from "./outbox.ts"
 import { placeOf } from "./subjects.ts"
 import type { AgentEvent, AgentId, HostMessage, Open, PhoneMessage, Plan } from "./wire.ts"
@@ -11,7 +13,7 @@ const forwarded = ["ready", "text", "drawing", "reading", "scene", "exercise", "
 
 const choiceOf = ({ provider, model, effort, guess, pronouns, folder }: Line) => JSON.stringify([provider, model, effort, guess, pronouns, folder])
 
-export function eventOf({ chat, message, mathly, ...event }: any): AgentEvent | null {
+export function eventOf({ chat, message, ...event }: any): AgentEvent | null {
   return forwarded.includes(event.type) ? event : null
 }
 
@@ -33,10 +35,11 @@ export class Lessons {
     return [...this.lessons.values()].some(lesson => lesson.replying)
   }
 
-  open({ chat, subject, resume, plan, exam, type, ...choice }: Open) {
+  open({ chat, subject, resume, plan, exam, mathly, bound, type, ...choice }: Open) {
     const place = placeOf(this.dir, subject)
     if (!place) return this.tell({ type: "problem", chat, kind: "folder_gone" })
-    const line: Line = { type, chat: this.keyOf(chat), ...place, ...choice, resume, plan, exam }
+    if (bound && !existsSync(join(this.dir, "mathly.json"))) return this.tell({ type: "problem", chat, kind: "mathly_out" })
+    const line: Line = { type, chat: this.keyOf(chat), ...place, ...choice, resume, plan, exam, mathly, bound }
     const old = this.lessons.get(chat)
     if (!old) {
       this.lessons.set(chat, { line, live: false, replying: false, stale: false, closing: false, failed: false })

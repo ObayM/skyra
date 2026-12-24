@@ -457,7 +457,7 @@ function open(msg: any) {
     session: msg.resume || crypto.randomUUID(),
     folder: typeof msg.folder === "string" && msg.folder ? msg.folder : null,
     name: typeof msg.name === "string" && msg.name ? msg.name : typeof msg.folder === "string" ? basename(msg.folder) : "",
-    field: fieldOf(msg.field) ?? (msg.folder ? null : (bound?.subject && subjectFields[bound.subject]) || "other"),
+    field: subjectFields[bound?.subject ?? ""] ?? fieldOf(msg.field) ?? (msg.folder ? null : "other"),
     memory: typeof msg.memory === "string" && msg.memory ? msg.memory : null,
     plan: planFrom(msg.plan),
     exam,

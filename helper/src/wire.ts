@@ -11,7 +11,7 @@ export type AgentId = "claude" | "codex" | "agy" | "api"
 export type Model = { id: string; name: string; efforts: string[]; defaultEffort: string | null }
 export type AgentState = { status: "checking" | "missing" | "signed_out" | "ready"; version: string | null; problem?: string; models: Model[] }
 export type Agents = Record<AgentId, AgentState>
-export type ProblemKind = "folder_gone" | "not_open"
+export type ProblemKind = "folder_gone" | "not_open" | "mathly_out"
 export type ErrorKind = "no_claude" | "no_codex" | "no_agy" | "signed_out" | "limit" | "offline" | "folder_gone" | "images" | "unknown"
 
 export type Concept = { name: string; dropped?: boolean; earned?: boolean }
@@ -19,10 +19,11 @@ export type Plan = { title: string; concepts: Concept[] }
 export type Mark = { number: number; result: "right" | "partly" | "wrong"; concept: string }
 export type Exam = { difficulty: "exam" | "hard" | "brutal"; scope: string; count: number; marks: Mark[]; finished: boolean }
 export type Choice = { provider: AgentId; model: string; effort: string }
+export type Bound = { kind: "lesson" | "unit" | "course"; key?: string; course?: string; unit?: string; title: string; courseTitle?: string; subject?: string }
 export type Photo = { data: string; working: boolean }
 export type Lesson = { language: string; notation: string }
 
-export type Open = Choice & Lesson & { type: "open"; chat: string; subject: string; resume?: string; plan?: Plan; exam?: Exam; guess: boolean; pronouns: "" | "he" | "she" | "they" }
+export type Open = Choice & Lesson & { type: "open"; chat: string; subject: string; resume?: string; plan?: Plan; exam?: Exam; mathly?: boolean; bound?: Bound; guess: boolean; pronouns: "" | "he" | "she" | "they" }
 
 export type PhoneMessage =
   | Open
@@ -45,7 +46,7 @@ export type AgentEvent =
   | { type: "scene"; scene: any; title?: string }
   | { type: "exercise"; exercise: any; scene?: any; guess?: boolean; number?: number; total?: number }
   | { type: "planned"; plan: Plan }
-  | { type: "next"; title: string }
+  | { type: "next"; title: string; mathly?: Bound }
   | { type: "cards"; cards: any[] }
   | { type: "rewrite"; cards: any[] }
   | { type: "language"; language: string }

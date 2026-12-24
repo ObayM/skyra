@@ -1,8 +1,9 @@
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
+import type { Bound } from "./wire.ts"
 
 export type Problem = "signed_out" | "denied" | "offline" | "unknown"
-export type Bound = { kind: "lesson" | "unit" | "course"; key?: string; course?: string; unit?: string; title: string; courseTitle?: string; subject?: string }
+export type { Bound }
 
 type Saved = { origin: string; clientId: string; tokenUrl: string; access: string; refresh: string | null; expires: number }
 type Tokens = Pick<Saved, "access" | "refresh" | "expires">
