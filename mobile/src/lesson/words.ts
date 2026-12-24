@@ -22,7 +22,7 @@ const en = {
     offline: agent => `Your computer cannot reach ${agent}. Check its internet connection, then try again.`,
     missing: agent => `Skyra cannot find ${agent} on your computer. Install it there, then try again.`,
     folder_gone: () => "This subject's folder is not on your computer. Put it back, then try again.",
-    mathly_out: () => "Mathly is signed out on your computer. Sign in there, then try again.",
+    mathly_out: () => "Your computer is signed out of Mathly. Sign in there, then try again.",
     cut: () => "This reply stopped before it finished. Try again.",
     images: () => "This model cannot see photos. Pick another model, then try again.",
     unknown: () => "Something went wrong on Skyra's side. Try again, or start a new lesson.",
@@ -32,7 +32,7 @@ const en = {
     limit: "Your API key reached its limit for now. Wait a little or check your credit, then try again.",
     offline: "Skyra cannot reach the API address. Check your connection, then try again.",
     images: "This model cannot see photos. Pick another model in Settings, then try again.",
-    mathly_out: "This phone is signed out of Mathly. Sign in to start the lesson.",
+    mathly_out: "This phone is signed out of Mathly. Sign in to continue.",
   } as Record<string, string>,
 }
 
@@ -67,7 +67,7 @@ const ar: typeof en = {
     limit: "بلغ مفتاح API حدّه حاليًا. انتظر قليلًا أو تحقّق من رصيدك، ثم حاول مجددًا.",
     offline: "لا يمكن لـ Skyra الوصول إلى عنوان API. تحقّق من اتصالك، ثم حاول مجددًا.",
     images: "لا يستطيع هذا النموذج رؤية الصور. اختر نموذجًا آخر في الإعدادات، ثم حاول مجددًا.",
-    mathly_out: "تم تسجيل خروج هذا الهاتف من Mathly. سجّل الدخول لبدء الدرس.",
+    mathly_out: "تم تسجيل الخروج من Mathly على هذا الهاتف. سجّل الدخول للمتابعة.",
   },
 }
 
