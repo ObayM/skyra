@@ -11,7 +11,7 @@ const forwarded = ["ready", "text", "drawing", "reading", "scene", "exercise", "
 
 const choiceOf = ({ provider, model, effort, guess, pronouns, folder }: Line) => JSON.stringify([provider, model, effort, guess, pronouns, folder])
 
-function eventOf({ chat, message, mathly, ...event }: any): AgentEvent | null {
+export function eventOf({ chat, message, mathly, ...event }: any): AgentEvent | null {
   return forwarded.includes(event.type) ? event : null
 }
 

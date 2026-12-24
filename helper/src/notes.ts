@@ -1,3 +1,4 @@
+import { languageNames } from "./languages.ts"
 import { cardRules, cardWriting, problemPhoto, unsetLanguage, workingPhoto, type Field } from "./teacher.ts"
 
 type Told = { language: string; notation: string; field: Field | null }
@@ -8,8 +9,6 @@ export const addressing = {
   she: "The learner's pronouns are she/her. When you write Arabic, address her in the feminine (اكتبي، أجيبي), every time.",
   they: "The learner's pronouns are they/them. When you write Arabic, address them in the plural (اكتبوا، أجيبوا), every time.",
 }
-
-export const languageNames = new Intl.DisplayNames(["en"], { type: "language" })
 
 function withLanguage(chat: Told, content: string | object[]) {
   if (!/^[a-z]{2,3}$/.test(chat.language)) return content

@@ -1,0 +1,156 @@
+import { examiner, type Exam } from "./exam.ts"
+import { eventOf } from "./lessons.ts"
+import { addressing, photoNote, withNotes } from "./notes.ts"
+import { ApiSession, apiStatus, type ApiConfig, type Usage } from "./providers/api.ts"
+import { fieldIn, fieldOf, memoryContext, teacher, withoutBooks } from "./teacher.ts"
+import { Teaching } from "./teaching.ts"
+import { lessonTools, type Taught } from "./tools.ts"
+import type { AgentEvent, Open, PhoneMessage } from "./wire.ts"
+
+export { apiStatus }
+export type PocketConfig = ApiConfig & { model: string }
+export type Pocket = ReturnType<typeof openPocket>
+export type Subject = { name?: string; field?: string }
+
+type Setup = {
+  config: () => PocketConfig | null
+  tell: (chat: string, event: AgentEvent) => void
+  spent: (usage: Usage) => void
+  subject: (id: string) => Subject | null
+  notes: { read(subject: string): string; write(subject: string, notes: string): string | null }
+  log?: (...parts: unknown[]) => void
+}
+type Pupil = Taught & { notation: string; busy: boolean; answered: boolean; unsent: string; timer: ReturnType<typeof setTimeout> | null; agent: ApiSession }
+
+const joinFor = 80
+const mostChats = 8
+const effort = "low"
+
+export function openPocket({ config, tell, spent, subject, notes, log = () => {} }: Setup) {
+  const pupils = new Map<string, Pupil>()
+
+  function open(message: Open) {
+    const { chat: id, language, notation, plan = null, exam = null } = message
+    const known = pupils.get(id)
+    if (known) return void Object.assign(known, { language, notation, plan })
+    makeRoom()
+    const place = message.subject ? subject(message.subject) : null
+    const pupil: Omit<Pupil, "agent"> = {
+      id,
+      provider: "api",
+      folder: null,
+      away: !!place,
+      field: fieldOf(place?.field) ?? fieldIn(place?.name ?? "") ?? "other",
+      plan,
+      exam: exam as Exam | null,
+      review: null,
+      bound: null,
+      following: null,
+      language,
+      notation,
+      wrote: false,
+      teaching: new Teaching(
+        (text, first) => write(id, first && pupils.get(id)!.wrote ? `\n\n${text}` : text),
+        () => say(id, { type: "drawing" }),
+      ),
+      posed: false,
+      card: null,
+      padLines: 0,
+      photo: false,
+      stopping: false,
+      busy: false,
+      answered: false,
+      unsent: "",
+      timer: null,
+    }
+    pupils.set(id, taughtBy(pupil as Pupil, message, place))
+  }
+
+  function taughtBy(pupil: Pupil, { subject: at, guess, pronouns }: Open, place: Subject | null) {
+    const id = pupil.id as string
+    const out = (message: object) => hear(id, message)
+    pupil.agent = new ApiSession({
+      chat: id,
+      resume: id,
+      config,
+      instructions: [
+        pupil.exam ? examiner(pupil.exam, pupil.field!, false) : teacher({ guess, field: pupil.field!, figures: false }),
+        withoutBooks(place ? (place.name ?? "") : undefined),
+        addressing[pronouns],
+        memoryContext(notes.read(at)),
+      ].join("\n\n"),
+      tools: lessonTools(pupil, { out, log, keepNotes: text => notes.write(at, text) }),
+      shows: ["show_scene", "ask_exercise"],
+      model: config()?.model,
+      effort,
+      turn: pupil,
+      emit: out,
+      spent,
+      log,
+    })
+    return pupil
+  }
+
+  function makeRoom() {
+    for (const [id, { busy }] of pupils) if (pupils.size >= mostChats && !busy) pupils.delete(id)
+  }
+
+  function hear(id: string, message: any) {
+    const event = eventOf(message)
+    if (event?.type === "text") return write(id, event.delta)
+    if (event?.type === "done") rest(pupils.get(id)!)
+    if (event) say(id, event)
+  }
+
+  function rest(pupil: Pupil) {
+    pupil.teaching.done()
+    Object.assign(pupil, { busy: false, answered: true, wrote: false, posed: false, photo: false })
+  }
+
+  function write(id: string, delta: string) {
+    const pupil = pupils.get(id)!
+    if (pupil.stopping) return
+    pupil.wrote = true
+    pupil.unsent += delta
+    pupil.timer ??= setTimeout(() => flush(id), joinFor)
+  }
+
+  function flush(id: string) {
+    const pupil = pupils.get(id)
+    if (!pupil?.timer) return
+    clearTimeout(pupil.timer)
+    const delta = pupil.unsent
+    Object.assign(pupil, { timer: null, unsent: "" })
+    tell(id, { type: "text", delta })
+  }
+
+  function say(id: string, event: AgentEvent) {
+    flush(id)
+    tell(id, event)
+  }
+
+  function send({ chat, text, language, notation, photo }: Extract<PhoneMessage, { type: "send" }>) {
+    const pupil = pupils.get(chat)!
+    Object.assign(pupil, { language, notation, busy: true, photo: !!photo?.working })
+    if (!photo) return void pupil.agent.send([{ type: "text", text: withNotes(pupil, text) as string }])
+    const [words] = withNotes(pupil, [{ type: "text", text: photoNote(pupil, text, photo.working) }]) as [{ type: "text"; text: string }]
+    pupil.agent.send([words, { type: "image", data: photo.data, mimeType: "image/jpeg" }])
+  }
+
+  return {
+    knows: (chat: string) => !!pupils.get(chat)?.answered,
+    post(message: PhoneMessage) {
+      if (message.type === "open") return open(message)
+      const pupil = "chat" in message ? pupils.get(message.chat) : null
+      if (!pupil) return
+      if (message.type === "send") send(message)
+      if (message.type === "steer") pupil.agent.steer(message.id, [{ type: "text", text: message.text }])
+      if (message.type === "stop") pupil.agent.stop()
+      if (message.type === "plan") pupil.plan = message.plan
+    },
+    forget() {
+      for (const pupil of pupils.values()) pupil.agent.close()
+      pupils.clear()
+    },
+  }
+}

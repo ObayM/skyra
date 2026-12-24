@@ -12,7 +12,7 @@ export type Model = { id: string; name: string; efforts: string[]; defaultEffort
 export type AgentState = { status: "checking" | "missing" | "signed_out" | "ready"; version: string | null; problem?: string; models: Model[] }
 export type Agents = Record<AgentId, AgentState>
 export type ProblemKind = "folder_gone" | "not_open"
-export type ErrorKind = "no_claude" | "no_codex" | "no_agy" | "signed_out" | "limit" | "offline" | "folder_gone" | "unknown"
+export type ErrorKind = "no_claude" | "no_codex" | "no_agy" | "signed_out" | "limit" | "offline" | "folder_gone" | "images" | "unknown"
 
 export type Concept = { name: string; dropped?: boolean; earned?: boolean }
 export type Plan = { title: string; concepts: Concept[] }

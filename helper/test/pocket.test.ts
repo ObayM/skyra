@@ -1,0 +1,92 @@
+import { afterAll, beforeEach, expect, test } from "bun:test"
+import { openPocket, type PocketConfig } from "../src/pocket.ts"
+import type { AgentEvent, Open } from "../src/wire.ts"
+import { startFakeApi } from "./fakes/openai.ts"
+
+const api = startFakeApi()
+afterAll(() => api.stop())
+
+const scene = 'scene plane {\n  x: [0, 10]\n  y: [0, 10]\n  point p = (2, 3) {}\n}'
+const quiz = 'quiz {\n  ask "Which is bigger?"\n  * "Two"\n  - "One"\n  skill: "Size"\n}'
+const replies = (...list: object[]) => `replies ${JSON.stringify(list)}`
+
+function open(config: PocketConfig | null = { preset: "custom", baseUrl: api.url, key: "sk-good", model: "fake-1" }) {
+  const events: AgentEvent[] = []
+  const spent: object[] = []
+  const notes = new Map([["s1", "Knows vectors."]])
+  const pocket = openPocket({
+    config: () => config,
+    tell: (_, event) => void events.push(event),
+    spent: usage => void spent.push(usage),
+    subject: id => (id === "s1" ? { name: "Physics" } : null),
+    notes: { read: id => notes.get(id) ?? "", write: (id, text) => (notes.set(id, text), null) },
+  })
+  const start: Open = { type: "open", chat: "c1", subject: "s1", provider: "claude", model: "sonnet", effort: "low", language: "en", notation: "latin", guess: true, pronouns: "" }
+  const from = api.requests.length
+  async function send(text: string, extra = {}) {
+    const done = events.filter(({ type }) => type === "done").length
+    pocket.post({ type: "send", chat: "c1", id: "m", text, language: "en", notation: "latin", ...extra })
+    while (events.filter(({ type }) => type === "done").length === done) await Bun.sleep(5)
+  }
+  return { pocket, events, spent, notes, start, send, sent: () => api.requests.slice(from) }
+}
+
+const shape = (events: AgentEvent[]) => events.map(event => (event.type === "text" ? event.delta : event.type))
+
+let o: ReturnType<typeof open>
+beforeEach(() => {
+  o = open()
+  o.pocket.post(o.start)
+})
+
+test("teaches with the same instructions, notes and tools, knowing the books are away", async () => {
+  expect(o.pocket.knows("c1")).toBe(false)
+  await o.send(replies({ say: ["Hello", " there"] }))
+  expect(o.pocket.knows("c1")).toBe(true)
+  expect(shape(o.events)).toEqual(["ready", "Hello there", "done"])
+  const [{ messages, model, tools }] = o.sent()
+  expect(model).toBe("fake-1")
+  expect(messages[0].content).toContain("You are Skyra, a calm tutor.")
+  expect(messages[0].content).toContain('This chat is a lesson in the learner\'s subject "Physics"')
+  expect(messages[0].content).toContain("Knows vectors.")
+  expect(messages[1].content).toStartWith("<lesson_language>English</lesson_language>")
+  const names = tools.map((tool: any) => tool.function.name)
+  expect(names).toContain("show_scene")
+  expect(names).toContain("ask_exercise")
+  expect(names).not.toContain("read_pages")
+  expect(o.spent).toEqual([{ input: 10, cached: 3, output: 5, cost: 0.0001 }])
+})
+
+test("shows scenes and exercises checked by Limn, and gives a broken one back", async () => {
+  await o.send(
+    replies(
+      { calls: [{ name: "show_scene", args: { teach: "Look here.", limn: "scene plane { nonsense" } }] },
+      { calls: [{ name: "show_scene", args: { teach: "Look here.", limn: scene } }] },
+      { calls: [{ name: "ask_exercise", args: { teach: "Now you.", limn: quiz } }] },
+    ),
+  )
+  expect(shape(o.events)).toEqual(["ready", "drawing", "Look here.", "drawing", "scene", "drawing", "Now you.", "exercise", "done"])
+  expect(o.sent()[1].messages.at(-1).content).toStartWith("Error: ")
+  expect(o.events.find(event => event.type === "exercise")).toMatchObject({ exercise: { kind: "quiz", skill: "Size" } })
+})
+
+test("keeps the plan, saves notes under the subject, and takes photos", async () => {
+  await o.send(replies({ calls: [{ name: "plan_lesson", args: { title: "Forces", concepts: ["Push", "Pull", "Weight"] } }, { name: "remember", args: { notes: "Likes scenes." } }] }, { say: ["Ready."] }))
+  expect(o.events.find(event => event.type === "planned")).toMatchObject({ plan: { title: "Forces" } })
+  expect(o.notes.get("s1")).toBe("Likes scenes.")
+  await o.send(replies({ say: ["Here."], calls: [{ name: "mark_photo", args: { box: [0.1, 0.2, 0.5, 0.4] } }] }, { say: ["Check that line."] }), { photo: { data: "UEFHRQ==", working: true } })
+  expect(o.events.find(event => event.type === "photo_mark")).toEqual({ type: "photo_mark", box: [0.1, 0.2, 0.5, 0.4] })
+  expect(o.sent().at(-1).messages.some((message: any) => Array.isArray(message.content) && message.content.some((part: any) => part.type === "image_url"))).toBe(true)
+})
+
+test("stops, and says when the key is refused", async () => {
+  const sending = o.send("slow")
+  await Bun.sleep(300)
+  o.pocket.post({ type: "stop", chat: "c1" })
+  await sending
+  expect(o.events.at(-1)).toMatchObject({ type: "done" })
+  const refused = open({ preset: "custom", baseUrl: api.url, key: "sk-bad", model: "fake-1" })
+  refused.pocket.post(refused.start)
+  await refused.send("Hello")
+  expect(refused.events.find(event => event.type === "error")).toEqual({ type: "error", kind: "signed_out" })
+})

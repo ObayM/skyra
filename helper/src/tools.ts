@@ -3,7 +3,7 @@ import { builtCards, cardFields, cardsProblem } from "./cards.ts"
 import { examTools, questionAt, type Exam } from "./exam.ts"
 import { compileExercise } from "./exercise.ts"
 import type { Bound } from "./mathly.ts"
-import { languageNames } from "./notes.ts"
+import { languageNames } from "./languages.ts"
 import { compileScene } from "./scene.ts"
 import { limnLines, type Field } from "./teacher.ts"
 import type { Teaching } from "./teaching.ts"
@@ -15,6 +15,7 @@ export type Taught = {
   id: unknown
   provider: string
   folder: string | null
+  away?: boolean
   field: Field | null
   plan: Plan | null
   exam: Exam | null
@@ -314,6 +315,6 @@ export function lessonTools(chat: Taught, { out, log, keepNotes }: Around) {
     setLanguage,
     lines,
     ...(chat.exam ? [] : [proposeCards]),
-    ...(chat.exam ? examTools(chat, chat.exam, out) : chat.folder || chat.bound ? [planLesson, nextLesson] : []),
+    ...(chat.exam ? examTools(chat, chat.exam, out) : chat.folder || chat.away || chat.bound ? [planLesson, nextLesson] : []),
   ]
 }

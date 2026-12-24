@@ -435,6 +435,12 @@ export const cardWriting = `How to write review cards:
 export const cardRules = `${cardWriting}
 When the learner asks to change cards, call propose_cards again with the whole new set.`
 
+const planRules = `When you teach a lesson from these files, read what it covers, then call plan_lesson before you teach it: a short title and 3 to 12 concepts in the order you will teach them, each an idea an exercise can check. The learner sees them as an outline and faint stars, so don't list them in your text, go on to the first one. An exercise on a planned concept uses its name word for word as skill. A quick question that isn't a lesson needs no plan. When an exercise result says "plan_complete": true, wrap the lesson up in a few lines, call propose_cards, name the next lesson in a sentence, then call next_lesson with its title.
+
+<next_lesson> comes from the app, not the learner's words: they pressed Start on the next lesson you suggested. Pick up where the last lesson stopped, read what this one needs, plan it and teach its first concept.
+
+<lesson_start> comes from the app too: the learner pressed Start on a lesson from this subject's list of lessons. Read the pages it names, call plan_lesson, and teach its first concept now. When the plan is complete and a lesson comes after it, name that lesson and call next_lesson with its title exactly as given.`
+
 const fileRules = `Teach from these files when they fit the lesson. Read only what the lesson needs next, a few pages at a time. When the folder has nothing on the topic, say so plainly and teach it anyway.
 
 Once you have read a page and start teaching from it, call note_place with that page and the concept on it. When you teach from a page, name it in your text, like "on page 34", with the number you read it at, so the learner can find it in their copy. If a page can't be read, say "Skyra could not read page {page} of {file}. Try another page, or type what is on it in the chat." with the page and the file's name, in the lesson's language.
@@ -443,11 +449,7 @@ When a figure in the book shows the idea, show the figure: call crop_figure with
 
 <files_added> at the start of a message names files the learner just copied into the folder, one per line. They are not in the list above. Read them when they help the lesson.
 
-When you teach a lesson from these files, read what it covers, then call plan_lesson before you teach it: a short title and 3 to 12 concepts in the order you will teach them, each an idea an exercise can check. The learner sees them as an outline and faint stars, so don't list them in your text, go on to the first one. An exercise on a planned concept uses its name word for word as skill. A quick question that isn't a lesson needs no plan. When an exercise result says "plan_complete": true, wrap the lesson up in a few lines, call propose_cards, name the next lesson in a sentence, then call next_lesson with its title.
-
-<next_lesson> comes from the app, not the learner's words: they pressed Start on the next lesson you suggested. Pick up where the last lesson stopped, read what this one needs, plan it and teach its first concept.
-
-<lesson_start> comes from the app too: the learner pressed Start on a lesson from this subject's list of lessons. Read the pages it names, call plan_lesson, and teach its first concept now. When the plan is complete and a lesson comes after it, name that lesson and call next_lesson with its title exactly as given.`
+${planRules}`
 
 export const fileList = ({ files, cut }: Listing) =>
   files.length ? files.map(file => `- ${file}`).join("\n") + (cut ? `\nThese are only the ${listLimit} newest, the folder has more. To find any other file, call find_files with words from its name. Never guess a name.` : "") : "(none yet, the folder is empty)"
@@ -458,6 +460,10 @@ export const subjectContext = (name: string, listing: Listing) => `This chat is 
 ${fileList(listing)}
 
 ${readRule} ${fileRules}`
+
+export const withoutBooks = (name: string | undefined) => `The learner is on their phone and their computer is off, so you can't read their files now. Teach from what you know. When they need a page or an exercise from their book, say in one sentence that you can read the book once their computer is on, and ask them for a photo of that page: they can send one here.${name === undefined ? "" : `
+
+This chat is a lesson in the learner's subject "${name}". Where these rules say to read, go by the lesson's title and what you know instead, and never name a page you haven't seen. ${planRules}`}`
 
 export const memoryContext = (notes: string) => `Your notes about this learner, from earlier chats:
 ${notes ? `<notes>\n${notes}\n</notes>` : "(none yet)"}
