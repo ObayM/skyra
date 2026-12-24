@@ -65,6 +65,17 @@ test("a Mathly lesson tells the agent which lesson was picked", async () => {
   expect(roles(chat).at(-1)).toBe("exercise")
 }, 20_000)
 
+test("the computer teaches a course that was just added on the phone", async () => {
+  const home = await openHome({ speed: 40 })
+  home.wake()
+  writeFileSync(join(home.dir, "mathly.json"), "{}")
+  const phone = await home.phone()
+  const added = phone.store.addSubject({ name: "Algebra", mathly: { course: "c-alg", title: "Algebra", subject: "math" }, lessons: [{ id: "slope-1", title: "Slope of a line" }] })
+  const chat = phone.live.startLesson(added, "slope-1")!
+  await quiet(chat)
+  expect(roles(chat).at(-1)).toBe("exercise")
+}, 20_000)
+
 test("a scene's picture comes from the computer", async () => {
   const home = await openHome({ speed: 40 })
   home.wake()

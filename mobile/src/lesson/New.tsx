@@ -30,7 +30,7 @@ export function New({ store, computer: { live, link }, withPhoto, at = "", onOpe
   const [taking, setTaking] = useState(withPhoto)
   const [taken, setTaken] = useState<Taken | null>(null)
   const [starting, setStarting] = useState(false)
-  const subjects = store.subjects().filter(({ id }) => phase !== "ready" || there.includes(id))
+  const subjects = store.subjects().filter(({ id }) => phase !== "ready" || there.includes(id) || id === at)
   const parts = partsLeft(store, subject)
 
   useEffect(() => {

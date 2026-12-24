@@ -36,7 +36,7 @@ export class Lessons {
   }
 
   open({ chat, subject, resume, plan, exam, mathly, bound, type, ...choice }: Open) {
-    const place = placeOf(this.dir, subject)
+    const place = placeOf(this.dir, subject) ?? (bound ? placeOf(this.dir, "") : null)
     if (!place) return this.tell({ type: "problem", chat, kind: "folder_gone" })
     if (bound && !existsSync(join(this.dir, "mathly.json"))) return this.tell({ type: "problem", chat, kind: "mathly_out" })
     const line: Line = { type, chat: this.keyOf(chat), ...place, ...choice, resume, plan, exam, mathly, bound }
