@@ -8,7 +8,12 @@ import { serve } from "../../skyra/server/main.ts"
 
 const out = process.env.OUT ?? "."
 const language = process.env.SEED_LANGUAGE ?? "en"
-const { server } = serve({ db: ":memory:", secret: "lab", port: 8787, mail: async () => {}, newCode: () => "123456", now: Date.now, blobs: `${out}/blobs` } as any)
+const release = Buffer.from("not a real app")
+const sum = createHash("sha256").update(release).digest("hex")
+mkdirSync(`${out}/app`, { recursive: true })
+writeFileSync(`${out}/app/${sum}.apk`, release)
+writeFileSync(`${out}/app/android.json`, JSON.stringify({ version: "9.9.9", build: 999999, sha256: sum, size: release.length }))
+const { server } = serve({ db: ":memory:", secret: "lab", port: 8787, mail: async () => {}, newCode: () => "123456", now: Date.now, blobs: `${out}/blobs`, app: `${out}/app` } as any)
 const call = async (method: string, path: string, body?: object, token?: string) => {
   const response = await fetch(`http://127.0.0.1:${server.port}${path}`, { method, headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body && JSON.stringify(body) })
   if (!response.ok) throw new Error(`${path} ${response.status} ${await response.text()}`)
@@ -89,7 +94,8 @@ const numeric = await pose(`numeric {
   hint "ارفع البعد إلى القوة الثالثة، ثم خذ الجذر التربيعي."
   skill: "قانون كبلر الثالث"
 }`)
-await lesson("l1", { title: "Derivatives as slopes", subject: "calc", language: "en" }, [
+const ideas = ["Derivative as slope", "Tangent line", "Product rule", "Where the slope is zero", "Velocity"]
+await lesson("l1", { title: "Derivatives as slopes", subject: "calc", language: "en", plan: { concepts: ideas.map(name => ({ name })) } }, [
   { role: "learner", text: "teach me what a derivative is" },
   { role: "agent", text: "Pick a point on $y = x^2$ and zoom in. Close up, the curve looks like a straight line. **The derivative is the slope of that line.**\n\nDrag the point and watch the slope." },
   { role: "scene", title: "Slope of a curve", scene: slope },
@@ -105,7 +111,8 @@ await lesson("l2", { title: "قانون كبلر الثالث", subject: "fizya"
   { role: "agent", text: "القانون هو $T^2 = r^3$، ومنه نجد أن\n\n$$T = \\sqrt{r^3} = r^{\\frac{3}{2}}$$\n\nعندما $r = 2$ يكون $T \\approx 2.83$ سنة." },
   { role: "exercise", pose: numeric },
 ], now - 7_200_000)
-put("star", "s1", { skill: "Derivative as slope", chat: "l1", sky: "calc", at: old.toISOString() })
+ideas.slice(0, 4).forEach((skill, i) => put("star", `s${i + 1}`, { skill, chat: "l1", sky: "calc", at: new Date(old.getTime() + i * 60_000).toISOString() }))
+;["قانون كبلر الثالث", "السرعة المتوسطة"].forEach((skill, i) => put("star", `k${i + 1}`, { skill, chat: "l2", sky: "fizya", at: new Date(old.getTime() + i * 60_000).toISOString() }))
 
 await call("POST", "/v1/code", { email: "learner@example.com" })
 const { token } = await call("POST", "/v1/verify", { email: "learner@example.com", code: "123456", device: "lab" })
