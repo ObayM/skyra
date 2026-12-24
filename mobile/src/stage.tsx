@@ -57,7 +57,7 @@ export const Stage = forwardRef<StageHandle, { motion: boolean; style?: StylePro
   const shown = useRef<Order | null>(null)
   const look = { type: "look", theme, language, motion, scale: fontScale }
 
-  const send = (order: object) => web.current?.injectJavaScript(`window.stage.post(${JSON.stringify(order)});true`)
+  const send = (order: object) => web.current?.injectJavaScript(`window.stage.post(${JSON.stringify(JSON.stringify(order))});true`)
 
   const remember = (order: Order) => {
     if (order.type === "review" || order.type === "lesson") shown.current = order
