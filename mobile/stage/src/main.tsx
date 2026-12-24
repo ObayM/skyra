@@ -30,7 +30,7 @@ function Stage({ receiver }: { receiver: Ref<Receiver> }) {
           return reader.current?.press()
         case "review":
           flushSync(() => setLesson(null))
-          return review.current?.show(message.cards, message.at, message.flipped)
+          return review.current?.show(message.cards, message.at, message.flipped, message.still)
         case "go":
           return review.current?.go(message.cards, message.at, message.flipped)
         case "flip":

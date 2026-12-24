@@ -1,39 +1,23 @@
 import { useEffect } from "react"
 import { View } from "react-native"
 import * as Rules from "../../../app/reviews.mjs"
-import type { Card, Grade } from "../data/records"
+import { faceOf } from "../cards/face"
+import type { Grade } from "../data/records"
 import type { Store } from "../data/store"
 import { undo } from "../icons"
-import { notationOf } from "../notation"
-import { withPictures } from "../pictures"
 import { dueCards, today, useSession } from "../session"
-import { useStage, type Face } from "../stage"
+import { useStage } from "../stage"
 import { useLook } from "../theme"
 import { Button, buzz, Centred, IconButton, Txt } from "../ui"
 import { useWords } from "../words"
 import { Bar, Header } from "./Reader"
 
-function faceOf(store: Store, card: Card): Face {
-  const side = Rules.face(card)
-  return {
-    id: card.id,
-    front: side.front,
-    back: side.back,
-    frontScene: withPictures(store, side.frontScene),
-    backScene: withPictures(store, side.backScene),
-    frontPicture: store.pictureUrl(side.frontPicture),
-    backPicture: store.pictureUrl(side.backPicture),
-    notation: notationOf(store, card),
-    source: card.concept ?? "",
-  }
-}
-
 const grades = [["again", 1], ["hard", 2], ["good", 3], ["easy", 4]] as const
 
-export function Review({ store, onClose }: { store: Store; onClose: () => void }) {
+export function Review({ store, ids, onClose }: { store: Store; ids?: string[]; onClose: () => void }) {
   const words = useWords()
   const { colors } = useLook()
-  const session = useSession(store)
+  const session = useSession(store, ids)
   const { card, flipped, repeating, days, order, at, left } = session
   const { total, firstTime, past } = session.session
 
@@ -42,7 +26,7 @@ export function Review({ store, onClose }: { store: Store; onClose: () => void }
     else if (news.type === "graded" && news.id === card?.id) session.grade(news.grade)
   })
 
-  const faces = () => order.map(id => store.card(id)).filter(known => known !== null).map(known => faceOf(store, known))
+  const faces = () => order.map(id => store.card(id)).filter(known => known !== null).map(known => faceOf(store, known.id, known, Rules.face(known)))
 
   useEffect(() => post({ type: "review", cards: faces(), at }), [])
   useEffect(() => post({ type: "go", cards: faces(), at, flipped }), [past.length, total])

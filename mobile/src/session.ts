@@ -11,10 +11,11 @@ export const today = () => Rules.dayOf(new Date()) as string
 export const dueCards = (store: Store) => Rules.due(store.cards(), today()) as Card[]
 export const queue = (store: Store) => dueCards(store).slice(0, Math.max(0, dailyLimit(store) - Rules.reviewedOn(store.cards(), today())))
 
-const begin = (cards: Card[]): Session => Rules.begin(cards.map(card => card.id))
+const idsOf = (cards: Card[]) => cards.map(card => card.id)
+const begin = (ids: string[]): Session => Rules.begin(ids)
 
-export function useSession(store: Store) {
-  const [session, setSession] = useState(() => begin(queue(store)))
+export function useSession(store: Store, ids?: string[]) {
+  const [session, setSession] = useState(() => begin(ids ?? idsOf(queue(store))))
   const [flipped, setFlipped] = useState(false)
   const id: string = Rules.current(session)
   const card = id ? store.card(id) : null
@@ -55,6 +56,6 @@ export function useSession(store: Store) {
       else if (last.skip) store.change(last.skip.id, { skipped: last.skip.skipped })
       move(Rules.undone(session), last.flipped)
     },
-    more: () => move(begin(dueCards(store).slice(0, dailyLimit(store)))),
+    more: () => move(begin(idsOf(dueCards(store).slice(0, dailyLimit(store))))),
   }
 }

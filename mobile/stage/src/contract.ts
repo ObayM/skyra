@@ -24,7 +24,7 @@ export type Press = { does: "check" | "retry" | "next" | "done" | "return"; read
 
 export type ToStage =
   | ({ type: "look" } & Look)
-  | { type: "review"; cards: Face[]; at: number; flipped?: boolean }
+  | { type: "review"; cards: Face[]; at: number; flipped?: boolean; still?: boolean }
   | { type: "go"; cards: Face[]; at: number; flipped?: boolean }
   | { type: "flip" }
   | { type: "grade"; grade: Grade }

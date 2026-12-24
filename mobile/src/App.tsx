@@ -6,10 +6,12 @@ import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTimin
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context"
 import { scheduleOnRN } from "react-native-worklets"
 import { fetch, files, forgetAccount, savedAccount, server, type Account } from "./account"
+import { CardPage, type Opened } from "./cards/CardPage"
+import { Cards } from "./cards/Cards"
 import { openDatabase } from "./data/expo"
 import { openStore, type Store, type Topic } from "./data/store"
 import { openSync, type State, type Sync } from "./data/sync"
-import { book, sun } from "./icons"
+import { book, cards, sun } from "./icons"
 import { Lesson } from "./screens/Lesson"
 import { Lessons } from "./screens/Lessons"
 import { Pair } from "./screens/Pair"
@@ -86,7 +88,8 @@ function useSync(account: Account, onSignedOut: () => void) {
   return { state, now: () => sync.current?.now() }
 }
 
-type Reading = { kind: "review" } | { kind: "lesson"; id: string }
+type Reading = { kind: "review"; ids?: string[] } | { kind: "lesson"; id: string } | { kind: "card"; opened: Opened }
+type Tab = "today" | "lessons" | "cards"
 
 function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolean) => void }) {
   const { state, now } = useSync(account, () => onLeave(true))
@@ -96,7 +99,7 @@ function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolea
   const still = useReducedMotion()
   const motion = !still && store.setting("motion") !== "false"
   const stage = useRef<StageHandle>(null)
-  const [tab, setTab] = useState<"today" | "lessons">("today")
+  const [tab, setTab] = useState<Tab>("today")
   const [settings, setSettings] = useState(false)
   const [reading, setReading] = useState<Reading | null>(null)
   const cover = useSharedValue(1)
@@ -111,15 +114,18 @@ function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolea
     cover.value = withTiming(1, { duration: motion ? 140 : 0 }, () => scheduleOnRN(setReading, null))
   }
 
+  const goBack = useRef<() => boolean>(() => false)
+  goBack.current = () => {
+    if (reading) close()
+    else if (tab !== "today") setTab("today")
+    else return false
+    return true
+  }
+
   useEffect(() => {
-    if (!reading && tab === "today") return
-    const back = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (reading) close()
-      else setTab("today")
-      return true
-    })
+    const back = BackHandler.addEventListener("hardwareBackPress", () => goBack.current())
     return () => back.remove()
-  }, [reading, tab])
+  }, [])
 
   if (!store.remote.filled()) return <Filling state={state} onRetry={now} />
 
@@ -128,14 +134,17 @@ function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolea
       <View importantForAccessibility={reading ? "auto" : "no-hide-descendants"} style={{ position: "absolute", left: 0, right: 0, top: top + headerHeight, bottom: bottom + barHeight }}>
         <Stage ref={stage} motion={motion} style={{ flex: 1 }} />
       </View>
-      {reading?.kind === "review" ? <Review store={store} onClose={close} /> : null}
+      {reading?.kind === "review" ? <Review store={store} ids={reading.ids} onClose={close} /> : null}
+      {reading?.kind === "card" ? <CardPage store={store} opened={reading.opened} onClose={close} /> : null}
       {reading?.kind === "lesson" ? <Lesson key={reading.id} store={store} id={reading.id} onClose={close} /> : null}
       <Animated.View pointerEvents={reading ? "none" : "auto"} style={[{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, backgroundColor: colors.night }, covering]}>
         <View style={{ flex: 1 }}>
           {tab === "today" ? (
             <Today store={store} onReview={() => open({ kind: "review" })} onLesson={id => open({ kind: "lesson", id })} onSettings={() => setSettings(true)} />
-          ) : (
+          ) : tab === "lessons" ? (
             <Lessons store={store} onLesson={id => open({ kind: "lesson", id })} />
+          ) : (
+            <Cards store={store} active={!reading} onReview={ids => open({ kind: "review", ids })} onOpen={opened => open({ kind: "card", opened })} />
           )}
         </View>
         <Tabs tab={tab} onPick={setTab} />
@@ -149,11 +158,11 @@ function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolea
   )
 }
 
-function Tabs({ tab, onPick }: { tab: "today" | "lessons"; onPick: (tab: "today" | "lessons") => void }) {
+function Tabs({ tab, onPick }: { tab: Tab; onPick: (tab: Tab) => void }) {
   const words = useWords()
   const { colors } = useLook()
   const { bottom } = useSafeAreaInsets()
-  const all = [["today", sun], ["lessons", book]] as const
+  const all = [["today", sun], ["lessons", book], ["cards", cards]] as const
   return (
     <View style={{ flexDirection: "row", paddingBottom: bottom, borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.bar }}>
       {all.map(([name, path]) => (

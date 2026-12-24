@@ -9,7 +9,7 @@ import { useSwipe } from "./swipe"
 import { useWords } from "./words"
 
 export type ReviewActions = {
-  show(cards: Face[], at: number, flipped?: boolean): void
+  show(cards: Face[], at: number, flipped?: boolean, still?: boolean): void
   go(cards: Face[], at: number, flipped?: boolean): void
   flip(): void
   grade(grade: Grade): void
@@ -24,6 +24,7 @@ export function Review({ actions }: { actions: Ref<ReviewActions> }) {
   const [deck, setDeck] = useState<Deck>(emptyDeck)
   const latest = useRef(deck)
   const area = useRef<HTMLDivElement>(null)
+  const still = useRef(false)
   const { motion } = useSettings()
   const verdict = useVerdict(area)
 
@@ -48,7 +49,10 @@ export function Review({ actions }: { actions: Ref<ReviewActions> }) {
   }, [deck, change])
 
   useImperativeHandle(actions, () => ({
-    show: (cards, at, flipped) => change(show(latest.current, cards, at, flipped)),
+    show: (cards, at, flipped, stays = false) => {
+      still.current = stays
+      change(show(latest.current, cards, at, flipped))
+    },
     go: (cards, at, flipped) => change(go(latest.current, cards, at, flipped)),
     flip: turn,
     grade: grade => {
@@ -56,6 +60,8 @@ export function Review({ actions }: { actions: Ref<ReviewActions> }) {
       if (element) throwCard(grade, hold(element), 0)
     },
   }))
+
+  const loose = () => !still.current && latest.current.now?.flipped
 
   const settle = (x: number, speed = 0) => {
     verdict.hide()
@@ -71,14 +77,13 @@ export function Review({ actions }: { actions: Ref<ReviewActions> }) {
     move: x => {
       const element = card()
       if (!element) return
-      const { flipped } = latest.current.now!
-      place(element, flipped ? x : stiff(x))
-      if (flipped) verdict.follow(x)
+      place(element, loose() ? x : stiff(x))
+      if (loose()) verdict.follow(x)
     },
     end: (x, speed) => {
       const { now } = latest.current
       if (!now) return
-      if (!now.flipped) return settle(stiff(x))
+      if (!loose()) return settle(stiff(x))
       const side = verdict.of(x, speed)
       if (!side) return settle(x, speed)
       verdict.hide()
@@ -86,7 +91,7 @@ export function Review({ actions }: { actions: Ref<ReviewActions> }) {
       tell({ type: "graded", id: now.face.id, grade })
       throwCard(grade, x, speed)
     },
-    cancel: x => settle(latest.current.now?.flipped ? x : stiff(x)),
+    cancel: x => settle(loose() ? x : stiff(x)),
   })
 
   return (

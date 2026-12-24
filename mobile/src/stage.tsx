@@ -20,7 +20,7 @@ export type Step = { id: string; messages: Message[]; reply?: Message }
 export type Press = { does: "check" | "retry" | "next" | "done" | "return"; ready: boolean }
 
 type Order =
-  | { type: "review"; cards: Face[]; at: number }
+  | { type: "review"; cards: Face[]; at: number; flipped?: boolean; still?: boolean }
   | { type: "go"; cards: Face[]; at: number; flipped?: boolean }
   | { type: "flip" }
   | { type: "grade"; grade: number }
