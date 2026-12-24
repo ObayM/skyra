@@ -36,12 +36,13 @@ export function Settings({ store, keys, email, state, updates, onClose, onSignOu
   const setting = (key: string, fallback: string) => store.setting(key) || fallback
 
   useEffect(() => {
+    if (onKey) return
     const back = BackHandler.addEventListener("hardwareBackPress", () => {
       onClose()
       return true
     })
     return () => back.remove()
-  }, [onClose])
+  }, [onClose, onKey])
 
   const pickTheme = (choice: ThemeChoice) => {
     keepTheme(choice)
