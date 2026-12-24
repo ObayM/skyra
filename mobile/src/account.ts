@@ -7,6 +7,7 @@ import { sha256 } from "@noble/hashes/sha2.js"
 import nacl from "tweetnacl"
 import type { Crypto as PairCrypto, Paired } from "./data/pair"
 import type { Files } from "./data/sync"
+import type { Vault } from "./live/key"
 
 export const server = process.env.EXPO_PUBLIC_SKYRA_SERVER || "https://skyra.obayy.dev"
 
@@ -51,4 +52,12 @@ export function keepAccount({ hostKey, publicKey, secretKey, ...rest }: Paired):
   return account
 }
 
-export const forgetAccount = () => SecureStore.deleteItemAsync(key)
+export async function forgetAccount() {
+  await SecureStore.deleteItemAsync(key)
+  await SecureStore.deleteItemAsync("key")
+}
+
+export const vault: Vault = {
+  read: name => SecureStore.getItem(name),
+  write: (name, value) => void (value === null ? SecureStore.deleteItemAsync(name) : SecureStore.setItem(name, value)),
+}

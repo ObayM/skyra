@@ -166,6 +166,7 @@ export function openLink({ server, account, nacl, dial, fetch, clock = realClock
 
   const talk: Talk = {
     host: account.host,
+    phase: () => state.phase,
     post,
     deliver,
     withdraw(id) {

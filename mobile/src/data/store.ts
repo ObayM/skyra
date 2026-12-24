@@ -336,6 +336,15 @@ export function openStore(db: Database, now: () => number = Date.now) {
       transact(() => save("setting", key, { value }))
     },
 
+    notes(subject: string) {
+      const id = subject || "free"
+      return loadRecords<{ text: string }>("memory", [id]).get(id)?.text.trim() ?? ""
+    },
+
+    keepNotes(subject: string, text: string) {
+      transact(() => save("memory", subject || "free", { text: `${text.trim()}\n` }))
+    },
+
     pictureUrl(name?: string) {
       const sha = name && figures([name])[0]?.sha
       return sha ? db.all<{ url: string }>("select url from pictures where sha = ?", [sha])[0]?.url : undefined

@@ -1,4 +1,4 @@
-import type { AgentId, Choice, HostMessage } from "../../../helper/src/wire.ts"
+import type { AgentEvent, AgentId, Choice, HostMessage } from "../../../helper/src/wire.ts"
 import { mathlyOpening } from "../../../app/lesson.mjs"
 import type { Subject } from "../data/records"
 import type { Store } from "../data/store"
@@ -9,14 +9,14 @@ import { openChat } from "./chat"
 import type { LiveChat } from "./chat"
 import type { Link } from "./link"
 import { openPictures } from "./pictures"
-import type { Header, Mathly } from "./shape"
+import type { Header, Mathly, Spare } from "./shape"
 import { conceptsOf } from "./stars"
 import { excerptOf } from "./told"
 
 type Part = { id: string; title: string; file?: string; from?: number; to?: number }
 type Course = Subject & { lessons?: Part[]; mathly?: Mathly }
 type Start = { subject?: string; choice?: Choice }
-type Options = { store: Store; link: Link; language: () => string; readFile: (url: string) => string; clock?: Clock }
+type Options = { store: Store; link: Link; language: () => string; readFile: (url: string) => string; spare?: (tell: (chat: string, event: AgentEvent) => void) => Spare; clock?: Clock }
 export type Live = ReturnType<typeof openLive>
 
 function lessonOpening({ title, file, from, to }: Part, before?: Part, after?: Part) {
@@ -29,17 +29,20 @@ function nextOpening({ title, plan, page, topic }: Header, next: string) {
   return `<next_lesson>The learner pressed Start on the next lesson you suggested, "${next}". The last lesson, "${title}", covered ${conceptsOf(plan).join(", ")}.${place ? ` It stopped at ${place}.` : ""}</next_lesson>`
 }
 
-export function openLive({ store, link, language, readFile, clock = realClock }: Options) {
+const noSpare: Spare = { ready: () => false, name: () => "", knows: () => false, post: () => false }
+
+export function openLive({ store, link, language, readFile, spare: openSpare = () => noSpare, clock = realClock }: Options) {
   const chats = new Map<string, LiveChat>()
   const naming = new Set<string>()
   const pictures = openPictures(link, store.newId)
   const statuses = new Map<AgentId, string>()
+  const spare = openSpare((chat, event) => chats.get(chat)?.hearKey(event))
   let looking: LiveChat | null = null
 
   const leave = [
     link.onHeard(hear),
     link.onState(({ phase }) => {
-      if (phase === "ready") for (const chat of [...chats.values()]) chat.connected()
+      for (const chat of [...chats.values()]) phase === "ready" ? chat.connected() : chat.left()
       if (link.state.agents) agentsChanged()
     }),
     store.watch("chat", ids => ids.forEach(id => chats.get(id)?.arrived())),
@@ -52,7 +55,7 @@ export function openLive({ store, link, language, readFile, clock = realClock }:
   }
 
   function chat(id: string, fresh?: Partial<Header> & Choice) {
-    if (!chats.has(id)) chats.set(id, openChat({ id, store, talk: link.talk, clock, language, readPhoto, fresh, onDone: () => name(id), onTitle: title => named(id, title) }))
+    if (!chats.has(id)) chats.set(id, openChat({ id, store, talk: link.talk, spare, nameOf: choice => modelName(link.state.agents, choice), clock, language, readPhoto, fresh, onDone: () => name(id), onTitle: title => named(id, title) }))
     return chats.get(id)!
   }
 
@@ -164,6 +167,7 @@ export function openLive({ store, link, language, readFile, clock = realClock }:
     startLesson: (subject: string, lesson: string) => startLesson(subject, lesson),
     startNext,
     picture: pictures.get,
+    canAnswer: () => link.state.phase === "ready" || spare.ready(),
     leave() {
       looking?.look(false)
       looking = null

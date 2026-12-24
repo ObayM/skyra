@@ -7,19 +7,20 @@ import type { Clock } from "../data/sync"
 import { answered, drafted, finishesItself, hinted, resultOf, revealed } from "./exercise"
 import type { Pose, Progress } from "./exercise"
 import { blankLocal } from "./shape"
-import type { ErrorKind, Header, Local, Said, Shot, Talk } from "./shape"
+import type { ErrorKind, Header, Local, Outgoing, Said, Shot, Spare, Talk } from "./shape"
 import { inPlan, skyOf } from "./stars"
 import { handingOver, partNote, photoText, sceneState, titleFrom } from "./told"
 
-type Options = { id: string; store: Store; talk: Talk; clock: Clock; language: () => string; readPhoto: (name: string) => string | null; fresh?: Partial<Header> & Choice; onDone: () => void; onTitle: (title: string) => void }
+type Options = { id: string; store: Store; talk: Talk; spare: Spare; nameOf: (choice: Choice) => string; clock: Clock; language: () => string; readPhoto: (name: string) => string | null; fresh?: Partial<Header> & Choice; onDone: () => void; onTitle: (title: string) => void }
 type Proposal = { dropped?: number[]; saved?: number; replaced?: boolean }
 export type LiveChat = ReturnType<typeof openChat>
 export type View = ReturnType<LiveChat["view"]>
 
 const lazily = 400
+const patience = 3_000
 const signInTroubles = ["signed_out", "no_claude", "no_codex", "no_agy"]
 
-export function openChat({ id, store, talk, clock, language, readPhoto, fresh, onDone, onTitle }: Options) {
+export function openChat({ id, store, talk, spare, nameOf, clock, language, readPhoto, fresh, onDone, onTitle }: Options) {
   const listeners = new Set<(message: string | null) => void>()
   const moved = new Map<string, Fields>()
   let header = {} as Header & Choice
@@ -39,6 +40,7 @@ export function openChat({ id, store, talk, clock, language, readPhoto, fresh, o
   let opened = ""
   let cancelLazy: (() => void) | null = null
   let lazyQuietly = true
+  let cancelWaiting: (() => void) | null = null
   let shown: ReturnType<typeof viewNow> | null = null
 
   const busy = () => local.turn !== null
@@ -46,6 +48,8 @@ export function openChat({ id, store, talk, clock, language, readPhoto, fresh, o
   const kept = (list = messages) => list.filter(message => message.role !== "error")
   const failed = () => messages.at(-1)?.role === "error"
   const agent = (): Choice => ({ provider: header.provider, model: header.model, effort: header.effort })
+  const speaker = () => (local.keyed ? "key" : header.provider)
+  const post = (message: Outgoing) => (local.keyed ? spare : talk).post(message)
   const subject = () => store.subjects().find(known => known.id === header.subject) 
   const notation = () => mathNotation(header.language, subject() ?? (header.mathly ? { name: header.mathly.subject ?? "" } : null)) as "ar" | "latin"
   const taught = () => ({ language: header.language ?? "", notation: notation() })
@@ -153,19 +157,22 @@ export function openChat({ id, store, talk, clock, language, readPhoto, fresh, o
     return { exam: { ...header.exam, marks, finished: messages.some(message => message.role === "exam_done") } as Open["exam"] }
   }
 
+  function warm() {
+    if (!busy() && !local.keyed) open()
+  }
+
   function open(again = false) {
-    if (busy() && !again) return
     const fixed = { subject: header.subject ?? "", ...agent(), guess: store.setting("guessFirst") !== "false", pronouns: store.setting("pronouns") as Open["pronouns"] }
-    if (!again && opened === JSON.stringify(fixed)) return
-    const resume = local.sessions[header.provider]
+    if (!again && !local.keyed && opened === JSON.stringify(fixed)) return
+    const resume = local.sessions[speaker()]
     const plan = starred()
-    const sent = talk.post({ type: "open", chat: id, ...fixed, ...taught(), ...examSoFar(), ...(resume ? { resume } : {}), ...(plan ? { plan } : {}) })
+    const sent = post({ type: "open", chat: id, ...fixed, ...taught(), ...examSoFar(), ...(resume ? { resume } : {}), ...(plan ? { plan } : {}) })
     opened = sent ? JSON.stringify(fixed) : ""
   }
 
   function tellPlan() {
     const plan = starred()
-    if (plan) talk.post({ type: "plan", chat: id, plan })
+    if (plan) post({ type: "plan", chat: id, plan })
   }
 
   function fixLanguage(text: string, otherwise = language()) {
@@ -177,21 +184,75 @@ export function openChat({ id, store, talk, clock, language, readPhoto, fresh, o
   }
 
   function ask(text: string, before: Said[], { context = "", photo }: { context?: string; photo?: Shot } = {}) {
-    open()
-    const { provider } = header
     const said = [sceneState(moved, messages), context, text].filter(Boolean).join("\n\n")
     moved.clear()
     waiting = true
-    local.turn = { id: store.newId(), after: messages.at(-1)!.id, text: handingOver(said, kept(before), local.seen[provider], local.behind[provider], starred()), ...(photo ? { photo } : {}) }
-    save()
-    deliver()
+    local.turn = { id: store.newId(), after: messages.at(-1)!.id, before: kept(before).length, text: said, ...(photo ? { photo } : {}) }
+    if (!route()) save()
     tell()
   }
 
-  function deliver() {
-    const { turn, steering } = local
-    if (turn && !turn.taken) talk.deliver({ type: "send", chat: id, id: turn.id, text: turn.text, ...taught(), ...photoSent(turn.photo) })
-    for (const steer of steering) if (!steer.taken) talk.deliver({ type: "steer", chat: id, id: steer.id, text: steer.text })
+  function route(patient = true) {
+    const { turn } = local
+    if (!turn || turn.taken || turn.halted) return false
+    const phase = talk.phase()
+    if (phase === "ready" && turn.to !== "computer") return give("computer")
+    if (phase === "ready" || !spare.ready()) return false
+    if (phase !== "connecting" || !patient) return give("key")
+    cancelWaiting ??= clock.after(patience, () => {
+      cancelWaiting = null
+      route(false)
+    })
+    return false
+  }
+
+  function give(to: "computer" | "key") {
+    const keyed = to === "key"
+    cancelWaiting?.()
+    cancelWaiting = null
+    if (keyed) talk.withdraw(local.turn!.id)
+    if (keyed !== !!local.keyed) changeSides(keyed)
+    open()
+    local.turn = { ...local.turn!, to, after: messages.at(-1)!.id, ...(keyed ? { taken: true } : {}) }
+    save()
+    if (keyed) spare.post(sending())
+    else talk.deliver(sending())
+    deliverSteers()
+    tell()
+    return true
+  }
+
+  function changeSides(keyed: boolean) {
+    local.keyed = keyed
+    opened = ""
+    add({ role: "switch", text: keyed ? spare.name() : nameOf(agent()) })
+  }
+
+  function sending() {
+    const { id: turn, text, before, photo } = local.turn!
+    const known = local.keyed && !spare.knows(id) ? "" : speaker()
+    const said = handingOver(text, kept().slice(0, before), local.seen[known], local.behind[known], starred())
+    return { type: "send" as const, chat: id, id: turn, text: said, ...taught(), ...photoSent(photo) }
+  }
+
+  function deliverSteers() {
+    for (const { id: steer, text, taken } of local.steering) {
+      const message = { type: "steer" as const, chat: id, id: steer, text }
+      if (taken) continue
+      if (!local.keyed) talk.deliver(message)
+      else {
+        spare.post(message)
+        took(steer)
+      }
+    }
+  }
+
+  function redeliver() {
+    const { turn } = local
+    if (turn?.to === "key") return breakOff("cut")
+    if (turn?.to && !turn.taken) talk.deliver(sending())
+    route()
+    if (turn?.to) deliverSteers()
   }
 
   function photoSent(photo?: Shot) {
@@ -215,7 +276,7 @@ export function openChat({ id, store, talk, clock, language, readPhoto, fresh, o
       local.owed = { text: result, exercise }
       return save()
     }
-    open()
+    warm()
     tellPlan()
     add({ role: "result", text: result })
     if (exercise) local.after[messages.at(-1)!.id] = exercise
@@ -224,10 +285,10 @@ export function openChat({ id, store, talk, clock, language, readPhoto, fresh, o
 
   function steer(text: string) {
     if (!busy()) return send(text)
-    if (header.provider === "agy") return queue(text)
+    if (speaker() === "agy") return queue(text)
     local.steering = [...local.steering, { id: store.newId(), text }]
     save({ quietly: true })
-    deliver()
+    if (local.turn!.to) deliverSteers()
     tell()
   }
 
@@ -247,10 +308,10 @@ export function openChat({ id, store, talk, clock, language, readPhoto, fresh, o
   function stop() {
     if (!local.turn) return
     local.turn = { ...local.turn, halted: true }
-    if (talk.withdraw(local.turn.id) && !local.turn.restored) return finish(null, false)
-    deliver()
+    if (!local.turn.to || (talk.withdraw(local.turn.id) && !local.turn.restored)) return finish(null, false)
+    if (!local.turn.taken) talk.deliver(sending())
     save({ quietly: true })
-    talk.post({ type: "stop", chat: id })
+    post({ type: "stop", chat: id })
   }
 
   function retry() {
@@ -274,8 +335,9 @@ export function openChat({ id, store, talk, clock, language, readPhoto, fresh, o
   }
 
   function connected() {
-    if (local.turn?.halted) talk.post({ type: "stop", chat: id })
-    else if (looking) open()
+    if (local.turn?.halted && !local.keyed) talk.post({ type: "stop", chat: id })
+    else if (looking) warm()
+    route()
   }
 
   function fail(kind: ErrorKind, resetsAt = "") {
@@ -291,10 +353,11 @@ export function openChat({ id, store, talk, clock, language, readPhoto, fresh, o
   }
 
   function lost() {
-    if (local.turn?.taken) breakOff("cut")
+    if (local.turn?.taken && !local.keyed) breakOff("cut")
   }
 
   function problem(kind: "folder_gone" | "not_open") {
+    if (local.keyed) return
     opened = ""
     const { turn } = local
     if (!turn) return
@@ -302,19 +365,20 @@ export function openChat({ id, store, talk, clock, language, readPhoto, fresh, o
     if (turn.halted) return finish(null, false)
     if (turn.taken || turn.reopened) return breakOff("unknown")
     local.turn = { ...turn, reopened: true }
-    open(true)
-    deliver()
+    give("computer")
   }
 
   function finish(session: string | null, told = true) {
-    const { provider } = header
+    const known = speaker()
     const { turn, steering, queued } = local
+    cancelWaiting?.()
+    cancelWaiting = null
     for (const steer of steering) talk.withdraw(steer.id)
     lightMarks()
-    if (session) local.sessions[provider] = session
+    if (session) local.sessions[known] = session
     if (told && !failed()) {
-      local.seen[provider] = kept().length
-      delete local.behind[provider]
+      local.seen[known] = kept().length
+      delete local.behind[known]
     }
     const unread = steering.map(steer => steer.text)
     const putBack = turn?.halted || failed()
@@ -345,7 +409,7 @@ export function openChat({ id, store, talk, clock, language, readPhoto, fresh, o
   function close() {
     if (busy()) return
     opened = ""
-    talk.post({ type: "close", chat: id })
+    if (!local.keyed) talk.post({ type: "close", chat: id })
   }
 
   function look(on: boolean) {
@@ -354,7 +418,7 @@ export function openChat({ id, store, talk, clock, language, readPhoto, fresh, o
       change({ unseen: false })
       save({ quietly: true })
     }
-    if (on) open()
+    if (on) warm()
     else close()
   }
 
@@ -366,7 +430,7 @@ export function openChat({ id, store, talk, clock, language, readPhoto, fresh, o
     picked ||= byLearner
     if (switching) noteSwitch(name)
     save()
-    if (looking) open()
+    if (looking) warm()
     tell()
   }
 
@@ -386,7 +450,7 @@ export function openChat({ id, store, talk, clock, language, readPhoto, fresh, o
   function useSubject(chosen: string) {
     if (messages.length || chosen === header.subject) return
     change({ subject: chosen })
-    if (looking) open()
+    if (looking) warm()
     tell()
   }
 
@@ -466,7 +530,7 @@ export function openChat({ id, store, talk, clock, language, readPhoto, fresh, o
     if (event.type !== "ready" && event.type !== "drawing") reading = 0
     switch (event.type) {
       case "ready":
-        if (event.session) local.sessions[header.provider] = event.session
+        if (event.session) local.sessions[speaker()] = event.session
         return
       case "drawing":
         waiting = true
@@ -515,7 +579,11 @@ export function openChat({ id, store, talk, clock, language, readPhoto, fresh, o
       save({ quietly: true })
       return onTitle(event.title)
     }
-    if (!busy() && event.type !== "ready") return save({ quietly: true })
+    if (local.keyed || (!busy() && event.type !== "ready")) return save({ quietly: true })
+    take(event)
+  }
+
+  function take(event: AgentEvent) {
     if (event.type === "done") return finish(event.session)
     if (event.type === "text") {
       reading = 0
@@ -588,7 +656,8 @@ export function openChat({ id, store, talk, clock, language, readPhoto, fresh, o
       page,
       topic,
       agent: nextAgent?.choice ?? agent(),
-      canSteer: header.provider !== "agy",
+      canSteer: speaker() !== "agy",
+      keyed: !!local.keyed,
       steering: local.steering.map(steer => steer.text),
       queued: local.queued,
       draft: local.draft,
@@ -648,12 +717,14 @@ export function openChat({ id, store, talk, clock, language, readPhoto, fresh, o
     picked: () => picked,
     look,
     hear,
+    hearKey: (event: AgentEvent) => void (local.keyed && busy() && take(event)),
     took,
     lost,
     problem,
     connected,
+    left: () => void route(),
     agentReady,
     arrived,
-    redeliver: deliver,
+    redeliver,
   }
 }

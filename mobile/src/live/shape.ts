@@ -9,7 +9,7 @@ export type Header = Chat & Partial<Choice> & { language?: string; lesson?: stri
 
 export type Steer = { id: string; text: string; taken?: boolean }
 export type Shot = { name: string; working?: boolean }
-export type Turn = { id: string; text: string; photo?: Shot; after: string; taken?: boolean; halted?: boolean; reopened?: boolean; restored?: boolean }
+export type Turn = { id: string; text: string; before: number; photo?: Shot; after: string; to?: "computer" | "key"; taken?: boolean; halted?: boolean; reopened?: boolean; restored?: boolean }
 export type Local = {
   host: string
   sessions: Record<string, string>
@@ -23,6 +23,7 @@ export type Local = {
   owed: { text: string; exercise?: string } | null
   draft: string
   after: Record<string, string>
+  keyed?: boolean
 }
 
 export const blankLocal = (host: string): Local => ({ host, sessions: {}, seen: {}, behind: {}, known: [], heard: 0, turn: null, steering: [], queued: [], owed: null, draft: "", after: {} })
@@ -31,9 +32,17 @@ export type Reliable = Extract<Outgoing, { type: "send" | "steer" }>
 
 export type Talk = {
   host: string
+  phase(): "connecting" | "ready" | "away" | "signedOut"
   post(message: Outgoing): boolean
   deliver(message: Reliable): void
   withdraw(id: string): boolean
   follow(chat: string, heard: number): void
   saved(chat: string, seq: number): void
+}
+
+export type Spare = {
+  ready(): boolean
+  name(): string
+  knows(chat: string): boolean
+  post(message: Outgoing): boolean
 }
