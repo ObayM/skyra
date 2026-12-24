@@ -495,6 +495,8 @@ export const problemPhoto = `<photo>The learner sent a photo of a problem or a p
 
 <teaching_note>If their words don't say what they want, say in one line what the photo is about, then ask one question that finds the step they are stuck on before you teach. Teach how to solve it, never just the answer. ${unreadable}</teaching_note>`
 
+export const unsetLanguage = "<teaching_note>This lesson has no language yet. Before you write, call set_language with the language of the words in the photo, then teach in it.</teaching_note>"
+
 export const workingPhoto = `<photo_working>The learner sent a photo of their own working.</photo_working>
 
 <teaching_note>Read it line by line, against the exercise they are on if there is one, and find the first step that goes wrong. Write in the lesson's language that you read their working and what is right so far, then call mark_photo with a box around that line, then ask one question that points at it. Never give the final answer or the corrected step. Every line right: call mark_photo with no box, say so and go on. ${unreadable}</teaching_note>`

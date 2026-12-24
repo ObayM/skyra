@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { basename, join } from "node:path"
 import { query, getSessionInfo, createSdkMcpServer, tool, z, USAGE_LIMIT_ERROR_PREFIXES } from "../vendor/agent.js"
-import { teacher, subjectContext, memoryContext, mathlyLines, mathlyContext, fields, fieldOf, fieldIn, limnLines, cardRules, cardWriting, problemPhoto, workingPhoto, type Field } from "./teacher.ts"
+import { teacher, subjectContext, memoryContext, mathlyLines, mathlyContext, fields, fieldOf, fieldIn, limnLines, cardRules, cardWriting, problemPhoto, unsetLanguage, workingPhoto, type Field } from "./teacher.ts"
 import { readNotes, writeNotes } from "./memory.ts"
 import { Teaching } from "./teaching.ts"
 import { compileScene } from "./scene.ts"
@@ -945,7 +945,7 @@ function checkWork(chat: Chat, msg: any, claude: string) {
 }
 
 function sendPhoto(chat: Chat, text: string, { data, working }: Photo, claude: string) {
-  const note = working ? workingPhoto : problemPhoto
+  const note = [working ? workingPhoto : problemPhoto, ...(chat.language ? [] : [unsetLanguage])].join("\n\n")
   send(chat, [{ type: "text", text: text ? `${text}\n\n${note}` : note }, { type: "image", source: { type: "base64", media_type: "image/jpeg", data } }], claude)
   chat.photo = working
 }

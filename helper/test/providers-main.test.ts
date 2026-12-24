@@ -2,7 +2,7 @@ import { afterAll, afterEach, describe, expect, test } from "bun:test"
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { callTool } from "./fakes/mcp.ts"
-import { workingPhoto } from "../src/teacher.ts"
+import { unsetLanguage, workingPhoto } from "../src/teacher.ts"
 import { collector, fakeBinary, fakeLog, figureBinary, removeTempDirs, sent, tempDir } from "./fakes/kit.ts"
 import { makePdf } from "./pdf.ts"
 
@@ -485,11 +485,12 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     expect(shape(events)).toEqual(["I read your working.", "photo_mark", "\n\n", "Look at that line.", "done"])
     expect(events.find(m => m.type === "photo_mark")).toEqual({ type: "photo_mark", chat: "c1", box })
     expect(prompts(h).at(-1)).toEqual([
-      { type: "text", text: `${text}\n\n${workingPhoto}` },
+      { type: "text", text: `${text}\n\n${workingPhoto}\n\n${unsetLanguage}` },
       name === "codex" ? { type: "image", url: "data:image/jpeg;base64,/9j/AAAA" } : { type: "image", data: "/9j/AAAA", mimeType: "image/jpeg" },
     ])
-    const later = await turn(h, { ...say(tools({ say: "Hm." }, { call: "mark_photo", args: { box } })), photo: { data: "/9j/AAAA", working: false } })
+    const later = await turn(h, { ...say(tools({ say: "Hm." }, { call: "mark_photo", args: { box } })), language: "en", photo: { data: "/9j/AAAA", working: false } })
     expect(later.filter(m => m.type === "photo_mark")).toEqual([])
+    expect(JSON.stringify(prompts(h).at(-1))).not.toContain("no language yet")
     expect(toolResults(h).at(-1).result.isError).toBe(true)
   })
 
