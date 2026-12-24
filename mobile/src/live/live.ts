@@ -16,7 +16,7 @@ import { excerptOf } from "./told"
 type Part = { id: string; title: string; file?: string; from?: number; to?: number }
 type Course = Subject & { lessons?: Part[]; mathly?: Mathly }
 type Start = { subject?: string; choice?: Choice }
-type Options = { store: Store; link: Link; language: () => string; clock?: Clock }
+type Options = { store: Store; link: Link; language: () => string; readFile: (url: string) => string; clock?: Clock }
 export type Live = ReturnType<typeof openLive>
 
 function lessonOpening({ title, file, from, to }: Part, before?: Part, after?: Part) {
@@ -29,7 +29,7 @@ function nextOpening({ title, plan, page, topic }: Header, next: string) {
   return `<next_lesson>The learner pressed Start on the next lesson you suggested, "${next}". The last lesson, "${title}", covered ${conceptsOf(plan).join(", ")}.${place ? ` It stopped at ${place}.` : ""}</next_lesson>`
 }
 
-export function openLive({ store, link, language, clock = realClock }: Options) {
+export function openLive({ store, link, language, readFile, clock = realClock }: Options) {
   const chats = new Map<string, LiveChat>()
   const naming = new Set<string>()
   const pictures = openPictures(link, store.newId)
@@ -46,8 +46,13 @@ export function openLive({ store, link, language, clock = realClock }: Options) 
   ]
   for (const id of store.unfinished()) chat(id).redeliver()
 
+  function readPhoto(name: string) {
+    const url = store.pictureUrl(name)
+    return url ? readFile(url) : null
+  }
+
   function chat(id: string, fresh?: Partial<Header> & Choice) {
-    if (!chats.has(id)) chats.set(id, openChat({ id, store, talk: link.talk, clock, language, fresh, onDone: () => name(id), onTitle: title => named(id, title) }))
+    if (!chats.has(id)) chats.set(id, openChat({ id, store, talk: link.talk, clock, language, readPhoto, fresh, onDone: () => name(id), onTitle: title => named(id, title) }))
     return chats.get(id)!
   }
 

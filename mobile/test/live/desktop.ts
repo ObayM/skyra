@@ -81,6 +81,7 @@ export function openDesktopChat({ id, subject, choice, teaching = "follow", lang
       next: () => chat.suggest(event.title, ""),
       cards: () => chat.propose(event.cards),
       language: () => chat.setLanguage(event.language),
+      photo_mark: () => chat.boxPhoto(event.box ?? []),
       exam_mark: () => chat.examMark(event),
       exam_done: () => chat.examDone(event),
       place: () => chat.place(event.page ?? 0, event.topic),

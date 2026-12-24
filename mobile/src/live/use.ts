@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react"
 import { AppState } from "react-native"
 import nacl from "tweetnacl"
-import { fetch, server, type Account } from "../account"
+import { fetch, readBase64, server, type Account } from "../account"
 import type { Store } from "../data/store"
 import { openLink, type Socket } from "./link"
 import { openLive } from "./live"
@@ -15,7 +15,7 @@ export type Computer = ReturnType<typeof useComputer>
 export function useComputer(store: Store, account: Account, language: () => string) {
   const computer = useMemo(() => {
     const link = openLink({ server, account, nacl, dial, fetch })
-    return { link, live: openLive({ store, link, language }) }
+    return { link, live: openLive({ store, link, language, readFile: readBase64 }) }
   }, [account.token])
 
   useEffect(() => {

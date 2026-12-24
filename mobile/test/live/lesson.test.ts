@@ -152,3 +152,38 @@ test("a question about an earlier part says which part, and stays with it", asyn
   expect(phone.said().at(-1)).toBe('<reading>The learner asks while reading this earlier part of the lesson: "The rule behind it."</reading>\n\nwhy is that?')
   expect(chat.view().after[id]).toBe("part-1")
 }, 20_000)
+
+test("a photo of working reaches the agent, gets its box, and is sent again on a retry", async () => {
+  const { phone, chat } = await lesson({ subject: false })
+  const name = await phone.photo("/9j/AAAA")
+  chat.send("", undefined, { name, working: true })
+  expect(chat.view()).toMatchObject({ title: "Photo of my working", busy: true })
+  expect(chat.view().messages[0]).toMatchObject({ role: "learner", text: "Photo of my working", photo: { name, working: true } })
+  await quiet(chat)
+  expect(phone.photos()).toEqual([{ data: "/9j/AAAA", working: true }])
+  expect(chat.view().messages[0]!.photo).toEqual({ name, working: true, box: [0.1, 0.42, 0.72, 0.56] })
+  expect(phone.store.chat(chat.id)[0]!.photo).toEqual({ name, working: true, box: [0.1, 0.42, 0.72, 0.56] })
+  chat.retry()
+  await quiet(chat)
+  expect(phone.photos()).toHaveLength(2)
+}, 60_000)
+
+test("a photo waits until the computer is on", async () => {
+  const home = await openHome({ speed: 40 })
+  const phone = await home.phone({ language: "ar" })
+  const chat = phone.live.start()
+  const name = await phone.photo("/9j/AAAA")
+  chat.send("", undefined, { name, working: false })
+  expect(chat.view()).toMatchObject({ title: "صورة مسألة", language: "", sent: false })
+  home.wake()
+  await quiet(chat)
+  expect(phone.photos()).toEqual([{ data: "/9j/AAAA", working: false }])
+  expect(roles(chat)).toEqual(["learner", "agent"])
+}, 60_000)
+
+test("words sent with a photo set the lesson's language and title", async () => {
+  const { chat, phone } = await lesson({ subject: false })
+  chat.send("ما الخطوة الأولى؟", undefined, { name: await phone.photo("/9j/AAAA"), working: false })
+  expect(chat.view()).toMatchObject({ title: "ما الخطوة الأولى", language: "ar" })
+  await quiet(chat)
+}, 60_000)

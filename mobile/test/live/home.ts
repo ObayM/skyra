@@ -59,7 +59,8 @@ export async function openHome({ speed = 20 } = {}) {
     const sockets: Socket[] = []
     const reach = { on: true }
     const store = openStore(db)
-    const sync = openSync({ store, server: url(""), token: mine.token, email: "a@b.co", files: memoryFiles(), fetch })
+    const files = memoryFiles()
+    const sync = openSync({ store, server: url(""), token: mine.token, email: "a@b.co", files, fetch })
     await sync.now()
     const link = openLink({
       server: url(""),
@@ -73,14 +74,16 @@ export async function openHome({ speed = 20 } = {}) {
       },
     })
     const heard: any[] = []
+    const photos = new Map<string, any>()
     const said = new Map<string, string>()
     const { deliver } = link.talk
     link.talk.deliver = message => {
       said.set(message.id, message.text)
+      if ("photo" in message) photos.set(message.id, message.photo)
       deliver(message)
     }
     link.onHeard(message => heard.push(message))
-    const live = openLive({ store, link, language: () => language })
+    const live = openLive({ store, link, language: () => language, readFile: url => Buffer.from(files.saved.get(url.slice("file:///pictures/".length))!).toString("base64") })
     link.foreground()
     const opened = {
       db,
@@ -89,6 +92,12 @@ export async function openHome({ speed = 20 } = {}) {
       link,
       live,
       heard,
+      photos: () => [...photos.values()],
+      async photo(bytes: string) {
+        const data = Buffer.from(bytes, "base64")
+        const sha = await files.sha256(data)
+        return store.keepPhoto({ sha, size: data.length, url: await files.save(`${sha}.jpg`, data) })
+      },
       said: () => [...said.values()],
       events: () => heard.filter(message => message.type === "event"),
       cut: () => sockets.at(-1)?.close(),

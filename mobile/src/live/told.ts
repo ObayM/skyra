@@ -41,6 +41,13 @@ export function titleFrom(text: string) {
   return phrase.charAt(0).toUpperCase() + phrase.slice(1)
 }
 
+const photoTexts = {
+  en: { problem: "Photo of a problem", working: "Photo of my working" },
+  ar: { problem: "صورة مسألة", working: "صورة حلّي" },
+}
+
+export const photoText = (working: boolean, language: string) => photoTexts[language === "ar" ? "ar" : "en"][working ? "working" : "problem"]
+
 const speakers: Record<string, string> = { learner: "Learner", check: "Learner", agent: "Teacher" }
 
 export function excerptOf(messages: Said[]) {

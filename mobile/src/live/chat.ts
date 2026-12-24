@@ -7,11 +7,11 @@ import type { Clock } from "../data/sync"
 import { answered, drafted, finishesItself, hinted, resultOf, revealed } from "./exercise"
 import type { Pose, Progress } from "./exercise"
 import { blankLocal } from "./shape"
-import type { ErrorKind, Header, Local, Said, Talk } from "./shape"
+import type { ErrorKind, Header, Local, Said, Shot, Talk } from "./shape"
 import { inPlan, skyOf } from "./stars"
-import { handingOver, partNote, sceneState, titleFrom } from "./told"
+import { handingOver, partNote, photoText, sceneState, titleFrom } from "./told"
 
-type Options = { id: string; store: Store; talk: Talk; clock: Clock; language: () => string; fresh?: Partial<Header> & Choice; onDone: () => void; onTitle: (title: string) => void }
+type Options = { id: string; store: Store; talk: Talk; clock: Clock; language: () => string; readPhoto: (name: string) => string | null; fresh?: Partial<Header> & Choice; onDone: () => void; onTitle: (title: string) => void }
 type Proposal = { dropped?: number[]; saved?: number; replaced?: boolean }
 export type LiveChat = ReturnType<typeof openChat>
 export type View = ReturnType<LiveChat["view"]>
@@ -19,7 +19,7 @@ export type View = ReturnType<LiveChat["view"]>
 const lazily = 400
 const signInTroubles = ["signed_out", "no_claude", "no_codex", "no_agy"]
 
-export function openChat({ id, store, talk, clock, language, fresh, onDone, onTitle }: Options) {
+export function openChat({ id, store, talk, clock, language, readPhoto, fresh, onDone, onTitle }: Options) {
   const listeners = new Set<(message: string | null) => void>()
   const moved = new Map<string, Fields>()
   let header = {} as Header & Choice
@@ -168,21 +168,21 @@ export function openChat({ id, store, talk, clock, language, fresh, onDone, onTi
     if (plan) talk.post({ type: "plan", chat: id, plan })
   }
 
-  function fixLanguage(text: string) {
-    if (!header.language) change({ language: languageOf(store.setting("language"), text, language()) })
+  function fixLanguage(text: string, otherwise = language()) {
+    if (!header.language) change({ language: languageOf(store.setting("language"), text, otherwise) || undefined })
   }
 
   function dropNote() {
     if (failed()) messages = messages.slice(0, -1)
   }
 
-  function ask(text: string, before: Said[], context = "") {
+  function ask(text: string, before: Said[], { context = "", photo }: { context?: string; photo?: Shot } = {}) {
     open()
     const { provider } = header
     const said = [sceneState(moved, messages), context, text].filter(Boolean).join("\n\n")
     moved.clear()
     waiting = true
-    local.turn = { id: store.newId(), after: messages.at(-1)!.id, text: handingOver(said, kept(before), local.seen[provider], local.behind[provider], starred()) }
+    local.turn = { id: store.newId(), after: messages.at(-1)!.id, text: handingOver(said, kept(before), local.seen[provider], local.behind[provider], starred()), ...(photo ? { photo } : {}) }
     save()
     deliver()
     tell()
@@ -190,18 +190,24 @@ export function openChat({ id, store, talk, clock, language, fresh, onDone, onTi
 
   function deliver() {
     const { turn, steering } = local
-    if (turn && !turn.taken) talk.deliver({ type: "send", chat: id, id: turn.id, text: turn.text, ...taught() })
+    if (turn && !turn.taken) talk.deliver({ type: "send", chat: id, id: turn.id, text: turn.text, ...taught(), ...photoSent(turn.photo) })
     for (const steer of steering) if (!steer.taken) talk.deliver({ type: "steer", chat: id, id: steer.id, text: steer.text })
   }
 
-  function send(text: string, part?: { step: string; text: string }): void {
-    if (busy()) return queue(text)
+  function photoSent(photo?: Shot) {
+    const data = photo && readPhoto(photo.name)
+    return data ? { photo: { data, working: !!photo.working } } : {}
+  }
+
+  function send(words: string, part?: { step: string; text: string }, photo?: Shot): void {
+    if (busy()) return queue(words)
+    fixLanguage(words, photo && !words ? "" : undefined)
+    const text = words || photoText(!!photo?.working, header.language || language())
     if (!header.title) change({ title: titleFrom(text) })
-    fixLanguage(text)
     dropNote()
-    add({ role: "learner", text })
+    add({ role: "learner", text, ...(photo ? { photo } : {}) })
     if (part) local.after[messages.at(-1)!.id] = part.step
-    ask(text, messages.slice(0, -1), part && partNote(part.text))
+    ask(text, messages.slice(0, -1), { context: part && partNote(part.text), photo })
   }
 
   function report(result: string, exercise?: string) {
@@ -252,7 +258,7 @@ export function openChat({ id, store, talk, clock, language, fresh, onDone, onTi
     const at = messages.findLastIndex(message => ["learner", "result"].includes(message.role))
     if (at < 0) return
     dropNote()
-    ask(messages[at].text as string, messages.slice(0, at))
+    ask(messages[at].text as string, messages.slice(0, at), { photo: messages[at].photo as Shot | undefined })
   }
 
   function agentReady(provider: string) {
@@ -446,6 +452,11 @@ export function openChat({ id, store, talk, clock, language, fresh, onDone, onTi
     hold({ role: "cards", cards, progress: {} })
   }
 
+  function boxPhoto(box: number[] | null) {
+    const sent = messages.findLast(message => message.role === "learner" && message.photo)
+    if (sent && box) amend(sent.id, { photo: { ...(sent.photo as Shot), box } })
+  }
+
   function examMark({ number, total, result, concept }: Extract<AgentEvent, { type: "exam_mark" }>) {
     const star = result === "right" && !!concept && !askedOnCard() && !sky().has(concept)
     hold({ role: "mark", number, result, concept, total, ...(star ? { star } : {}) })
@@ -477,6 +488,8 @@ export function openChat({ id, store, talk, clock, language, fresh, onDone, onTi
         return propose(event.cards)
       case "language":
         return change({ language: event.language || header.language })
+      case "photo_mark":
+        return boxPhoto(event.box)
       case "exam_mark":
         return examMark(event)
       case "exam_done":

@@ -8,7 +8,8 @@ export type Mathly = { kind?: string; key?: string; course?: string; title?: str
 export type Header = Chat & Partial<Choice> & { language?: string; lesson?: string; plan?: Plan | null; exam?: Pick<Exam, "difficulty" | "scope" | "count"> | null; mathly?: Mathly | null; page?: number; topic?: string; named?: boolean; unseen?: boolean }
 
 export type Steer = { id: string; text: string; taken?: boolean }
-export type Turn = { id: string; text: string; after: string; taken?: boolean; halted?: boolean; reopened?: boolean; restored?: boolean }
+export type Shot = { name: string; working?: boolean }
+export type Turn = { id: string; text: string; photo?: Shot; after: string; taken?: boolean; halted?: boolean; reopened?: boolean; restored?: boolean }
 export type Local = {
   host: string
   sessions: Record<string, string>
