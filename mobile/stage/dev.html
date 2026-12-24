@@ -1,0 +1,86 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <title>Stage</title>
+    <link rel="stylesheet" href="dist/stage.css" />
+    <style>
+      body {
+        display: grid;
+        grid-template-rows: 1fr auto;
+      }
+      #stage {
+        position: relative;
+        min-height: 0;
+      }
+      nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 8px;
+        background: #222;
+      }
+      nav button {
+        padding: 6px 10px;
+        border-radius: 6px;
+        background: #444;
+        color: #fff;
+        font: 13px sans-serif;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage"></div>
+    <nav></nav>
+    <script>
+      const name = id => ({ k: "id", name: id })
+      const scene = {
+        version: 2,
+        state: { a: { type: "number", init: 1.5, min: 0.5, max: 2.5, step: 0.1 } },
+        space: { type: "plane", xDomain: [0, 10], yDomain: [-3, 3] },
+        objects: [{ type: "curve", id: "wave", expr: { k: "bin", op: "*", l: name("a"), r: { k: "call", fn: "sin", args: [name("x")] } } }],
+        controls: [{ as: "slider", bind: "a", label: "Height" }],
+      }
+      const cards = [
+        { id: "a", front: "What does $E = mc^2$ say about mass?", back: "Mass is a form of **energy**.", notation: "latin", source: "Energy" },
+        { id: "b", front: "ما مساحة دائرة نصف قطرها $r$؟", back: "المساحة هي $\\pi r^2$.", notation: "ar", source: "الدائرة" },
+        { id: "c", front: "Drag the slider. What does it change?", frontScene: scene, back: "The **amplitude**, not the period.", notation: "latin", source: "Waves" },
+      ]
+      const quiz = { kind: "quiz", skill: "area", prompt: "A radius goes from 2 to 6. The area grows by", options: [{ text: "3 times" }, { text: "9 times" }], correct: 1, hints: ["Area follows $r^2$."] }
+      const steps = [
+        { id: "1", messages: [{ id: "1", role: "learner", text: "Why does area grow so fast?" }, { id: "2", role: "agent", text: "Double the radius and **both** directions double:\n\n$$A = \\pi r^2$$\n\n| r | A |\n|---|---|\n| 1 | 3.1 |\n| 2 | 12.6 |" }, { id: "3", role: "scene", title: "A wave", scene }] },
+        { id: "2", messages: [{ id: "4", role: "exercise", pose: { exercise: quiz, number: 1, total: 1 } }] },
+        { id: "3", messages: [{ id: "5", role: "agent", text: "That is the whole idea." }] },
+      ]
+      const look = { type: "look", theme: "dark", motion: true, language: "en", scale: 1 }
+      const post = message => window.stage.post(JSON.stringify(message))
+      const change = field => post(Object.assign(look, field))
+      const buttons = {
+        review: () => post({ type: "review", cards, at: 0 }),
+        lesson: () => post({ type: "lesson", steps, at: 0, notation: "latin", title: "Circles" }),
+        flip: () => post({ type: "flip" }),
+        again: () => post({ type: "grade", grade: 1 }),
+        good: () => post({ type: "grade", grade: 3 }),
+        undo: () => post({ type: "go", cards, at: 0, flipped: true }),
+        theme: () => change({ theme: look.theme === "dark" ? "light" : "dark" }),
+        language: () => change({ language: look.language === "en" ? "ar" : "en" }),
+        scale: () => change({ scale: look.scale === 1 ? 1.5 : 1 }),
+        motion: () => change({ motion: !look.motion }),
+      }
+      for (const [name, press] of Object.entries(buttons)) {
+        const button = document.createElement("button")
+        button.textContent = name
+        button.onclick = press
+        document.querySelector("nav").append(button)
+      }
+      window.ReactNativeWebView = {
+        postMessage(json) {
+          console.log(json)
+          if (JSON.parse(json).type === "ready") buttons.review()
+        },
+      }
+    </script>
+    <script src="dist/stage.js"></script>
+  </body>
+</html>

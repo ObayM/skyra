@@ -1,6 +1,6 @@
 import { useEffect, useRef, type RefObject } from "react"
 
-const SLOP = 8
+const SLOP = 5
 const TRAIL = 100
 const PAUSE = 50
 
@@ -56,10 +56,15 @@ function follow(area: HTMLElement, swipe: RefObject<Swipe>) {
     else swipe.current.cancel(from + travel)
   }
 
-  const listeners = { pointerdown: down, pointermove: move, pointerup: up, pointercancel: up }
+  // Chrome otherwise ends the swipe in an unseen fling that swallows the next tap
+  const claim = (event: TouchEvent) => {
+    if (held && held.from !== null && event.cancelable) event.preventDefault()
+  }
+
+  const listeners = { pointerdown: down, pointermove: move, pointerup: up, pointercancel: up, touchmove: claim }
   const each = (act: (name: string, listener: EventListener) => void) =>
     Object.entries(listeners).forEach(([name, listener]) => act(name, listener as EventListener))
-  each((name, listener) => area.addEventListener(name, listener))
+  each((name, listener) => area.addEventListener(name, listener, { passive: false }))
   return () => each((name, listener) => area.removeEventListener(name, listener))
 }
 

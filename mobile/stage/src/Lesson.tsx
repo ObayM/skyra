@@ -1,4 +1,4 @@
-import { memo, startTransition, useCallback, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react"
+import { memo, startTransition, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react"
 import type { Notation, Step } from "./contract"
 import { Message } from "./Message"
 import { glide, hold, place } from "./motion"
@@ -11,8 +11,8 @@ export type LessonActions = { step(at: number): void }
 
 type Props = { steps: Step[]; first: number; notation: Notation; title: string; actions: Ref<LessonActions> }
 
-const FLICK = 0.4
-const TURN = 0.4
+const FLICK = 0.35
+const TURN = 0.33
 
 export function Lesson({ steps, first, notation, title, actions }: Props) {
   const { language, motion } = useSettings()
@@ -27,8 +27,7 @@ export function Lesson({ steps, first, notation, title, actions }: Props) {
 
   const turnTo = (step: number, from: number, speed = 0) => {
     at.current = step
-    startTransition(() => setNear(step))
-    glide(track.current!, { from, to: restOf(step), speed, motion })
+    glide(track.current!, { from, to: restOf(step), speed, motion }).then(() => startTransition(() => setNear(at.current)))
   }
 
   useLayoutEffect(() => {
@@ -68,7 +67,7 @@ export function Lesson({ steps, first, notation, title, actions }: Props) {
       <div ref={track} className="track">
         {steps.map((step, index) =>
           Math.abs(index - near) <= 1 ? (
-            <Page key={step.id} step={step} offset={-forward * index} notation={notation} title={index === 0 ? title : ""} />
+            <Page key={step.id} step={step} offset={-forward * index} notation={notation} title={index === 0 ? title : ""} whole={index === at.current} />
           ) : null,
         )}
       </div>
@@ -83,11 +82,15 @@ function withinEnds(x: number, one: number, other: number) {
   return near + Math.sign(over) * 72 * (1 - 1 / (Math.abs(over) / 160 + 1))
 }
 
-type PageProps = { step: Step; offset: number; notation: Notation; title: string }
+type PageProps = { step: Step; offset: number; notation: Notation; title: string; whole: boolean }
 
-const Page = memo(function Page({ step, offset, notation, title }: PageProps) {
+const Page = memo(function Page({ step, offset, notation, title, whole }: PageProps) {
+  const [ready, setReady] = useState(whole ? step.messages.length : 1)
   const page = useRef<HTMLDivElement>(null)
   useWide(page)
+  useEffect(() => {
+    if (ready < step.messages.length) startTransition(() => setReady(ready + 1))
+  }, [ready, step])
   return (
     <div ref={page} className="page" style={{ left: `${offset * 100}%` }}>
       <div className="column">
@@ -96,7 +99,7 @@ const Page = memo(function Page({ step, offset, notation, title }: PageProps) {
             {title}
           </h1>
         )}
-        {step.messages.map(message => (
+        {step.messages.slice(0, ready).map(message => (
           <Message key={message.id} message={message} notation={notation} />
         ))}
       </div>

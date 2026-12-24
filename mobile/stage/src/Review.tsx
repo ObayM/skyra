@@ -17,7 +17,7 @@ export type ReviewActions = {
 
 const AGAIN = 1
 const GOOD = 3
-const FLICK = 0.45
+const FLICK = 0.4
 const STIFF = 28
 
 export function Review({ actions }: { actions: Ref<ReviewActions> }) {
