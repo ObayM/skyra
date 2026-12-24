@@ -6,6 +6,7 @@ import { gear } from "../icons"
 import { lastStep } from "../place"
 import { queue } from "../session"
 import { stepsOf } from "../steps.mjs"
+import type { Local } from "../live/shape"
 import { useLook } from "../theme"
 import { Button, IconButton, Txt } from "../ui"
 import { useUpdateWords, type Updates } from "../update"
@@ -22,7 +23,7 @@ export function Today({ store, updates, onReview, onLesson, onSettings }: Props)
   const { colors, theme } = useLook()
   const hour = new Date().getHours()
   const due = queue(store).length
-  const [latest, steps] = useMemo(() => unfinished(store), [store.chats()])
+  const [latest, at, steps] = useMemo(() => unfinished(store), [store.chats()])
   const stars = latest ? store.stars().filter(star => star.chat === latest.id).length : 0
 
   return (
@@ -46,7 +47,7 @@ export function Today({ store, updates, onReview, onLesson, onSettings }: Props)
               {stars ? <Txt size={13} color={colors.gold}>{`${stars} ★`}</Txt> : null}
             </View>
             <Txt size={17} weight="medium" lines={2}>{latest.title || words.freeStudy}</Txt>
-            <Txt size={13} color={colors.second}>{words.step(Math.min(steps, lastStep(latest.id) + 1), steps)}</Txt>
+            <Txt size={13} color={colors.second}>{words.step(at + 1, steps)}</Txt>
           </Pressable>
         ) : null}
         {updates.update.phase === "ready" ? (
@@ -62,8 +63,9 @@ export function Today({ store, updates, onReview, onLesson, onSettings }: Props)
 
 function unfinished(store: Store) {
   for (const chat of store.chats().slice(0, 10)) {
-    const steps = stepsOf(store.chat(chat.id)).length
-    if (lastStep(chat.id) + 1 < steps) return [chat, steps] as const
+    const steps = stepsOf(store.chat(chat.id), store.local<Local>(chat.id)?.after)
+    const at = lastStep(chat.id, steps)
+    if (at + 1 < steps.length) return [chat, at, steps.length] as const
   }
-  return [undefined, 0] as const
+  return [undefined, 0, 0] as const
 }

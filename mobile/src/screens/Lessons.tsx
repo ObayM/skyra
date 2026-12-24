@@ -1,10 +1,11 @@
 import { useMemo } from "react"
-import { Pressable, SectionList } from "react-native"
+import { Pressable, SectionList, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import type { Chat } from "../data/records"
 import type { Store } from "../data/store"
+import { useLessonWords } from "../lesson/words"
 import { useLook } from "../theme"
-import { Txt } from "../ui"
+import { Button, Txt } from "../ui"
 import { useWords } from "../words"
 
 function groupsOf(store: Store, freeStudy: string) {
@@ -14,10 +15,11 @@ function groupsOf(store: Store, freeStudy: string) {
   return [...known, { key: "free", title: freeStudy, data: free }].filter(({ data }) => data.length)
 }
 
-type Props = { store: Store; onLesson: (id: string) => void }
+type Props = { store: Store; onLesson: (id: string) => void; onNew: () => void }
 
-export function Lessons({ store, onLesson }: Props) {
+export function Lessons({ store, onLesson, onNew }: Props) {
   const words = useWords()
+  const { newLesson } = useLessonWords()
   const { colors } = useLook()
   const { top } = useSafeAreaInsets()
   const chats = store.chats()
@@ -30,7 +32,12 @@ export function Lessons({ store, onLesson }: Props) {
       keyExtractor={chat => chat.id}
       contentContainerStyle={{ paddingTop: top + 20, paddingBottom: 24 }}
       stickySectionHeadersEnabled={false}
-      ListHeaderComponent={<Txt size={28} weight="semibold" style={{ paddingHorizontal: 20 }}>{words.lessons}</Txt>}
+      ListHeaderComponent={
+        <View style={{ paddingHorizontal: 20, gap: 16 }}>
+          <Txt size={28} weight="semibold">{words.lessons}</Txt>
+          <Button label={newLesson} kind="second" onPress={onNew} />
+        </View>
+      }
       ListEmptyComponent={<Txt size={17} color={colors.second} style={{ padding: 20 }}>{words.noLessons}</Txt>}
       renderSectionHeader={({ section }) => <Txt size={13} weight="medium" color={colors.second} style={{ paddingHorizontal: 20, paddingTop: 28, paddingBottom: 6 }}>{section.title}</Txt>}
       renderItem={({ item }) => <Row chat={item} fallback={words.freeStudy} onPress={() => onLesson(item.id)} />}

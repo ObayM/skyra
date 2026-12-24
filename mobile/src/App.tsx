@@ -13,7 +13,10 @@ import { openDatabase } from "./data/expo"
 import { openStore, type Store, type Topic } from "./data/store"
 import { openSync, type State, type Sync } from "./data/sync"
 import { book, cards, sky, sun } from "./icons"
-import { Lesson } from "./screens/Lesson"
+import { Lesson } from "./lesson/Lesson"
+import { New } from "./lesson/New"
+import type { LiveChat } from "./live/chat"
+import { useComputer } from "./live/use"
 import { Lessons } from "./screens/Lessons"
 import { Pair } from "./screens/Pair"
 import { barHeight, headerHeight, useBottom } from "./screens/Reader"
@@ -93,12 +96,15 @@ function useSync(account: Account, onSignedOut: () => void) {
   return { state, now: () => sync.current?.now() }
 }
 
-type Reading = { kind: "review"; ids?: string[] } | { kind: "lesson"; id: string } | { kind: "card"; opened: Opened }
+type Reading = { kind: "review"; ids?: string[] } | { kind: "lesson"; chat: LiveChat } | { kind: "card"; opened: Opened }
 type Tab = "today" | "lessons" | "cards" | "sky"
 
 function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolean) => void }) {
   const { state, now } = useSync(account, () => onLeave(true))
-  const { colors } = useLook()
+  const { colors, language } = useLook()
+  const spoken = useRef(language)
+  spoken.current = language
+  const computer = useComputer(store, account, () => spoken.current)
   const { top } = useSafeAreaInsets()
   const bottom = useBottom()
   const still = useReducedMotion()
@@ -106,6 +112,7 @@ function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolea
   const stage = useRef<StageHandle>(null)
   const [tab, setTab] = useState<Tab>("today")
   const [settings, setSettings] = useState(false)
+  const [starting, setStarting] = useState(false)
   const [reading, setReading] = useState<Reading | null>(null)
   const cover = useSharedValue(1)
   const covering = useAnimatedStyle(() => ({ opacity: cover.value }))
@@ -115,7 +122,15 @@ function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolea
     cover.value = withTiming(0, { duration: motion ? 180 : 0 })
   }
 
+  const read = (chat: LiveChat) => {
+    setStarting(false)
+    open({ kind: "lesson", chat })
+  }
+
+  const readLesson = (id: string) => read(computer.live.open(id))
+
   const close = () => {
+    computer.live.leave()
     cover.value = withTiming(1, { duration: motion ? 140 : 0 }, () => scheduleOnRN(setReading, null))
   }
 
@@ -123,6 +138,7 @@ function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolea
   const updates = useUpdates(account.token)
   useReviewLink(() => {
     setSettings(false)
+    setStarting(false)
     if (!queue(store).length) setTab("today")
     else if (reading?.kind !== "review") open({ kind: "review" })
   })
@@ -149,15 +165,15 @@ function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolea
       </View>
       {reading?.kind === "review" ? <Review store={store} ids={reading.ids} onClose={close} /> : null}
       {reading?.kind === "card" ? <CardPage store={store} opened={reading.opened} onClose={close} /> : null}
-      {reading?.kind === "lesson" ? <Lesson key={reading.id} store={store} id={reading.id} onClose={close} /> : null}
+      {reading?.kind === "lesson" ? <Lesson key={reading.chat.id} store={store} computer={computer} chat={reading.chat} onOpen={read} onClose={close} /> : null}
       <Animated.View pointerEvents={reading ? "none" : "auto"} style={[{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, backgroundColor: colors.night }, covering]}>
         <View style={{ flex: 1 }}>
           {tab === "today" ? (
-            <Today store={store} updates={updates} onReview={() => open({ kind: "review" })} onLesson={id => open({ kind: "lesson", id })} onSettings={() => setSettings(true)} />
+            <Today store={store} updates={updates} onReview={() => open({ kind: "review" })} onLesson={readLesson} onSettings={() => setSettings(true)} />
           ) : tab === "lessons" ? (
-            <Lessons store={store} onLesson={id => open({ kind: "lesson", id })} />
+            <Lessons store={store} onLesson={readLesson} onNew={() => setStarting(true)} />
           ) : tab === "sky" ? (
-            <Sky store={store} onLesson={id => open({ kind: "lesson", id })} onReview={ids => open({ kind: "review", ids })} />
+            <Sky store={store} onLesson={readLesson} onReview={ids => open({ kind: "review", ids })} />
           ) : (
             <Cards store={store} active={!reading} onReview={ids => open({ kind: "review", ids })} onOpen={opened => open({ kind: "card", opened })} />
           )}
@@ -166,6 +182,11 @@ function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolea
         {settings ? (
           <View style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }}>
             <Settings store={store} email={account.email} state={state} updates={updates} onClose={() => setSettings(false)} onSignOut={() => onLeave(false)} />
+          </View>
+        ) : null}
+        {starting ? (
+          <View style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }}>
+            <New store={store} computer={computer} onOpen={read} onClose={() => setStarting(false)} />
           </View>
         ) : null}
       </Animated.View>
