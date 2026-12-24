@@ -23,7 +23,11 @@ static const QStringList localChatKeys = {QStringLiteral("messages"), QStringLit
 static const QStringList syncedSettings = {QStringLiteral("language"), QStringLiteral("guessFirst"), QStringLiteral("pronouns"),
                                            QStringLiteral("motion"),   QStringLiteral("interfaceLanguage"), QStringLiteral("mathly")};
 static const QStringList kindOrder = {QStringLiteral("subject"), QStringLiteral("file"), QStringLiteral("chat"),   QStringLiteral("message"), QStringLiteral("stroke"),
-                                      QStringLiteral("typed"),   QStringLiteral("star"), QStringLiteral("memory"), QStringLiteral("setting")};
+                                      QStringLiteral("typed"),   QStringLiteral("star"), QStringLiteral("memory"), QStringLiteral("setting"),
+                                      QStringLiteral("card"),    QStringLiteral("review")};
+static const QStringList scheduleKeys = {QStringLiteral("last"), QStringLiteral("due"),    QStringLiteral("stability"), QStringLiteral("difficulty"),
+                                         QStringLiteral("reps"), QStringLiteral("lapses"), QStringLiteral("reviewed")};
+static const QString figures = QStringLiteral("figures");
 static const QStringList bookTypes = {QStringLiteral("*.pdf"), QStringLiteral("*.png"), QStringLiteral("*.jpg"),  QStringLiteral("*.jpeg"),
                                       QStringLiteral("*.gif"), QStringLiteral("*.webp"), QStringLiteral("*.txt"), QStringLiteral("*.md")};
 static const QString gone = QStringLiteral("-");
@@ -84,6 +88,13 @@ static QJsonObject without(QJsonObject object, const QString &key)
 {
     object.remove(key);
     return object;
+}
+
+static QJsonObject unscheduled(QJsonObject card)
+{
+    for (const QString &key : scheduleKeys)
+        card.remove(key);
+    return card;
 }
 
 static bool hidden(const QString &relative)
@@ -384,6 +395,24 @@ QList<Sync::Change> Sync::scan(QHash<QString, QString> &stamps)
         retire(QStringLiteral("star"), {}, at);
     }
 
+    if (changed(m_root.filePath(QStringLiteral("cards.json")), info)) {
+        const qint64 at = info.lastModified().toMSecsSinceEpoch();
+        for (const QJsonValue &card : readJson(info.filePath())[u"cards"].toArray()) {
+            if (!card[u"start"].isUndefined())
+                offer(QStringLiteral("card"), card[u"id"].toString(), unscheduled(card.toObject()), at);
+        }
+        retire(QStringLiteral("card"), {}, at);
+    }
+
+    if (changed(m_root.filePath(QStringLiteral("reviews.jsonl")), info)) {
+        const QVariantList answers = ChatStore::reviewsIn(m_root);
+        for (const QVariant &answer : answers) {
+            const QJsonObject data = QJsonObject::fromVariantMap(answer.toMap());
+            offer(QStringLiteral("review"), data[u"id"].toString(), data, QDateTime::fromString(data[u"at"].toString(), Qt::ISODateWithMs).toMSecsSinceEpoch());
+        }
+        retire(QStringLiteral("review"), {}, info.lastModified().toMSecsSinceEpoch());
+    }
+
     const QJsonArray subjects = readJson(m_root.filePath(QStringLiteral("subjects.json")))[u"subjects"].toArray();
     if (changed(m_root.filePath(QStringLiteral("subjects.json")), info)) {
         const qint64 at = info.lastModified().toMSecsSinceEpoch();
@@ -412,7 +441,9 @@ QList<Sync::Change> Sync::scan(QHash<QString, QString> &stamps)
 
     for (const Download &download : std::as_const(m_downloads))
         offered.insert(download.key);
-    for (const QJsonValue &subject : subjects) {
+    QJsonArray shelves = subjects;
+    shelves.append(QJsonObject{{"id", figures}, {"folder", m_root.filePath(figures)}});
+    for (const QJsonValue &subject : std::as_const(shelves)) {
         const QString id = subject[u"id"].toString();
         const QDir folder(subject[u"folder"].toString());
         if (subject[u"folder"].toString().isEmpty() || !folder.exists())
@@ -450,11 +481,18 @@ void Sync::apply(const QJsonArray &changes)
     const QString subjectsPath = m_root.filePath(QStringLiteral("subjects.json"));
     QJsonArray stars = readJson(starsPath)[u"stars"].toArray();
     QJsonArray subjects = readJson(subjectsPath)[u"subjects"].toArray();
+    const QString cardsPath = m_root.filePath(QStringLiteral("cards.json"));
+    QJsonObject deck = readJson(cardsPath);
+    QJsonArray cards = deck[u"cards"].toArray();
+    QByteArray answers;
+    bool cardsChanged = false;
     bool starsChanged = false;
     bool subjectsChanged = false;
     const QDir chatDir(m_root.filePath(QStringLiteral("chats")));
 
     const auto folderOf = [&](const QString &subject) {
+        if (subject == figures)
+            return m_root.filePath(figures);
         for (const QJsonValue &entry : std::as_const(subjects)) {
             if (entry[u"id"].toString() == subject)
                 return entry[u"folder"].toString();
@@ -583,6 +621,22 @@ void Sync::apply(const QJsonArray &changes)
                 else if (!deleted)
                     stars.append(data);
                 starsChanged = true;
+            } else if (kind == QLatin1String("card")) {
+                const qsizetype at = indexOf(cards, [&](const QJsonValue &card) { return card[u"id"].toString() == id; });
+                QJsonObject card = data;
+                for (const QString &field : scheduleKeys) {
+                    if (at >= 0 && cards[at].toObject().contains(field))
+                        card[field] = cards[at][field];
+                }
+                if (deleted && at >= 0)
+                    cards.removeAt(at);
+                else if (!deleted && at >= 0)
+                    cards[at] = card;
+                else if (!deleted)
+                    cards.append(card);
+                cardsChanged = true;
+            } else if (kind == QLatin1String("review")) {
+                answers += QJsonDocument(deleted ? QJsonObject{{"undo", id}} : data).toJson(QJsonDocument::Compact) + '\n';
             } else if (kind == QLatin1String("memory")) {
                 const QString folder = id == QLatin1String("free") ? QString() : folderOf(id);
                 if (deleted || (id != QLatin1String("free") && folder.isEmpty()))
@@ -606,6 +660,12 @@ void Sync::apply(const QJsonArray &changes)
         writeJson(subjectsPath, {{"subjects", subjects}});
     if (starsChanged)
         writeJson(starsPath, {{"stars", stars}});
+    if (cardsChanged) {
+        deck[u"cards"] = cards;
+        writeJson(cardsPath, deck);
+    }
+    if (QFile log(m_root.filePath(QStringLiteral("reviews.jsonl"))); !answers.isEmpty() && log.open(QIODevice::Append))
+        log.write(answers);
     QStringList chatIds = m_arrived.value(QStringLiteral("chats")).toStringList();
     for (auto it = chats.begin(); it != chats.end(); ++it) {
         QJsonObject &chat = *it;
@@ -634,6 +694,8 @@ void Sync::apply(const QJsonArray &changes)
         m_arrived.insert(QStringLiteral("pads"), padIds);
     if (starsChanged)
         m_arrived.insert(QStringLiteral("stars"), true);
+    if (cardsChanged || !answers.isEmpty())
+        m_arrived.insert(QStringLiteral("cards"), true);
     if (subjectsChanged)
         m_arrived.insert(QStringLiteral("subjects"), true);
 }
@@ -642,7 +704,8 @@ void Sync::load()
 {
     const QJsonObject state = readJson(m_root.filePath(QStringLiteral("sync/state.json")));
     m_email = state[u"email"].toString();
-    m_cursor = state[u"cursor"].toInteger();
+    // Older versions skipped the kinds they didn't know but moved the cursor past them.
+    m_cursor = state[u"kinds"].toInt() == kindOrder.size() ? state[u"cursor"].toInteger() : 0;
     m_fresh = state[u"fresh"].toBool();
     m_hashes.clear();
     m_uploaded.clear();
@@ -682,6 +745,7 @@ void Sync::store() const
         downloads.append(QJsonArray{download.sha, download.target, download.key});
     m_root.mkpath(QStringLiteral("sync"));
     writeJson(m_root.filePath(QStringLiteral("sync/state.json")), {{"email", m_email},   {"cursor", m_cursor},
+                                                                   {"kinds", kindOrder.size()},
                                                                    {"fresh", m_fresh},   {"records", records},
                                                                    {"files", files},     {"hashes", hashes},
                                                                    {"uploaded", QJsonArray::fromStringList(QStringList(m_uploaded.begin(), m_uploaded.end()))},
@@ -696,7 +760,7 @@ void Sync::backUp() const
     const QDir chats(m_root.filePath(QStringLiteral("chats")));
     for (const QString &name : chats.entryList(QDir::Files))
         QFile::copy(chats.filePath(name), backup.filePath(QStringLiteral("chats/") + name));
-    for (const QString &name : {QStringLiteral("stars.json"), QStringLiteral("subjects.json"), QStringLiteral("settings.ini"), QStringLiteral("memory.md")})
+    for (const QString &name : {QStringLiteral("stars.json"), QStringLiteral("cards.json"), QStringLiteral("reviews.jsonl"), QStringLiteral("subjects.json"), QStringLiteral("settings.ini"), QStringLiteral("memory.md")})
         QFile::copy(m_root.filePath(name), backup.filePath(name));
     for (const QJsonValue &subject : readJson(m_root.filePath(QStringLiteral("subjects.json")))[u"subjects"].toArray()) {
         if (!subject[u"folder"].toString().isEmpty())
