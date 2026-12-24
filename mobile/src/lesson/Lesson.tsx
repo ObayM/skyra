@@ -7,8 +7,10 @@ import { agentName } from "../live/agents"
 import type { LiveChat, View as Shown } from "../live/chat"
 import { givenOf } from "../live/exercise"
 import type { LinkState } from "../live/link"
-import type { ErrorKind } from "../live/shape"
+import type { ErrorKind, Shot } from "../live/shape"
 import type { Computer } from "../live/use"
+import { keep, type Taken } from "../photo/image"
+import { TakePhoto } from "../photo/TakePhoto"
 import { openDrawn } from "../pictures"
 import { keepStep, lastStep } from "../place"
 import { Bar, Header } from "../screens/Reader"
@@ -16,7 +18,7 @@ import { useStage, type Press } from "../stage"
 import { layOut } from "../steps.mjs"
 import { Button, IconButton } from "../ui"
 import { useWords } from "../words"
-import { Ask, AskButton } from "./Ask"
+import { Ask, AskButton, PhotoButton } from "./Ask"
 import { stop } from "./icons"
 import { useLessonWords } from "./words"
 
@@ -34,6 +36,7 @@ export function Lesson({ store, computer: { live, link }, chat, onOpen, onClose 
   const [draw] = useState(() => openDrawn(store, live.picture, find))
   const [visit] = useState(() => `${chat.id} ${++visits}`)
   const [asking, setAsking] = useState(false)
+  const [taking, setTaking] = useState(false)
 
   const { steps, live: newest } = useMemo(() => {
     const { steps, live } = layOut(view.messages, view.after)
@@ -79,15 +82,28 @@ export function Lesson({ store, computer: { live, link }, chat, onOpen, onClose 
 
   useEffect(() => post({ type: "lesson", id: visit, steps, at, notation: view.notation, title: view.title, tail }))
 
-  const ask = (text: string) => {
+  const ask = (text: string, photo?: Shot) => {
     setAsking(false)
     if (view.busy) return chat.steer(text)
-    chat.send(text, at < last ? { step: steps[at]!.id, text: textOf(steps[at]!) } : undefined)
+    chat.send(text, at < last ? { step: steps[at]!.id, text: textOf(steps[at]!) } : undefined, photo)
     const { messages, after } = chat.view()
     const { steps: next, live } = layOut(messages, after)
     goTo(live, next)
   }
 
+  const takePhoto = () => {
+    setAsking(false)
+    setTaking(true)
+  }
+
+  const askWithPhoto = async (taken: Taken) => {
+    const photo = await keep(store, taken)
+    setTaking(false)
+    ask(view.draft.trim(), photo)
+    chat.keepDraft("")
+  }
+
+  const onExercise = steps.slice(0, at + 1).findLast(step => step.messages.at(-1)?.role === "exercise")
   const next = suggested(view.messages)
   const failed = view.messages.at(-1)?.role === "error"
   const waits = view.busy && (view.sent || computer.phase === "ready")
@@ -121,10 +137,12 @@ export function Lesson({ store, computer: { live, link }, chat, onOpen, onClose 
       <Bar>
         <View style={{ flexDirection: "row", gap: 8 }}>
           <AskButton onPress={() => setAsking(true)} />
+          {press.does === "check" && !view.exam && !view.busy ? <PhotoButton onPress={takePhoto} /> : null}
           <Button {...button} style={{ flex: 1, minHeight: 60 }} />
         </View>
       </Bar>
-      {asking ? <Ask draft={view.draft} hint={steps[at]!.messages.length ? say.askHint : say.tellHint} onDraft={chat.keepDraft} onSend={ask} onClose={() => setAsking(false)} /> : null}
+      {asking ? <Ask draft={view.draft} hint={steps[at]!.messages.length ? say.askHint : say.tellHint} onDraft={chat.keepDraft} onSend={ask} onPhoto={view.busy || view.exam ? undefined : takePhoto} onClose={() => setAsking(false)} /> : null}
+      {taking ? <TakePhoto working={!!onExercise} label={say.send} waits={view.busy} onDone={askWithPhoto} onClose={() => setTaking(false)} /> : null}
     </View>
   )
 }

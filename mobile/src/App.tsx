@@ -112,7 +112,7 @@ function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolea
   const stage = useRef<StageHandle>(null)
   const [tab, setTab] = useState<Tab>("today")
   const [settings, setSettings] = useState(false)
-  const [starting, setStarting] = useState(false)
+  const [starting, setStarting] = useState<"words" | "photo" | null>(null)
   const [reading, setReading] = useState<Reading | null>(null)
   const cover = useSharedValue(1)
   const covering = useAnimatedStyle(() => ({ opacity: cover.value }))
@@ -123,7 +123,7 @@ function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolea
   }
 
   const read = (chat: LiveChat) => {
-    setStarting(false)
+    setStarting(null)
     open({ kind: "lesson", chat })
   }
 
@@ -138,7 +138,7 @@ function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolea
   const updates = useUpdates(account.token)
   useReviewLink(() => {
     setSettings(false)
-    setStarting(false)
+    setStarting(null)
     if (!queue(store).length) setTab("today")
     else if (reading?.kind !== "review") open({ kind: "review" })
   })
@@ -169,9 +169,9 @@ function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolea
       <Animated.View pointerEvents={reading ? "none" : "auto"} style={[{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, backgroundColor: colors.night }, covering]}>
         <View style={{ flex: 1 }}>
           {tab === "today" ? (
-            <Today store={store} updates={updates} onReview={() => open({ kind: "review" })} onLesson={readLesson} onSettings={() => setSettings(true)} />
+            <Today store={store} updates={updates} onReview={() => open({ kind: "review" })} onLesson={readLesson} onPhoto={() => setStarting("photo")} onSettings={() => setSettings(true)} />
           ) : tab === "lessons" ? (
-            <Lessons store={store} onLesson={readLesson} onNew={() => setStarting(true)} />
+            <Lessons store={store} onLesson={readLesson} onNew={() => setStarting("words")} />
           ) : tab === "sky" ? (
             <Sky store={store} onLesson={readLesson} onReview={ids => open({ kind: "review", ids })} />
           ) : (
@@ -186,7 +186,7 @@ function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolea
         ) : null}
         {starting ? (
           <View style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }}>
-            <New store={store} computer={computer} onOpen={read} onClose={() => setStarting(false)} />
+            <New store={store} computer={computer} withPhoto={starting === "photo"} onOpen={read} onClose={() => setStarting(null)} />
           </View>
         ) : null}
       </Animated.View>
