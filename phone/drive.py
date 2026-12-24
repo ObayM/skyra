@@ -124,7 +124,7 @@ def photos():
     adb("shell", "input", "keyevent", "BACK"); time.sleep(1); shot("e3-back")
     tap("^Today$", "^اليوم$"); time.sleep(1)
 def many_photos():
-    for i in range(3):
+    for i in range(6):
         tap("^Ask with a photo$", "^اسأل بصورة$"); time.sleep(3)
         if i % 2:
             tap("^Choose from your photos$", "^الاختيار من صورك$"); time.sleep(2); tap("^Photo taken", "Photo.*20", wait=10); time.sleep(3)
