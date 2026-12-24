@@ -35,6 +35,7 @@ cp "$(command -v bun)" "$bin/bun"
 cp -r skyra/helper/src "$bin/helper/src"
 cp skyra/helper/package.json "$bin/helper/"
 bun build skyra/helper/vendor/agent.js --target=bun --format=esm --minify --outfile="$bin/helper/vendor/agent.js"
+cp skyra/helper/vendor/nacl.js "$bin/helper/vendor/"
 printf 'export { compile, compileLesson, CompileError, formatCompileError } from "../limn/dist/index.js"\n' > tools/limn-entry.js
 bun build tools/limn-entry.js --target=bun --format=esm --minify --outfile="$bin/limn/index.js"
 LDAI_OUTPUT=dist/Skyra-x86_64.AppImage linuxdeploy-plugin-appimage --appdir "$app"

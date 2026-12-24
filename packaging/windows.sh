@@ -21,6 +21,7 @@ cp "$(command -v bun)" "$pkg/bun.exe"
 cp -r skyra/helper/src "$pkg/helper/src"
 cp skyra/helper/package.json "$pkg/helper/"
 bun build skyra/helper/vendor/agent.js --target=bun --format=esm --minify --outfile="$pkg/helper/vendor/agent.js"
+cp skyra/helper/vendor/nacl.js "$pkg/helper/vendor/"
 printf 'export { compile, compileLesson, CompileError, formatCompileError } from "../limn/dist/index.js"\n' > pkg/limn-entry.js
 bun build pkg/limn-entry.js --target=bun --format=esm --minify --outfile="$pkg/limn/index.js"
 rm -f pkg/limn-entry.js

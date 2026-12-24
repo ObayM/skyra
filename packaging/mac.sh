@@ -9,6 +9,7 @@ cp "$(command -v bun)" "$app/Contents/MacOS/bun"
 cp -r skyra/helper/src "$resources/helper/src"
 cp skyra/helper/package.json "$resources/helper/"
 bun build skyra/helper/vendor/agent.js --target=bun --format=esm --minify --outfile="$resources/helper/vendor/agent.js"
+cp skyra/helper/vendor/nacl.js "$resources/helper/vendor/"
 printf 'export { compile, compileLesson, CompileError, formatCompileError } from "../limn/dist/index.js"\n' > pkg/limn-entry.js
 bun build pkg/limn-entry.js --target=bun --format=esm --minify --outfile="$resources/limn/index.js"
 rm -f pkg/limn-entry.js
