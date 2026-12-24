@@ -14,6 +14,8 @@ const codeLife = 10 * minute
 const triesPerCode = 5
 const codesPerEmail = 5
 const codesPerAddress = 20
+const pairLife = 5 * minute
+const claimsPerAddress = 20
 const kinds = new Set(["chat", "message", "stroke", "typed", "star", "subject", "setting", "memory", "file", "card", "review"])
 const changesPerSync = 5000
 const recordSize = 1_000_000
@@ -33,6 +35,7 @@ const reply = (body: object, status = 200) => Response.json(body, { status })
 const problem = (error: string, status: number) => reply({ error }, status)
 const emailOf = (value: unknown) => (typeof value === "string" ? value.trim().toLowerCase() : "")
 const looksLikeEmail = (email: string) => email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+const isKey = (value: unknown): value is string => typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value)
 const labelOf = (value: unknown, otherwise: string) => (typeof value === "string" && value.trim().slice(0, 100)) || otherwise
 const nameOf = (value: unknown) => (typeof value === "string" ? value.trim().toLowerCase() : "")
 const goodName = (name: string) => /^[a-z0-9][a-z0-9_-]{2,29}$/.test(name) && !reservedNames.has(name)
@@ -57,6 +60,7 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
   db.run("create table if not exists blobs (account text not null, sha text not null, size integer not null, primary key (account, sha))")
   db.run("create index if not exists blobs_sha on blobs (sha)")
   db.run("create table if not exists profiles (account text primary key, name text unique not null, public integer not null)")
+  db.run("create table if not exists pairs (device text primary key, account text not null, id text not null, hash text unique not null, expires integer not null, phone text, name text, key text, proof text)")
 
   const codeHash = (email: string, code: string) => createHmac("sha256", secret).update(`${email}:${code}`).digest("hex")
   const sentSince = (key: string) => (db.query("select count(*) as n from sends where key = ? and at > ?").get(key, now() - hour) as { n: number }).n
@@ -116,13 +120,47 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
     return reply({ token: signInAs(emailOf(email), device), email: emailOf(email) })
   }
 
+  const bearer = (request: Request) => request.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1]
+
   function signedIn(request: Request) {
-    const token = request.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1]
+    const token = bearer(request)
     if (!token) return null
     const hash = sha256(token)
     const found = db.query("select accounts.id as id, accounts.email as email from tokens join accounts on accounts.id = tokens.account where tokens.hash = ?").get(hash) as { id: string; email: string } | null
     if (found) db.run("update tokens set used = ? where hash = ?", [now(), hash])
     return found && { ...found, hash }
+  }
+
+  function startPair(request: Request) {
+    const account = signedIn(request)
+    if (!account) return problem("signed_out", 401)
+    const id = randomUUID()
+    const code = randomBytes(16).toString("base64url")
+    const device = deviceOf(account.hash)
+    db.run("insert or replace into pairs (device, account, id, hash, expires) values (?, ?, ?, ?, ?)", [device, account.id, id, sha256(code), now() + pairLife])
+    return reply({ id, code, device })
+  }
+
+  async function claimPair(request: Request, address: string) {
+    const body = await request.json().catch(() => ({}))
+    if (sentSince(`claim:${address}`) >= claimsPerAddress) return problem("too_many", 429)
+    countSent(`claim:${address}`)
+    if (typeof body?.code !== "string" || !isKey(body.key) || !isKey(body.proof)) return problem("bad_request", 400)
+    const pair = db.query("select pairs.device as device, accounts.id as account, accounts.email as email from pairs join accounts on accounts.id = pairs.account where pairs.hash = ? and expires > ? and phone is null").get(sha256(body.code), now()) as { device: string; account: string; email: string } | null
+    if (!pair) return problem("expired", 400)
+    const name = labelOf(body.name, "Phone")
+    const token = signedIn(request)?.id === pair.account ? bearer(request)! : signInAs(pair.email, name)
+    const device = deviceOf(sha256(token))
+    db.run("update pairs set phone = ?, name = ?, key = ?, proof = ? where device = ?", [device, name, body.key, body.proof, pair.device])
+    return reply({ token, email: pair.email, device })
+  }
+
+  function pairState(request: Request, id: string) {
+    const account = signedIn(request)
+    if (!account) return problem("signed_out", 401)
+    const pair = db.query("select expires, phone, name, key, proof from pairs where id = ? and device = ?").get(id, deviceOf(account.hash)) as { expires: number; phone: string | null; name: string; key: string; proof: string } | null
+    if (pair?.phone) return reply({ state: "claimed", device: pair.phone, name: pair.name, key: pair.key, proof: pair.proof })
+    return reply({ state: pair && pair.expires > now() ? "waiting" : "expired" })
   }
 
   function me(request: Request) {
@@ -165,7 +203,7 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
     if (!account) return problem("signed_out", 401)
     const shas = (db.query("select sha from blobs where account = ?").all(account.id) as { sha: string }[]).map(row => row.sha)
     db.transaction(() => {
-      for (const table of ["tokens", "records", "blobs", "profiles"]) db.run(`delete from ${table} where account = ?`, [account.id])
+      for (const table of ["tokens", "records", "blobs", "profiles", "pairs"]) db.run(`delete from ${table} where account = ?`, [account.id])
       db.run("delete from codes where email = ?", [account.email])
       db.run("delete from accounts where id = ?", [account.id])
     })()
@@ -179,6 +217,7 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
     const device = String((await request.json().catch(() => null))?.device ?? deviceOf(account.hash))
     const { changes } = db.query("delete from tokens where account = ? and substr(hash, 1, 16) = ?").run(account.id, device)
     if (!changes) return problem("not_found", 404)
+    db.run("delete from pairs where device = ? or phone = ?", [device, device])
     return reply({})
   }
 
@@ -287,6 +326,10 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
       if (blob && (request.method === "GET" || request.method === "HEAD")) return getBlob(request, blob, request.method === "HEAD")
       if (route === "POST /v1/code") return sendCode(request, address)
       if (route === "POST /v1/verify") return verify(request)
+      if (route === "POST /v1/pair") return startPair(request)
+      if (route === "POST /v1/pair/claim") return claimPair(request, address)
+      const pair = /^\/v1\/pair\/([0-9a-f-]{36})$/.exec(pathname)?.[1]
+      if (pair && request.method === "GET") return pairState(request, pair)
       if (route === "GET /v1/me") return me(request)
       if (route === "DELETE /v1/me") return deleteAccount(request)
       if (route === "POST /v1/profile") return saveProfile(request)
