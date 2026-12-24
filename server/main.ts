@@ -32,6 +32,7 @@ const reply = (body: object, status = 200) => Response.json(body, { status })
 const problem = (error: string, status: number) => reply({ error }, status)
 const emailOf = (value: unknown) => (typeof value === "string" ? value.trim().toLowerCase() : "")
 const looksLikeEmail = (email: string) => email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+const labelOf = (value: unknown, otherwise: string) => (typeof value === "string" && value.trim().slice(0, 100)) || otherwise
 const nameOf = (value: unknown) => (typeof value === "string" ? value.trim().toLowerCase() : "")
 const goodName = (name: string) => /^[a-z0-9][a-z0-9_-]{2,29}$/.test(name) && !reservedNames.has(name)
 const htmlPage = (html: string, status = 200) => new Response(html, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'" } })
@@ -80,7 +81,7 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
     const body = await request.json().catch(() => ({}))
     const email = emailOf(body?.email)
     const code = typeof body?.code === "string" ? body.code.trim() : ""
-    const device = typeof body?.device === "string" && body.device.trim() ? body.device.trim().slice(0, 100) : "Computer"
+    const device = labelOf(body?.device, "Computer")
     const saved = db.query("select hash, expires, tries from codes where email = ?").get(email) as { hash: string; expires: number; tries: number } | null
     if (!saved || saved.expires < now() || saved.tries >= triesPerCode) return problem("expired", 400)
     if (!timingSafeEqual(Buffer.from(saved.hash), Buffer.from(codeHash(email, code)))) {
@@ -106,7 +107,7 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
     if (!strings.every(value => typeof value === "string" && value) || !/^http:\/\/127\.0\.0\.1:\d{1,5}\/?$/.test(body.redirect)) return problem("bad_request", 400)
     const email = await google.exchange(body.code, body.verifier, body.redirect).catch(() => null)
     if (!email || !looksLikeEmail(email)) return problem("google_failed", 400)
-    const device = typeof body?.device === "string" && body.device.trim() ? body.device.trim().slice(0, 100) : "Computer"
+    const device = labelOf(body?.device, "Computer")
     return reply({ token: signInAs(emailOf(email), device), email: emailOf(email) })
   }
 
