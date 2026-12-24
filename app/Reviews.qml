@@ -36,11 +36,10 @@ QtObject {
     function load() {
         const saved = ChatStore.loadCards()
         answers = ChatStore.loadReviews()
-        const byCard = answers.reduce((all, answer) => {
-            (all[answer.card] ??= []).push(answer)
-            return all
-        }, {})
-        cards = (saved.cards ?? []).map(card => Rules.replayed(Rules.adopted(card), byCard[card.id] ?? []))
+        const byCard = new Map()
+        for (const answer of answers)
+            byCard.has(answer.card) ? byCard.get(answer.card).push(answer) : byCard.set(answer.card, [answer])
+        cards = (saved.cards ?? []).map(card => Rules.replayed(Rules.adopted(card), byCard.get(card.id) ?? []))
         covered = saved.covered ?? []
         runs = saved.runs ?? {}
         if ((saved.cards ?? []).some(card => !card.start || card.last === undefined))
