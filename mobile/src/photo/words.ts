@@ -6,7 +6,7 @@ const en = {
   short: "Photo",
   take: "Take photo",
   choose: "Choose from your photos",
-  turn: "Turn",
+  turn: "Rotate photo",
   again: "Take again",
   problem: "A problem",
   working: "My working",
@@ -19,7 +19,7 @@ const ar: typeof en = {
   ask: "اسأل بصورة",
   add: "أضف صورة",
   short: "صورة",
-  take: "التقاط الصورة",
+  take: "التقاط صورة",
   choose: "الاختيار من صورك",
   turn: "تدوير",
   again: "إعادة الالتقاط",
@@ -27,7 +27,7 @@ const ar: typeof en = {
   working: "حلّي",
   use: "استخدام الصورة",
   remove: "إزالة الصورة",
-  failed: "تعذّر على Skyra فتح هذه الصورة. جرّب صورة أخرى.",
+  failed: "لا يمكن لـ Skyra فتح هذه الصورة. جرّب صورة أخرى.",
 }
 
 export const usePhotoWords = () => (useLook().language === "ar" ? ar : en)
