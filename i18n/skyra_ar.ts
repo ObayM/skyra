@@ -5,310 +5,310 @@
     <name>AccountFlow</name>
     <message>
         <source>Finish signing in with Google in your browser</source>
-        <translation type="unfinished"></translation>
+        <translation>أكمِل تسجيل الدخول بحساب Google في متصفحك</translation>
     </message>
     <message>
         <source>Sending a code to %1</source>
-        <translation type="unfinished"></translation>
+        <translation>جارٍ إرسال رمز إلى %1</translation>
     </message>
     <message>
         <source>Sending a new code</source>
-        <translation type="unfinished"></translation>
+        <translation>جارٍ إرسال رمز جديد</translation>
     </message>
     <message>
         <source>Checking the code</source>
-        <translation type="unfinished"></translation>
+        <translation>جارٍ التحقق من الرمز</translation>
     </message>
     <message>
         <source>Skyra cannot sign you in without an internet connection. Check your connection and try again.</source>
-        <translation type="unfinished"></translation>
+        <translation>لا يمكن لـ Skyra تسجيل دخولك دون اتصال بالإنترنت. تحقّق من اتصالك وحاول مجددًا.</translation>
     </message>
     <message>
         <source>That code does not match. Check the newest email from Skyra, or send a new code.</source>
-        <translation type="unfinished"></translation>
+        <translation>هذا الرمز غير مطابق. تحقّق من أحدث رسالة بريد من Skyra، أو أرسِل رمزًا جديدًا.</translation>
     </message>
     <message>
         <source>That code expired. Send a new code.</source>
-        <translation type="unfinished"></translation>
+        <translation>انتهت صلاحية هذا الرمز. أرسِل رمزًا جديدًا.</translation>
     </message>
     <message>
         <source>Skyra sent too many codes to this email. Try again in an hour.</source>
-        <translation type="unfinished"></translation>
+        <translation>أرسل Skyra رموزًا كثيرة إلى هذا البريد. حاول مجددًا بعد ساعة.</translation>
     </message>
     <message>
         <source>Skyra cannot sign you in right now. Try again in a few minutes.</source>
-        <translation type="unfinished"></translation>
+        <translation>لا يمكن لـ Skyra تسجيل دخولك الآن. حاول مجددًا بعد دقائق قليلة.</translation>
     </message>
     <message>
         <source>Google did not sign you in. Try again, or use your email.</source>
-        <translation type="unfinished"></translation>
+        <translation>لم يُسجّل Google دخولك. حاول مجددًا، أو استخدم بريدك الإلكتروني.</translation>
     </message>
     <message>
         <source>Type the 6-digit code from the email</source>
-        <translation type="unfinished"></translation>
+        <translation>اكتب الرمز المكوّن من 6 أرقام من رسالة البريد</translation>
     </message>
     <message>
         <source>Type your email first</source>
-        <translation type="unfinished"></translation>
+        <translation>اكتب بريدك الإلكتروني أولًا</translation>
     </message>
     <message>
         <source>Type your whole email, like name@example.com</source>
-        <translation type="unfinished"></translation>
+        <translation>اكتب بريدك الإلكتروني كاملًا، مثل name@example.com</translation>
     </message>
     <message>
         <source>Skyra sent a new code to %1.</source>
-        <translation type="unfinished"></translation>
+        <translation>أرسل Skyra رمزًا جديدًا إلى %1.</translation>
     </message>
     <message>
         <source>Skyra sent a 6-digit code to %1. It can take a minute to arrive.</source>
-        <translation type="unfinished"></translation>
+        <translation>أرسل Skyra رمزًا من 6 أرقام إلى %1. قد يستغرق وصوله دقيقة.</translation>
     </message>
     <message>
         <source>Your email</source>
-        <translation type="unfinished"></translation>
+        <translation>بريدك الإلكتروني</translation>
     </message>
     <message>
         <source>Email</source>
-        <translation type="unfinished"></translation>
+        <translation>البريد الإلكتروني</translation>
     </message>
     <message>
         <source>6-digit code</source>
-        <translation type="unfinished"></translation>
+        <translation>رمز من 6 أرقام</translation>
     </message>
     <message>
         <source>Sign-in code</source>
-        <translation type="unfinished"></translation>
+        <translation>رمز تسجيل الدخول</translation>
     </message>
     <message>
         <source>Try again</source>
-        <translation type="unfinished">حاول مجددًا</translation>
+        <translation>حاول مجددًا</translation>
     </message>
     <message>
         <source>Sign in</source>
-        <translation type="unfinished">تسجيل الدخول</translation>
+        <translation>تسجيل الدخول</translation>
     </message>
     <message>
         <source>Send code</source>
-        <translation type="unfinished"></translation>
+        <translation>إرسال الرمز</translation>
     </message>
     <message>
         <source>Use another email</source>
-        <translation type="unfinished"></translation>
+        <translation>استخدام بريد آخر</translation>
     </message>
     <message>
         <source>Send new code</source>
-        <translation type="unfinished"></translation>
+        <translation>إرسال رمز جديد</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">إلغاء</translation>
+        <translation>إلغاء</translation>
     </message>
     <message>
         <source>Continue with Google</source>
-        <translation type="unfinished"></translation>
+        <translation>المتابعة بحساب Google</translation>
     </message>
     <message>
         <source>Coming soon</source>
-        <translation type="unfinished"></translation>
+        <translation>قريبًا</translation>
     </message>
 </context>
 <context>
     <name>AccountSettings</name>
     <message>
         <source>Use 3 to 30 letters, numbers, - or _, starting with a letter or number.</source>
-        <translation type="unfinished"></translation>
+        <translation>استخدم من 3 إلى 30 حرفًا أو رقمًا أو - أو _، على أن تبدأ بحرف أو رقم.</translation>
     </message>
     <message>
         <source>That name is taken. Try another one.</source>
-        <translation type="unfinished"></translation>
+        <translation>هذا الاسم مستخدم بالفعل. جرّب اسمًا آخر.</translation>
     </message>
     <message>
         <source>Skyra cannot save this without an internet connection. Check your connection and try again.</source>
-        <translation type="unfinished"></translation>
+        <translation>لا يمكن لـ Skyra حفظ هذا دون اتصال بالإنترنت. تحقّق من اتصالك وحاول مجددًا.</translation>
     </message>
     <message>
         <source>Skyra cannot save this right now. Try again in a few minutes.</source>
-        <translation type="unfinished"></translation>
+        <translation>لا يمكن لـ Skyra حفظ هذا الآن. حاول مجددًا بعد دقائق قليلة.</translation>
     </message>
     <message>
         <source>Your Skyra storage is full. New books stay on this computer.</source>
-        <translation type="unfinished"></translation>
+        <translation>مساحة التخزين في Skyra ممتلئة. ستبقى الكتب الجديدة على هذا الحاسوب.</translation>
     </message>
     <message numerus="yes">
         <source>Waiting for a connection that isn&apos;t metered. %n book(s) to sync.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>في انتظار اتصال غير محدود البيانات. لا توجد كتب للمزامنة.</numerusform>
+            <numerusform>في انتظار اتصال غير محدود البيانات. كتاب واحد للمزامنة.</numerusform>
+            <numerusform>في انتظار اتصال غير محدود البيانات. كتابان للمزامنة.</numerusform>
+            <numerusform>في انتظار اتصال غير محدود البيانات. %n كتب للمزامنة.</numerusform>
+            <numerusform>في انتظار اتصال غير محدود البيانات. %n كتابًا للمزامنة.</numerusform>
+            <numerusform>في انتظار اتصال غير محدود البيانات. %n كتاب للمزامنة.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Syncing %n book(s).</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>تتم مزامنة الكتب.</numerusform>
+            <numerusform>تتم مزامنة كتاب واحد.</numerusform>
+            <numerusform>تتم مزامنة كتابين.</numerusform>
+            <numerusform>تتم مزامنة %n كتب.</numerusform>
+            <numerusform>تتم مزامنة %n كتابًا.</numerusform>
+            <numerusform>تتم مزامنة %n كتاب.</numerusform>
         </translation>
     </message>
     <message>
         <source>Checking your books.</source>
-        <translation type="unfinished"></translation>
+        <translation>جارٍ التحقق من كتبك.</translation>
     </message>
     <message>
         <source>Your books are synced.</source>
-        <translation type="unfinished"></translation>
+        <translation>تمت مزامنة كتبك.</translation>
     </message>
     <message>
         <source>Not yet</source>
-        <translation type="unfinished"></translation>
+        <translation>ليس بعد</translation>
     </message>
     <message>
         <source>Just now</source>
-        <translation type="unfinished"></translation>
+        <translation>للتو</translation>
     </message>
     <message numerus="yes">
         <source>%n minutes ago</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>منذ 0 دقيقة</numerusform>
+            <numerusform>منذ دقيقة واحدة</numerusform>
+            <numerusform>منذ دقيقتين</numerusform>
+            <numerusform>منذ %n دقائق</numerusform>
+            <numerusform>منذ %n دقيقة</numerusform>
+            <numerusform>منذ %n دقيقة</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n hours ago</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>منذ 0 ساعة</numerusform>
+            <numerusform>منذ ساعة واحدة</numerusform>
+            <numerusform>منذ ساعتين</numerusform>
+            <numerusform>منذ %n ساعات</numerusform>
+            <numerusform>منذ %n ساعة</numerusform>
+            <numerusform>منذ %n ساعة</numerusform>
         </translation>
     </message>
     <message>
         <source>Your sky on every computer</source>
-        <translation type="unfinished"></translation>
+        <translation>سماؤك على كل حاسوب</translation>
     </message>
     <message>
         <source>Sign in to keep your chats, stars and books on each computer you use.</source>
-        <translation type="unfinished"></translation>
+        <translation>سجّل الدخول للاحتفاظ بمحادثاتك ونجومك وكتبك على كل حاسوب تستخدمه.</translation>
     </message>
     <message>
         <source>Signed in. Your chats, stars and books sync to each computer you sign in on.</source>
-        <translation type="unfinished"></translation>
+        <translation>تم تسجيل الدخول. تتزامن محادثاتك ونجومك وكتبك مع كل حاسوب تسجّل الدخول عليه.</translation>
     </message>
     <message>
         <source>Sign out</source>
-        <translation type="unfinished"></translation>
+        <translation>تسجيل الخروج</translation>
     </message>
     <message>
         <source>This computer</source>
-        <translation type="unfinished"></translation>
+        <translation>هذا الحاسوب</translation>
     </message>
     <message>
         <source>Last synced</source>
-        <translation type="unfinished"></translation>
+        <translation>آخر مزامنة</translation>
     </message>
     <message>
         <source>Books</source>
-        <translation type="unfinished"></translation>
+        <translation>الكتب</translation>
     </message>
     <message>
         <source>Sync books on metered connections</source>
-        <translation type="unfinished"></translation>
+        <translation>مزامنة الكتب على الاتصالات محدودة البيانات</translation>
     </message>
     <message>
         <source>When this is off, books wait for a connection that isn&apos;t metered. Chats and stars always sync.</source>
-        <translation type="unfinished"></translation>
+        <translation>عند إيقاف هذا الخيار، تنتظر الكتب اتصالًا غير محدود البيانات. تتزامن المحادثات والنجوم دائمًا.</translation>
     </message>
     <message>
         <source>Public sky</source>
-        <translation type="unfinished"></translation>
+        <translation>السماء العامة</translation>
     </message>
     <message>
         <source>Anyone with the link sees your stars and how many you have, never what you study.</source>
-        <translation type="unfinished"></translation>
+        <translation>يرى أي شخص لديه الرابط نجومك وعددها، ولا يرى ما تدرسه أبدًا.</translation>
     </message>
     <message>
         <source>Share your stars at a link. It never shows what you study.</source>
-        <translation type="unfinished"></translation>
+        <translation>شارك نجومك عبر رابط. لا يعرض ما تدرسه أبدًا.</translation>
     </message>
     <message>
         <source>Link</source>
-        <translation type="unfinished"></translation>
+        <translation>الرابط</translation>
     </message>
     <message>
         <source>Name in your link</source>
-        <translation type="unfinished"></translation>
+        <translation>الاسم في رابطك</translation>
     </message>
     <message>
         <source>Saving</source>
-        <translation type="unfinished"></translation>
+        <translation>جارٍ الحفظ</translation>
     </message>
     <message>
         <source>Save</source>
-        <translation type="unfinished"></translation>
+        <translation>حفظ</translation>
     </message>
     <message>
         <source>Copied</source>
-        <translation type="unfinished"></translation>
+        <translation>تم النسخ</translation>
     </message>
     <message>
         <source>Copy link</source>
-        <translation type="unfinished"></translation>
+        <translation>نسخ الرابط</translation>
     </message>
     <message>
         <source>Delete account</source>
-        <translation type="unfinished"></translation>
+        <translation>حذف الحساب</translation>
     </message>
     <message>
         <source>Removes your chats, stars, books and public sky from Skyra&apos;s server. Everything on this computer stays.</source>
-        <translation type="unfinished"></translation>
+        <translation>يحذف محادثاتك ونجومك وكتبك وسماءك العامة من خادم Skyra. يبقى كل شيء على هذا الحاسوب.</translation>
     </message>
     <message>
         <source>Delete your Skyra account?</source>
-        <translation type="unfinished"></translation>
+        <translation>حذف حسابك في Skyra؟</translation>
     </message>
     <message>
         <source>Skyra removes your chats, stars, books and public sky from its server and signs you out on every computer. Nothing on this computer is deleted.</source>
-        <translation type="unfinished"></translation>
+        <translation>يحذف Skyra محادثاتك ونجومك وكتبك وسماءك العامة من خادمه ويسجّل خروجك من كل حاسوب. لا يُحذف أي شيء على هذا الحاسوب.</translation>
     </message>
     <message>
         <source>Skyra cannot delete your account without an internet connection. Check your connection and try again.</source>
-        <translation type="unfinished"></translation>
+        <translation>لا يمكن لـ Skyra حذف حسابك دون اتصال بالإنترنت. تحقّق من اتصالك وحاول مجددًا.</translation>
     </message>
     <message>
         <source>Skyra cannot delete your account right now. Try again in a few minutes.</source>
-        <translation type="unfinished"></translation>
+        <translation>لا يمكن لـ Skyra حذف حسابك الآن. حاول مجددًا بعد دقائق قليلة.</translation>
     </message>
     <message>
         <source>Keep account</source>
-        <translation type="unfinished"></translation>
+        <translation>إبقاء الحساب</translation>
     </message>
     <message>
         <source>Deleting</source>
-        <translation type="unfinished"></translation>
+        <translation>جارٍ الحذف</translation>
     </message>
     <message>
         <source>Sign out on this computer?</source>
-        <translation type="unfinished"></translation>
+        <translation>تسجيل الخروج من هذا الحاسوب؟</translation>
     </message>
     <message>
         <source>Nothing on this computer is deleted. Your chats, stars and books stay here, and stop syncing until you sign in again.</source>
-        <translation type="unfinished"></translation>
+        <translation>لا يُحذف أي شيء على هذا الحاسوب. تبقى محادثاتك ونجومك وكتبك هنا، وتتوقف المزامنة حتى تسجّل الدخول مجددًا.</translation>
     </message>
     <message>
         <source>Stay signed in</source>
-        <translation type="unfinished"></translation>
+        <translation>البقاء مسجّل الدخول</translation>
     </message>
 </context>
 <context>
@@ -322,83 +322,83 @@
     <name>ApiCard</name>
     <message>
         <source>Local</source>
-        <translation type="unfinished"></translation>
+        <translation>محلي</translation>
     </message>
     <message>
         <source>Custom</source>
-        <translation type="unfinished"></translation>
+        <translation>مخصّص</translation>
     </message>
     <message>
         <source>Skyra cannot reach this address. Check it, then connect again.</source>
-        <translation type="unfinished"></translation>
+        <translation>لا يمكن لـ Skyra الوصول إلى هذا العنوان. تحقّق منه، ثم اتصل مجددًا.</translation>
     </message>
     <message>
         <source>This key reached its limit for now.</source>
-        <translation type="unfinished"></translation>
+        <translation>بلغ هذا المفتاح حدّه حاليًا.</translation>
     </message>
     <message>
         <source>Skyra could not read the model list from this address.</source>
-        <translation type="unfinished"></translation>
+        <translation>لم يتمكن Skyra من قراءة قائمة النماذج من هذا العنوان.</translation>
     </message>
     <message>
         <source>Connected, 1 model</source>
-        <translation type="unfinished"></translation>
+        <translation>متصل، نموذج واحد</translation>
     </message>
     <message>
         <source>Connected, %1 models</source>
-        <translation type="unfinished"></translation>
+        <translation>متصل، %1 من النماذج</translation>
     </message>
     <message>
         <source>The key did not work. Check it, then connect again.</source>
-        <translation type="unfinished"></translation>
+        <translation>لم يعمل المفتاح. تحقّق منه، ثم اتصل مجددًا.</translation>
     </message>
     <message>
         <source>Use your own key from OpenRouter, Vercel AI Gateway or OpenAI, or a model on this computer.</source>
-        <translation type="unfinished"></translation>
+        <translation>استخدم مفتاحك الخاص من OpenRouter أو Vercel AI Gateway أو OpenAI، أو نموذجًا على هذا الحاسوب.</translation>
     </message>
     <message>
         <source>Connect</source>
-        <translation type="unfinished"></translation>
+        <translation>اتصال</translation>
     </message>
     <message>
         <source>Service</source>
-        <translation type="unfinished"></translation>
+        <translation>الخدمة</translation>
     </message>
     <message>
         <source>API service</source>
-        <translation type="unfinished"></translation>
+        <translation>خدمة API</translation>
     </message>
     <message>
         <source>Address</source>
-        <translation type="unfinished"></translation>
+        <translation>العنوان</translation>
     </message>
     <message>
         <source>Ollama uses port 11434, LM Studio 1234.</source>
-        <translation type="unfinished"></translation>
+        <translation>يستخدم Ollama المنفذ 11434، وLM Studio المنفذ 1234.</translation>
     </message>
     <message>
         <source>API address</source>
-        <translation type="unfinished"></translation>
+        <translation>عنوان API</translation>
     </message>
     <message>
         <source>Key</source>
-        <translation type="unfinished"></translation>
+        <translation>المفتاح</translation>
     </message>
     <message>
         <source>Saved only on this computer.</source>
-        <translation type="unfinished"></translation>
+        <translation>يُحفظ على هذا الحاسوب فقط.</translation>
     </message>
     <message>
         <source>API key</source>
-        <translation type="unfinished"></translation>
+        <translation>مفتاح API</translation>
     </message>
     <message>
         <source>Not needed for most local models</source>
-        <translation type="unfinished"></translation>
+        <translation>غير مطلوب لمعظم النماذج المحلية</translation>
     </message>
     <message>
         <source>Paste your key</source>
-        <translation type="unfinished"></translation>
+        <translation>الصق مفتاحك</translation>
     </message>
 </context>
 <context>
@@ -413,70 +413,324 @@
     </message>
 </context>
 <context>
+    <name>CardEditor</name>
+    <message>
+        <source>Pictures</source>
+        <translation>صور</translation>
+    </message>
+    <message>
+        <source>Add picture</source>
+        <translation>إضافة صورة</translation>
+    </message>
+    <message>
+        <source>Remove scene</source>
+        <translation>إزالة المشهد</translation>
+    </message>
+    <message>
+        <source>Remove picture</source>
+        <translation>إزالة الصورة</translation>
+    </message>
+    <message>
+        <source>Edit card</source>
+        <translation>تعديل البطاقة</translation>
+    </message>
+    <message>
+        <source>New card</source>
+        <translation>بطاقة جديدة</translation>
+    </message>
+    <message>
+        <source>Close the editor</source>
+        <translation>إغلاق المحرر</translation>
+    </message>
+    <message>
+        <source>Let the agent write it</source>
+        <translation>دع المساعد يكتبها</translation>
+    </message>
+    <message>
+        <source>What should the card be about?</source>
+        <translation>ما موضوع البطاقة؟</translation>
+    </message>
+    <message>
+        <source>Writing</source>
+        <translation>قيد الكتابة</translation>
+    </message>
+    <message>
+        <source>Draft</source>
+        <translation>كتابة</translation>
+    </message>
+    <message>
+        <source>The agent could not write this card. Try again, or write it yourself.</source>
+        <translation>لم يتمكن المساعد من كتابة هذه البطاقة. حاول مجددًا، أو اكتبها بنفسك.</translation>
+    </message>
+    <message>
+        <source>Version %1</source>
+        <translation>النسخة %1</translation>
+    </message>
+    <message>
+        <source>Question</source>
+        <translation>السؤال</translation>
+    </message>
+    <message>
+        <source>Answer</source>
+        <translation>الإجابة</translation>
+    </message>
+    <message>
+        <source>Put math between dollar signs, like $x^2$.</source>
+        <translation>ضع العبارات الرياضية بين علامتَي دولار، مثل $x^2$.</translation>
+    </message>
+    <message>
+        <source>Remove version</source>
+        <translation>إزالة النسخة</translation>
+    </message>
+    <message>
+        <source>Concept</source>
+        <translation>المفهوم</translation>
+    </message>
+    <message>
+        <source>Optional</source>
+        <translation>اختياري</translation>
+    </message>
+    <message>
+        <source>Subject</source>
+        <translation>المادة</translation>
+    </message>
+    <message>
+        <source>Free study</source>
+        <translation>الدراسة الحرة</translation>
+    </message>
+    <message>
+        <source>Lesson</source>
+        <translation>الدرس</translation>
+    </message>
+    <message>
+        <source>No lesson</source>
+        <translation>بدون درس</translation>
+    </message>
+    <message>
+        <source>Delete card</source>
+        <translation>حذف البطاقة</translation>
+    </message>
+    <message>
+        <source>Fix with agent</source>
+        <translation>إصلاح مع المساعد</translation>
+    </message>
+    <message>
+        <source>Your changes are not saved.</source>
+        <translation>لم تُحفظ تغييراتك.</translation>
+    </message>
+    <message>
+        <source>Discard</source>
+        <translation>تجاهل</translation>
+    </message>
+    <message>
+        <source>Save card</source>
+        <translation>حفظ البطاقة</translation>
+    </message>
+</context>
+<context>
+    <name>CardPanel</name>
+    <message>
+        <source>Ask about this card</source>
+        <translation>اسأل عن هذه البطاقة</translation>
+    </message>
+    <message>
+        <source>Close the panel</source>
+        <translation>إغلاق اللوحة</translation>
+    </message>
+    <message>
+        <source>Explain it</source>
+        <translation>اشرحها</translation>
+    </message>
+    <message>
+        <source>Teach it again</source>
+        <translation>علّمني إياها مجددًا</translation>
+    </message>
+    <message>
+        <source>Fix this card</source>
+        <translation>أصلح هذه البطاقة</translation>
+    </message>
+    <message>
+        <source>Ask anything about it</source>
+        <translation>اسأل أي شيء عنها</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>إيقاف</translation>
+    </message>
+    <message>
+        <source>Send</source>
+        <translation>إرسال</translation>
+    </message>
+</context>
+<context>
+    <name>CardPreview</name>
+    <message>
+        <source>Your question shows here</source>
+        <translation>يظهر سؤالك هنا</translation>
+    </message>
+    <message>
+        <source>Your answer shows here</source>
+        <translation>تظهر إجابتك هنا</translation>
+    </message>
+</context>
+<context>
     <name>CardProposal</name>
     <message>
         <source>These review cards were replaced by the ones below.</source>
-        <translation type="unfinished"></translation>
+        <translation>تم استبدال بطاقات المراجعة هذه بالبطاقات أدناه.</translation>
     </message>
     <message>
         <source>Review cards</source>
-        <translation type="unfinished"></translation>
+        <translation>بطاقات المراجعة</translation>
     </message>
     <message>
         <source>Keep this card</source>
-        <translation type="unfinished"></translation>
+        <translation>الاحتفاظ بهذه البطاقة</translation>
+    </message>
+    <message>
+        <source>Edit card</source>
+        <translation>تعديل البطاقة</translation>
     </message>
     <message>
         <source>From %1</source>
-        <translation type="unfinished"></translation>
+        <translation>من %1</translation>
     </message>
     <message numerus="yes">
         <source>%n more versions with other numbers</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>لا توجد نسخ أخرى بأرقام مختلفة</numerusform>
+            <numerusform>نسخة واحدة أخرى بأرقام مختلفة</numerusform>
+            <numerusform>نسختان أخريان بأرقام مختلفة</numerusform>
+            <numerusform>%n نسخ أخرى بأرقام مختلفة</numerusform>
+            <numerusform>%n نسخة أخرى بأرقام مختلفة</numerusform>
+            <numerusform>%n نسخة أخرى بأرقام مختلفة</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Saved %n cards to %1. They come back for review in a few days.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>تم حفظ 0 بطاقات في %1. تعود للمراجعة خلال أيام قليلة.</numerusform>
+            <numerusform>تم حفظ بطاقة واحدة في %1. تعود للمراجعة خلال أيام قليلة.</numerusform>
+            <numerusform>تم حفظ بطاقتين في %1. تعودان للمراجعة خلال أيام قليلة.</numerusform>
+            <numerusform>تم حفظ %n بطاقات في %1. تعود للمراجعة خلال أيام قليلة.</numerusform>
+            <numerusform>تم حفظ %n بطاقة في %1. تعود للمراجعة خلال أيام قليلة.</numerusform>
+            <numerusform>تم حفظ %n بطاقة في %1. تعود للمراجعة خلال أيام قليلة.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Saved %n cards. They come back for review in a few days.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>تم حفظ 0 بطاقات. تعود للمراجعة خلال أيام قليلة.</numerusform>
+            <numerusform>تم حفظ بطاقة واحدة. تعود للمراجعة خلال أيام قليلة.</numerusform>
+            <numerusform>تم حفظ بطاقتين. تعودان للمراجعة خلال أيام قليلة.</numerusform>
+            <numerusform>تم حفظ %n بطاقات. تعود للمراجعة خلال أيام قليلة.</numerusform>
+            <numerusform>تم حفظ %n بطاقة. تعود للمراجعة خلال أيام قليلة.</numerusform>
+            <numerusform>تم حفظ %n بطاقة. تعود للمراجعة خلال أيام قليلة.</numerusform>
         </translation>
     </message>
     <message>
-        <source>Untick the ones you don&apos;t want. To change a card, say how in the chat.</source>
-        <translation type="unfinished"></translation>
+        <source>Untick the ones you don&apos;t want. Edit a card here, or say in the chat what to change.</source>
+        <translation>أزل التحديد عمّا لا تريده. عدّل البطاقة هنا، أو اكتب في المحادثة ما تريد تغييره.</translation>
     </message>
     <message numerus="yes">
         <source>Save %n cards</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>حفظ البطاقات</numerusform>
+            <numerusform>حفظ بطاقة واحدة</numerusform>
+            <numerusform>حفظ بطاقتين</numerusform>
+            <numerusform>حفظ %n بطاقات</numerusform>
+            <numerusform>حفظ %n بطاقة</numerusform>
+            <numerusform>حفظ %n بطاقة</numerusform>
         </translation>
+    </message>
+</context>
+<context>
+    <name>CardRewrite</name>
+    <message>
+        <source>Old card</source>
+        <translation>البطاقة القديمة</translation>
+    </message>
+    <message>
+        <source>New card %1</source>
+        <translation>البطاقة الجديدة %1</translation>
+    </message>
+    <message>
+        <source>New card</source>
+        <translation>البطاقة الجديدة</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>استبدال</translation>
+    </message>
+    <message>
+        <source>Keep old card</source>
+        <translation>إبقاء البطاقة القديمة</translation>
+    </message>
+    <message>
+        <source>You kept the old card.</source>
+        <translation>احتفظت بالبطاقة القديمة.</translation>
+    </message>
+    <message>
+        <source>The new card is saved. It keeps its review dates.</source>
+        <translation>حُفظت البطاقة الجديدة، وتحتفظ بمواعيد مراجعتها.</translation>
+    </message>
+</context>
+<context>
+    <name>CardSide</name>
+    <message>
+        <source>Skyra cannot draw this scene yet.</source>
+        <translation>لا يستطيع Skyra رسم هذا المشهد بعد.</translation>
+    </message>
+</context>
+<context>
+    <name>CardsTab</name>
+    <message>
+        <source>Free study</source>
+        <translation>الدراسة الحرة</translation>
+    </message>
+    <message>
+        <source>Search cards</source>
+        <translation>البحث في البطاقات</translation>
+    </message>
+    <message>
+        <source>Subject</source>
+        <translation>المادة</translation>
+    </message>
+    <message>
+        <source>All subjects</source>
+        <translation>كل المواد</translation>
+    </message>
+    <message>
+        <source>Lesson</source>
+        <translation>الدرس</translation>
+    </message>
+    <message>
+        <source>All lessons</source>
+        <translation>كل الدروس</translation>
+    </message>
+    <message>
+        <source>Sort by</source>
+        <translation>ترتيب حسب</translation>
+    </message>
+    <message>
+        <source>Due first</source>
+        <translation>المستحقة أولًا</translation>
+    </message>
+    <message>
+        <source>Newest first</source>
+        <translation>الأحدث أولًا</translation>
+    </message>
+    <message>
+        <source>Most missed</source>
+        <translation>الأكثر نسيانًا</translation>
+    </message>
+    <message>
+        <source>No cards match. Try another word or subject.</source>
+        <translation>لا توجد بطاقات مطابقة. جرّب كلمة أخرى أو مادة أخرى.</translation>
+    </message>
+    <message>
+        <source>No cards yet. Add one, or finish a lesson and keep the cards the agent suggests.</source>
+        <translation>لا توجد بطاقات بعد. أضف واحدة، أو أنهِ درسًا واحتفظ بالبطاقات التي يقترحها المساعد.</translation>
     </message>
 </context>
 <context>
@@ -544,6 +798,48 @@
     </message>
 </context>
 <context>
+    <name>DecksTab</name>
+    <message>
+        <source>Free study</source>
+        <translation>الدراسة الحرة</translation>
+    </message>
+    <message>
+        <source>Subject</source>
+        <translation>المادة</translation>
+    </message>
+    <message>
+        <source>Due</source>
+        <translation>المستحقة</translation>
+    </message>
+    <message>
+        <source>Tomorrow</source>
+        <translation>غدًا</translation>
+    </message>
+    <message>
+        <source>Cards</source>
+        <translation>البطاقات</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n reviews due</source>
+        <translation>
+            <numerusform>لا توجد مراجعات مستحقة</numerusform>
+            <numerusform>مراجعة واحدة مستحقة</numerusform>
+            <numerusform>مراجعتان مستحقتان</numerusform>
+            <numerusform>%n مراجعات مستحقة</numerusform>
+            <numerusform>%n مراجعة مستحقة</numerusform>
+            <numerusform>%n مراجعة مستحقة</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Browse cards</source>
+        <translation>تصفح البطاقات</translation>
+    </message>
+    <message>
+        <source>Your review cards will be here, one deck for each subject. The agent suggests a few after a lesson, or you can add your own.</source>
+        <translation>ستظهر بطاقات مراجعتك هنا، مجموعة لكل مادة. يقترح المساعد بعضها بعد كل درس، أو يمكنك إضافة بطاقاتك بنفسك.</translation>
+    </message>
+</context>
+<context>
     <name>ErrorNote</name>
     <message>
         <source>Sign in</source>
@@ -583,15 +879,15 @@
     </message>
     <message>
         <source>Skyra cannot find %1. Put the folder back, then try again.</source>
-        <translation type="unfinished"></translation>
+        <translation>لم يعثر Skyra على %1. أعِد المجلد إلى مكانه، ثم حاول مجددًا.</translation>
     </message>
     <message>
         <source>This model cannot see images, so it cannot read the pad or book pages. Pick another model, then try again.</source>
-        <translation type="unfinished"></translation>
+        <translation>لا يستطيع هذا النموذج رؤية الصور، لذا لا يمكنه قراءة اللوح أو صفحات الكتب. اختر نموذجًا آخر، ثم حاول مجددًا.</translation>
     </message>
     <message>
         <source>Skyra closed before this reply finished.</source>
-        <translation type="unfinished"></translation>
+        <translation>أُغلق Skyra قبل اكتمال هذا الرد.</translation>
     </message>
     <message>
         <source>Something went wrong on Skyra&apos;s side. Try again, or start a new chat.</source>
@@ -599,15 +895,15 @@
     </message>
     <message>
         <source>The API key did not work. Check it in settings, then try again.</source>
-        <translation type="unfinished"></translation>
+        <translation>لم يعمل مفتاح API. تحقّق منه في الإعدادات، ثم حاول مجددًا.</translation>
     </message>
     <message>
         <source>Your API key reached its limit for now. Wait a little or check your credit, then try again.</source>
-        <translation type="unfinished"></translation>
+        <translation>بلغ مفتاح API حدّه حاليًا. انتظر قليلًا أو تحقّق من رصيدك، ثم حاول مجددًا.</translation>
     </message>
     <message>
         <source>Skyra cannot reach the API address. Check your connection and the address in settings, then try again.</source>
-        <translation type="unfinished"></translation>
+        <translation>لا يمكن لـ Skyra الوصول إلى عنوان API. تحقّق من اتصالك ومن العنوان في الإعدادات، ثم حاول مجددًا.</translation>
     </message>
     <message>
         <source>tomorrow at %1</source>
@@ -619,95 +915,95 @@
     </message>
     <message>
         <source>Choose new location</source>
-        <translation type="unfinished"></translation>
+        <translation>اختيار موقع جديد</translation>
     </message>
 </context>
 <context>
     <name>Exam</name>
     <message>
         <source>Exam level</source>
-        <translation type="unfinished"></translation>
+        <translation>مستوى الاختبار</translation>
     </message>
     <message>
         <source>Hard</source>
-        <translation type="unfinished"></translation>
+        <translation>صعب</translation>
     </message>
     <message>
         <source>Brutal</source>
-        <translation type="unfinished"></translation>
+        <translation>شديد الصعوبة</translation>
     </message>
     <message>
         <source>Like the real exam, in the style of any past papers in your folder.</source>
-        <translation type="unfinished"></translation>
+        <translation>مثل الاختبار الحقيقي، على نمط أي اختبارات سابقة في مجلدك.</translation>
     </message>
     <message>
         <source>Above exam level. More steps, and two ideas in one question.</source>
-        <translation type="unfinished"></translation>
+        <translation>أعلى من مستوى الاختبار. خطوات أكثر، وفكرتان في سؤال واحد.</translation>
     </message>
     <message>
         <source>The hardest questions the syllabus allows, with chapters combined.</source>
-        <translation type="unfinished"></translation>
+        <translation>أصعب الأسئلة التي يسمح بها المنهج، مع دمج الفصول.</translation>
     </message>
     <message>
         <source>Exam · %1</source>
-        <translation type="unfinished"></translation>
+        <translation>اختبار · %1</translation>
     </message>
     <message>
         <source>Hard exam · %1</source>
-        <translation type="unfinished"></translation>
+        <translation>اختبار صعب · %1</translation>
     </message>
     <message>
         <source>Brutal exam · %1</source>
-        <translation type="unfinished"></translation>
+        <translation>اختبار شديد الصعوبة · %1</translation>
     </message>
     <message>
         <source>%1 of %2 right</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 من %2 صحيحة</translation>
     </message>
     <message>
         <source>Question %1 of %2</source>
-        <translation type="unfinished"></translation>
+        <translation>سؤال %1 من %2</translation>
     </message>
     <message>
         <source>Right</source>
-        <translation type="unfinished">اليمين</translation>
+        <translation>صحيح</translation>
     </message>
     <message>
         <source>Partly right</source>
-        <translation type="unfinished"></translation>
+        <translation>صحيح جزئيًا</translation>
     </message>
     <message>
         <source>Not yet</source>
-        <translation type="unfinished"></translation>
+        <translation>ليس بعد</translation>
     </message>
     <message>
         <source>Question %1, right.</source>
-        <translation type="unfinished"></translation>
+        <translation>السؤال %1، صحيح.</translation>
     </message>
     <message>
         <source>Question %1, partly right.</source>
-        <translation type="unfinished"></translation>
+        <translation>السؤال %1، صحيح جزئيًا.</translation>
     </message>
     <message>
         <source>Question %1, not yet.</source>
-        <translation type="unfinished"></translation>
+        <translation>السؤال %1، ليس بعد.</translation>
     </message>
 </context>
 <context>
     <name>ExamBar</name>
     <message>
         <source>Finished</source>
-        <translation type="unfinished"></translation>
+        <translation>انتهى</translation>
     </message>
     <message numerus="yes">
         <source>%n right so far</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>لا إجابات صحيحة حتى الآن</numerusform>
+            <numerusform>إجابة واحدة صحيحة حتى الآن</numerusform>
+            <numerusform>إجابتان صحيحتان حتى الآن</numerusform>
+            <numerusform>%n إجابات صحيحة حتى الآن</numerusform>
+            <numerusform>%n إجابة صحيحة حتى الآن</numerusform>
+            <numerusform>%n إجابة صحيحة حتى الآن</numerusform>
         </translation>
     </message>
 </context>
@@ -715,125 +1011,125 @@
     <name>ExamDialog</name>
     <message>
         <source>Name a topic first</source>
-        <translation type="unfinished"></translation>
+        <translation>اكتب موضوعًا أولًا</translation>
     </message>
     <message>
         <source>New exam</source>
-        <translation type="unfinished"></translation>
+        <translation>اختبار جديد</translation>
     </message>
     <message>
         <source>One question at a time, with no timer. Anything you miss is explained right after.</source>
-        <translation type="unfinished"></translation>
+        <translation>سؤال واحد في كل مرة، دون مؤقّت. كل ما يفوتك يُشرح بعده مباشرة.</translation>
     </message>
     <message>
         <source>Subject</source>
-        <translation type="unfinished">المادة</translation>
+        <translation>المادة</translation>
     </message>
     <message>
         <source>Free study</source>
-        <translation type="unfinished"></translation>
+        <translation>الدراسة الحرة</translation>
     </message>
     <message>
         <source>What to cover</source>
-        <translation type="unfinished"></translation>
+        <translation>ما يشمله الاختبار</translation>
     </message>
     <message>
         <source>The whole subject, or name chapters and topics</source>
-        <translation type="unfinished"></translation>
+        <translation>المادة كاملة، أو اكتب أسماء الفصول والموضوعات</translation>
     </message>
     <message>
         <source>Name a topic, like organic acids</source>
-        <translation type="unfinished"></translation>
+        <translation>اكتب موضوعًا، مثل الأحماض العضوية</translation>
     </message>
     <message>
         <source>Difficulty</source>
-        <translation type="unfinished"></translation>
+        <translation>الصعوبة</translation>
     </message>
     <message>
         <source>Questions</source>
-        <translation type="unfinished"></translation>
+        <translation>الأسئلة</translation>
     </message>
     <message numerus="yes">
         <source>%n questions</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>لا أسئلة</numerusform>
+            <numerusform>سؤال واحد</numerusform>
+            <numerusform>سؤالان</numerusform>
+            <numerusform>%n أسئلة</numerusform>
+            <numerusform>%n سؤالًا</numerusform>
+            <numerusform>%n سؤال</numerusform>
         </translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">إلغاء</translation>
+        <translation>إلغاء</translation>
     </message>
     <message>
         <source>Start exam</source>
-        <translation type="unfinished"></translation>
+        <translation>بدء الاختبار</translation>
     </message>
 </context>
 <context>
     <name>ExamMark</name>
     <message>
         <source>%1 is now in your sky</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 في سمائك الآن</translation>
     </message>
 </context>
 <context>
     <name>ExamSummary</name>
     <message numerus="yes">
         <source>%n questions</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>لا أسئلة</numerusform>
+            <numerusform>سؤال واحد</numerusform>
+            <numerusform>سؤالان</numerusform>
+            <numerusform>%n أسئلة</numerusform>
+            <numerusform>%n سؤالًا</numerusform>
+            <numerusform>%n سؤال</numerusform>
         </translation>
     </message>
     <message>
         <source>%1 of %2 right, %3 partly right</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 من %2 صحيحة، و%3 صحيحة جزئيًا</translation>
     </message>
     <message numerus="yes">
         <source>%n new stars in your sky</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>لا نجوم جديدة في سمائك</numerusform>
+            <numerusform>نجمة جديدة واحدة في سمائك</numerusform>
+            <numerusform>نجمتان جديدتان في سمائك</numerusform>
+            <numerusform>%n نجوم جديدة في سمائك</numerusform>
+            <numerusform>%n نجمة جديدة في سمائك</numerusform>
+            <numerusform>%n نجمة جديدة في سمائك</numerusform>
         </translation>
     </message>
     <message>
         <source>To learn again: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>للتعلّم مجددًا: %1</translation>
     </message>
     <message>
         <source>Learn the weak ones</source>
-        <translation type="unfinished"></translation>
+        <translation>تعلّم النقاط الضعيفة</translation>
     </message>
     <message>
         <source>Another exam</source>
-        <translation type="unfinished"></translation>
+        <translation>اختبار آخر</translation>
     </message>
 </context>
 <context>
     <name>Exercise</name>
     <message>
         <source>You got there. Next time, try it with no wrong turns.</source>
-        <translation type="unfinished"></translation>
+        <translation>وصلت إلى الحل. في المرة القادمة، حاول الوصول إليه دون خطوات غير صحيحة.</translation>
     </message>
     <message>
         <source>%1 of %2 names are right.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 من %2 من الأسماء صحيحة.</translation>
     </message>
     <message>
         <source>Put a name on every spot first.</source>
-        <translation type="unfinished"></translation>
+        <translation>ضع اسمًا على كل موضع أولًا.</translation>
     </message>
     <message>
         <source>Exercise %1 of %2</source>
@@ -845,11 +1141,11 @@
     </message>
     <message>
         <source>Right. That one is yours now</source>
-        <translation type="unfinished"></translation>
+        <translation>صحيح. هذه النجمة لك الآن</translation>
     </message>
     <message>
         <source>Right.</source>
-        <translation type="unfinished"></translation>
+        <translation>صحيح.</translation>
     </message>
     <message>
         <source>Right, %1. That one is yours now</source>
@@ -861,15 +1157,15 @@
     </message>
     <message>
         <source>%1 of %2 blanks are right.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 من %2 من الفراغات صحيحة.</translation>
     </message>
     <message>
         <source>%1 of %2 found.</source>
-        <translation type="unfinished"></translation>
+        <translation>تم العثور على %1 من %2.</translation>
     </message>
     <message>
         <source>Question</source>
-        <translation type="unfinished"></translation>
+        <translation>سؤال</translation>
     </message>
     <message>
         <source>Not yet.</source>
@@ -885,11 +1181,11 @@
     </message>
     <message>
         <source>Look again at the marked ones.</source>
-        <translation type="unfinished"></translation>
+        <translation>انظر مجددًا إلى العناصر المحدّدة.</translation>
     </message>
     <message>
         <source>Look at the scene again.</source>
-        <translation type="unfinished"></translation>
+        <translation>انظر إلى المشهد مجددًا.</translation>
     </message>
     <message>
         <source>Try a hint, or show the answer.</source>
@@ -901,39 +1197,39 @@
     </message>
     <message>
         <source>Match each one first.</source>
-        <translation type="unfinished"></translation>
+        <translation>صِل كل عنصر أولًا.</translation>
     </message>
     <message>
         <source>Fill every place in the list first.</source>
-        <translation type="unfinished"></translation>
+        <translation>املأ كل خانة في القائمة أولًا.</translation>
     </message>
     <message>
         <source>Sort each one first.</source>
-        <translation type="unfinished"></translation>
+        <translation>صنّف كل عنصر أولًا.</translation>
     </message>
     <message>
         <source>Fill every blank first.</source>
-        <translation type="unfinished"></translation>
+        <translation>املأ كل فراغ أولًا.</translation>
     </message>
     <message>
         <source>Write a number in every blank first.</source>
-        <translation type="unfinished"></translation>
+        <translation>اكتب عددًا في كل فراغ أولًا.</translation>
     </message>
     <message>
         <source>Tap a spot above first.</source>
-        <translation type="unfinished"></translation>
+        <translation>اضغط على موضع في الأعلى أولًا.</translation>
     </message>
     <message>
         <source>Tap a line first.</source>
-        <translation type="unfinished"></translation>
+        <translation>اضغط على سطر أولًا.</translation>
     </message>
     <message>
         <source>Tap at least one word first.</source>
-        <translation type="unfinished"></translation>
+        <translation>اضغط على كلمة واحدة على الأقل أولًا.</translation>
     </message>
     <message>
         <source>Change the scene first.</source>
-        <translation type="unfinished"></translation>
+        <translation>غيّر المشهد أولًا.</translation>
     </message>
     <message>
         <source>Write a number first.</source>
@@ -941,7 +1237,7 @@
     </message>
     <message>
         <source>Skyra cannot draw this scene yet. Continue in words.</source>
-        <translation type="unfinished">لا يستطيع Skyra رسم هذا المشهد بعد. تابع بالكلمات.</translation>
+        <translation>لا يستطيع Skyra رسم هذا المشهد بعد. تابع بالكلمات.</translation>
     </message>
     <message>
         <source>Your answer in %1</source>
@@ -968,15 +1264,15 @@
     <name>FirstRun</name>
     <message>
         <source>Claude Code, with your Claude plan</source>
-        <translation type="unfinished"></translation>
+        <translation>Claude Code، مع خطتك في Claude</translation>
     </message>
     <message>
         <source>Codex CLI, with your ChatGPT plan</source>
-        <translation type="unfinished"></translation>
+        <translation>Codex CLI، مع خطتك في ChatGPT</translation>
     </message>
     <message>
         <source>Antigravity CLI, with your Google account</source>
-        <translation type="unfinished"></translation>
+        <translation>Antigravity CLI، مع حسابك في Google</translation>
     </message>
     <message>
         <source>Learn anything, with or without your own books.
@@ -1010,7 +1306,7 @@ Two things and you&apos;re in.</source>
     </message>
     <message>
         <source>Something went wrong on Skyra&apos;s side and your agents stopped.</source>
-        <translation type="unfinished"></translation>
+        <translation>حدث خلل من جهة Skyra وتوقّف مساعدوك.</translation>
     </message>
     <message>
         <source>%1 is not signed in</source>
@@ -1018,19 +1314,19 @@ Two things and you&apos;re in.</source>
     </message>
     <message>
         <source>Try again</source>
-        <translation type="unfinished">حاول مجددًا</translation>
+        <translation>حاول مجددًا</translation>
     </message>
     <message>
         <source>No agent is installed yet. Install one of these and Skyra finds it by itself.</source>
-        <translation type="unfinished"></translation>
+        <translation>لا يوجد مساعد مثبّت بعد. ثبّت أحدها وسيعثر عليه Skyra بنفسه.</translation>
     </message>
     <message>
         <source>Install</source>
-        <translation type="unfinished"></translation>
+        <translation>تثبيت</translation>
     </message>
     <message>
         <source>Open the %1 install page</source>
-        <translation type="unfinished"></translation>
+        <translation>فتح صفحة تثبيت %1</translation>
     </message>
     <message>
         <source>Ready</source>
@@ -1050,11 +1346,11 @@ Two things and you&apos;re in.</source>
     </message>
     <message>
         <source>Install an agent first</source>
-        <translation type="unfinished"></translation>
+        <translation>ثبّت مساعدًا أولًا</translation>
     </message>
     <message>
         <source>Use API key</source>
-        <translation type="unfinished"></translation>
+        <translation>استخدام مفتاح API</translation>
     </message>
     <message>
         <source>Skyra runs on the Claude, Codex or Gemini subscription you already have.</source>
@@ -1113,18 +1409,18 @@ Two things and you&apos;re in.</source>
     </message>
     <message numerus="yes">
         <source>%n reviews due</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>لا توجد مراجعات مستحقة</numerusform>
+            <numerusform>مراجعة واحدة مستحقة</numerusform>
+            <numerusform>مراجعتان مستحقتان</numerusform>
+            <numerusform>%n مراجعات مستحقة</numerusform>
+            <numerusform>%n مراجعة مستحقة</numerusform>
+            <numerusform>%n مراجعة مستحقة</numerusform>
         </translation>
     </message>
     <message>
         <source>Review</source>
-        <translation type="unfinished"></translation>
+        <translation>مراجعة</translation>
     </message>
     <message>
         <source>Free study</source>
@@ -1142,31 +1438,27 @@ Two things and you&apos;re in.</source>
     <name>Library</name>
     <message>
         <source>This Mathly account cannot read lessons here. Sign in with another one.</source>
-        <translation type="unfinished"></translation>
+        <translation>لا يستطيع حساب Mathly هذا قراءة الدروس هنا. سجّل الدخول بحساب آخر.</translation>
     </message>
     <message>
         <source>Skyra cannot reach Mathly. Check your connection and try again.</source>
-        <translation type="unfinished"></translation>
+        <translation>لا يمكن لـ Skyra الوصول إلى Mathly. تحقّق من اتصالك وحاول مجددًا.</translation>
     </message>
     <message>
         <source>Signing in to Mathly did not work. Try again.</source>
-        <translation type="unfinished"></translation>
+        <translation>لم ينجح تسجيل الدخول إلى Mathly. حاول مجددًا.</translation>
     </message>
     <message>
         <source>You can close this tab and go back to Skyra.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Teach me %1 again.</source>
-        <translation type="unfinished"></translation>
+        <translation>يمكنك إغلاق علامة التبويب هذه والعودة إلى Skyra.</translation>
     </message>
     <message>
         <source>Review cards for past lessons</source>
-        <translation type="unfinished"></translation>
+        <translation>بطاقات مراجعة للدروس السابقة</translation>
     </message>
     <message>
         <source>Make review cards for my past lessons.</source>
-        <translation type="unfinished"></translation>
+        <translation>أنشئ بطاقات مراجعة لدروسي السابقة.</translation>
     </message>
     <message>
         <source>Pinned</source>
@@ -1250,15 +1542,15 @@ Two things and you&apos;re in.</source>
     </message>
     <message>
         <source>Add an API key first</source>
-        <translation type="unfinished"></translation>
+        <translation>أضِف مفتاح API أولًا</translation>
     </message>
     <message>
         <source>Your agents stopped</source>
-        <translation type="unfinished"></translation>
+        <translation>توقّف مساعدوك</translation>
     </message>
     <message>
         <source>Install an agent first</source>
-        <translation type="unfinished"></translation>
+        <translation>ثبّت مساعدًا أولًا</translation>
     </message>
     <message>
         <source>Choose folder</source>
@@ -1278,7 +1570,7 @@ Two things and you&apos;re in.</source>
     </message>
     <message>
         <source>Answer here, or work it out on the pad</source>
-        <translation type="unfinished"></translation>
+        <translation>أجِب هنا، أو اكتب الحل على اللوح</translation>
     </message>
     <message>
         <source>Ask anything, or work it out on the pad</source>
@@ -1298,11 +1590,11 @@ Two things and you&apos;re in.</source>
     </message>
     <message>
         <source>Open settings</source>
-        <translation type="unfinished">فتح الإعدادات</translation>
+        <translation>فتح الإعدادات</translation>
     </message>
     <message>
         <source>Try again</source>
-        <translation type="unfinished">حاول مجددًا</translation>
+        <translation>حاول مجددًا</translation>
     </message>
     <message>
         <source>Wait for Skyra to finish</source>
@@ -1344,101 +1636,101 @@ Two things and you&apos;re in.</source>
     <name>MathlyView</name>
     <message>
         <source>Maths</source>
-        <translation type="unfinished"></translation>
+        <translation>الرياضيات</translation>
     </message>
     <message>
         <source>Physics</source>
-        <translation type="unfinished"></translation>
+        <translation>الفيزياء</translation>
     </message>
     <message>
         <source>Chemistry</source>
-        <translation type="unfinished"></translation>
+        <translation>الكيمياء</translation>
     </message>
     <message>
         <source>1 unit</source>
-        <translation type="unfinished"></translation>
+        <translation>وحدة واحدة</translation>
     </message>
     <message numerus="yes">
         <source>%n units</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>لا توجد وحدات</numerusform>
+            <numerusform>وحدة واحدة</numerusform>
+            <numerusform>وحدتان</numerusform>
+            <numerusform>%n وحدات</numerusform>
+            <numerusform>%n وحدة</numerusform>
+            <numerusform>%n وحدة</numerusform>
         </translation>
     </message>
     <message>
         <source>1 lesson</source>
-        <translation type="unfinished"></translation>
+        <translation>درس واحد</translation>
     </message>
     <message numerus="yes">
         <source>%n lessons</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>لا توجد دروس</numerusform>
+            <numerusform>درس واحد</numerusform>
+            <numerusform>درسان</numerusform>
+            <numerusform>%n دروس</numerusform>
+            <numerusform>%n درسًا</numerusform>
+            <numerusform>%n درس</numerusform>
         </translation>
     </message>
     <message>
         <source>%1, %2</source>
-        <translation type="unfinished">%1، %2</translation>
+        <translation>%1، %2</translation>
     </message>
     <message>
         <source>Pick a course to add it as a subject. Its lessons show on the subject&apos;s page.</source>
-        <translation type="unfinished"></translation>
+        <translation>اختر مقررًا لإضافته كمادة. تظهر دروسه في صفحة المادة.</translation>
     </message>
     <message>
         <source>Sign in to Mathly</source>
-        <translation type="unfinished"></translation>
+        <translation>تسجيل الدخول إلى Mathly</translation>
     </message>
     <message>
         <source>Skyra opened your browser. Finish signing in there.</source>
-        <translation type="unfinished"></translation>
+        <translation>فتح Skyra متصفحك. أكمِل تسجيل الدخول هناك.</translation>
     </message>
     <message>
         <source>Its courses show here once you sign in.</source>
-        <translation type="unfinished"></translation>
+        <translation>تظهر مقرراته هنا بمجرد تسجيل دخولك.</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">إلغاء</translation>
+        <translation>إلغاء</translation>
     </message>
     <message>
         <source>Sign in</source>
-        <translation type="unfinished">تسجيل الدخول</translation>
+        <translation>تسجيل الدخول</translation>
     </message>
     <message>
         <source>Skyra cannot reach Mathly</source>
-        <translation type="unfinished"></translation>
+        <translation>لا يمكن لـ Skyra الوصول إلى Mathly</translation>
     </message>
     <message>
         <source>Mathly did not answer</source>
-        <translation type="unfinished"></translation>
+        <translation>لم يستجب Mathly</translation>
     </message>
     <message>
         <source>Check your connection and try again.</source>
-        <translation type="unfinished"></translation>
+        <translation>تحقّق من اتصالك وحاول مجددًا.</translation>
     </message>
     <message>
         <source>Try again in a moment.</source>
-        <translation type="unfinished"></translation>
+        <translation>حاول مجددًا بعد لحظة.</translation>
     </message>
     <message>
         <source>Try again</source>
-        <translation type="unfinished">حاول مجددًا</translation>
+        <translation>حاول مجددًا</translation>
     </message>
     <message>
         <source>No courses yet</source>
-        <translation type="unfinished"></translation>
+        <translation>لا توجد مقررات بعد</translation>
     </message>
     <message>
         <source>Mathly&apos;s courses show here once it has some.</source>
-        <translation type="unfinished"></translation>
+        <translation>تظهر مقررات Mathly هنا عندما تتوفر.</translation>
     </message>
 </context>
 <context>
@@ -1508,7 +1800,7 @@ Two things and you&apos;re in.</source>
     </message>
     <message>
         <source>Add an API key or a local model in settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>أضِف مفتاح API أو نموذجًا محليًا في الإعدادات.</translation>
     </message>
     <message>
         <source>%1 is not signed in</source>
@@ -1524,7 +1816,7 @@ Two things and you&apos;re in.</source>
     </message>
     <message>
         <source>Open settings</source>
-        <translation type="unfinished">فتح الإعدادات</translation>
+        <translation>فتح الإعدادات</translation>
     </message>
     <message>
         <source>Reasoning</source>
@@ -1539,7 +1831,7 @@ Two things and you&apos;re in.</source>
     <name>MovesBoard</name>
     <message>
         <source>Pick the next move</source>
-        <translation type="unfinished"></translation>
+        <translation>اختر الخطوة التالية</translation>
     </message>
 </context>
 <context>
@@ -1660,7 +1952,7 @@ Two things and you&apos;re in.</source>
     <name>PlaceBoard</name>
     <message>
         <source>Spot %1 of %2</source>
-        <translation type="unfinished"></translation>
+        <translation>الموضع %1 من %2</translation>
     </message>
 </context>
 <context>
@@ -1682,7 +1974,7 @@ Two things and you&apos;re in.</source>
     </message>
     <message>
         <source>Not running. Check again.</source>
-        <translation type="unfinished"></translation>
+        <translation>لا يعمل. تحقّق مجددًا.</translation>
     </message>
     <message>
         <source>Not installed. Install %1, then check again.</source>
@@ -1694,11 +1986,11 @@ Two things and you&apos;re in.</source>
     </message>
     <message>
         <source>Install</source>
-        <translation type="unfinished"></translation>
+        <translation>تثبيت</translation>
     </message>
     <message>
         <source>Open the %1 install page</source>
-        <translation type="unfinished"></translation>
+        <translation>فتح صفحة تثبيت %1</translation>
     </message>
     <message>
         <source>Check again</source>
@@ -1709,139 +2001,258 @@ Two things and you&apos;re in.</source>
     <name>RemoveSubjectDialog</name>
     <message>
         <source>Remove %1?</source>
-        <translation type="unfinished"></translation>
+        <translation>إزالة %1؟</translation>
     </message>
     <message>
         <source>Its chats move to Archived and its stars stay in your sky. Nothing in %1 is deleted.</source>
-        <translation type="unfinished"></translation>
+        <translation>تنتقل محادثاتها إلى المؤرشفة وتبقى نجومها في سمائك. لا يُحذف أي شيء في %1.</translation>
     </message>
     <message>
         <source>Keep subject</source>
-        <translation type="unfinished"></translation>
+        <translation>إبقاء المادة</translation>
     </message>
     <message>
         <source>Remove subject</source>
-        <translation type="unfinished"></translation>
+        <translation>إزالة المادة</translation>
     </message>
 </context>
 <context>
-    <name>ReviewView</name>
+    <name>ReviewSession</name>
     <message>
-        <source>Reviews in %1</source>
-        <translation type="unfinished"></translation>
+        <source>Leave reviews</source>
+        <translation>مغادرة المراجعات</translation>
     </message>
-    <message>
-        <source>Reviews</source>
-        <translation type="unfinished"></translation>
+    <message numerus="yes">
+        <source>%n cards to see again</source>
+        <translation>
+            <numerusform>لا توجد بطاقات لإعادتها</numerusform>
+            <numerusform>بطاقة واحدة لإعادتها</numerusform>
+            <numerusform>بطاقتان لإعادتهما</numerusform>
+            <numerusform>%n بطاقات لإعادتها</numerusform>
+            <numerusform>%n بطاقة لإعادتها</numerusform>
+            <numerusform>%n بطاقة لإعادتها</numerusform>
+        </translation>
     </message>
-    <message>
-        <source>Card %1 of %2</source>
-        <translation type="unfinished"></translation>
+    <message numerus="yes">
+        <source>%n cards left</source>
+        <translation>
+            <numerusform>لا توجد بطاقات متبقية</numerusform>
+            <numerusform>بطاقة واحدة متبقية</numerusform>
+            <numerusform>بطاقتان متبقيتان</numerusform>
+            <numerusform>%n بطاقات متبقية</numerusform>
+            <numerusform>%n بطاقة متبقية</numerusform>
+            <numerusform>%n بطاقة متبقية</numerusform>
+        </translation>
     </message>
     <message>
         <source>%1, from %2</source>
-        <translation type="unfinished"></translation>
+        <translation>%1، من %2</translation>
     </message>
     <message>
-        <source>That faded a little, and that is normal. It comes back tomorrow.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message numerus="yes">
-        <source>That faded a little, and that is normal. It comes back in %n days.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
+        <source>Undo</source>
+        <translation>تراجع</translation>
     </message>
     <message>
-        <source>Ask about it</source>
-        <translation type="unfinished"></translation>
+        <source>Edit card</source>
+        <translation>تعديل البطاقة</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <translation>المزيد</translation>
+    </message>
+    <message>
+        <source>Skip today</source>
+        <translation>تخطي اليوم</translation>
+    </message>
+    <message>
+        <source>Delete card</source>
+        <translation>حذف البطاقة</translation>
+    </message>
+    <message>
+        <source>Ask</source>
+        <translation>اسأل</translation>
     </message>
     <message>
         <source>Show answer</source>
-        <translation type="unfinished">عرض الإجابة</translation>
+        <translation>عرض الإجابة</translation>
     </message>
     <message>
-        <source>Missed</source>
-        <translation type="unfinished"></translation>
+        <source>Again</source>
+        <translation>مجددًا</translation>
     </message>
     <message>
-        <source>Got it</source>
-        <translation type="unfinished"></translation>
+        <source>Good</source>
+        <translation>جيد</translation>
     </message>
     <message>
-        <source>Teach it again</source>
-        <translation type="unfinished"></translation>
+        <source>Hard</source>
+        <translation>صعب</translation>
     </message>
     <message>
-        <source>Next card</source>
-        <translation type="unfinished"></translation>
+        <source>Easy</source>
+        <translation>سهل</translation>
     </message>
     <message>
-        <source>Finish</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Ask about this card</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Ask about this card. It opens in the lesson it came from.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>That was every review for today.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No reviews due. Concepts come back here when it is time to see them again.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>You still knew %1 of %2 cards. The ones that faded come back sooner.</source>
-        <translation type="unfinished"></translation>
+        <source>Done. You knew %1 of %2 cards the first time.</source>
+        <translation>انتهيت. عرفت %1 من %2 من البطاقات من المرة الأولى.</translation>
     </message>
     <message numerus="yes">
-        <source>You still knew all %n cards.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <source>You finished your %n reviews for today.</source>
+        <translation>
+            <numerusform>أنهيت مراجعاتك لهذا اليوم.</numerusform>
+            <numerusform>أنهيت مراجعتك لهذا اليوم.</numerusform>
+            <numerusform>أنهيت مراجعتيك لهذا اليوم.</numerusform>
+            <numerusform>أنهيت %n مراجعات لهذا اليوم.</numerusform>
+            <numerusform>أنهيت %n مراجعة لهذا اليوم.</numerusform>
+            <numerusform>أنهيت %n مراجعة لهذا اليوم.</numerusform>
         </translation>
     </message>
     <message>
-        <source>Back to %1</source>
-        <translation type="unfinished"></translation>
+        <source>No reviews due. Cards come back here when it is time to see them again.</source>
+        <translation>لا توجد مراجعات مستحقة. تعود البطاقات هنا عندما يحين وقت رؤيتها مجددًا.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n more cards are due today.</source>
+        <translation>
+            <numerusform>لا توجد بطاقات أخرى مستحقة اليوم.</numerusform>
+            <numerusform>بطاقة واحدة أخرى مستحقة اليوم.</numerusform>
+            <numerusform>بطاقتان أخريان مستحقتان اليوم.</numerusform>
+            <numerusform>%n بطاقات أخرى مستحقة اليوم.</numerusform>
+            <numerusform>%n بطاقة أخرى مستحقة اليوم.</numerusform>
+            <numerusform>%n بطاقة أخرى مستحقة اليوم.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n cards come back tomorrow.</source>
+        <translation>
+            <numerusform>لا توجد بطاقات تعود غدًا.</numerusform>
+            <numerusform>تعود بطاقة واحدة غدًا.</numerusform>
+            <numerusform>تعود بطاقتان غدًا.</numerusform>
+            <numerusform>تعود %n بطاقات غدًا.</numerusform>
+            <numerusform>تعود %n بطاقة غدًا.</numerusform>
+            <numerusform>تعود %n بطاقة غدًا.</numerusform>
+        </translation>
     </message>
     <message>
-        <source>Back home</source>
-        <translation type="unfinished"></translation>
+        <source>Finish</source>
+        <translation>إنهاء</translation>
+    </message>
+    <message>
+        <source>Keep going</source>
+        <translation>مواصلة</translation>
+    </message>
+    <message>
+        <source>Undo last card</source>
+        <translation>تراجع عن آخر بطاقة</translation>
+    </message>
+</context>
+<context>
+    <name>Reviews</name>
+    <message>
+        <source>tomorrow</source>
+        <translation>غدًا</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n days</source>
+        <translation>
+            <numerusform>%n أيام</numerusform>
+            <numerusform>يوم واحد</numerusform>
+            <numerusform>يومين</numerusform>
+            <numerusform>%n أيام</numerusform>
+            <numerusform>%n يومًا</numerusform>
+            <numerusform>%n يوم</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n months</source>
+        <translation>
+            <numerusform>%n أشهر</numerusform>
+            <numerusform>شهر واحد</numerusform>
+            <numerusform>شهرين</numerusform>
+            <numerusform>%n أشهر</numerusform>
+            <numerusform>%n شهرًا</numerusform>
+            <numerusform>%n شهر</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n years</source>
+        <translation>
+            <numerusform>%n سنوات</numerusform>
+            <numerusform>سنة واحدة</numerusform>
+            <numerusform>سنتين</numerusform>
+            <numerusform>%n سنوات</numerusform>
+            <numerusform>%n سنة</numerusform>
+            <numerusform>%n سنة</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>due today</source>
+        <translation>مستحقة اليوم</translation>
+    </message>
+    <message>
+        <source>in %1</source>
+        <translation>بعد %1</translation>
+    </message>
+</context>
+<context>
+    <name>ReviewsPage</name>
+    <message>
+        <source>Reviews</source>
+        <translation>المراجعات</translation>
+    </message>
+    <message>
+        <source>Add card</source>
+        <translation>إضافة بطاقة</translation>
+    </message>
+    <message numerus="yes">
+        <source>Review %n cards</source>
+        <translation>
+            <numerusform>مراجعة البطاقات</numerusform>
+            <numerusform>مراجعة بطاقة واحدة</numerusform>
+            <numerusform>مراجعة بطاقتين</numerusform>
+            <numerusform>مراجعة %n بطاقات</numerusform>
+            <numerusform>مراجعة %n بطاقة</numerusform>
+            <numerusform>مراجعة %n بطاقة</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Decks</source>
+        <translation>المجموعات</translation>
+    </message>
+    <message>
+        <source>Cards</source>
+        <translation>البطاقات</translation>
+    </message>
+    <message>
+        <source>Stats</source>
+        <translation>الإحصائيات</translation>
+    </message>
+    <message>
+        <source>Card deleted</source>
+        <translation>تم حذف البطاقة</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>تراجع</translation>
     </message>
 </context>
 <context>
     <name>SceneSteps</name>
     <message>
         <source>Hint</source>
-        <translation type="unfinished">تلميح</translation>
+        <translation>تلميح</translation>
     </message>
     <message>
         <source>Previous step</source>
-        <translation type="unfinished"></translation>
+        <translation>الخطوة السابقة</translation>
     </message>
     <message>
         <source>Replay</source>
-        <translation type="unfinished"></translation>
+        <translation>إعادة التشغيل</translation>
     </message>
     <message>
         <source>Play</source>
-        <translation type="unfinished"></translation>
+        <translation>تشغيل</translation>
     </message>
 </context>
 <context>
@@ -1855,7 +2266,7 @@ Two things and you&apos;re in.</source>
     <name>ServerBackend</name>
     <message>
         <source>You can close this tab and go back to Skyra.</source>
-        <translation type="unfinished"></translation>
+        <translation>يمكنك إغلاق علامة التبويب هذه والعودة إلى Skyra.</translation>
     </message>
 </context>
 <context>
@@ -1922,11 +2333,11 @@ Two things and you&apos;re in.</source>
     </message>
     <message>
         <source>Experimental</source>
-        <translation type="unfinished"></translation>
+        <translation>تجريبي</translation>
     </message>
     <message>
         <source>Account</source>
-        <translation type="unfinished"></translation>
+        <translation>الحساب</translation>
     </message>
     <message>
         <source>Lessons</source>
@@ -1942,23 +2353,23 @@ Two things and you&apos;re in.</source>
     </message>
     <message>
         <source>Pronouns</source>
-        <translation type="unfinished"></translation>
+        <translation>الضمائر</translation>
     </message>
     <message>
         <source>Not set</source>
-        <translation type="unfinished"></translation>
+        <translation>غير محدّد</translation>
     </message>
     <message>
         <source>He/him</source>
-        <translation type="unfinished"></translation>
+        <translation>هو</translation>
     </message>
     <message>
         <source>She/her</source>
-        <translation type="unfinished"></translation>
+        <translation>هي</translation>
     </message>
     <message>
         <source>They/them</source>
-        <translation type="unfinished"></translation>
+        <translation>هم</translation>
     </message>
     <message>
         <source>Guess before the answer</source>
@@ -1967,6 +2378,18 @@ Two things and you&apos;re in.</source>
     <message>
         <source>Ask me to predict before explaining.</source>
         <translation>اطلب مني التخمين قبل الشرح.</translation>
+    </message>
+    <message>
+        <source>Reviews a day</source>
+        <translation>المراجعات يوميًا</translation>
+    </message>
+    <message>
+        <source>You can keep going after that.</source>
+        <translation>يمكنك المواصلة بعد ذلك.</translation>
+    </message>
+    <message>
+        <source>No limit</source>
+        <translation>بدون حد</translation>
     </message>
     <message>
         <source>Theme</source>
@@ -2038,39 +2461,39 @@ Two things and you&apos;re in.</source>
     </message>
     <message>
         <source>Still being tried. They may change or go away.</source>
-        <translation type="unfinished"></translation>
+        <translation>لا تزال قيد التجربة. قد تتغير أو تُزال.</translation>
     </message>
     <message>
         <source>Learn Mathly&apos;s courses, units and lessons here. Your agent uses them as a reference and teaches in its own way.</source>
-        <translation type="unfinished"></translation>
+        <translation>تعلّم مقررات Mathly ووحداتها ودروسها هنا. يستخدمها مساعدك كمرجع ويشرح بطريقته.</translation>
     </message>
     <message>
         <source>Mathly account</source>
-        <translation type="unfinished"></translation>
+        <translation>حساب Mathly</translation>
     </message>
     <message>
         <source>Skyra opened your browser. Finish signing in there.</source>
-        <translation type="unfinished"></translation>
+        <translation>فتح Skyra متصفحك. أكمِل تسجيل الدخول هناك.</translation>
     </message>
     <message>
         <source>Sign in to browse its courses.</source>
-        <translation type="unfinished"></translation>
+        <translation>سجّل الدخول لتصفّح مقرراته.</translation>
     </message>
     <message>
         <source>Signed in. Add a course with New subject.</source>
-        <translation type="unfinished"></translation>
+        <translation>تم تسجيل الدخول. أضِف مقررًا عبر مادة جديدة.</translation>
     </message>
     <message>
         <source>Sign out</source>
-        <translation type="unfinished"></translation>
+        <translation>تسجيل الخروج</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">إلغاء</translation>
+        <translation>إلغاء</translation>
     </message>
     <message>
         <source>Sign in</source>
-        <translation type="unfinished">تسجيل الدخول</translation>
+        <translation>تسجيل الدخول</translation>
     </message>
     <message>
         <source>New chat</source>
@@ -2082,7 +2505,7 @@ Two things and you&apos;re in.</source>
     </message>
     <message>
         <source>Show or hide the sidebar</source>
-        <translation type="unfinished"></translation>
+        <translation>إظهار الشريط الجانبي أو إخفاؤه</translation>
     </message>
     <message>
         <source>Send, or steer a running reply</source>
@@ -2109,6 +2532,22 @@ Two things and you&apos;re in.</source>
         <translation>تراجع في اللوح</translation>
     </message>
     <message>
+        <source>Reviews: show the answer, then Good</source>
+        <translation>المراجعات: عرض الإجابة، ثم جيد</translation>
+    </message>
+    <message>
+        <source>Reviews: Again, Hard, Good, Easy</source>
+        <translation>المراجعات: مجددًا، صعب، جيد، سهل</translation>
+    </message>
+    <message>
+        <source>Reviews: undo the last card</source>
+        <translation>المراجعات: التراجع عن آخر بطاقة</translation>
+    </message>
+    <message>
+        <source>Reviews: edit, skip or ask about a card</source>
+        <translation>المراجعات: تعديل البطاقة أو تخطيها أو السؤال عنها</translation>
+    </message>
+    <message>
         <source>Zoom in</source>
         <translation>تكبير</translation>
     </message>
@@ -2133,7 +2572,7 @@ Two things and you&apos;re in.</source>
     </message>
     <message>
         <source>Account</source>
-        <translation type="unfinished"></translation>
+        <translation>الحساب</translation>
     </message>
     <message>
         <source>General</source>
@@ -2153,7 +2592,11 @@ Two things and you&apos;re in.</source>
     </message>
     <message>
         <source>Experimental</source>
-        <translation type="unfinished"></translation>
+        <translation>تجريبي</translation>
+    </message>
+    <message>
+        <source>Reviews</source>
+        <translation>المراجعات</translation>
     </message>
     <message>
         <source>Search</source>
@@ -2181,11 +2624,11 @@ Two things and you&apos;re in.</source>
     </message>
     <message>
         <source>Show %1</source>
-        <translation type="unfinished"></translation>
+        <translation>إظهار %1</translation>
     </message>
     <message>
         <source>Hide %1</source>
-        <translation type="unfinished"></translation>
+        <translation>إخفاء %1</translation>
     </message>
     <message>
         <source>New lesson</source>
@@ -2213,11 +2656,11 @@ Two things and you&apos;re in.</source>
     </message>
     <message>
         <source>Start exam</source>
-        <translation type="unfinished"></translation>
+        <translation>بدء اختبار</translation>
     </message>
     <message>
         <source>Split into lessons</source>
-        <translation type="unfinished"></translation>
+        <translation>تقسيم إلى دروس</translation>
     </message>
     <message>
         <source>Open folder</source>
@@ -2229,19 +2672,19 @@ Two things and you&apos;re in.</source>
     </message>
     <message>
         <source>Remove</source>
-        <translation type="unfinished"></translation>
+        <translation>إزالة</translation>
     </message>
     <message>
         <source>Restart to update</source>
-        <translation type="unfinished"></translation>
+        <translation>إعادة التشغيل للتحديث</translation>
     </message>
     <message>
         <source>Downloading Skyra %1</source>
-        <translation type="unfinished"></translation>
+        <translation>جارٍ تنزيل Skyra %1</translation>
     </message>
     <message>
         <source>Update to Skyra %1</source>
-        <translation type="unfinished"></translation>
+        <translation>التحديث إلى Skyra %1</translation>
     </message>
     <message>
         <source>New subject</source>
@@ -2311,19 +2754,95 @@ Two things and you&apos;re in.</source>
     </message>
     <message>
         <source>Start exam</source>
-        <translation type="unfinished"></translation>
+        <translation>بدء اختبار</translation>
     </message>
     <message>
         <source>Keep your sky on every computer.</source>
-        <translation type="unfinished"></translation>
+        <translation>احتفظ بسمائك على كل حاسوب.</translation>
     </message>
     <message>
         <source>Sign in</source>
-        <translation type="unfinished">تسجيل الدخول</translation>
+        <translation>تسجيل الدخول</translation>
     </message>
     <message>
         <source>Not now</source>
-        <translation type="unfinished"></translation>
+        <translation>ليس الآن</translation>
+    </message>
+</context>
+<context>
+    <name>StatsTab</name>
+    <message>
+        <source>Free study</source>
+        <translation>الدراسة الحرة</translation>
+    </message>
+    <message>
+        <source>Once you have review cards, this page shows what is coming and what you remember.</source>
+        <translation>عندما تصبح لديك بطاقات مراجعة، تعرض هذه الصفحة ما هو قادم وما تتذكره.</translation>
+    </message>
+    <message>
+        <source>Next 30 days</source>
+        <translation>الأيام الـ 30 القادمة</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n cards come back in the next 30 days.</source>
+        <translation>
+            <numerusform>لا توجد بطاقات تعود خلال الأيام الـ 30 القادمة.</numerusform>
+            <numerusform>تعود بطاقة واحدة خلال الأيام الـ 30 القادمة.</numerusform>
+            <numerusform>تعود بطاقتان خلال الأيام الـ 30 القادمة.</numerusform>
+            <numerusform>تعود %n بطاقات خلال الأيام الـ 30 القادمة.</numerusform>
+            <numerusform>تعود %n بطاقة خلال الأيام الـ 30 القادمة.</numerusform>
+            <numerusform>تعود %n بطاقة خلال الأيام الـ 30 القادمة.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation>%1: %2</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n cards</source>
+        <translation>
+            <numerusform>0 بطاقات</numerusform>
+            <numerusform>بطاقة واحدة</numerusform>
+            <numerusform>بطاقتان</numerusform>
+            <numerusform>%n بطاقات</numerusform>
+            <numerusform>%n بطاقة</numerusform>
+            <numerusform>%n بطاقة</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Today</source>
+        <translation>اليوم</translation>
+    </message>
+    <message>
+        <source>How much you remember</source>
+        <translation>مقدار ما تتذكره</translation>
+    </message>
+    <message>
+        <source>In the last 30 days you still knew %1% of your cards when they came back.</source>
+        <translation>في الأيام الـ 30 الماضية، بقيت متذكرًا %1% من بطاقاتك عند عودتها.</translation>
+    </message>
+    <message>
+        <source>This shows after %1 reviews. You have done %2 so far.</source>
+        <translation>يظهر هذا بعد %1 مراجعة. لقد أنجزت %2 حتى الآن.</translation>
+    </message>
+    <message>
+        <source>%1%</source>
+        <translation>%1%</translation>
+    </message>
+    <message>
+        <source>Cards you miss most</source>
+        <translation>البطاقات التي تنساها أكثر</translation>
+    </message>
+    <message numerus="yes">
+        <source>missed %n times</source>
+        <translation>
+            <numerusform>لم تنسها أبدًا</numerusform>
+            <numerusform>نسيتها مرة واحدة</numerusform>
+            <numerusform>نسيتها مرتين</numerusform>
+            <numerusform>نسيتها %n مرات</numerusform>
+            <numerusform>نسيتها %n مرة</numerusform>
+            <numerusform>نسيتها %n مرة</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -2349,7 +2868,7 @@ Two things and you&apos;re in.</source>
     </message>
     <message>
         <source>Add Mathly course</source>
-        <translation type="unfinished"></translation>
+        <translation>إضافة مقرر من Mathly</translation>
     </message>
     <message>
         <source>Subject name</source>
@@ -2400,120 +2919,120 @@ Two things and you&apos;re in.</source>
     <name>SubjectPage</name>
     <message>
         <source>%1 of %2 ★</source>
-        <translation type="unfinished">%1 من %2 ★</translation>
+        <translation>%1 من %2 ★</translation>
     </message>
     <message>
         <source>%1 of %2 lessons done</source>
-        <translation type="unfinished"></translation>
+        <translation>أُنجز %1 من %2 من الدروس</translation>
     </message>
     <message>
         <source>%1, %2</source>
-        <translation type="unfinished">%1، %2</translation>
+        <translation>%1، %2</translation>
     </message>
     <message>
         <source>1 star</source>
-        <translation type="unfinished"></translation>
+        <translation>نجمة واحدة</translation>
     </message>
     <message>
         <source>%1 stars</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 من النجوم</translation>
     </message>
     <message>
         <source>Pages %1 to %2</source>
-        <translation type="unfinished"></translation>
+        <translation>الصفحات من %1 إلى %2</translation>
     </message>
     <message>
         <source>Loading this course from Mathly</source>
-        <translation type="unfinished"></translation>
+        <translation>جارٍ تحميل هذا المقرر من Mathly</translation>
     </message>
     <message>
         <source>Reading your books to split them into lessons</source>
-        <translation type="unfinished"></translation>
+        <translation>جارٍ قراءة كتبك لتقسيمها إلى دروس</translation>
     </message>
     <message>
         <source>This takes about a minute.</source>
-        <translation type="unfinished"></translation>
+        <translation>يستغرق هذا نحو دقيقة.</translation>
     </message>
     <message>
         <source>Skyra could not load this course from Mathly.</source>
-        <translation type="unfinished"></translation>
+        <translation>لم يتمكن Skyra من تحميل هذا المقرر من Mathly.</translation>
     </message>
     <message>
         <source>This course has no lessons yet.</source>
-        <translation type="unfinished"></translation>
+        <translation>لا يحتوي هذا المقرر على دروس بعد.</translation>
     </message>
     <message>
         <source>Skyra could not split this folder into lessons.</source>
-        <translation type="unfinished"></translation>
+        <translation>لم يتمكن Skyra من تقسيم هذا المجلد إلى دروس.</translation>
     </message>
     <message>
         <source>No lessons found in %1. Add your books to this folder, then split again.</source>
-        <translation type="unfinished"></translation>
+        <translation>لم يُعثر على دروس في %1. أضِف كتبك إلى هذا المجلد، ثم قسّمه مجددًا.</translation>
     </message>
     <message>
         <source>Try again</source>
-        <translation type="unfinished">حاول مجددًا</translation>
+        <translation>حاول مجددًا</translation>
     </message>
     <message>
         <source>Split again</source>
-        <translation type="unfinished"></translation>
+        <translation>تقسيم مجددًا</translation>
     </message>
     <message>
         <source>Due for review</source>
-        <translation type="unfinished"></translation>
+        <translation>مستحقة للمراجعة</translation>
     </message>
     <message numerus="yes">
         <source>%n reviews due</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>لا توجد مراجعات مستحقة</numerusform>
+            <numerusform>مراجعة واحدة مستحقة</numerusform>
+            <numerusform>مراجعتان مستحقتان</numerusform>
+            <numerusform>%n مراجعات مستحقة</numerusform>
+            <numerusform>%n مراجعة مستحقة</numerusform>
+            <numerusform>%n مراجعة مستحقة</numerusform>
         </translation>
     </message>
     <message>
         <source>Review</source>
-        <translation type="unfinished"></translation>
+        <translation>مراجعة</translation>
     </message>
     <message>
         <source>Next up</source>
-        <translation type="unfinished"></translation>
+        <translation>التالي</translation>
     </message>
     <message>
         <source>Continue</source>
-        <translation type="unfinished">متابعة</translation>
+        <translation>متابعة</translation>
     </message>
     <message>
         <source>Start lesson</source>
-        <translation type="unfinished"></translation>
+        <translation>بدء الدرس</translation>
     </message>
     <message numerus="yes">
         <source>%n past lessons have no review cards yet.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>لا توجد دروس سابقة بدون بطاقات مراجعة بعد.</numerusform>
+            <numerusform>درس واحد سابق بدون بطاقات مراجعة بعد.</numerusform>
+            <numerusform>درسان سابقان بدون بطاقات مراجعة بعد.</numerusform>
+            <numerusform>%n دروس سابقة بدون بطاقات مراجعة بعد.</numerusform>
+            <numerusform>%n درسًا سابقًا بدون بطاقات مراجعة بعد.</numerusform>
+            <numerusform>%n درس سابق بدون بطاقات مراجعة بعد.</numerusform>
         </translation>
     </message>
     <message>
         <source>Make cards</source>
-        <translation type="unfinished"></translation>
+        <translation>إنشاء بطاقات</translation>
     </message>
     <message>
         <source>Other chats</source>
-        <translation type="unfinished"></translation>
+        <translation>محادثات أخرى</translation>
     </message>
 </context>
 <context>
     <name>TableBoard</name>
     <message>
         <source>Blank %1 of %2</source>
-        <translation type="unfinished"></translation>
+        <translation>الفراغ %1 من %2</translation>
     </message>
 </context>
 <context>
@@ -2551,7 +3070,7 @@ Two things and you&apos;re in.</source>
     </message>
     <message>
         <source>Start exam</source>
-        <translation type="unfinished"></translation>
+        <translation>بدء اختبار</translation>
     </message>
 </context>
 </TS>
