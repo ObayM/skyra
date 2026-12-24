@@ -30,7 +30,7 @@ test("the phone gets sixty days in the interface language", () => {
   expect([from, rtl, reminder, days.length]).toEqual([today, true, "تذكير يومي", 60])
   expect(days.slice(0, 2)).toEqual([
     { count: 1, text: "مراجعة واحدة مستحقة", label: "مراجعة مستحقة" },
-    { count: 2, text: "مراجعتان مستحقتان", label: "مراجعتان مستحقتان" },
+    { count: 2, text: "مراجعتان مستحقتان", label: "مراجعة مستحقة" },
   ])
   expect(JSON.parse(daysFor([], 20, today, "en")).days[0]).toEqual({ count: 0, text: "No reviews due today", label: "No reviews due today" })
 })
