@@ -461,12 +461,38 @@ void ProseText::rebuild()
     m_document->setDefaultFont(m_font);
     m_document->setMarkdown(cut.text);
     m_layout = new limn::MathLayout(m_document.get());
+    m_layout->setMaximumLines(m_maximumLines);
     m_layout->setWrapWidth(width());
     typeset(cut.math);
     shape(m_document.get(), m_lineHeight, m_paragraphGap, m_notation == u"ar");
     m_document->setDocumentLayout(m_layout);
+    if (m_maximumLines)
+        setImplicitWidth(std::ceil(m_layout->naturalWidth()));
+    centre();
     setImplicitHeight(m_layout->documentSize().height());
     update();
+}
+
+void ProseText::centre()
+{
+    if (!m_centredLines)
+        return;
+    int lines = 0;
+    bool plain = true;
+    for (QTextBlock block = m_document->begin(); block.isValid(); block = block.next()) {
+        lines += block.layout()->lineCount();
+        plain = plain && !block.textList() && !QTextCursor(block).currentTable();
+    }
+    QTextCursor cursor(m_document.get());
+    cursor.beginEditBlock();
+    for (QTextBlock block = m_document->begin(); block.isValid(); block = block.next()) {
+        const bool rightToLeft = block.textDirection() == Qt::RightToLeft;
+        QTextBlockFormat format;
+        format.setAlignment(plain && lines <= m_centredLines ? Qt::AlignHCenter : Qt::AlignAbsolute | (rightToLeft ? Qt::AlignRight : Qt::AlignLeft));
+        cursor.setPosition(block.position());
+        cursor.mergeBlockFormat(format);
+    }
+    cursor.endEditBlock();
 }
 
 void ProseText::typeset(const QStringList &math)
@@ -495,6 +521,7 @@ void ProseText::geometryChange(const QRectF &newGeometry, const QRectF &oldGeome
         return;
     m_layout->setWrapWidth(width());
     m_layout->layoutAll();
+    centre();
     setImplicitHeight(m_layout->documentSize().height());
     update();
 }

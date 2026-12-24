@@ -40,6 +40,8 @@ class ProseText : public QQuickPaintedItem
     Q_PROPERTY(qreal paragraphGap MEMBER m_paragraphGap NOTIFY changed)
     Q_PROPERTY(QString notation MEMBER m_notation NOTIFY changed)
     Q_PROPERTY(QString names MEMBER m_names NOTIFY changed)
+    Q_PROPERTY(int maximumLines MEMBER m_maximumLines NOTIFY changed)
+    Q_PROPERTY(int centredLines MEMBER m_centredLines NOTIFY changed)
 
 public:
     explicit ProseText(QQuickItem *parent = nullptr);
@@ -57,6 +59,7 @@ protected:
 private:
     void rebuild();
     void typeset(const QStringList &math);
+    void centre();
 
     QString m_markdown;
     bool m_live = false;
@@ -66,6 +69,8 @@ private:
     qreal m_paragraphGap = 0;
     QString m_notation;
     QString m_names;
+    int m_maximumLines = 0;
+    int m_centredLines = 0;
     std::unique_ptr<QTextDocument> m_document;
     limn::MathLayout *m_layout = nullptr;
 };
