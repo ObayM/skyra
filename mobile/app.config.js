@@ -19,7 +19,7 @@ module.exports = {
     versionCode: build,
     adaptiveIcon: { foregroundImage: "./assets/adaptive.png", backgroundColor: "#121212" },
     permissions: ["CAMERA", "VIBRATE"],
-    blockedPermissions: ["android.permission.RECORD_AUDIO", "android.permission.SYSTEM_ALERT_WINDOW"],
+    blockedPermissions: ["android.permission.RECORD_AUDIO", "android.permission.SYSTEM_ALERT_WINDOW", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE"],
     allowBackup: false,
   },
   plugins: [
