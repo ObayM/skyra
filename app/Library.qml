@@ -408,7 +408,7 @@ QtObject {
         splits = Object.assign({}, splits, { [subject.id]: answer.catalog || subject.lessons ? "" : "problem" })
         if (!answer.catalog)
             return
-        const lessons = [].concat(...(answer.catalog.units ?? []).map(unit => unit.lessons.map(lesson => ({ id: lesson.key, title: lesson.title || lesson.key, unit: unit.name ?? "", summary: lesson.summary ?? "" }))))
+        const lessons = Lesson.courseLessons(answer.catalog)
         subjects = subjects.map(entry => entry.id === subject.id ? Object.assign({}, entry, { lessons }) : entry)
         ChatStore.saveSubjects(subjects)
     }

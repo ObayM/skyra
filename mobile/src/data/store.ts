@@ -336,6 +336,18 @@ export function openStore(db: Database, now: () => number = Date.now) {
       transact(() => save("setting", key, { value }))
     },
 
+    addSubject(fields: Fields) {
+      const id = newId()
+      transact(() => save("subject", id, { id, created: new Date(now()).toISOString(), ...fields }))
+      return id
+    },
+
+    changeSubject(id: string, fields: Fields) {
+      const known = loadRecords<Subject>("subject", [id]).get(id)
+      const next = { ...known, ...fields }
+      if (known && JSON.stringify(next) !== JSON.stringify(known)) transact(() => save("subject", id, next))
+    },
+
     notes(subject: string) {
       const id = subject || "free"
       return loadRecords<{ text: string }>("memory", [id]).get(id)?.text.trim() ?? ""

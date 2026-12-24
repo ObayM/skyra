@@ -35,3 +35,7 @@ export function mathNotation(language, subject) {
 export function mathlyOpening(title, course) {
     return `<mathly_start>The learner picked the lesson "${title}"${course ? ` from the course "${course}"` : ""} on Mathly to learn now.</mathly_start>`
 }
+
+export function courseLessons({ units = [] }) {
+    return [].concat(...units.map(unit => unit.lessons.map(lesson => ({ id: lesson.key, title: lesson.title || lesson.key, unit: unit.name ?? "", summary: lesson.summary ?? "" }))))
+}

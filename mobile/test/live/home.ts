@@ -8,8 +8,10 @@ import type { Database } from "../../src/data/database"
 import { openStore } from "../../src/data/store"
 import { openSync } from "../../src/data/sync"
 import { openBooks, type Cellar } from "../../src/live/books"
+import { openLibrary } from "../../src/live/library"
+import { craft } from "../../../helper/src/mathlydesk.ts"
 import { openKeyRing } from "../../src/live/key"
-import type { Key } from "../../src/live/key"
+import type { Key, Vault } from "../../src/live/key"
 import { openLink } from "../../src/live/link"
 import type { Socket } from "../../src/live/link"
 import { openLive } from "../../src/live/live"
@@ -60,7 +62,7 @@ export async function openHome({ speed = 20 } = {}) {
   const post = async (body: object, token = laptop.token) => (await call("POST", "/v1/sync", body, token)).body
   await post({ since: 0, changes: [{ kind: "subject", id: subject.id, at: Date.now(), data: { name: subject.name, created: subject.created } }] })
 
-  async function phone({ db = bunDatabase(), language = "en", key, vault = new Map<string, string | null>() }: { db?: Database; language?: string; key?: Key; vault?: Map<string, string | null> } = {}) {
+  async function phone({ db = bunDatabase(), language = "en", key, vault = new Map<string, string | null>(), mathly = "http://127.0.0.1:9" }: { db?: Database; language?: string; key?: Key; vault?: Map<string, string | null>; mathly?: string } = {}) {
     if (key) vault.set("key", JSON.stringify(key))
     const sockets: Socket[] = []
     const reach = { on: true, wifi: false }
@@ -109,7 +111,10 @@ export async function openHome({ speed = 20 } = {}) {
       texts: async (sha: string, first: number, last: number) => pagesOf(sha).slice(first - 1, last),
     }
     const fetches: string[] = []
-    const ring = openKeyRing({ store, vault: { read: name => vault.get(name) ?? null, write: (name, value) => void vault.set(name, value) }, shelf: openBooks({ store, cellar, reader, onFreeWifi: () => reach.wifi }), load })
+    const opens: string[] = []
+    const safe: Vault = { read: name => vault.get(name) ?? null, write: (name, value) => void vault.set(name, value) }
+    const library = openLibrary({ store, vault: safe, craft, origin: mathly, browse: address => void opens.push(address) })
+    const ring = openKeyRing({ store, vault: safe, mathly: library.mathly, shelf: openBooks({ store, cellar, reader, onFreeWifi: () => reach.wifi }), load })
     const live = openLive({ store, link, spare: ring.spare, language: () => language, readFile: url => Buffer.from(files.saved.get(url.slice("file:///pictures/".length))!).toString("base64") })
     link.foreground()
     const opened = {
@@ -119,6 +124,8 @@ export async function openHome({ speed = 20 } = {}) {
       link,
       live,
       keys: ring,
+      library,
+      opens,
       vault,
       heard,
       photos: () => [...photos.values()],

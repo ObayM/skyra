@@ -12,7 +12,7 @@ const start = "skyra://pair?"
 const forms = { code: /^[\w-]{22}$/, host: /^[0-9a-f]{16}$/, key: /^[\w-]{43}$/, secret: /^[\w-]{43}$/ }
 const refusals: Record<string, Reason> = { expired: "expired", too_many: "tooMany" }
 
-const encoded = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
+export const encoded = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
 const decoded = (text: string) => Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/") + "="), letter => letter.charCodeAt(0))
 
 function partsOf(query: string) {
