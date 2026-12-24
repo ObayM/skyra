@@ -1,0 +1,121 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { startHost } from "../../../helper/src/host.ts"
+import nacl from "../../../helper/vendor/nacl.js"
+import { startServer } from "../../../server/test/devices.ts"
+import type { Database } from "../../src/data/database"
+import { openStore } from "../../src/data/store"
+import { openSync } from "../../src/data/sync"
+import { openLink } from "../../src/live/link"
+import type { Socket } from "../../src/live/link"
+import { openLive } from "../../src/live/live"
+import { memoryFiles } from "../data/account"
+import { bunDatabase } from "../data/bun"
+
+export const base64url = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64url")
+const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString("hex")
+const helper = join(import.meta.dir, "../../../helper/src/fake.ts")
+const cleanups: (() => void)[] = []
+
+export const cleanUp = () => cleanups.splice(0).reverse().forEach(clean => clean())
+
+export async function until(what: string, test: () => unknown, within = 8_000) {
+  const end = Date.now() + within
+  while (!test()) {
+    if (Date.now() > end) throw new Error(`waited too long for ${what}`)
+    await Bun.sleep(5)
+  }
+}
+
+export async function openHome({ speed = 20 } = {}) {
+  const started = startServer({ now: Date.now })
+  const { server, call, url, signIn } = started
+  const laptop = await signIn("a@b.co", "laptop")
+  const mine = await signIn("a@b.co", "phone")
+  const dir = mkdtempSync(join(tmpdir(), "skyra-live-"))
+  cleanups.push(() => rmSync(dir, { recursive: true, force: true }), () => server.stop(true))
+  const computer = nacl.box.keyPair()
+  const keys = nacl.box.keyPair()
+  const subject = { id: "s1", name: "Physics", created: "2026-12-01T00:00:00.000Z" }
+  const folder = join(dir, "books")
+  mkdirSync(folder)
+  writeFileSync(join(dir, "account.json"), JSON.stringify({ token: laptop.token, email: "a@b.co" }))
+  writeFileSync(join(dir, "subjects.json"), JSON.stringify({ subjects: [{ ...subject, folder }] }))
+  writeFileSync(join(dir, "host.json"), JSON.stringify({ publicKey: base64url(computer.publicKey), secretKey: base64url(computer.secretKey), phones: [{ device: mine.id, name: "phone", key: base64url(keys.publicKey), at: "" }] }))
+
+  let host: ReturnType<typeof startHost> | null = null
+  const wake = () => void (host = startHost({ dir, server: url(""), command: [process.execPath, "--preload", join(import.meta.dir, "fast.ts"), helper, String(speed)] }))
+  const sleep = () => {
+    host?.stop()
+    host = null
+  }
+  cleanups.push(sleep)
+
+  const post = async (body: object, token = laptop.token) => (await call("POST", "/v1/sync", body, token)).body
+  await post({ since: 0, changes: [{ kind: "subject", id: subject.id, at: Date.now(), data: { name: subject.name, created: subject.created } }] })
+
+  async function phone({ db = bunDatabase(), language = "en" }: { db?: Database; language?: string } = {}) {
+    const sockets: Socket[] = []
+    const reach = { on: true }
+    const store = openStore(db)
+    const sync = openSync({ store, server: url(""), token: mine.token, email: "a@b.co", files: memoryFiles(), fetch })
+    await sync.now()
+    const link = openLink({
+      server: url(""),
+      account: { token: mine.token, host: laptop.id, hostKey: hex(computer.publicKey), secretKey: hex(keys.secretKey) },
+      nacl,
+      fetch,
+      dial(address, headers) {
+        const socket = new WebSocket(reach.on ? address : "ws://127.0.0.1:1", { headers } as never) as unknown as Socket
+        sockets.push(socket)
+        return socket
+      },
+    })
+    const heard: any[] = []
+    const said = new Map<string, string>()
+    const { deliver } = link.talk
+    link.talk.deliver = message => {
+      said.set(message.id, message.text)
+      deliver(message)
+    }
+    link.onHeard(message => heard.push(message))
+    const live = openLive({ store, link, language: () => language })
+    link.foreground()
+    const opened = {
+      db,
+      store,
+      sync,
+      link,
+      live,
+      heard,
+      said: () => [...said.values()],
+      events: () => heard.filter(message => message.type === "event"),
+      cut: () => sockets.at(-1)?.close(),
+      reach(on: boolean) {
+        reach.on = on
+        if (!on) sockets.at(-1)?.close()
+      },
+      kill() {
+        link.background()
+        sync.close()
+      },
+    }
+    cleanups.push(opened.kill)
+    return opened
+  }
+
+  return { ...started, dir, subject: { ...subject, folder }, laptop, mine, post, wake, sleep, phone }
+}
+
+export async function records(home: { post(body: object): Promise<any> }) {
+  const found = new Map<string, any>()
+  for (let since = 0, more = true; more; ) {
+    const answer = await home.post({ since, changes: [] })
+    for (const change of answer.changes) found.set(`${change.kind}/${change.id}`, change)
+    since = answer.cursor
+    more = answer.more
+  }
+  const of = (kind: string) => [...found.values()].filter(change => change.kind === kind && !change.deleted)
+  return { of, messagesOf: (chat: string) => of("message").filter(({ data }) => data.chat === chat).map(({ id, data }) => ({ id, ...data.message })).sort((a, b) => a.pos - b.pos) }
+}

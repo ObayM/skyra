@@ -1,0 +1,643 @@
+import { behindOf } from "../../../app/handoff.mjs"
+import { firstLanguage, languageOf, mathNotation } from "../../../app/lesson.mjs"
+import type { AgentEvent, Choice, Open, Plan } from "../../../helper/src/wire.ts"
+import type { Draft, Fields, Star } from "../data/records"
+import type { Store } from "../data/store"
+import type { Clock } from "../data/sync"
+import { answered, drafted, finishesItself, hinted, resultOf, revealed } from "./exercise"
+import type { Pose, Progress } from "./exercise"
+import { blankLocal } from "./shape"
+import type { ErrorKind, Header, Local, Said, Talk } from "./shape"
+import { inPlan, skyOf } from "./stars"
+import { handingOver, sceneState, titleFrom } from "./told"
+
+type Options = { id: string; store: Store; talk: Talk; clock: Clock; language: () => string; fresh?: Partial<Header> & Choice; onDone: () => void; onTitle: (title: string) => void }
+type Proposal = { dropped?: number[]; saved?: number; replaced?: boolean }
+export type LiveChat = ReturnType<typeof openChat>
+export type View = ReturnType<LiveChat["view"]>
+
+const lazily = 400
+const signInTroubles = ["signed_out", "no_claude", "no_codex", "no_agy"]
+
+export function openChat({ id, store, talk, clock, language, fresh, onDone, onTitle }: Options) {
+  const listeners = new Set<(message: string | null) => void>()
+  const moved = new Map<string, Fields>()
+  let header = {} as Header & Choice
+  let patch: Partial<Header> = {}
+  let messages: Said[] = []
+  let written = new Map<string, Said>()
+  let lit: Star[] = []
+  let local = blankLocal(talk.host)
+  let nextAgent: { choice: Choice; byLearner: boolean; name: string } | null = null
+  let picked = false
+  let waiting = false
+  let streaming = false
+  let reading = 0
+  let looking = false
+  let saving = false
+  let stale = false
+  let opened = ""
+  let cancelLazy: (() => void) | null = null
+  let lazyQuietly = true
+  let shown: ReturnType<typeof viewNow> | null = null
+
+  const busy = () => local.turn !== null
+  const now = () => new Date(clock.now()).toISOString()
+  const kept = (list = messages) => list.filter(message => message.role !== "error")
+  const failed = () => messages.at(-1)?.role === "error"
+  const agent = (): Choice => ({ provider: header.provider, model: header.model, effort: header.effort })
+  const subject = () => store.subjects().find(known => known.id === header.subject) 
+  const notation = (): string => mathNotation(header.language, subject() ?? (header.mathly ? { name: header.mathly.subject ?? "" } : null))
+  const taught = () => ({ language: header.language ?? "", notation: notation() })
+  const sky = () => skyOf([...store.stars(), ...lit], id)
+
+  if (fresh) begin(fresh)
+  else load()
+  talk.follow(id, local.heard)
+
+  function begin(fields: Partial<Header> & Choice) {
+    const at = new Date(clock.now()).toISOString()
+    change({ title: "", named: false, unseen: false, pinned: false, archived: false, subject: "", page: 0, topic: "", created: at, updated: at, ...fields })
+  }
+
+  function load() {
+    const saved = store.local<Local>(id)
+    if (saved?.host === talk.host) local = saved
+    header = { provider: "claude", model: "sonnet", effort: "low", ...store.header(id), id } as Header & Choice
+    messages = store.chat(id) as Said[]
+    written = new Map(messages.map(message => [message.id, message]))
+    if (!header.language) change({ language: firstLanguage(messages) || undefined })
+    local.behind = behindOf(messages, local.known, local.seen, local.behind)
+    waiting = local.turn !== null
+    if (local.turn) local.turn.restored = true
+  }
+
+  function change(fields: Partial<Header>) {
+    header = { ...header, ...fields }
+    patch = { ...patch, ...fields }
+  }
+
+  function tell(message: string | null = null) {
+    shown = null
+    for (const listener of [...listeners]) listener(message)
+  }
+
+  function add(message: { role: string } & Fields) {
+    const pos = Math.max(clock.now(), (messages.at(-1)?.pos ?? -1) + 1)
+    messages = [...messages, { ...message, id: store.newId(), pos }]
+  }
+
+  function amend(message: string, fields: Fields) {
+    messages = messages.map(known => (known.id === message ? { ...known, ...fields } : known))
+  }
+
+  const find = (message: string, role: string) => messages.find(known => known.id === message && known.role === role)
+
+  function save({ quietly = false, cards = [] as Draft[] } = {}) {
+    cancelLazy?.()
+    cancelLazy = null
+    lazyQuietly = true
+    const mine = kept()
+    if (!mine.length && !header.title) return
+    if (!quietly) change({ updated: now() })
+    const ids = new Set(mine.map(message => message.id))
+    local.known = [...ids]
+    saving = true
+    store.saveChat(id, {
+      fields: Object.keys(patch).length ? patch : undefined,
+      messages: mine.filter(message => written.get(message.id) !== message),
+      gone: [...written.keys()].filter(message => !ids.has(message)),
+      stars: lit,
+      cards,
+      local,
+    })
+    saving = false
+    patch = {}
+    lit = []
+    written = new Map(mine.map(message => [message.id, message]))
+    talk.saved(id, local.heard)
+  }
+
+  function saveSoon(quietly = false) {
+    lazyQuietly &&= quietly
+    cancelLazy ??= clock.after(lazily, flush)
+  }
+
+  function flush() {
+    if (cancelLazy) save({ quietly: lazyQuietly })
+  }
+
+  function catchUp() {
+    const trouble = failed() ? messages.at(-1)! : null
+    stale = false
+    save({ quietly: true })
+    load()
+    if (trouble) messages = [...messages, trouble]
+    tell()
+  }
+
+  function arrived() {
+    if (saving) return
+    if (busy()) stale = true
+    else catchUp()
+  }
+
+  function starred(): Plan | null {
+    const { earned } = sky()
+    return header.plan ? { title: header.plan.title, concepts: header.plan.concepts.map(concept => ({ ...concept, ...(earned(concept.name) ? { earned: true } : {}) })) } : null
+  }
+
+  function examSoFar(): Pick<Open, "exam"> {
+    if (!header.exam) return {}
+    const marks = messages.filter(message => message.role === "mark").map(({ number, result, concept }) => ({ number, result, concept }))
+    return { exam: { ...header.exam, marks, finished: messages.some(message => message.role === "exam_done") } as Open["exam"] }
+  }
+
+  function open(again = false) {
+    if (busy() && !again) return
+    const fixed = { subject: header.subject ?? "", ...agent(), guess: store.setting("guessFirst") !== "false", pronouns: store.setting("pronouns") as Open["pronouns"] }
+    if (!again && opened === JSON.stringify(fixed)) return
+    const resume = local.sessions[header.provider]
+    const plan = starred()
+    const sent = talk.post({ type: "open", chat: id, ...fixed, ...taught(), ...examSoFar(), ...(resume ? { resume } : {}), ...(plan ? { plan } : {}) })
+    opened = sent ? JSON.stringify(fixed) : ""
+  }
+
+  function tellPlan() {
+    const plan = starred()
+    if (plan) talk.post({ type: "plan", chat: id, plan })
+  }
+
+  function fixLanguage(text: string) {
+    if (!header.language) change({ language: languageOf(store.setting("language"), text, language()) })
+  }
+
+  function dropNote() {
+    if (failed()) messages = messages.slice(0, -1)
+  }
+
+  function ask(text: string, before: Said[]) {
+    open()
+    const { provider } = header
+    const said = [sceneState(moved, messages), text].filter(Boolean).join("\n\n")
+    moved.clear()
+    waiting = true
+    local.turn = { id: store.newId(), after: messages.at(-1)!.id, text: handingOver(said, kept(before), local.seen[provider], local.behind[provider], starred()) }
+    save()
+    deliver()
+    tell()
+  }
+
+  function deliver() {
+    const { turn, steering } = local
+    if (turn && !turn.taken) talk.deliver({ type: "send", chat: id, id: turn.id, text: turn.text, ...taught() })
+    for (const steer of steering) if (!steer.taken) talk.deliver({ type: "steer", chat: id, id: steer.id, text: steer.text })
+  }
+
+  function send(text: string): void {
+    if (busy()) return queue(text)
+    if (!header.title) change({ title: titleFrom(text) })
+    fixLanguage(text)
+    dropNote()
+    add({ role: "learner", text })
+    ask(text, messages.slice(0, -1))
+  }
+
+  function report(result: string) {
+    if (busy()) {
+      local.owed = result
+      return save()
+    }
+    open()
+    tellPlan()
+    add({ role: "result", text: result })
+    ask(result, messages.slice(0, -1))
+  }
+
+  function steer(text: string) {
+    if (!busy()) return send(text)
+    if (header.provider === "agy") return queue(text)
+    local.steering = [...local.steering, { id: store.newId(), text }]
+    save({ quietly: true })
+    deliver()
+    tell()
+  }
+
+  function queue(text: string): void {
+    if (!busy()) return send(text)
+    local.queued = [...local.queued, text]
+    save({ quietly: true })
+    tell()
+  }
+
+  function unqueue(at: number) {
+    local.queued = local.queued.filter((_, index) => index !== at)
+    save({ quietly: true })
+    tell()
+  }
+
+  function stop() {
+    if (!local.turn) return
+    local.turn = { ...local.turn, halted: true }
+    if (talk.withdraw(local.turn.id) && !local.turn.restored) return finish(null, false)
+    deliver()
+    save({ quietly: true })
+    talk.post({ type: "stop", chat: id })
+  }
+
+  function retry() {
+    if (busy()) return
+    const at = messages.findLastIndex(message => ["learner", "result"].includes(message.role))
+    if (at < 0) return
+    dropNote()
+    ask(messages[at].text as string, messages.slice(0, at))
+  }
+
+  function agentReady(provider: string) {
+    if (!busy() && header.provider === provider && failed() && signInTroubles.includes(messages.at(-1)!.kind as string)) retry()
+  }
+
+  function took(taken: string) {
+    if (local.turn?.id === taken) local.turn = { ...local.turn, taken: true }
+    else if (local.steering.some(steer => steer.id === taken)) local.steering = local.steering.map(steer => (steer.id === taken ? { ...steer, taken: true } : steer))
+    else return
+    save({ quietly: true })
+    tell()
+  }
+
+  function connected() {
+    if (local.turn?.halted) talk.post({ type: "stop", chat: id })
+    else if (looking) open()
+  }
+
+  function fail(kind: ErrorKind, resetsAt = "") {
+    add({ role: "error", kind, resetsAt })
+  }
+
+  function breakOff(kind: ErrorKind) {
+    const { turn } = local
+    if (!turn) return
+    talk.withdraw(turn.id)
+    fail(kind)
+    finish(null, false)
+  }
+
+  function lost() {
+    if (local.turn?.taken) breakOff("cut")
+  }
+
+  function problem(kind: "folder_gone" | "not_open") {
+    opened = ""
+    const { turn } = local
+    if (!turn) return
+    if (kind === "folder_gone") return breakOff(kind)
+    if (turn.halted) return finish(null, false)
+    if (turn.taken || turn.reopened) return breakOff("unknown")
+    local.turn = { ...turn, reopened: true }
+    open(true)
+    deliver()
+  }
+
+  function finish(session: string | null, told = true) {
+    const { provider } = header
+    const { turn, steering, queued } = local
+    for (const steer of steering) talk.withdraw(steer.id)
+    lightMarks()
+    if (session) local.sessions[provider] = session
+    if (told && !failed()) {
+      local.seen[provider] = kept().length
+      delete local.behind[provider]
+    }
+    const unread = steering.map(steer => steer.text)
+    const putBack = turn?.halted || failed()
+    if (putBack) local.draft = [...unread, ...queued, local.draft].filter(Boolean).join("\n\n")
+    Object.assign(local, { turn: null, steering: [], queued: putBack ? [] : [...unread, ...queued] })
+    reading = 0
+    waiting = false
+    streaming = false
+    change({ unseen: !looking })
+    save()
+    if (nextAgent) choose(nextAgent.choice, nextAgent.byLearner, nextAgent.name)
+    if (stale) catchUp()
+    if (!failed()) carryOn()
+    if (!busy() && !looking) close()
+    tell()
+    onDone()
+  }
+
+  function carryOn() {
+    const { owed, queued } = local
+    local.owed = ""
+    if (owed) report(owed)
+    if (busy() || !queued.length) return
+    local.queued = queued.slice(1)
+    send(queued[0])
+  }
+
+  function close() {
+    if (busy()) return
+    opened = ""
+    talk.post({ type: "close", chat: id })
+  }
+
+  function look(on: boolean) {
+    looking = on
+    if (on && header.unseen) {
+      change({ unseen: false })
+      save({ quietly: true })
+    }
+    if (on) open()
+    else close()
+  }
+
+  function choose(choice: Choice, byLearner: boolean, name: string) {
+    nextAgent = busy() && choice.provider !== header.provider ? { choice, byLearner, name } : null
+    if (nextAgent) return tell()
+    const switching = messages.length > 0 && choice.provider !== header.provider
+    change(choice)
+    picked ||= byLearner
+    if (switching) noteSwitch(name)
+    save()
+    if (looking) open()
+    tell()
+  }
+
+  function noteSwitch(name: string) {
+    dropNote()
+    if (messages.at(-1)?.role === "switch") messages = messages.slice(0, -1)
+    if (messages.length && local.seen[header.provider] !== messages.length) add({ role: "switch", text: name })
+  }
+
+  function rename(title: string) {
+    if (!title.trim()) return
+    change({ title: title.trim(), named: true })
+    save({ quietly: true })
+    tell()
+  }
+
+  function useSubject(chosen: string) {
+    if (messages.length || chosen === header.subject) return
+    change({ subject: chosen })
+    if (looking) open()
+    tell()
+  }
+
+  function lightMarks() {
+    const from = messages.findIndex(message => message.id === local.turn?.after) + 1
+    for (const { role, star, concept } of messages.slice(from)) if (role === "mark" && star && !sky().has(concept as string)) light(concept as string)
+  }
+
+  function light(skill: string) {
+    lit = [...lit, { skill, sky: id, chat: id, subject: header.subject ?? "", at: now() }]
+  }
+
+  function askedOnCard() {
+    const last = messages.findLast(message => message.role === "mark" || (message.role === "exercise" && !(message.pose as Pose).guess))
+    return last?.role === "exercise"
+  }
+
+  const show = (message: { role: string } & Fields) => {
+    waiting = false
+    streaming = true
+    add(message)
+  }
+
+  const hold = (message: { role: string } & Fields) => {
+    add(message)
+    waiting = true
+  }
+
+  function receive(delta: string) {
+    waiting = false
+    streaming = true
+    const last = messages.at(-1)!
+    if (last.role !== "agent" || last.id === local.turn?.after) {
+      add({ role: "agent", text: delta })
+      return null
+    }
+    amend(last.id, { text: (last.text as string) + delta })
+    return last.id
+  }
+
+  function steered(taken: string) {
+    const steer = local.steering.find(known => known.id === taken)
+    if (!steer) return
+    local.steering = local.steering.filter(known => known !== steer)
+    streaming = false
+    hold({ role: "learner", text: steer.text })
+    local.turn = { ...local.turn!, after: messages.at(-1)!.id }
+  }
+
+  function planned(plan: Plan) {
+    const first = !header.plan
+    if (first) change({ title: plan.title.trim() || header.title, named: true })
+    change({ plan })
+    tellPlan()
+    if (first) hold({ role: "plan", text: "" })
+  }
+
+  function propose(cards: unknown[]) {
+    for (const { id: earlier, role, progress } of messages) {
+      const { saved, replaced } = (progress ?? {}) as Proposal
+      if (role === "cards" && saved === undefined && !replaced) amend(earlier, { progress: { ...(progress as Proposal), replaced: true } })
+    }
+    hold({ role: "cards", cards, progress: {} })
+  }
+
+  function examMark({ number, total, result, concept }: Extract<AgentEvent, { type: "exam_mark" }>) {
+    const star = result === "right" && !!concept && !askedOnCard() && !sky().has(concept)
+    hold({ role: "mark", number, result, concept, total, ...(star ? { star } : {}) })
+  }
+
+  function happen(event: AgentEvent) {
+    if (event.type !== "ready" && event.type !== "drawing") reading = 0
+    switch (event.type) {
+      case "ready":
+        if (event.session) local.sessions[header.provider] = event.session
+        return
+      case "drawing":
+        waiting = true
+        return
+      case "reading":
+        reading = event.page
+        return
+      case "scene":
+        return show({ role: "scene", scene: event.scene, title: event.title ?? "" })
+      case "exercise": {
+        const { type, ...pose } = event
+        return show({ role: "exercise", pose, progress: {} })
+      }
+      case "planned":
+        return planned(event.plan)
+      case "next":
+        return add({ role: "next", title: event.title })
+      case "cards":
+        return propose(event.cards)
+      case "language":
+        return change({ language: event.language || header.language })
+      case "exam_mark":
+        return examMark(event)
+      case "exam_done":
+        return hold({ role: "exam_done", right: event.right, partly: event.partly, total: event.total, weak: event.weak ?? [] })
+      case "place":
+        return change({ topic: event.topic, ...(event.page ? { page: event.page } : {}) })
+      case "steered":
+        return steered(event.id)
+      case "error":
+        return fail(event.kind, event.resetsAt)
+    }
+  }
+
+  function endsParagraph(message: string | null, delta: string) {
+    const { text } = messages.at(-1)!
+    return message === null || (text as string).indexOf("\n\n", (text as string).length - delta.length - 1) >= 0
+  }
+
+  function hear(seq: number, event: AgentEvent) {
+    if (seq <= local.heard) return
+    local.heard = seq
+    if (event.type === "title") {
+      save({ quietly: true })
+      return onTitle(event.title)
+    }
+    if (!busy() && event.type !== "ready") return save({ quietly: true })
+    if (event.type === "done") return finish(event.session)
+    if (event.type === "text") {
+      reading = 0
+      const message = receive(event.delta)
+      if (endsParagraph(message, event.delta)) save()
+      return tell(message)
+    }
+    happen(event)
+    save({ quietly: ["ready", "reading", "drawing"].includes(event.type) })
+    tell()
+  }
+
+  function record(message: string, progress: object) {
+    amend(message, { progress })
+    saveSoon()
+    tell(message)
+  }
+
+  function conclude(message: string, pose: Pose, progress: Progress) {
+    const planned = progress.star ? inPlan(header.plan, pose.exercise.skill) : ""
+    if (progress.star) light(planned || pose.exercise.skill)
+    record(message, progress)
+    if (progress.outcome) report(resultOf(pose, progress, !!planned && sky().completes(header.plan)))
+  }
+
+  function onExercise(message: string, act: (pose: Pose, progress: Progress) => void) {
+    const { pose, progress = {} }: Fields = find(message, "exercise") ?? {}
+    if (pose && !(progress as Progress).outcome) act(pose as Pose, progress as Progress)
+  }
+
+  function newStar(skill: string) {
+    const planned = inPlan(header.plan, skill)
+    return planned ? !sky().earned(planned) : !sky().has(skill)
+  }
+
+  function answer(message: string, given: unknown) {
+    onExercise(message, (pose, progress) => conclude(message, pose, answered(pose, progress, given, { exam: !!header.exam, newStar: () => newStar(pose.exercise.skill) })))
+  }
+
+  function onCards(message: string, act: (cards: (Draft & { lesson?: string })[], progress: Proposal) => void) {
+    const { cards, progress = {} }: Fields = find(message, "cards") ?? {}
+    if (cards && (progress as Proposal).saved === undefined) act(cards as Draft[], progress as Proposal)
+  }
+
+  function keepCards(message: string) {
+    onCards(message, (cards, progress) => {
+      const chosen = cards.filter((_, at) => !progress.dropped?.includes(at)).map(({ lesson, ...card }) => ({ ...card, subject: header.subject ?? "", chat: lesson || id }))
+      amend(message, { progress: { ...progress, saved: chosen.length } })
+      save({ cards: chosen })
+      tell()
+    })
+  }
+
+  function viewNow() {
+    const { title = "", plan = null, exam = null, page = 0, topic = "" } = header
+    return {
+      id,
+      title,
+      messages,
+      busy: busy(),
+      waiting,
+      streaming,
+      reading,
+      sent: !local.turn || !!local.turn.taken,
+      subject: header.subject ?? "",
+      language: header.language ?? "",
+      notation: notation(),
+      plan: plan && starred(),
+      exam,
+      page,
+      topic,
+      agent: nextAgent?.choice ?? agent(),
+      canSteer: header.provider !== "agy",
+      steering: local.steering.map(steer => steer.text),
+      queued: local.queued,
+      draft: local.draft,
+    }
+  }
+
+  return {
+    id,
+    failed,
+    view: () => (shown ??= viewNow()),
+    onChange(listener: (message: string | null) => void) {
+      listeners.add(listener)
+      return () => void listeners.delete(listener)
+    },
+    send,
+    report,
+    steer,
+    queue,
+    unqueue,
+    stop,
+    retry,
+    choose,
+    rename,
+    useSubject,
+    fixLanguage,
+    answer,
+    draftAnswer(message: string, value: unknown) {
+      onExercise(message, (pose, progress) => (finishesItself(pose, value) ? answer(message, value) : record(message, drafted(pose, progress, value))))
+    },
+    hint: (message: string) => onExercise(message, (pose, progress) => record(message, hinted(pose, progress))),
+    showAnswer: (message: string) => onExercise(message, (pose, progress) => conclude(message, pose, revealed(progress))),
+    moveScene: (message: string, values: Fields) => void moved.set(message, values),
+    keepCards,
+    dropCard(message: string, at: number) {
+      onCards(message, (_, { dropped = [], ...progress }) => record(message, { ...progress, dropped: dropped.includes(at) ? dropped.filter(known => known !== at) : [...dropped, at] }))
+    },
+    editCard(message: string, at: number, fields: Partial<Draft>) {
+      onCards(message, cards => {
+        amend(message, { cards: cards.map((card, index) => (index === at ? { ...card, ...fields } : card)) })
+        save()
+        tell(message)
+      })
+    },
+    linkNext(message: string, chat: string) {
+      amend(message, { chat })
+      save({ quietly: true })
+      tell(message)
+    },
+    keepDraft(text: string) {
+      local.draft = text
+      shown = null
+      saveSoon(true)
+    },
+    flush,
+    header: () => header,
+    picked: () => picked,
+    look,
+    hear,
+    took,
+    lost,
+    problem,
+    connected,
+    agentReady,
+    arrived,
+    redeliver: deliver,
+  }
+}
