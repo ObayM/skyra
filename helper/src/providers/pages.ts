@@ -1,8 +1,9 @@
 import { mkdtempSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs"
 import { readdir } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { extname, isAbsolute, join, relative, resolve, sep } from "node:path"
+import { isAbsolute, join, relative, resolve, sep } from "node:path"
 import { tool, z } from "../../vendor/agent.js"
+import type { Book, Look } from "../book.ts"
 
 export const maxPages = 4
 export const listLimit = 200
@@ -11,15 +12,15 @@ const matchLimit = 30
 export const maxTextBytes = 256_000
 export const maxImageBytes = 5_000_000
 
-export type Look = { side: number; quality: number }
 const fullPage: Look = { side: 1600, quality: 0 }
 export const smallPage: Look = { side: 1100, quality: 80 }
 
 const imageTypes: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp" }
 
-const refuse = (text: string) => ({ content: [{ type: "text" as const, text }], isError: true })
+export const refuse = (text: string) => ({ content: [{ type: "text" as const, text }], isError: true })
 
-export const isPdf = (path: string) => extname(path).toLowerCase() === ".pdf"
+export const isPdf = (path: string) => /.\.pdf$/i.test(path)
+export const imageType = (path: string) => imageTypes[/.(\.\w+)$/.exec(path)?.[1]?.toLowerCase() ?? ""]
 
 export function canRead(folder: string | null, path: unknown) {
   if (!folder || typeof path !== "string" || !isAbsolute(path)) return false
@@ -80,7 +81,7 @@ async function renderPages(path: string, numbers: number[], look: Look) {
 }
 
 const byName = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true })
-const teachable = (path: string) => isPdf(path) || !!imageTypes[extname(path).toLowerCase()] || /\.(txt|md)$/i.test(path)
+const teachable = (path: string) => isPdf(path) || !!imageType(path) || /\.(txt|md)$/i.test(path)
 const changed = (path: string) => statSync(path, { throwIfNoEntry: false })?.mtimeMs ?? 0
 
 async function walk(folder: string, enough: number) {
@@ -120,19 +121,24 @@ export async function folderFiles(folder: string) {
 
 const wordsOf = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean)
 
-export async function findFiles(folder: string, text: string) {
+export function named(paths: string[], text: string) {
   const words = wordsOf(text)
-  const { found } = await walk(folder, searchLimit)
-  const scored = found.map(path => {
+  const scored = paths.map(path => {
     const whole = new Set(wordsOf(path))
     return { path, score: words.reduce((sum, word) => sum + (whole.has(word) ? 2 : Number(path.toLowerCase().includes(word))), 0) }
   })
   const best = Math.max(0, ...scored.map(({ score }) => score))
-  const matches = best ? scored.filter(({ score }) => score === best).map(({ path }) => path) : []
-  return withPages(folder, newest(folder, matches).slice(0, matchLimit))
+  return best ? scored.filter(({ score }) => score === best).map(({ path }) => path) : []
 }
 
-export function findFilesTool(folder: string) {
+export async function findFiles(folder: string, text: string) {
+  const { found } = await walk(folder, searchLimit)
+  return withPages(folder, newest(folder, named(found, text)).slice(0, matchLimit))
+}
+
+export const findFilesTool = (folder: string) => fileFinder(words => findFiles(folder, words))
+
+export function fileFinder(find: (words: string) => Promise<string[]>) {
   return tool(
     "find_files",
     "Find files anywhere in the learner's subject folder by words from their names. Use it when the file you need is not in your list, before you say it isn't there.",
@@ -140,7 +146,7 @@ export function findFilesTool(folder: string) {
       words: z.string().describe('Words from the file\'s name, like "prolapse" or "abnormal labor"'),
     },
     async ({ words }) => {
-      const files = await findFiles(folder, words)
+      const files = await find(words)
       return { content: [{ type: "text" as const, text: files.length ? files.map(file => `- ${file}`).join("\n") : `No file in the folder has "${words}" in its name. Try another word, or its name in another language.` }] }
     },
   )
@@ -154,20 +160,20 @@ async function pageTexts(path: string, first: number, last: number) {
   return new TextDecoder().decode(bytes).split("\f").slice(0, last - first + 1).map(text => text.trim())
 }
 
-async function readPdf(path: string, name: string, pages: string, onRead: (first: number, last: number) => void, images: boolean, look: Look) {
-  const range = parseRange(pages, await pageCount(path))
+export async function readPdf(book: Book, name: string, pages: string, onRead: (first: number, last: number) => void, images: boolean, look: Look) {
+  const range = parseRange(pages, await book.count())
   if (typeof range === "string") return refuse(range)
   onRead(range.first, range.last)
   const numbers = Array.from({ length: range.last - range.first + 1 }, (_, i) => range.first + i)
   const label = `${range.first === range.last ? `Page ${range.first}` : `Pages ${range.first}-${range.last}`} of ${name}`
   try {
     if (!images) {
-      const texts = await pageTexts(path, range.first, range.last)
+      const texts = await book.texts(range.first, range.last)
       if (!texts.some(Boolean)) return refuse(`${label} has no text layer, it is a scan, and this model can't take page images.`)
       const body = texts.map((text, i) => `[page ${numbers[i]}]\n${text || "(no text layer on this page)"}`).join("\n\n")
       return { content: [{ type: "text" as const, text: `${label}, as text, since this model can't take page images:\n\n${body}` }] }
     }
-    const rendered = await renderPages(path, numbers, look)
+    const rendered = await book.draw(numbers, look)
     return {
       content: [
         { type: "text" as const, text: `${label}.` },
@@ -180,7 +186,7 @@ async function readPdf(path: string, name: string, pages: string, onRead: (first
 }
 
 function readWhole(path: string, name: string) {
-  const mimeType = imageTypes[extname(path).toLowerCase()]
+  const mimeType = imageType(path)
   const size = statSync(path).size
   if (size > (mimeType ? maxImageBytes : maxTextBytes)) return refuse(`${name} is too big to read here.`)
   const bytes = readFileSync(path)
@@ -189,35 +195,42 @@ function readWhole(path: string, name: string) {
   return { content: [{ type: "text" as const, text: bytes.toString("utf8") }] }
 }
 
-async function noPages(path: string, name: string, times: number) {
+export async function noPages(count: () => Promise<number>, name: string, times: number) {
   const call = `{"file": ${JSON.stringify(name)}, "pages": "1-2"}`
   if (times > 2) return `That is ${times} calls in a row to read_pages for ${name} without pages, and it can't work that way. Don't call it without pages again. Either call it with the pages you need, like ${call}, or answer the learner without the book.`
-  const count = await pageCount(path)
-  return `${name} is a PDF${count ? ` of ${count} pages` : ""}, and read_pages needs the pages you want from it. Call it again with pages, like ${call}. If you don't know where the topic is, the contents pages near the start say.`
+  const pages = await count()
+  return `${name} is a PDF${pages ? ` of ${pages} pages` : ""}, and read_pages needs the pages you want from it. Call it again with pages, like ${call}. If you don't know where the topic is, the contents pages near the start say.`
 }
 
-export function readPagesTool(folder: string, onRead: (first: number, last: number) => void = () => {}) {
-  let unpaged = 0
-  return tool(
+type ReadPages = (asked: { file: string; pages?: string }, extra: unknown) => Promise<object>
+
+export const pageReader = (read: ReadPages) =>
+  tool(
     "read_pages",
     `Read a file in the learner's subject folder. For a PDF give pages, one page ("3") or a short range ("3-5"), at most ${maxPages} pages a call, and you get the page images. A plain text file comes back as its text and an image as the image. Only read what the lesson needs next.`,
     {
       file: z.string().describe('The file\'s path in the subject folder, as listed, like "chem/lesson 1.pdf"'),
       pages: z.string().optional().describe('Needed for a PDF: one page like "3" or a range like "3-5", counting from 1'),
     },
-    async ({ file, pages }, extra) => {
-      const path = resolve(folder, file)
-      if (!canRead(folder, path)) return refuse(`There is no file "${file}" in the subject folder.`)
-      const name = relative(folder, path)
-      if (isPdf(path) && !pages?.trim()) return refuse(await noPages(path, name, ++unpaged))
-      unpaged = 0
-      const { images, look } = (extra ?? {}) as { images?: boolean; look?: Look }
-      if (isPdf(path)) return readPdf(path, name, pages!, onRead, images !== false, look ?? fullPage)
-      try {
-        return readWhole(path, name)
-      } catch (error) {
-        return refuse(`Skyra could not read ${name} (${(error as Error).message}).`)
-      }
-    },
+    read as never,
   )
+
+const bookAt = (path: string): Book => ({ count: () => pageCount(path), texts: (first, last) => pageTexts(path, first, last), draw: (numbers, look) => renderPages(path, numbers, look) })
+
+export function readPagesTool(folder: string, onRead: (first: number, last: number) => void = () => {}) {
+  let unpaged = 0
+  return pageReader(async ({ file, pages }, extra) => {
+    const path = resolve(folder, file)
+    if (!canRead(folder, path)) return refuse(`There is no file "${file}" in the subject folder.`)
+    const name = relative(folder, path)
+    if (isPdf(path) && !pages?.trim()) return refuse(await noPages(() => pageCount(path), name, ++unpaged))
+    unpaged = 0
+    const { images, look } = (extra ?? {}) as { images?: boolean; look?: Look }
+    if (isPdf(path)) return readPdf(bookAt(path), name, pages!, onRead, images !== false, look ?? fullPage)
+    try {
+      return readWhole(path, name)
+    } catch (error) {
+      return refuse(`Skyra could not read ${name} (${(error as Error).message}).`)
+    }
+  })
 }
