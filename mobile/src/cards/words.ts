@@ -1,5 +1,5 @@
+import { form } from "../plural"
 import { useLook } from "../theme"
-import { form } from "../words"
 
 type Plural = [zero: string, one: string, two: string, few: string, many: string, other: string]
 

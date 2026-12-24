@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="skyra_day_surface">#1b1b1b</color>
+  <color name="skyra_day_line">#14ffffff</color>
+  <color name="skyra_day_text">#ececec</color>
+  <color name="skyra_day_second">#a8a8a8</color>
+</resources>

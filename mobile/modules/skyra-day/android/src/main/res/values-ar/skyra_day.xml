@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="skyra_day_about">عدد المراجعات المستحقة اليوم. اضغط للبدء.</string>
+  <string name="skyra_day_preview_label">مراجعة مستحقة</string>
+</resources>

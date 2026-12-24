@@ -1,3 +1,4 @@
+import { form } from "./plural"
 import { useLook } from "./theme"
 
 type Plural = [zero: string, one: string, two: string, few: string, many: string, other: string]
@@ -178,12 +179,6 @@ const counted = {
     years: ["", "سنة واحدة", "سنتان", "# سنوات", "# سنة", "# سنة"],
   },
 } satisfies Record<string, Record<string, Plural>>
-
-export function form(count: number) {
-  if (count <= 2) return count
-  const rest = count % 100
-  return rest >= 3 && rest <= 10 ? 3 : rest >= 11 ? 4 : 5
-}
 
 export type Counted = keyof (typeof counted)["en"]
 

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" style="@style/SkyraDayCard">
+  <TextView style="@style/SkyraDayCount" android:text="@string/skyra_day_preview_count" />
+  <TextView style="@style/SkyraDayLabel" android:text="@string/skyra_day_preview_label" />
+</LinearLayout>

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="skyra_day_widget" translatable="false">Skyra</string>
+  <string name="skyra_day_about">How many reviews are due today. Tap to start.</string>
+  <string name="skyra_day_preview_count" translatable="false">12</string>
+  <string name="skyra_day_preview_label">reviews due</string>
+
+  <color name="skyra_day_surface">#ffffff</color>
+  <color name="skyra_day_line">#14000000</color>
+  <color name="skyra_day_text">#1a1a1a</color>
+  <color name="skyra_day_second">#5e5e5e</color>
+
+  <dimen name="skyra_day_corner">16dp</dimen>
+
+  <style name="SkyraDayCard">
+    <item name="android:layout_width">match_parent</item>
+    <item name="android:layout_height">match_parent</item>
+    <item name="android:gravity">center_vertical</item>
+    <item name="android:orientation">horizontal</item>
+    <item name="android:paddingStart">16dp</item>
+    <item name="android:paddingEnd">16dp</item>
+    <item name="android:background">@drawable/skyra_day_card</item>
+  </style>
+  <style name="SkyraDayCount">
+    <item name="android:layout_width">wrap_content</item>
+    <item name="android:layout_height">wrap_content</item>
+    <item name="android:layout_marginEnd">10dp</item>
+    <item name="android:fontFamily">sans-serif-medium</item>
+    <item name="android:textSize">28sp</item>
+    <item name="android:textColor">@color/skyra_day_text</item>
+    <item name="android:maxLines">1</item>
+  </style>
+  <style name="SkyraDayLabel">
+    <item name="android:layout_width">0dp</item>
+    <item name="android:layout_height">wrap_content</item>
+    <item name="android:layout_weight">1</item>
+    <item name="android:textSize">14sp</item>
+    <item name="android:textColor">@color/skyra_day_second</item>
+    <item name="android:maxLines">2</item>
+    <item name="android:ellipsize">end</item>
+  </style>
+</resources>
