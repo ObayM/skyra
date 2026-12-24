@@ -7,6 +7,7 @@ import nacl from "../../skyra/helper/vendor/nacl.js"
 import { linkOf, proven } from "../../skyra/helper/src/phones.ts"
 import { compileScene } from "../../skyra/helper/src/scene.ts"
 import { serve } from "../../skyra/server/main.ts"
+import { startKey } from "./key.ts"
 
 const out = process.env.OUT ?? "."
 const language = process.env.SEED_LANGUAGE ?? "en"
@@ -144,7 +145,9 @@ while (true) {
   console.log("claimed by", pair.name, "proof", proven(secret, pair.key, pair.proof))
   const phones = [{ device: pair.device, name: pair.name, key: pair.key, at: "" }]
   writeFileSync(`${dir}/host.json`, JSON.stringify({ publicKey: base64url(keys.publicKey), secretKey: base64url(keys.secretKey), phones }))
-  startHost({ dir, server: `http://127.0.0.1:${server.port}`, command: [process.execPath, new URL("../../skyra/helper/src/fake.ts", import.meta.url).pathname] })
+  const wake = () => startHost({ dir, server: `http://127.0.0.1:${server.port}`, command: [process.execPath, new URL("../../skyra/helper/src/fake.ts", import.meta.url).pathname] })
+  let host = wake()
+  startKey(dir, 8788, on => (on ? (host = wake()) : host.stop()))
   break
 }
 let seen = 0

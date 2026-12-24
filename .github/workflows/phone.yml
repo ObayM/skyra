@@ -56,7 +56,7 @@ jobs:
         run: bun test test
       - name: Bundle
         working-directory: skyra/mobile
-        run: npx expo export --platform android --output-dir /tmp/bundle
+        run: LIMN_DIR="$GITHUB_WORKSPACE/limn" node pocket/build.mjs && npx expo export --platform android --output-dir /tmp/bundle
 
   build:
     strategy:
