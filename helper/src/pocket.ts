@@ -22,7 +22,7 @@ type Setup = {
   notes: { read(subject: string): string; write(subject: string, notes: string): string | null }
   log?: (...parts: unknown[]) => void
 }
-type Pupil = Taught & { notation: string; busy: boolean; answered: boolean; unsent: string; timer: ReturnType<typeof setTimeout> | null; agent: ApiSession }
+type Pupil = Taught & { notation: string; busy: boolean; answered: boolean; stale: boolean; unsent: string; timer: ReturnType<typeof setTimeout> | null; agent: ApiSession }
 
 const joinFor = 80
 const mostChats = 8
@@ -53,7 +53,7 @@ export function openPocket({ config, tell, spent, subject, notes, log = () => {}
       wrote: false,
       teaching: new Teaching(
         (text, first) => write(id, first && pupils.get(id)!.wrote ? `\n\n${text}` : text),
-        () => say(id, { type: "drawing" }),
+        () => hear(id, { type: "drawing" }),
       ),
       posed: false,
       card: null,
@@ -62,6 +62,7 @@ export function openPocket({ config, tell, spent, subject, notes, log = () => {}
       stopping: false,
       busy: false,
       answered: false,
+      stale: false,
       unsent: "",
       timer: null,
     }
@@ -100,12 +101,15 @@ export function openPocket({ config, tell, spent, subject, notes, log = () => {}
   function hear(id: string, message: any) {
     const event = eventOf(message)
     if (event?.type === "text") return write(id, event.delta)
-    if (event?.type === "done") rest(pupils.get(id)!)
-    if (event) say(id, event)
+    flush(id)
+    if (event?.type === "done") rest(id)
+    if (event) tell(id, event)
   }
 
-  function rest(pupil: Pupil) {
+  function rest(id: string) {
+    const pupil = pupils.get(id)!
     pupil.teaching.done()
+    if (pupil.stale) pupils.delete(id)
     Object.assign(pupil, { busy: false, answered: true, wrote: false, posed: false, photo: false })
   }
 
@@ -124,11 +128,6 @@ export function openPocket({ config, tell, spent, subject, notes, log = () => {}
     const delta = pupil.unsent
     Object.assign(pupil, { timer: null, unsent: "" })
     tell(id, { type: "text", delta })
-  }
-
-  function say(id: string, event: AgentEvent) {
-    flush(id)
-    tell(id, event)
   }
 
   function send({ chat, text, language, notation, photo }: Extract<PhoneMessage, { type: "send" }>) {
@@ -151,8 +150,10 @@ export function openPocket({ config, tell, spent, subject, notes, log = () => {}
       if (message.type === "plan") pupil.plan = message.plan
     },
     forget() {
-      for (const pupil of pupils.values()) pupil.agent.close()
-      pupils.clear()
+      for (const [id, pupil] of pupils) {
+        if (pupil.busy) pupil.stale = true
+        else pupils.delete(id)
+      }
     },
   }
 }
