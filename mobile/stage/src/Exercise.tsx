@@ -90,7 +90,7 @@ export const Exercise = memo(function Exercise({ message, notation, onTurn }: Pr
       </header>
       {body}
       {state === "right" && <Learned star={attempt.learned} text={attempt.learned ? words.learned : words.right} />}
-      {state === "wrong" && !SAYS_SO.has(exercise.kind) && <p className="missed">{words.notYet}</p>}
+      {state === "wrong" && !SAYS_SO.has(exercise.kind) && <p className="missed"><bdi>{words.notYet}</bdi></p>}
       <footer>
         {left && (
           <button className="ghost" onClick={() => setHints(hints + 1)}>
@@ -125,7 +125,7 @@ function Learned({ star, text }: { star?: boolean; text: string }) {
       <svg viewBox={star ? "0 0 24 24" : "0 0 256 256"} aria-hidden="true">
         <path d={star ? STAR : TICK} />
       </svg>
-      {text}
+      <bdi>{text}</bdi>
     </p>
   )
 }
