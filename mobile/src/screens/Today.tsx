@@ -8,14 +8,16 @@ import { queue } from "../session"
 import { stepsOf } from "../steps.mjs"
 import { useLook } from "../theme"
 import { Button, IconButton, Txt } from "../ui"
+import { useUpdateWords, type Updates } from "../update"
 import { useWords } from "../words"
 
 const paintings = { dark: require("../../assets/night.jpg"), light: require("../../assets/day.jpg") }
 
-type Props = { store: Store; onReview: () => void; onLesson: (id: string) => void; onSettings: () => void }
+type Props = { store: Store; updates: Updates; onReview: () => void; onLesson: (id: string) => void; onSettings: () => void }
 
-export function Today({ store, onReview, onLesson, onSettings }: Props) {
+export function Today({ store, updates, onReview, onLesson, onSettings }: Props) {
   const words = useWords()
+  const updateWords = useUpdateWords()
   const { top } = useSafeAreaInsets()
   const { colors, theme } = useLook()
   const hour = new Date().getHours()
@@ -46,6 +48,12 @@ export function Today({ store, onReview, onLesson, onSettings }: Props) {
             <Txt size={17} weight="medium" lines={2}>{latest.title || words.freeStudy}</Txt>
             <Txt size={13} color={colors.second}>{words.step(Math.min(steps, lastStep(latest.id) + 1), steps)}</Txt>
           </Pressable>
+        ) : null}
+        {updates.update.phase === "ready" ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginTop: 8 }}>
+            <Txt size={15} color={colors.second} style={{ flex: 1 }}>{updateWords.line(updates.update)}</Txt>
+            <Button label={updateWords.install} kind="second" onPress={updates.install} style={{ minHeight: 48 }} />
+          </View>
         ) : null}
       </View>
     </View>

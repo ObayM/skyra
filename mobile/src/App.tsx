@@ -8,10 +8,11 @@ import { scheduleOnRN } from "react-native-worklets"
 import { fetch, files, forgetAccount, savedAccount, server, type Account } from "./account"
 import { CardPage, type Opened } from "./cards/CardPage"
 import { Cards } from "./cards/Cards"
+import { forgetDays, useDays, useReviewLink } from "./day"
 import { openDatabase } from "./data/expo"
 import { openStore, type Store, type Topic } from "./data/store"
 import { openSync, type State, type Sync } from "./data/sync"
-import { book, cards, sun } from "./icons"
+import { book, cards, sky, sun } from "./icons"
 import { Lesson } from "./screens/Lesson"
 import { Lessons } from "./screens/Lessons"
 import { Pair } from "./screens/Pair"
@@ -20,9 +21,12 @@ import { themeChoice } from "./place"
 import { Review } from "./screens/Review"
 import { Settings, showTheme } from "./screens/Settings"
 import { Today } from "./screens/Today"
+import { queue } from "./session"
+import { Sky } from "./sky/Sky"
 import { Stage, StageContext, type StageHandle } from "./stage"
 import { LookContext, lookOf, useLook } from "./theme"
 import { Button, Centred, Icon, Txt } from "./ui"
+import { useUpdates } from "./update"
 import { useWords } from "./words"
 
 SplashScreen.preventAutoHideAsync()
@@ -49,6 +53,7 @@ export function App() {
 
   const leave = useCallback((forced: boolean) => {
     if (!forced && account) fetch(`${server}/v1/signout`, { method: "POST", headers: { authorization: `Bearer ${account.token}` }, body: "{}" }).catch(() => {})
+    forgetDays()
     forgetAccount()
     setSignedOut(forced)
     setAccount(null)
@@ -89,7 +94,7 @@ function useSync(account: Account, onSignedOut: () => void) {
 }
 
 type Reading = { kind: "review"; ids?: string[] } | { kind: "lesson"; id: string } | { kind: "card"; opened: Opened }
-type Tab = "today" | "lessons" | "cards"
+type Tab = "today" | "lessons" | "cards" | "sky"
 
 function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolean) => void }) {
   const { state, now } = useSync(account, () => onLeave(true))
@@ -113,6 +118,14 @@ function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolea
   const close = () => {
     cover.value = withTiming(1, { duration: motion ? 140 : 0 }, () => scheduleOnRN(setReading, null))
   }
+
+  useDays(store)
+  const updates = useUpdates(account.token)
+  useReviewLink(() => {
+    setSettings(false)
+    if (!queue(store).length) setTab("today")
+    else if (reading?.kind !== "review") open({ kind: "review" })
+  })
 
   const goBack = useRef<() => boolean>(() => false)
   goBack.current = () => {
@@ -140,9 +153,11 @@ function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolea
       <Animated.View pointerEvents={reading ? "none" : "auto"} style={[{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, backgroundColor: colors.night }, covering]}>
         <View style={{ flex: 1 }}>
           {tab === "today" ? (
-            <Today store={store} onReview={() => open({ kind: "review" })} onLesson={id => open({ kind: "lesson", id })} onSettings={() => setSettings(true)} />
+            <Today store={store} updates={updates} onReview={() => open({ kind: "review" })} onLesson={id => open({ kind: "lesson", id })} onSettings={() => setSettings(true)} />
           ) : tab === "lessons" ? (
             <Lessons store={store} onLesson={id => open({ kind: "lesson", id })} />
+          ) : tab === "sky" ? (
+            <Sky store={store} onLesson={id => open({ kind: "lesson", id })} onReview={ids => open({ kind: "review", ids })} />
           ) : (
             <Cards store={store} active={!reading} onReview={ids => open({ kind: "review", ids })} onOpen={opened => open({ kind: "card", opened })} />
           )}
@@ -150,7 +165,7 @@ function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolea
         <Tabs tab={tab} onPick={setTab} />
         {settings ? (
           <View style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }}>
-            <Settings store={store} email={account.email} state={state} onClose={() => setSettings(false)} onSignOut={() => onLeave(false)} />
+            <Settings store={store} email={account.email} state={state} updates={updates} onClose={() => setSettings(false)} onSignOut={() => onLeave(false)} />
           </View>
         ) : null}
       </Animated.View>
@@ -162,7 +177,7 @@ function Tabs({ tab, onPick }: { tab: Tab; onPick: (tab: Tab) => void }) {
   const words = useWords()
   const { colors } = useLook()
   const { bottom } = useSafeAreaInsets()
-  const all = [["today", sun], ["lessons", book], ["cards", cards]] as const
+  const all = [["today", sun], ["lessons", book], ["cards", cards], ["sky", sky]] as const
   return (
     <View style={{ flexDirection: "row", paddingBottom: bottom, borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.bar }}>
       {all.map(([name, path]) => (

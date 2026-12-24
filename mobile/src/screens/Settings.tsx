@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react"
 import { Alert, Appearance, BackHandler, Modal, Pressable, ScrollView, Switch, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { useDayWords, useReminder } from "../day"
 import type { Store } from "../data/store"
 import type { State } from "../data/sync"
 import { close, tick } from "../icons"
@@ -8,18 +9,23 @@ import { keepTheme, themeChoice, type ThemeChoice } from "../place"
 import { dailyLimit } from "../session"
 import { useLook } from "../theme"
 import { Button, Icon, IconButton, Txt } from "../ui"
+import { appVersion, useUpdateWords, type Updates } from "../update"
 import { useWords } from "../words"
 
-type Props = { store: Store; email: string; state: State; onClose: () => void; onSignOut: () => void }
+type Props = { store: Store; email: string; state: State; updates: Updates; onClose: () => void; onSignOut: () => void }
 
 const languages = [["en", "English"], ["ar", "العربية"]] as const
 
 export const showTheme = (choice: ThemeChoice) => Appearance.setColorScheme(choice === "system" ? "unspecified" : choice)
 
-export function Settings({ store, email, state, onClose, onSignOut }: Props) {
+export function Settings({ store, email, state, updates, onClose, onSignOut }: Props) {
   const words = useWords()
   const { colors, language } = useLook()
   const { top, bottom } = useSafeAreaInsets()
+  const reminder = useReminder()
+  const dayWords = useDayWords()
+  const updateWords = useUpdateWords()
+  const { phase } = updates.update
   const [theme, setTheme] = useState(themeChoice)
   const setting = (key: string, fallback: string) => store.setting(key) || fallback
 
@@ -57,6 +63,9 @@ export function Settings({ store, email, state, onClose, onSignOut }: Props) {
             options={[...["10", "20", "30", "50", "100"].map(count => [count, count] as const), ["9999", words.noLimit]]}
             onPick={value => store.set("dailyReviews", value)}
           />
+          <Toggle label={dayWords.reminder} detail={dayWords.reminderMore} on={reminder.minutes !== null} onChange={on => (on ? reminder.pick() : reminder.turnOff())} />
+          {reminder.minutes === null ? null : <Link label={dayWords.reminderTime} value={dayWords.time(reminder.minutes)} onPress={reminder.pick} />}
+          {reminder.blocked ? <Link label={dayWords.reminderBlocked} action={dayWords.openSettings} onPress={reminder.openSettings} /> : null}
         </Group>
         <Group title={words.teaching}>
           <Toggle label={words.guessFirst} detail={words.guessFirstMore} on={setting("guessFirst", "true") === "true"} onChange={on => store.set("guessFirst", String(on))} />
@@ -67,6 +76,15 @@ export function Settings({ store, email, state, onClose, onSignOut }: Props) {
           <Choice label={words.interface} value={language} options={languages} onPick={value => store.set("interfaceLanguage", value)} />
           <Choice label={words.theme} value={theme} options={Object.entries(words.themes)} onPick={value => pickTheme(value as ThemeChoice)} />
           <Toggle label={words.motion} on={setting("motion", "true") === "true"} onChange={on => store.set("motion", String(on))} />
+        </Group>
+        <Group title={updateWords.updates}>
+          {phase === "ready" ? (
+            <Link label={`Skyra ${appVersion()}`} detail={updateWords.line(updates.update)} action={updateWords.install} onPress={updates.install} />
+          ) : phase === "current" || phase === "failed" ? (
+            <Link label={`Skyra ${appVersion()}`} detail={updateWords.line(updates.update)} action={updateWords.check} onPress={updates.check} />
+          ) : (
+            <Row label={`Skyra ${appVersion()}`} detail={updateWords.line(updates.update)} />
+          )}
         </Group>
         <Button label={words.signOut} kind="ghost" onPress={confirm} />
       </ScrollView>
@@ -117,6 +135,18 @@ function Toggle({ on, onChange, ...row }: RowProps & { on: boolean; onChange: (o
   )
 }
 
+function Link({ value, action, onPress, ...row }: RowProps & { value?: string; action?: string; onPress: () => void }) {
+  const { colors } = useLook()
+  const shown = value ?? action ?? ""
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${row.label}, ${shown}`} onPress={onPress} style={({ pressed }) => ({ backgroundColor: pressed ? colors.raised : "transparent" })}>
+      <Row {...row}>
+        <Txt size={16} weight={action ? "medium" : "regular"} color={action ? colors.blueText : colors.second}>{shown}</Txt>
+      </Row>
+    </Pressable>
+  )
+}
+
 type Option = readonly [value: string, label: string]
 
 function Choice({ value, options, onPick, ...row }: RowProps & { value: string; options: readonly Option[]; onPick: (value: string) => void }) {
@@ -131,10 +161,8 @@ function Choice({ value, options, onPick, ...row }: RowProps & { value: string; 
   }
 
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${row.label}, ${shown}`} onPress={() => setOpen(true)} style={({ pressed }) => ({ backgroundColor: pressed ? colors.raised : "transparent" })}>
-      <Row {...row}>
-        <Txt size={16} color={colors.second}>{shown}</Txt>
-      </Row>
+    <>
+      <Link {...row} value={shown} onPress={() => setOpen(true)} />
       <Modal visible={open} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={() => setOpen(false)}>
         <Pressable accessible={false} onPress={() => setOpen(false)} style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.5)" }}>
           <View style={{ paddingTop: 12, paddingBottom: bottom + 12, borderTopLeftRadius: 20, borderTopRightRadius: 20, backgroundColor: colors.surface }}>
@@ -148,6 +176,6 @@ function Choice({ value, options, onPick, ...row }: RowProps & { value: string; 
           </View>
         </Pressable>
       </Modal>
-    </Pressable>
+    </>
   )
 }
