@@ -1,8 +1,7 @@
 import { existsSync } from "node:fs"
 import { join } from "node:path"
+import { limn } from "./limn.ts"
 import { figuresDir } from "./providers/figure.ts"
-
-const limn = () => import(process.env.LIMN ?? new URL("../../../limn/dist/index.js", import.meta.url).href)
 
 // Mirrors what limn/render-qt draws: kindOf in objects.cpp, the spaces in LimnScene::load, the controls in parseControls.
 const draws = {

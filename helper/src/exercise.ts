@@ -1,6 +1,5 @@
+import { limn } from "./limn.ts"
 import { compileScene } from "./scene.ts"
-
-const limn = () => import(process.env.LIMN ?? new URL("../../../limn/dist/index.js", import.meta.url).href)
 
 type Compiled = { exercise: any; scene?: any } | { error: string }
 
