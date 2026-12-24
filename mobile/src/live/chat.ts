@@ -1,6 +1,6 @@
 import { behindOf } from "../../../app/handoff.mjs"
 import { firstLanguage, languageOf, mathNotation } from "../../../app/lesson.mjs"
-import type { AgentEvent, Choice, Open, Plan } from "../../../helper/src/wire.ts"
+import type { AgentEvent, Choice, Open, Plan, ProblemKind } from "../../../helper/src/wire.ts"
 import type { Draft, Fields, Star } from "../data/records"
 import type { Store } from "../data/store"
 import type { Clock } from "../data/sync"
@@ -165,8 +165,9 @@ export function openChat({ id, store, talk, spare, nameOf, clock, language, read
     const fixed = { subject: header.subject ?? "", ...agent(), guess: store.setting("guessFirst") !== "false", pronouns: store.setting("pronouns") as Open["pronouns"] }
     if (!again && !local.keyed && opened === JSON.stringify(fixed)) return
     const resume = local.sessions[speaker()]
+    const mathly = store.setting("mathly") === "true" || !!header.mathly
     const plan = starred()
-    const sent = post({ type: "open", chat: id, ...fixed, ...taught(), ...examSoFar(), ...(resume ? { resume } : {}), ...(plan ? { plan } : {}) })
+    const sent = post({ type: "open", chat: id, ...fixed, ...taught(), ...examSoFar(), ...(mathly ? { mathly } : {}), ...(header.mathly ? { bound: header.mathly } : {}), ...(resume ? { resume } : {}), ...(plan ? { plan } : {}) })
     opened = sent ? JSON.stringify(fixed) : ""
   }
 
@@ -356,12 +357,12 @@ export function openChat({ id, store, talk, spare, nameOf, clock, language, read
     if (local.turn?.taken && !local.keyed) breakOff("cut")
   }
 
-  function problem(kind: "folder_gone" | "not_open") {
+  function problem(kind: ProblemKind) {
     if (local.keyed) return
     opened = ""
     const { turn } = local
     if (!turn) return
-    if (kind === "folder_gone") return breakOff(kind)
+    if (kind !== "not_open") return breakOff(kind)
     if (turn.halted) return finish(null, false)
     if (turn.taken || turn.reopened) return breakOff("unknown")
     local.turn = { ...turn, reopened: true }
@@ -547,7 +548,7 @@ export function openChat({ id, store, talk, spare, nameOf, clock, language, read
       case "planned":
         return planned(event.plan)
       case "next":
-        return add({ role: "next", title: event.title })
+        return add({ role: "next", title: event.title, ...(event.mathly ? { mathly: event.mathly } : {}) })
       case "cards":
         return propose(event.cards)
       case "language":

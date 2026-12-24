@@ -1,11 +1,11 @@
-import type { AgentEvent, Choice, ErrorKind as Failure, Exam, PhoneMessage, Plan, ProblemKind } from "../../../helper/src/wire.ts"
+import type { AgentEvent, Bound, Choice, ErrorKind as Failure, Exam, PhoneMessage, Plan, ProblemKind } from "../../../helper/src/wire.ts"
 import type { Chat, Message } from "../data/records"
 
 export type Outgoing = Extract<PhoneMessage, { chat: string }>
 export type ErrorKind = Failure | ProblemKind | "cut"
 export type Said = Message & { role: string }
-export type Mathly = { kind?: string; key?: string; course?: string; title?: string; courseTitle?: string; subject?: string }
-export type Header = Chat & Partial<Choice> & { language?: string; lesson?: string; plan?: Plan | null; exam?: Pick<Exam, "difficulty" | "scope" | "count"> | null; mathly?: Mathly | null; page?: number; topic?: string; named?: boolean; unseen?: boolean }
+export type Mathly = { course: string; title: string; subject?: string }
+export type Header = Chat & Partial<Choice> & { language?: string; lesson?: string; plan?: Plan | null; exam?: Pick<Exam, "difficulty" | "scope" | "count"> | null; mathly?: Bound | null; page?: number; topic?: string; named?: boolean; unseen?: boolean }
 
 export type Steer = { id: string; text: string; taken?: boolean }
 export type Shot = { name: string; working?: boolean }

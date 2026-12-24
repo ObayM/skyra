@@ -1,4 +1,4 @@
-import type { AgentEvent, AgentId, Choice, HostMessage } from "../../../helper/src/wire.ts"
+import type { AgentEvent, AgentId, Bound, Choice, HostMessage } from "../../../helper/src/wire.ts"
 import { mathlyOpening } from "../../../app/lesson.mjs"
 import type { Subject } from "../data/records"
 import type { Store } from "../data/store"
@@ -126,7 +126,7 @@ export function openLive({ store, link, language, readFile, spare: openSpare = (
     const at = lessons.findIndex(part => part.id === lesson)
     if (at < 0) return null
     const { title } = lessons[at]
-    const bound = mathly ? { mathly: { kind: "lesson", key: lesson, course: mathly.course, title, courseTitle: mathly.title, subject: mathly.subject } } : {}
+    const bound = mathly ? { mathly: { kind: "lesson" as const, key: lesson, course: mathly.course, title, courseTitle: mathly.title, subject: mathly.subject } } : {}
     const started = fresh({ subject, title, named: true, lesson, ...(from ? copied(from) : { language: lastLanguage(subject) }), ...bound })
     started.fixLanguage(title)
     started.report(mathly ? mathlyOpening(title, mathly.title) : lessonOpening(lessons[at], lessons[at - 1], lessons[at + 1]))
@@ -146,12 +146,12 @@ export function openLive({ store, link, language, readFile, spare: openSpare = (
     if (card.chat && store.header(card.chat as string)) return look(chat(card.chat as string))
     const header = from.header()
     const next = following(header)
-    const started = next ? startLesson(header.subject!, next.id, header) : startSuggested(header, card.title as string, card.mathly as Mathly | undefined)
+    const started = next ? startLesson(header.subject!, next.id, header) : startSuggested(header, card.title as string, card.mathly as Bound | undefined)
     if (started) from.linkNext(message, started.id)
     return started
   }
 
-  function startSuggested(from: Header & Choice, title: string, suggested?: Mathly) {
+  function startSuggested(from: Header & Choice, title: string, suggested?: Bound) {
     const mathly = suggested ?? (from.mathly?.kind === "lesson" ? undefined : (from.mathly ?? undefined))
     const lesson = mathly?.kind === "lesson" ? mathly.key : undefined
     const known = lesson && lessonChat(from.subject, lesson)

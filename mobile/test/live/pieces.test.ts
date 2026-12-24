@@ -57,6 +57,12 @@ test("a Mathly lesson tells the agent which lesson was picked", async () => {
   const chat = phone.live.startLesson("s1", "slope-1")!
   expect(chat.view().messages[0].text).toBe('<mathly_start>The learner picked the lesson "Slope of a line" from the course "Algebra" on Mathly to learn now.</mathly_start>')
   await quiet(chat)
+  expect(chat.view().messages.at(-1)).toMatchObject({ role: "error", kind: "mathly_out" })
+  writeFileSync(join(home.dir, "mathly.json"), "{}")
+  await Bun.sleep(200)
+  chat.retry()
+  await quiet(chat)
+  expect(roles(chat).at(-1)).toBe("exercise")
 }, 20_000)
 
 test("a scene's picture comes from the computer", async () => {
