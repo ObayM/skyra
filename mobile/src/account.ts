@@ -41,7 +41,7 @@ export const files: Files = {
     const folder = new Directory(Paths.document, "pictures")
     folder.create({ intermediates: true, idempotent: true })
     const file = new File(folder, name)
-    file.write(bytes)
+    await file.write(bytes)
     return file.uri
   },
   read: url => new File(url).bytes(),
