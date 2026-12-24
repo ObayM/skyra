@@ -212,7 +212,7 @@ Window {
         function onSettingArrived(key, value) {
             const owner = key === "mathly" ? library : window
             const name = key === "mathly" ? "mathlyOn" : key
-            owner[name] = typeof owner[name] === "boolean" ? value === true || value === "true" : value
+            owner[name] = typeof owner[name] === "boolean" ? value === true || value === "true" : typeof owner[name] === "number" ? Number(value) : value
         }
     }
 

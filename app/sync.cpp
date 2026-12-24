@@ -21,7 +21,8 @@ static const QStringList localChatKeys = {QStringLiteral("messages"), QStringLit
                                           QStringLiteral("seen"),     QStringLiteral("cwd"),     QStringLiteral("replying"),
                                           QStringLiteral("book"),     QStringLiteral("bookTitle"), QStringLiteral("pages")};
 static const QStringList syncedSettings = {QStringLiteral("language"), QStringLiteral("guessFirst"), QStringLiteral("pronouns"),
-                                           QStringLiteral("motion"),   QStringLiteral("interfaceLanguage"), QStringLiteral("mathly")};
+                                           QStringLiteral("motion"),   QStringLiteral("interfaceLanguage"), QStringLiteral("mathly"),
+                                           QStringLiteral("dailyReviews")};
 static const QStringList kindOrder = {QStringLiteral("subject"), QStringLiteral("file"), QStringLiteral("chat"),   QStringLiteral("message"), QStringLiteral("stroke"),
                                       QStringLiteral("typed"),   QStringLiteral("star"), QStringLiteral("memory"), QStringLiteral("setting"),
                                       QStringLiteral("card"),    QStringLiteral("review")};
