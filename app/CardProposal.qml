@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls.Basic as Controls
 import Limn
 
 Item {
@@ -17,6 +18,7 @@ Item {
     readonly property var lessons: cards.some(card => card.lesson) ? ChatStore.list().reduce((all, chat) => Object.assign(all, { [chat.chatId]: chat.title }), {}) : ({})
 
     signal changed(var progress)
+    signal edited(int index, var fields)
 
     implicitHeight: replaced ? gone.implicitHeight : box.height
 
@@ -119,11 +121,23 @@ Item {
                         }
                     }
 
+                    IconButton {
+                        visible: !proposal.saved
+                        anchors.right: tick.left
+                        y: 10
+                        path: "M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM92.69,208H48V163.31l88-88L180.69,120ZM192,108.68,147.31,64l24-24L216,84.68Z"
+                        name: qsTr("Edit card")
+                        onClicked: {
+                            editorBox.index = row.index
+                            editorBox.open()
+                        }
+                    }
+
                     Column {
                         id: texts
 
                         y: 12
-                        width: parent.width - (tick.visible ? 48 : 0)
+                        width: parent.width - (tick.visible ? 84 : 0)
                         spacing: 6
 
                         Text {
@@ -148,6 +162,14 @@ Item {
                             paragraphGap: Theme.paragraphGap
                         }
 
+                        CardSide {
+                            visible: !!scene || picture !== ""
+                            width: parent.width
+                            scene: row.modelData.frontScene ?? null
+                            picture: row.modelData.frontPicture ?? ""
+                            notation: proposal.notation
+                        }
+
                         ProseText {
                             width: parent.width
                             markdown: row.modelData.back
@@ -156,6 +178,14 @@ Item {
                             font.pixelSize: Theme.sizeNote
                             lineHeight: Theme.sizeNote * 1.55
                             paragraphGap: Theme.paragraphGap
+                        }
+
+                        CardSide {
+                            visible: !!scene || picture !== ""
+                            width: parent.width
+                            scene: row.modelData.backScene ?? null
+                            picture: row.modelData.backPicture ?? ""
+                            notation: proposal.notation
                         }
 
                         Text {
@@ -192,7 +222,7 @@ Item {
                     wrapMode: Text.Wrap
                     text: proposal.saved ? (proposal.subjectName ? qsTr("Saved %n cards to %1. They come back for review in a few days.", "", proposal.progress.saved).arg(Prose.isolated(proposal.subjectName))
                                                                                                                          : qsTr("Saved %n cards. They come back for review in a few days.", "", proposal.progress.saved))
-                                         : qsTr("Untick the ones you don't want. To change a card, say how in the chat.")
+                                         : qsTr("Untick the ones you don't want. Edit a card here, or say in the chat what to change.")
                     color: Theme.secondText
                     font.pixelSize: Theme.sizeSecond
                 }
@@ -207,6 +237,50 @@ Item {
                     enabled: proposal.kept > 0
                     label: qsTr("Save %n cards", "", proposal.kept)
                     onClicked: proposal.changed(Object.assign({}, proposal.progress, { saved: proposal.kept }))
+                }
+            }
+        }
+    }
+
+    Controls.Popup {
+        id: editorBox
+
+        property int index
+
+        parent: Controls.Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(920, parent.width - 48)
+        height: Math.min(620, parent.height - 48)
+        padding: 1
+        modal: true
+        focus: true
+        closePolicy: Controls.Popup.NoAutoClose
+        onOpened: editorLoader.item.open(proposal.cards[index], "")
+
+        Controls.Overlay.modal: Rectangle {
+            color: Theme.scrim
+        }
+
+        background: Rectangle {
+            radius: Theme.radiusCard
+            color: Theme.night
+            border.color: Theme.surfaceInputLine
+        }
+
+        contentItem: Loader {
+            id: editorLoader
+
+            active: editorBox.visible
+            focus: true
+
+            sourceComponent: CardEditor {
+                proposed: true
+                focus: true
+                proposedNotation: proposal.notation
+                onClosed: editorBox.close()
+                onSaved: fields => {
+                    proposal.edited(editorBox.index, fields)
+                    editorBox.close()
                 }
             }
         }

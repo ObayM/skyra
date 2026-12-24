@@ -13,7 +13,7 @@ Item {
     property bool sidebarOpen
     property int hour: new Date().getHours()
     property var recent: []
-    property int due
+    readonly property int due: Reviews.dueCount
     readonly property var latest: recent[0] ?? null
     readonly property string greeting: hour < 12 ? qsTr("Good morning") : hour < 18 ? qsTr("Good afternoon") : qsTr("Good evening")
     readonly property real inset: Math.max(28, width * 0.06)
@@ -33,7 +33,6 @@ Item {
         if (!visible)
             return
         recent = ChatStore.list().filter(chat => !chat.archived).slice(0, 3)
-        due = Reviews.queue("").length
     }
 
     function subjectIcon(chat) {
@@ -221,7 +220,7 @@ Item {
                     small: true
                     kind: "second"
                     label: qsTr("Review")
-                    onClicked: home.library.openReviews("")
+                    onClicked: home.library.openReviews("all")
                 }
             }
         }

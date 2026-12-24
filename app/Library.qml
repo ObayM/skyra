@@ -1,4 +1,5 @@
 import QtQuick
+import "lesson.mjs" as Lesson
 
 QtObject {
     id: library
@@ -13,6 +14,7 @@ QtObject {
     property string settingsTab: "general"
     property bool browsing
     property string reviewing
+    property bool reviewsOpen
     property bool mathlyOn
     property bool mathlySignedIn
     property bool mathlySigningIn
@@ -153,6 +155,9 @@ QtObject {
         function onCardsProposed(chat, cards) {
             library.live[chat]?.propose(cards)
         }
+        function onCardRewritten(chat, cards) {
+            library.live[chat]?.offer(cards)
+        }
         function onSuggested(chat, title, mathly) {
             library.live[chat]?.suggest(title, mathly)
         }
@@ -175,6 +180,8 @@ QtObject {
             const target = library.live[chat]
             if (!target)
                 return
+            if (target.review)
+                return target.finish(session)
             target.unseen = target !== library.current
             target.finish(session)
             library.updateRow(chat, { unseen: target.unseen })
@@ -306,10 +313,7 @@ QtObject {
     }
 
     onQueryChanged: refresh()
-    onBrowsingChanged: {
-        if (!browsing)
-            reviewing = ""
-    }
+    onBrowsingChanged: if (!browsing) reviewsOpen = false
     onCurrentChanged: {
         if (current)
             subjectPage = ""
@@ -342,6 +346,7 @@ QtObject {
 
     function openMathly() {
         settingsOpen = false
+        reviewsOpen = false
         browsing = true
         subjectPage = ""
     }
@@ -396,43 +401,84 @@ QtObject {
         ChatStore.saveSubjects(subjects)
     }
 
-    function openReviews(subject) {
-        settingsOpen = false
-        current = null
-        mapOpen = false
-        writing = false
-        reviewing = subject || "all"
+    function openReviewsPage() {
+        goHome()
+        reviewsOpen = true
         browsing = true
     }
 
+    function openReviews(deck) {
+        reviewing = deck
+    }
+
     function closeReviews() {
-        browsing = false
+        reviewing = ""
     }
 
-    function talkAboutCard(card, text, context) {
-        const known = card.chat ? ChatStore.list().find(chat => chat.chatId === card.chat && !chat.archived) : null
-        if (known) {
-            openChat(known.chatId)
-        } else {
-            const subject = subjectOf(card.subject)
-            browsing = false
-            subjectPage = ""
-            current = fresh({ subject: subject?.id ?? "", cwd: subject?.folder ?? ChatStore.freeDir, title: card.concept, named: true })
-            lastChat = current.chatId
+    function cardNotation(card) {
+        return Lesson.mathNotation(/[؀-ۿ]/.test(card.concept + card.front) ? "ar" : "en", subjectOf(card.subject))
+    }
+
+    function cardChat(card) {
+        const id = `card-${card.id}`
+        if (!live[id]) {
+            const created = besideCards(id, "card", card.subject, card.chat)
+            const saved = ChatStore.open(id)
+            if (saved.id)
+                created.load(saved)
+            created.settled = created.messages.count
         }
-        if (current.busy)
-            current.queue(text)
-        else
-            current.send(text, context)
-        refresh()
+        live[id].open()
+        return live[id]
     }
 
-    function askAboutCard(card, face, question) {
-        talkAboutCard(card, question, `<review_card>\nQuestion: ${face.front}\nAnswer: ${face.back}\n</review_card>`)
+    function draftChat(subject) {
+        const created = besideCards(`card-${ChatStore.newId()}`, "draft", subject, "")
+        created.open()
+        return created
     }
 
-    function reteach(card, face) {
-        talkAboutCard(card, qsTr("Teach me %1 again.").arg(card.concept), `<review_missed>\nConcept: ${card.concept}\nQuestion: ${face.front}\nAnswer: ${face.back}\n</review_missed>`)
+    function besideCards(id, review, subjectId, lessonId) {
+        const now = new Date().toISOString()
+        const subject = subjectOf(subjectId)
+        const lesson = lessonId ? ChatStore.load(lessonId) : {}
+        const choice = lesson.provider && statusOf(lesson.provider) === "ready" ? choiceFor(lesson.provider, lesson.model, lesson.effort) : starting()
+        const created = chatComponent.createObject(library, Object.assign({
+            chatId: id,
+            review,
+            subject: subject?.id ?? "",
+            cwd: subject?.folder ?? ChatStore.freeDir,
+            language: lesson.language ?? "",
+            title: "card",
+            named: true,
+            created: now,
+            updated: now
+        }, choice)) as Chat
+        live[id] = created
+        liveChanged()
+        return created
+    }
+
+    function dropDraft(chat) {
+        delete live[chat.chatId]
+        Agent.close(chat.chatId)
+        chat.destroy()
+    }
+
+    function cardNote(card, face, grade) {
+        const lesson = ChatStore.list().find(chat => chat.chatId === card.chat)
+        const said = grade ? `\nThey just graded it: ${["again", "hard", "good", "easy"][grade - 1]}.` : ""
+        const from = lesson ? `\nFrom ${lessonDigest(lesson)}` : ""
+        const versions = card.versions?.length ? `\nOther versions: ${JSON.stringify(card.versions)}` : ""
+        return `<review_card>\nConcept: ${card.concept}\nQuestion: ${face.front}\nAnswer: ${face.back}${versions}${said}${from}\n</review_card>`
+    }
+
+    function replaceCard(id, cards) {
+        const old = Reviews.cardOf(id)
+        const [first, ...more] = cards
+        Reviews.change(id, Object.assign({ versions: [], frontScene: null, backScene: null, frontPicture: "", backPicture: "" }, first))
+        for (const card of more)
+            Reviews.add(Object.assign({}, card, { subject: old.subject, chat: old.chat }))
     }
 
     function pastLessons(subjectId) {

@@ -62,7 +62,19 @@ qt_add_qml_module(skyra
         NextCard.qml
         CardProposal.qml
         Reviews.qml
-        ReviewView.qml
+        ReviewSession.qml
+        ReviewsPage.qml
+        DecksTab.qml
+        CardsTab.qml
+        StatsTab.qml
+        CardEditor.qml
+        CardPreview.qml
+        CardPanel.qml
+        CardRewrite.qml
+        TextBox.qml
+        CardSide.qml
+        IconButton.qml
+        ActionMenu.qml
         Exam.qml
         ExamDialog.qml
         ExamBar.qml
@@ -89,6 +101,7 @@ qt_add_qml_module(skyra
         lesson.mjs
         handoff.mjs
         fsrs.mjs
+        reviews.mjs
     SOURCES
         account.h account.cpp
         agent.h agent.cpp

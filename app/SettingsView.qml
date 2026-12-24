@@ -185,6 +185,19 @@ Flickable {
                     onToggled: view.prefs.guessFirst = !view.prefs.guessFirst
                 }
             }
+
+            SettingsRow {
+                width: parent.width
+                label: qsTr("Reviews a day")
+                detail: qsTr("You can keep going after that.")
+
+                Select {
+                    name: qsTr("Reviews a day")
+                    value: String(view.prefs.dailyReviews)
+                    options: [10, 20, 30, 50, 100].map(count => ({ value: String(count), label: String(count) })).concat([{ value: "9999", label: qsTr("No limit") }])
+                    onPicked: value => view.prefs.dailyReviews = Number(value)
+                }
+            }
         }
 
         Group {
@@ -354,6 +367,10 @@ Flickable {
                     { label: qsTr("Stop the reply"), keys: ["Esc"] },
                     { label: qsTr("Open or close the pad"), keys: ["P"] },
                     { label: qsTr("Undo on the pad"), keys: ["Ctrl", "Z"] },
+                    { label: qsTr("Reviews: show the answer, then Good"), keys: ["Space"] },
+                    { label: qsTr("Reviews: Again, Hard, Good, Easy"), keys: ["1", "2", "3", "4"] },
+                    { label: qsTr("Reviews: undo the last card"), keys: ["Ctrl", "Z"] },
+                    { label: qsTr("Reviews: edit, skip or ask about a card"), keys: ["E", "S", "A"] },
                     { label: qsTr("Zoom in"), keys: ["Ctrl", "="] },
                     { label: qsTr("Zoom out"), keys: ["Ctrl", "-"] },
                     { label: qsTr("Close settings"), keys: ["Esc"] }

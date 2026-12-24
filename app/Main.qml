@@ -20,14 +20,16 @@ Window {
     property string padEdge
     property bool guessFirst: true
     property string pronouns
+    property int dailyReviews: 20
     property bool signInOfferClosed
     property bool motion: true
     property string appearance: "system"
     readonly property bool light: appearance === "light" || appearance === "system" && Application.styleHints.colorScheme === Qt.ColorScheme.Light
     property bool sidebarOpen: true
+    readonly property bool reviewing: introduced && library.reviewing !== ""
     readonly property bool studying: introduced && !!library.current && !library.settingsOpen && !library.browsing
-    readonly property bool homeShown: introduced && !library.current && !library.settingsOpen && !library.browsing && !library.mapOpen && !library.subjectPage
-    readonly property bool subjectShown: introduced && !library.current && !library.settingsOpen && !library.browsing && !library.mapOpen && !!library.subjectPage
+    readonly property bool homeShown: introduced && !reviewing && !library.current && !library.settingsOpen && !library.browsing && !library.mapOpen && !library.subjectPage
+    readonly property bool subjectShown: introduced && !reviewing && !library.current && !library.settingsOpen && !library.browsing && !library.mapOpen && !!library.subjectPage
     property real sidebarShown: sidebarOpen ? 1 : 0
     property int zoom: 125
     readonly property var zoomSteps: [100, 110, 125, 150]
@@ -69,6 +71,7 @@ Window {
     }
     onActiveChanged: if (active) PenArea.findTablet()
     onPenAreaChanged: PenArea.keepIn(penArea, width)
+    onReviewingChanged: if (!reviewing) composer.focusInput()
     onPadShownChanged: if (!padShown && pad.activeFocus) composer.focusInput()
     onSidebarOpenChanged: {
         if (sidebarOpen)
@@ -114,6 +117,18 @@ Window {
         target: Agent
         property: "profile"
         value: ({ guess: window.guessFirst, pronouns: window.pronouns, mathly: library.mathlyOn && library.mathlySignedIn })
+    }
+
+    Binding {
+        target: Reviews
+        property: "dailyLimit"
+        value: window.dailyReviews
+    }
+
+    Binding {
+        target: Reviews
+        property: "subjects"
+        value: library.subjectMap
     }
 
     Binding {
@@ -174,6 +189,7 @@ Window {
         property alias language: window.language
         property alias guessFirst: window.guessFirst
         property alias pronouns: window.pronouns
+        property alias dailyReviews: window.dailyReviews
         property alias signInOfferClosed: window.signInOfferClosed
         property alias motion: window.motion
         property alias appearance: window.appearance
@@ -269,7 +285,7 @@ Window {
         id: sidebar
 
         z: 4
-        visible: window.introduced && (window.sidebarOpen || window.sidebarShown > 0)
+        visible: window.introduced && !window.reviewing && (window.sidebarOpen || window.sidebarShown > 0)
         anchors.left: parent.left
         anchors.leftMargin: window.sidebarSpace - width
         height: parent.height
@@ -303,7 +319,7 @@ Window {
             return progress.pointOf(skill)
         }
 
-        visible: window.introduced
+        visible: window.introduced && !window.reviewing
         anchors.left: parent.left
         anchors.leftMargin: window.sidebarSpace + (window.padBySidebar && window.padShown && !window.padOverlays ? window.padSpace : 0)
         width: window.room - (window.padShown && !window.padOverlays ? window.padSpace : 0)
@@ -423,7 +439,7 @@ Window {
         Loader {
             id: mathlyView
 
-            active: library.browsing && !library.reviewing
+            active: library.browsing && !library.reviewsOpen
             anchors.top: topBar.bottom
             anchors.bottom: parent.bottom
             width: parent.width
@@ -435,13 +451,15 @@ Window {
         }
 
         Loader {
-            active: library.reviewing !== ""
+            id: reviewsPage
+
+            active: library.reviewsOpen
             anchors.top: topBar.bottom
             anchors.bottom: parent.bottom
             width: parent.width
             onLoaded: item.forceActiveFocus()
 
-            sourceComponent: ReviewView {
+            sourceComponent: ReviewsPage {
                 library: window.library
             }
         }
@@ -621,7 +639,19 @@ Window {
         }
     }
 
+    Loader {
+        z: 5
+        active: window.reviewing
+        anchors.fill: parent
+        onLoaded: item.forceActiveFocus()
+
+        sourceComponent: ReviewSession {
+            library: window.library
+        }
+    }
+
     Shortcut {
+        enabled: !window.reviewing
         sequence: "Ctrl+N"
         onActivated: window.newChat()
     }
@@ -650,7 +680,7 @@ Window {
 
     Shortcut {
         sequence: "/"
-        enabled: window.introduced
+        enabled: window.introduced && !window.reviewing
         onActivated: {
             window.sidebarOpen = true
             sidebar.focusSearch()
@@ -659,7 +689,7 @@ Window {
 
     Shortcut {
         sequence: "Ctrl+B"
-        enabled: window.introduced
+        enabled: window.introduced && !window.reviewing
         onActivated: window.sidebarOpen = !window.sidebarOpen
     }
 
@@ -674,8 +704,10 @@ Window {
 
     Shortcut {
         sequence: "Esc"
-        enabled: library.browsing
+        enabled: library.browsing && !window.reviewing
         onActivated: {
+            if (reviewsPage.item?.goBack())
+                return
             library.browsing = false
             composer.focusInput()
         }

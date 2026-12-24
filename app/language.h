@@ -27,6 +27,6 @@ signals:
     void currentChanged();
 
 private:
-    QString m_current = QStringLiteral("en");
+    QString m_current;
     QTranslator m_translator;
 };

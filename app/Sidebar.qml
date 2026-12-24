@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls.Basic as Controls
-import QtQuick.Effects
 import QtQml.Models
 
 Rectangle {
@@ -218,6 +217,26 @@ Rectangle {
             icon: "M102 40Q113 123 196 134Q113 145 102 228Q91 145 8 134Q91 123 102 40ZM201 8Q206 46 244 51Q206 56 201 94Q196 56 158 51Q196 46 201 8Z"
             selected: !sidebar.library.current && sidebar.library.mapOpen && !sidebar.library.browsing
             onClicked: sidebar.library.openSky()
+        }
+
+        NavRow {
+            id: reviewsRow
+
+            label: qsTr("Reviews")
+            icon: "M184,72H40A16,16,0,0,0,24,88V200a16,16,0,0,0,16,16H184a16,16,0,0,0,16-16V88A16,16,0,0,0,184,72Zm0,128H40V88H184V200ZM232,56V176a8,8,0,0,1-16,0V56H64a8,8,0,0,1,0-16H216A16,16,0,0,1,232,56Z"
+            selected: sidebar.library.reviewsOpen
+            onClicked: sidebar.library.openReviewsPage()
+
+            Text {
+                visible: Reviews.dueCount > 0
+                anchors.right: parent.right
+                anchors.rightMargin: 12
+                anchors.verticalCenter: parent.verticalCenter
+                text: Reviews.dueCount
+                color: Theme.secondText
+                font.pixelSize: Theme.sizeSmall
+                font.features: Theme.numbers
+            }
         }
 
         NavRow {
@@ -721,95 +740,15 @@ Rectangle {
         library: sidebar.library
     }
 
-    Controls.Popup {
+    ActionMenu {
         id: rowMenu
 
-        property var actions: []
         property string renames
 
-        padding: 6
-        focus: true
-        closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
         onClosed: {
             if (renames)
                 sidebar.editing = renames
             renames = ""
-        }
-
-        background: Item {
-            RectangularShadow {
-                anchors.fill: parent
-                offset.y: 16
-                blur: 40
-                spread: -12
-                radius: Theme.radiusButton
-                color: Theme.menuShadow
-            }
-
-            Rectangle {
-                anchors.fill: parent
-                radius: Theme.radiusButton
-                color: Theme.raised
-                border.color: Theme.surfaceInputLine
-
-                EdgeLight {
-                    inset: Theme.radiusButton
-                }
-            }
-        }
-
-        enter: Transition {
-            NumberAnimation {
-                property: "opacity"
-                from: 0
-                to: 1
-                duration: Theme.menuInDuration
-            }
-        }
-
-        exit: Transition {
-            NumberAnimation {
-                property: "opacity"
-                to: 0
-                duration: Theme.menuOutDuration
-            }
-        }
-
-        contentItem: Column {
-            Repeater {
-                model: rowMenu.actions
-
-                delegate: Pressable {
-                    id: action
-
-                    required property var modelData
-
-                    width: 160
-                    height: 36
-                    pressScale: Theme.rowPressScale
-                    Accessible.role: Accessible.MenuItem
-                    Accessible.name: modelData.label
-                    onClicked: {
-                        rowMenu.close()
-                        action.modelData.act()
-                    }
-
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: Theme.radiusRow - 2
-                        color: action.containsMouse ? Theme.hover : "transparent"
-                    }
-
-                    Text {
-                        anchors.left: parent.left
-                        anchors.leftMargin: 12
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: action.modelData.label
-                        color: Theme.text
-                        font.pixelSize: Theme.sizeSecond
-                    }
-                }
-            }
         }
     }
 

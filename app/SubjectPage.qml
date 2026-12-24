@@ -19,7 +19,7 @@ Flickable {
     property var others: []
     property var nextUp: null
     property int stars
-    property int due
+    readonly property int due: Reviews.queue(subjectId).length
     property int past
 
     component Label: Text {
@@ -114,7 +114,6 @@ Flickable {
         })
         others = chats.filter(chat => !chat.archived && !ids.includes(chat.lesson))
         stars = Sky.count(star => chats.some(chat => chat.chatId === Sky.lessonOf(star)))
-        due = Reviews.queue(subject.id).length
         past = library.pastLessons(subject.id).length
         const going = rows.filter(row => row.chat && !row.done).sort((a, b) => b.chat.updated.localeCompare(a.chat.updated))
         nextUp = going[0] ?? rows.find(row => !row.chat) ?? null
