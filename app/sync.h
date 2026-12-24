@@ -79,7 +79,6 @@ private:
     qint64 m_cursor = 0;
     QHash<QString, Record> m_records;
     QHash<QString, QString> m_files;
-    QVariantMap m_arrived;
     QHash<QString, std::pair<QString, QString>> m_hashes;
     QSet<QString> m_uploaded;
     QList<Download> m_downloads;

@@ -314,8 +314,6 @@ void Sync::run()
             QTimer::singleShot(0, this, &Sync::run);
             return;
         }
-        if (!m_arrived.isEmpty())
-            emit arrived(std::exchange(m_arrived, {}));
         emit synced(QDateTime::currentDateTimeUtc());
         transfer();
     });
@@ -666,7 +664,7 @@ void Sync::apply(const QJsonArray &changes)
     }
     if (QFile log(m_root.filePath(QStringLiteral("reviews.jsonl"))); !answers.isEmpty() && log.open(QIODevice::Append))
         log.write(answers);
-    QStringList chatIds = m_arrived.value(QStringLiteral("chats")).toStringList();
+    QStringList chatIds;
     for (auto it = chats.begin(); it != chats.end(); ++it) {
         QJsonObject &chat = *it;
         QJsonArray messages = chat.value(u"messages").toArray();
@@ -676,28 +674,31 @@ void Sync::apply(const QJsonArray &changes)
             const QString folder = folderOf(chat.value(u"subject").toString());
             chat[u"cwd"] = folder.isEmpty() ? m_root.filePath(QStringLiteral("free")) : folder;
         }
-        if (writeJson(chatDir.filePath(it.key() + QStringLiteral(".json")), chat) && !chatIds.contains(it.key()))
+        if (writeJson(chatDir.filePath(it.key() + QStringLiteral(".json")), chat))
             chatIds.append(it.key());
     }
-    QStringList padIds = m_arrived.value(QStringLiteral("pads")).toStringList();
+    QStringList padIds;
     for (auto it = pads.cbegin(); it != pads.cend(); ++it) {
-        if (writeJson(chatDir.filePath(it.key() + QStringLiteral(".pad.json")), {{"strokes", it.value()}}) && !padIds.contains(it.key()))
+        if (writeJson(chatDir.filePath(it.key() + QStringLiteral(".pad.json")), {{"strokes", it.value()}}))
             padIds.append(it.key());
     }
     for (const QString &id : std::as_const(typed)) {
         if (!padIds.contains(id))
             padIds.append(id);
     }
+    QVariantMap what;
     if (!chatIds.isEmpty())
-        m_arrived.insert(QStringLiteral("chats"), chatIds);
+        what.insert(QStringLiteral("chats"), chatIds);
     if (!padIds.isEmpty())
-        m_arrived.insert(QStringLiteral("pads"), padIds);
+        what.insert(QStringLiteral("pads"), padIds);
     if (starsChanged)
-        m_arrived.insert(QStringLiteral("stars"), true);
+        what.insert(QStringLiteral("stars"), true);
     if (cardsChanged || !answers.isEmpty())
-        m_arrived.insert(QStringLiteral("cards"), true);
+        what.insert(QStringLiteral("cards"), true);
     if (subjectsChanged)
-        m_arrived.insert(QStringLiteral("subjects"), true);
+        what.insert(QStringLiteral("subjects"), true);
+    if (!what.isEmpty())
+        emit arrived(what);
 }
 
 void Sync::load()
