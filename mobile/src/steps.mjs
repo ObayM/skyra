@@ -1,4 +1,4 @@
-const HIDDEN = new Set(["result", "plan", "check", "switch", "next", "error"])
+const HIDDEN = new Set(["result", "plan", "check", "next", "error"])
 const TURNS = new Set(["learner", "result", "check"])
 const PAGE = 500
 const HEADING = /^#{1,6}\s/
@@ -42,11 +42,12 @@ function turnsOf(messages) {
 }
 
 function answering(before, next) {
-    const [reply, rest] = before?.messages.at(-1).role === "exercise" && !before.reply ? replyIn(next.messages[0]) : []
+    const said = next.messages.findIndex(message => message.role !== "switch")
+    const [reply, rest] = before?.messages.at(-1).role === "exercise" && !before.reply && said >= 0 ? replyIn(next.messages[said]) : []
     if (!reply)
         return next
     before.reply = reply
-    const messages = [...(rest ? [rest] : []), ...next.messages.slice(1)]
+    const messages = [...next.messages.slice(0, said), ...(rest ? [rest] : []), ...next.messages.slice(said + 1)]
     return messages.length ? { ...next, messages } : null
 }
 

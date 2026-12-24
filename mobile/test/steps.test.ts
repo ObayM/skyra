@@ -25,8 +25,15 @@ test("a learner message opens the step it belongs to", () => {
         .toEqual(["agent", "learner agent exercise", "learner learner agent"])
 })
 
+test("a switched agent shows as a line, and the answer to an exercise still sits under it", () => {
+    const messages = ["learner", "switch", "agent", "exercise", "result", "switch", "agent"].map(role => say(role, role === "agent" ? "Right." : ""))
+    const steps = stepsOf(messages)
+    expect(steps.map(step => step.messages.map((message: Said) => message.role).join(" "))).toEqual(["learner switch agent exercise", "switch"])
+    expect(steps[0].reply.role).toBe("agent")
+})
+
 test("bookkeeping messages are left out and do not cut a step", () => {
-    const messages = ["result", "plan", "agent", "switch", "exercise", "result", "next", "error"].map(role => say(role))
+    const messages = ["result", "plan", "agent", "exercise", "result", "next", "error"].map(role => say(role))
     expect(shape(messages)).toEqual(["agent exercise"])
 })
 

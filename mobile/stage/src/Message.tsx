@@ -25,7 +25,7 @@ export const Message = memo(function Message({ message, notation, onTurn }: Prop
 })
 
 function Body({ message, notation, onTurn }: Props) {
-  const { padLine, markLine, examLine } = useWords()
+  const { padLine, switched, markLine, examLine } = useWords()
   switch (message.role) {
     case "learner":
       return (
@@ -44,6 +44,8 @@ function Body({ message, notation, onTurn }: Props) {
       return <Exercise message={message} notation={notation} onTurn={onTurn} />
     case "pad":
       return <p className="quiet">{padLine(message.wrong)}</p>
+    case "switch":
+      return <p className="quiet">{switched(message.text)}</p>
     case "cards":
       return <Cards message={message} notation={notation} />
     case "mark":
