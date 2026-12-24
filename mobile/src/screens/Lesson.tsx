@@ -15,7 +15,7 @@ const labels = { check: "check", retry: "tryAgain", next: "next", done: "done", 
 export function Lesson({ store, id, onClose }: { store: Store; id: string; onClose: () => void }) {
   const words = useWords()
   const lesson = useMemo(() => {
-    const chat = store.chats().find(known => known.id === id)!
+    const chat = store.allChats().find(known => known.id === id)!
     const messages = store.chat(id)
     return { title: chat.title ?? "", steps: withPictures(store, stepsOf(messages)), notation: lessonNotation(store, chat, messages) }
   }, [id])

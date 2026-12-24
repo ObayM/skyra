@@ -76,6 +76,7 @@ export function openStore(db: Database, now: () => number = Date.now) {
   const collections = new Map<Topic, { touch: (id: string) => void }>([["card", cards], ["review", answers], ["subject", subjects], ["chat", chats], ["star", stars]])
 
   let pulled: boolean | null = null
+  let shown: { all: Chat[]; open: Chat[] } | null = null
 
   const rules = rulesInUse()
   if (state("rules") !== rules) {
@@ -117,7 +118,13 @@ export function openStore(db: Database, now: () => number = Date.now) {
 
   function loadChats(ids?: string[]) {
     const begun = new Set(db.all<{ owner: string }>("select distinct owner from records where kind = 'message' and deleted = 0").map(({ owner }) => owner))
-    return new Map([...loadRecords<Chat>("chat", ids)].filter(([id, chat]) => begun.has(id) && !chat.archived))
+    return new Map([...loadRecords<Chat>("chat", ids)].filter(([id]) => begun.has(id)))
+  }
+
+  function openChats() {
+    const all = chats.list()
+    if (shown?.all !== all) shown = { all, open: all.filter(chat => !chat.archived) }
+    return shown.open
   }
 
   function loadCards(ids?: string[]) {
@@ -270,7 +277,8 @@ export function openStore(db: Database, now: () => number = Date.now) {
     card: cards.get,
     answers: answers.list,
     subjects: subjects.list,
-    chats: chats.list,
+    chats: openChats,
+    allChats: chats.list,
     stars: stars.list,
 
     chat(id: string) {
