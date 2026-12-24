@@ -1963,8 +1963,8 @@ Two things and you&apos;re in.</source>
         <translation>لا يمكن لـ Skyra فعل ذلك الآن. حاول مجددًا بعد بضع دقائق.</translation>
     </message>
     <message>
-        <source>Skyra signed that phone out because its answer did not match this code. Try again with a new code.</source>
-        <translation>سجّل Skyra خروج ذلك الهاتف لأن رده لا يطابق هذا الرمز. حاول مجددًا برمز جديد.</translation>
+        <source>Skyra signed that phone out because it could not confirm this code. Try again with a new code.</source>
+        <translation>سجّل Skyra خروج ذلك الهاتف لأنه لم يؤكد هذا الرمز. حاول مجددًا برمز جديد.</translation>
     </message>
     <message>
         <source>Skyra on your phone</source>
@@ -2012,7 +2012,7 @@ Two things and you&apos;re in.</source>
     </message>
     <message>
         <source>Open Skyra on your phone, tap Scan code, and point the camera here. The code works once.</source>
-        <translation>افتح Skyra على هاتفك، واضغط على مسح الرمز، ثم وجّه الكاميرا إلى هنا. يعمل الرمز مرة واحدة.</translation>
+        <translation>افتح Skyra على هاتفك، واضغط على مسح الرمز، ثم وجّه الكاميرا إلى الرمز. يعمل الرمز مرة واحدة.</translation>
     </message>
     <message>
         <source>Added %1</source>

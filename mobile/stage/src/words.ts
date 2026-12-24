@@ -13,8 +13,8 @@ const en = {
   learned: "Right. That one is yours now",
   notYet: "Not yet.",
   padLine: (line: number) => `Line ${line} on your pad`,
-  noScene: "Skyra cannot draw this scene yet.",
-  noMessage: "Skyra cannot show this part here yet.",
+  noScene: "Skyra cannot draw this scene on your phone yet. Open it on your computer.",
+  noMessage: "Skyra cannot show this part on your phone yet. Open it on your computer.",
 }
 
 const ar: typeof en = {
@@ -30,8 +30,8 @@ const ar: typeof en = {
   learned: "صحيح. هذه النجمة لك الآن",
   notYet: "ليس بعد.",
   padLine: line => `السطر ${line} على لوحك`,
-  noScene: "لا يستطيع Skyra رسم هذا المشهد بعد.",
-  noMessage: "لا يستطيع Skyra عرض هذا الجزء هنا بعد.",
+  noScene: "لا يستطيع Skyra رسم هذا المشهد على هاتفك بعد. افتحه على حاسوبك.",
+  noMessage: "لا يستطيع Skyra عرض هذا الجزء على هاتفك بعد. افتحه على حاسوبك.",
 }
 
 export const useWords = () => (useSettings().language === "ar" ? ar : en)

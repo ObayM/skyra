@@ -17,7 +17,7 @@ Column {
         signed_out: qsTr("Your account signed out. Sign in again, then add your phone."),
         offline: qsTr("Skyra cannot reach its server. Check your connection and try again."),
         server: qsTr("Skyra cannot do that right now. Try again in a few minutes."),
-        unsafe: qsTr("Skyra signed that phone out because its answer did not match this code. Try again with a new code.")
+        unsafe: qsTr("Skyra signed that phone out because it could not confirm this code. Try again with a new code.")
     })[problem] ?? ""
 
     spacing: 28

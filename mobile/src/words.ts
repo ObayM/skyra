@@ -11,12 +11,12 @@ const en = {
   cameraOff: "Skyra cannot use the camera. Allow it in Android settings, then try again.",
   openSettings: "Open settings",
   signingIn: "Signing in",
-  gettingSky: "Getting your sky",
+  gettingSky: "Setting up your phone",
   gettingSkyMore: "Your cards and lessons are on their way. The first time takes about a minute.",
   refused: {
-    notSkyra: "That is not a Skyra code. Scan the one in Settings, Phone.",
-    incomplete: "That is not a Skyra code. Scan the one in Settings, Phone.",
-    malformed: "That is not a Skyra code. Scan the one in Settings, Phone.",
+    notSkyra: "That is not a Skyra code. Scan the one in Settings, then Phone.",
+    incomplete: "That is not a Skyra code. Scan the one in Settings, then Phone.",
+    malformed: "That is not a Skyra code. Scan the one in Settings, then Phone.",
     expired: "That code expired. Show a new one on your computer.",
     tooMany: "Too many tries. Wait an hour, then try again.",
     offline: "Skyra cannot reach its server. Check your connection, then try again.",
@@ -50,7 +50,7 @@ const en = {
   signOut: "Sign out",
   signOutTitle: "Sign out on this phone?",
   signOutMore: "Your cards and lessons stay in your account.",
-  signedOut: "This phone was signed out. Scan the code again to sign back in.",
+  signedOut: "This phone was signed out. Scan a new code on your computer to sign in again.",
 }
 
 const ar: typeof en = {
@@ -59,15 +59,15 @@ const ar: typeof en = {
   scan: "مسح الرمز",
   aim: "وجّه الكاميرا إلى الرمز على حاسوبك.",
   cancel: "إلغاء",
-  cameraOff: "لا يمكن لـ Skyra استخدام الكاميرا. اسمح بها في إعدادات Android، ثم حاول مجددًا.",
+  cameraOff: "لا يمكن لـ Skyra استخدام الكاميرا. اسمح باستخدامها في إعدادات Android، ثم حاول مجددًا.",
   openSettings: "فتح الإعدادات",
   signingIn: "جارٍ تسجيل الدخول",
-  gettingSky: "جارٍ جلب سمائك",
+  gettingSky: "جارٍ تجهيز هاتفك",
   gettingSkyMore: "بطاقاتك ودروسك في الطريق. تستغرق المرة الأولى نحو دقيقة.",
   refused: {
-    notSkyra: "هذا ليس رمز Skyra. امسح الرمز الموجود في الإعدادات، الهاتف.",
-    incomplete: "هذا ليس رمز Skyra. امسح الرمز الموجود في الإعدادات، الهاتف.",
-    malformed: "هذا ليس رمز Skyra. امسح الرمز الموجود في الإعدادات، الهاتف.",
+    notSkyra: "هذا ليس رمز Skyra. امسح الرمز الموجود في الإعدادات ثم الهاتف.",
+    incomplete: "هذا ليس رمز Skyra. امسح الرمز الموجود في الإعدادات ثم الهاتف.",
+    malformed: "هذا ليس رمز Skyra. امسح الرمز الموجود في الإعدادات ثم الهاتف.",
     expired: "انتهت صلاحية هذا الرمز. اعرض رمزًا جديدًا على حاسوبك.",
     tooMany: "محاولات كثيرة. انتظر ساعة، ثم حاول مجددًا.",
     offline: "لا يمكن لـ Skyra الوصول إلى خادمه. تحقّق من اتصالك، ثم حاول مجددًا.",
@@ -101,7 +101,7 @@ const ar: typeof en = {
   signOut: "تسجيل الخروج",
   signOutTitle: "تسجيل الخروج من هذا الهاتف؟",
   signOutMore: "تبقى بطاقاتك ودروسك في حسابك.",
-  signedOut: "تم تسجيل خروج هذا الهاتف. امسح الرمز مرة أخرى لتسجيل الدخول.",
+  signedOut: "تم تسجيل الخروج من هذا الهاتف. امسح رمزًا جديدًا على حاسوبك لتسجيل الدخول مجددًا.",
 }
 
 const counted = {
@@ -118,9 +118,9 @@ const counted = {
   ar: {
     due: ["لا توجد مراجعات مستحقة", "مراجعة واحدة مستحقة", "مراجعتان مستحقتان", "# مراجعات مستحقة", "# مراجعة مستحقة", "# مراجعة مستحقة"],
     left: ["", "بطاقة واحدة متبقية", "بطاقتان متبقيتان", "# بطاقات متبقية", "# بطاقة متبقية", "# بطاقة متبقية"],
-    repeats: ["", "بطاقة واحدة لتراها مجددًا", "بطاقتان لتراهما مجددًا", "# بطاقات لتراها مجددًا", "# بطاقة لتراها مجددًا", "# بطاقة لتراها مجددًا"],
+    repeats: ["", "بطاقة واحدة لإعادتها", "بطاقتان لإعادتهما", "# بطاقات لإعادتها", "# بطاقة لإعادتها", "# بطاقة لإعادتها"],
     back: ["", "تعود بطاقة واحدة غدًا.", "تعود بطاقتان غدًا.", "تعود # بطاقات غدًا.", "تعود # بطاقة غدًا.", "تعود # بطاقة غدًا."],
-    more: ["", "بطاقة أخرى مستحقة اليوم.", "بطاقتان أخريان مستحقتان اليوم.", "# بطاقات أخرى مستحقة اليوم.", "# بطاقة أخرى مستحقة اليوم.", "# بطاقة أخرى مستحقة اليوم."],
+    more: ["", "بطاقة واحدة أخرى مستحقة اليوم.", "بطاقتان أخريان مستحقتان اليوم.", "# بطاقات أخرى مستحقة اليوم.", "# بطاقة أخرى مستحقة اليوم.", "# بطاقة أخرى مستحقة اليوم."],
     days: ["اليوم", "يوم واحد", "يومان", "# أيام", "# يومًا", "# يوم"],
     months: ["", "شهر واحد", "شهران", "# أشهر", "# شهرًا", "# شهر"],
     years: ["", "سنة واحدة", "سنتان", "# سنوات", "# سنة", "# سنة"],
@@ -140,7 +140,7 @@ export function wordsIn(language: "en" | "ar") {
   return {
     ...(language === "ar" ? ar : en),
     count,
-    knew: (first: number, total: number) => (language === "ar" ? `انتهيت. عرفت ${first} من ${total} بطاقة من المرة الأولى.` : `Done. You knew ${first} of ${total} cards the first time.`),
+    knew: (first: number, total: number) => (language === "ar" ? `انتهيت. عرفت ${first} من ${total} من البطاقات من المرة الأولى.` : `Done. You knew ${first} of ${total} ${total === 1 ? "card" : "cards"} the first time.`),
     connect: (name: string) => (language === "ar" ? `الاتصال بـ \u2068${name}\u2069` : `Connect to ${name}`),
     step: (at: number, total: number) => (language === "ar" ? `الخطوة ${at} من ${total}` : `Step ${at} of ${total}`),
     wait(days: number) {
