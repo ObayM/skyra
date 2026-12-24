@@ -58,6 +58,58 @@ def slow_swipe(name, *path):
     time.sleep(2); shot(name); move.wait()
 def seen(name, *wanted): steps.append((name, bool(find(*wanted, wait=6))))
 def swipe(x0, y0, x1, y1, ms=180): adb("shell", "input", "swipe", *map(str, (x0, y0, x1, y1, ms)))
+ADD, SEND = ("^Add a photo$", "^أضف صورة$"), ("^Send$", "^إرسال$")
+def sideways():
+    from PIL import Image, ImageDraw
+    upright = Image.new("RGB", (1800, 2400), "#e8e2d0")
+    pen = ImageDraw.Draw(upright)
+    pen.rectangle((0, 0, 500, 500), fill="#d02020")
+    for line in range(8): pen.line((200, 800 + line * 180, 1500, 800 + line * 180), fill="#203060", width=14)
+    exif = Image.Exif(); exif[0x0112] = 6; exif[0x010F] = "SecretCamera"
+    exif.get_ifd(0x8825).update({1: "N", 2: (30.0, 2.0, 0.0), 3: "E", 4: (31.0, 14.0, 0.0)})
+    upright.rotate(90, expand=True).save(f"{OUT}/sideways.jpg", quality=92, exif=exif)
+    adb("push", f"{OUT}/sideways.jpg", "/sdcard/Pictures/sideways.jpg")
+    print("SCAN", adb("shell", "content", "call", "--uri", "content://media/", "--method", "scan_volume", "--arg", "external_primary"), flush=True)
+def uploaded():
+    from PIL import Image
+    found = []
+    for folder, _, names in os.walk(f"{OUT}/blobs"):
+        for name in names:
+            path = f"{folder}/{name}"
+            if open(path, "rb").read(3) != b"\xff\xd8\xff": continue
+            image = Image.open(path)
+            found.append((image.size, len(image.getexif()), image.convert("RGB").getpixel((40, 40)), os.path.getsize(path), b"SecretCamera" in open(path, "rb").read()))
+    print("UPLOADED", found, flush=True)
+    return found
+def photos():
+    sideways()
+    step("c0-camera", "^Ask with a photo$", "^اسأل بصورة$")
+    tap("While using the app", wait=8); time.sleep(4); shot("c1-camera")
+    step("c2-taken", "^Take photo$", "^التقاط الصورة$"); time.sleep(3); shot("c3-crop")
+    swipe(w - 60, h // 2 + 100, w * 2 // 3, h // 2 + 100, 400); time.sleep(0.6); shot("c4-cropped")
+    step("c5-again", "^Take again$", "^إعادة الالتقاط$")
+    step("c6-picker", "^Choose from your photos$", "^الاختيار من صورك$"); time.sleep(2); shot("c6-picker-later")
+    step("c7-picked", "^Photo taken", "Photo.*20", wait=10); time.sleep(3); shot("c8-upright")
+    step("c9-turned", "^Turn$", "^تدوير$"); time.sleep(2); shot("d0-turned")
+    for _ in range(3): tap("^Turn$", "^تدوير$"); time.sleep(2)
+    step("d1-used", "^Use photo$", "^استخدام الصورة$"); time.sleep(2); shot("d2-new")
+    step("d3-started", "^Start$", "^بدء$")
+    seen("the reply to a photo", "Which part stops you")
+    time.sleep(2); shot("d4-asked")
+    tap("^Ask$", "^اسأل$"); time.sleep(1); shot("d5-ask"); adb("shell", "input", "text", "ask%s1"); time.sleep(0.6)
+    step("d6-sent", *SEND); time.sleep(5); shot("d7-exercise")
+    step("d8-photo", *ADD); time.sleep(3)
+    step("d9-taken", "^Take photo$", "^التقاط الصورة$"); time.sleep(3); shot("e0-working")
+    step("e1-sent", *SEND)
+    seen("the reply to working", "I read your working")
+    steps.append(("the box", bool(find("Look at the boxed line", wait=12)))); time.sleep(1); shot("e2-boxed")
+    print("PAGE photo", js("JSON.stringify([...document.querySelectorAll('.photo')].map(p => [p.querySelector('img')?.naturalWidth, p.querySelector('img')?.naturalHeight, !!p.querySelector('span')]))"), flush=True)
+    time.sleep(6); sent = uploaded()
+    steps.append(("photos reach the server", len(sent) == 2))
+    steps.append(("no camera data, at most 1600", bool(sent) and all(max(size) <= 1600 and not tags and not secret for size, tags, _, _, secret in sent)))
+    steps.append(("the sideways one is upright", any(size[1] > size[0] and red > 150 and green < 90 for size, _, (red, green, _), _, _ in sent)))
+    adb("shell", "input", "keyevent", "BACK"); time.sleep(1); shot("e3-back")
+    tap("^Today$", "^اليوم$"); time.sleep(1)
 w, h = map(int, re.search(r"(\d+)x(\d+)", adb("shell", "wm", "size")).groups())
 steps = []
 def step(name, *wanted, wait=20):
@@ -166,6 +218,7 @@ try:
     seen("the old lesson again", "^Ask$", "^اسأل$")
     adb("shell", "input", "keyevent", "BACK"); time.sleep(1)
     tap("^Today$", "^اليوم$"); time.sleep(1); shot("b1-today")
+    photos()
     step("30-settings", "^Settings$", "^الإعدادات$")
     step("31-a-day", "^Reviews a day", "^المراجعات يوميًا")
     step("32-ten", "^10$")
