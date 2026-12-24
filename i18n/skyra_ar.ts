@@ -2015,6 +2015,18 @@ Two things and you&apos;re in.</source>
         <translation>افتح Skyra على هاتفك، واضغط على مسح الرمز، ثم وجّه الكاميرا إلى الرمز. يعمل الرمز مرة واحدة.</translation>
     </message>
     <message>
+        <source>Your API key reaches it when Skyra is open there.</source>
+        <translation>يصل إليه مفتاح API عندما يكون Skyra مفتوحًا عليه.</translation>
+    </message>
+    <message>
+        <source>Has your API key for when this computer is off.</source>
+        <translation>لديه مفتاح API الخاص بك لاستخدامه عندما يكون هذا الحاسوب مغلقًا.</translation>
+    </message>
+    <message>
+        <source>Send API key</source>
+        <translation>إرسال مفتاح API</translation>
+    </message>
+    <message>
         <source>Added %1</source>
         <translation>أُضيف في %1</translation>
     </message>

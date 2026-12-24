@@ -13,6 +13,7 @@ Column {
     property bool asking
     property string added
     property string problem
+    property bool hasKey
     readonly property string problemLine: ({
         signed_out: qsTr("Your account signed out. Sign in again, then add your phone."),
         offline: qsTr("Skyra cannot reach its server. Check your connection and try again."),
@@ -41,10 +42,19 @@ Column {
             return stop()
         added = ""
         problem = ""
+        const { key = "", preset = "" } = Agent.apiSetup()
+        hasKey = key !== "" && preset !== "local"
         if (signedIn)
             Agent.phone({ op: "list" })
     }
     onSignedInChanged: if (!signedIn) stop()
+
+    Timer {
+        interval: 3000
+        repeat: true
+        running: section.visible && section.phones.some(phone => phone.apiKey === "asked")
+        onTriggered: Agent.phone({ op: "list" })
+    }
 
     Connections {
         target: Agent
@@ -188,13 +198,28 @@ Column {
                 width: parent.width
                 first: index === 0
                 label: modelData.name
-                detail: qsTr("Added %1").arg(new Date(modelData.at).toLocaleDateString(Qt.locale(Language.current), "d MMMM").replace(/[٠-٩]/g, digit => digit.charCodeAt(0) - 0x660))
+                detail: modelData.apiKey === "asked" ? qsTr("Your API key reaches it when Skyra is open there.")
+                      : modelData.apiKey === "kept" ? qsTr("Has your API key for when this computer is off.")
+                      : qsTr("Added %1").arg(new Date(modelData.at).toLocaleDateString(Qt.locale(Language.current), "d MMMM").replace(/[٠-٩]/g, digit => digit.charCodeAt(0) - 0x660))
 
-                Button {
-                    kind: "second"
-                    small: true
-                    label: qsTr("Remove")
-                    onClicked: Agent.phone({ op: "remove", device: row.modelData.device })
+                Row {
+                    spacing: 8
+
+                    Button {
+                        visible: section.hasKey
+                        kind: "second"
+                        small: true
+                        enabled: row.modelData.apiKey !== "asked"
+                        label: qsTr("Send API key")
+                        onClicked: Agent.phone({ op: "key", device: row.modelData.device })
+                    }
+
+                    Button {
+                        kind: "second"
+                        small: true
+                        label: qsTr("Remove")
+                        onClicked: Agent.phone({ op: "remove", device: row.modelData.device })
+                    }
                 }
             }
         }
