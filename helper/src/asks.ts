@@ -1,4 +1,4 @@
-import type { AgentId, Concept, Exam, Mark, Open, PhoneMessage, Plan } from "./wire.ts"
+import type { AgentId, Concept, Exam, Mark, Open, Photo, PhoneMessage, Plan } from "./wire.ts"
 
 const agents: AgentId[] = ["claude", "codex", "agy", "api"]
 const chatId = /^[\w-]{1,80}$/
@@ -10,6 +10,8 @@ const effortName = /^[a-z]{0,16}$/
 const languageCode = /^([a-z]{2,3})?$/
 const picturePath = /^\/(?:figures\/)?[\w-]{1,80}\.png$/
 const longestText = 400_000
+const longestPhoto = 4_000_000
+const jpeg = /^\/9j\/[A-Za-z0-9+/]+={0,2}$/
 const longestLine = 1_000
 const mostChats = 200
 
@@ -73,6 +75,10 @@ function examOf(value: any): Exam {
   }
 }
 
+function photoOf(value: any): Photo {
+  return { data: shaped(text(value?.data, longestPhoto), jpeg), working: yesNo(value.working) }
+}
+
 function openOf(message: any): Open {
   return {
     type: "open",
@@ -90,7 +96,7 @@ function openOf(message: any): Open {
 
 const rebuilt: { [T in PhoneMessage["type"]]: (message: any) => PhoneMessage } = {
   open: openOf,
-  send: message => ({ type: "send", chat: chatOf(message), id: shaped(message.id, anyId), text: text(message.text, longestText), ...lessonOf(message) }),
+  send: message => ({ type: "send", chat: chatOf(message), id: shaped(message.id, anyId), text: text(message.text, longestText), ...lessonOf(message), ...(message.photo ? { photo: photoOf(message.photo) } : {}) }),
   steer: message => ({ type: "steer", chat: chatOf(message), id: shaped(message.id, anyId), text: text(message.text, longestText) }),
   stop: message => ({ type: "stop", chat: chatOf(message) }),
   plan: message => ({ type: "plan", chat: chatOf(message), plan: planOf(message.plan) }),

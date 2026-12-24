@@ -2,6 +2,7 @@ import { afterAll, afterEach, describe, expect, test } from "bun:test"
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { callTool } from "./fakes/mcp.ts"
+import { workingPhoto } from "../src/teacher.ts"
 import { collector, fakeBinary, fakeLog, figureBinary, removeTempDirs, sent, tempDir } from "./fakes/kit.ts"
 import { makePdf } from "./pdf.ts"
 
@@ -157,7 +158,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
       headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: mcpServer(h).auth },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
     }).then(r => r.json())
-    expect(listed.result.tools.map((t: any) => t.name)).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "remember", "set_language", "limn_lines", "propose_cards", "plan_lesson", "next_lesson", "crop_figure", "read_pages", "find_files"])
+    expect(listed.result.tools.map((t: any) => t.name)).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "mark_photo", "remember", "set_language", "limn_lines", "propose_cards", "plan_lesson", "next_lesson", "crop_figure", "read_pages", "find_files"])
     expect(chatErrors(h)).toEqual([])
   })
 
@@ -197,7 +198,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
   test("without a subject there is no read_pages", async () => {
     const h = startHelper(name)
     await open(h)
-    if (name === "codex") expect(firstStart(h).config["mcp_servers.skyra"].enabled_tools).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "remember", "set_language", "limn_lines", "propose_cards"])
+    if (name === "codex") expect(firstStart(h).config["mcp_servers.skyra"].enabled_tools).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "mark_photo", "remember", "set_language", "limn_lines", "propose_cards"])
     expect(firstStart(h).developerInstructions ?? firstStart(h)._meta.antigravity.systemPrompt.append).not.toContain("read_pages")
   })
 
@@ -339,7 +340,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
       headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: mcpServer(h).auth },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
     }).then(r => r.json())
-    expect(listed.result.tools.map((t: any) => t.name)).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "remember", "set_language", "limn_lines", "mark_question", "finish_exam", "crop_figure", "read_pages", "find_files"])
+    expect(listed.result.tools.map((t: any) => t.name)).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "mark_photo", "remember", "set_language", "limn_lines", "mark_question", "finish_exam", "crop_figure", "read_pages", "find_files"])
   })
 
   test("mark_question takes each question once and in order, and the app hears each mark", async () => {
@@ -473,6 +474,23 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
       { type: "text", text: note },
       name === "codex" ? { type: "image", url: `data:image/png;base64,${data}` } : { type: "image", data, mimeType: "image/png" },
     ])
+  })
+
+  test("a photo of the working goes in as an image, and its wrong line can be boxed once", async () => {
+    const h = startHelper(name)
+    await open(h)
+    const box = [0.1, 0.4, 0.7, 0.55]
+    const text = tools({ say: "I read your working." }, { call: "mark_photo", args: { box } }, { say: "Look at that line." })
+    const events = await turn(h, { ...say(text), photo: { data: "/9j/AAAA", working: true } })
+    expect(shape(events)).toEqual(["I read your working.", "photo_mark", "Look at that line.", "done"])
+    expect(events.find(m => m.type === "photo_mark")).toEqual({ type: "photo_mark", chat: "c1", box })
+    expect(prompts(h).at(-1)).toEqual([
+      { type: "text", text: `${text}\n\n${workingPhoto}` },
+      name === "codex" ? { type: "image", url: "data:image/jpeg;base64,/9j/AAAA" } : { type: "image", data: "/9j/AAAA", mimeType: "image/jpeg" },
+    ])
+    const later = await turn(h, { ...say(tools({ say: "Hm." }, { call: "mark_photo", args: { box } })), photo: { data: "/9j/AAAA", working: false } })
+    expect(later.filter(m => m.type === "photo_mark")).toEqual([])
+    expect(toolResults(h).at(-1).result.isError).toBe(true)
   })
 
   test("check_pad sends typed working as text, and the next turn can't mark the pad", async () => {

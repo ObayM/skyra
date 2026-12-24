@@ -19,13 +19,14 @@ export type Plan = { title: string; concepts: Concept[] }
 export type Mark = { number: number; result: "right" | "partly" | "wrong"; concept: string }
 export type Exam = { difficulty: "exam" | "hard" | "brutal"; scope: string; count: number; marks: Mark[]; finished: boolean }
 export type Choice = { provider: AgentId; model: string; effort: string }
+export type Photo = { data: string; working: boolean }
 export type Lesson = { language: string; notation: string }
 
 export type Open = Choice & Lesson & { type: "open"; chat: string; subject: string; resume?: string; plan?: Plan; exam?: Exam; guess: boolean; pronouns: "" | "he" | "she" | "they" }
 
 export type PhoneMessage =
   | Open
-  | (Lesson & { type: "send"; chat: string; id: string; text: string })
+  | (Lesson & { type: "send"; chat: string; id: string; text: string; photo?: Photo })
   | { type: "steer"; chat: string; id: string; text: string }
   | { type: "stop"; chat: string }
   | { type: "plan"; chat: string; plan: Plan }
@@ -49,6 +50,7 @@ export type AgentEvent =
   | { type: "language"; language: string }
   | { type: "exam_mark"; number: number; total: number; result: Mark["result"]; concept: string }
   | { type: "exam_done"; right: number; partly: number; total: number; weak: string[] }
+  | { type: "photo_mark"; box: [number, number, number, number] | null }
   | { type: "place"; page?: number; topic: string }
   | { type: "steered"; id: string }
   | { type: "error"; kind: ErrorKind; resetsAt?: string }

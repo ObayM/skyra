@@ -73,6 +73,7 @@ test("changed, foreign and broken bodies don't open", () => {
 const fine: Record<string, PhoneMessage> = {
   open: opening("c1", { subject: "s1", resume: "abc-1", plan: { title: "Waves", concepts: [{ name: "Period", earned: true }] }, exam: { difficulty: "hard", scope: "all", count: 3, marks: [{ number: 1, result: "right", concept: "Limits" }], finished: false } }),
   send: sending("hi"),
+  photo: { ...sending("look"), photo: { data: "/9j/AAAA", working: true } },
   steer: { type: "steer", chat: "c1", id: "12345678", text: "wait" },
   stop,
   plan: { type: "plan", chat: "c1", plan: { title: "Waves", concepts: [] } },
@@ -96,7 +97,7 @@ test("a bad type in any field refuses the whole message", () => {
     for (const field of Object.keys(message)) {
       for (const bad of [7.5, -1, [], {}, [null], { length: 1 }, "\0", "../../etc", true, null, undefined]) {
         const given = { ...message, [field]: bad }
-        const allowed = (field === "text" && typeof bad === "string") || (field === "guess" && bad === true) || (type === "open" && optional.includes(field) && !bad) || (field === "chats" && Array.isArray(bad) && !bad.length)
+        const allowed = (field === "text" && typeof bad === "string") || (field === "guess" && bad === true) || (type === "open" && optional.includes(field) && !bad) || (field === "photo" && !bad) || (field === "chats" && Array.isArray(bad) && !bad.length)
         if (!allowed && checked(given) !== null) throw new Error(`${type}.${field} took ${JSON.stringify(bad)}`)
       }
     }
@@ -105,5 +106,5 @@ test("a bad type in any field refuses the whole message", () => {
 test("anything that isn't a known message is refused", () => {
   for (const message of [null, 1, "open", [], {}, { type: "signin" }, { type: "phone", op: "pair" }, { type: "check_pad", chat: "c1" }, { type: "constructor" }, { type: "__proto__" }]) expect(checked(message)).toBeNull()
   const plan = { title: "x", concepts: [{ name: 1 }] }
-  for (const message of [{ ...fine.plan, plan }, { ...fine.open, plan }, { ...fine.open, model: "--danger" }, { ...fine.open, resume: "../x" }, { ...fine.open, exam: { difficulty: "hard" } }, { ...fine.send, text: "x".repeat(400_001) }]) expect(checked(message)).toBeNull()
+  for (const message of [{ ...fine.plan, plan }, { ...fine.open, plan }, { ...fine.open, model: "--danger" }, { ...fine.open, resume: "../x" }, { ...fine.open, exam: { difficulty: "hard" } }, { ...fine.send, text: "x".repeat(400_001) }, { ...fine.send, photo: { data: "iVBORw0KGgo=", working: true } }, { ...fine.send, photo: { data: "/9j/AAAA" } }]) expect(checked(message)).toBeNull()
 })

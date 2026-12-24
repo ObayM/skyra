@@ -7,7 +7,7 @@ type Lesson = { line: Line; live: boolean; replying: boolean; stale: boolean; cl
 type Of<T extends PhoneMessage["type"]> = Extract<PhoneMessage, { type: T }>
 
 const mostIds = 5_000
-const forwarded = ["ready", "text", "drawing", "reading", "scene", "exercise", "planned", "next", "cards", "rewrite", "language", "exam_mark", "exam_done", "place", "steered", "error", "done", "title"]
+const forwarded = ["ready", "text", "drawing", "reading", "scene", "exercise", "planned", "next", "cards", "rewrite", "language", "exam_mark", "exam_done", "place", "photo_mark", "steered", "error", "done", "title"]
 
 const choiceOf = ({ provider, model, effort, guess, pronouns, folder }: Line) => JSON.stringify([provider, model, effort, guess, pronouns, folder])
 
@@ -51,7 +51,7 @@ export class Lessons {
     else this.start(chat)
   }
 
-  send({ chat, id, text, language, notation }: Of<"send">) {
+  send({ chat, id, text, language, notation, photo }: Of<"send">) {
     const lesson = this.take(chat, id)
     if (!lesson) return
     Object.assign(lesson.line, { language, notation })
@@ -59,7 +59,7 @@ export class Lessons {
     if (!lesson.live) this.start(chat)
     lesson.replying = true
     this.outbox.begin(chat)
-    this.write({ type: "send", chat: this.keyOf(chat), text, language, notation })
+    this.write({ type: "send", chat: this.keyOf(chat), text, language, notation, ...(photo ? { photo } : {}) })
   }
 
   steer({ chat, id, text }: Of<"steer">) {

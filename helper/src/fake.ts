@@ -886,6 +886,20 @@ async function showFigure(chat: string, turn: { stopped: boolean }) {
   out({ type: "scene", chat, scene: fetal.scene, title: "Fetal circulation" })
 }
 
+async function photoReply(chat: string, working: boolean) {
+  const turn = { stopped: false }
+  running.set(chat, turn)
+  await sleep(1500)
+  await stream(chat, turn, working ? "I read your working. The first line is right." : "This one is about Kepler's third law. Which part stops you, the power or the root?")
+  if (working && !turn.stopped) {
+    out({ type: "photo_mark", chat, box: [0.1, 0.42, 0.72, 0.56] })
+    await sleep(600)
+    await stream(chat, turn, "Look at the boxed line. You wrote $4^3 = 12$. What is $4 \\times 4 \\times 4$?")
+  }
+  running.delete(chat)
+  out({ type: "done", chat, session: sessionOf(chat) })
+}
+
 async function checkReply(chat: string, lines: number) {
   const turn = { stopped: false }
   running.set(chat, turn)
@@ -961,7 +975,8 @@ for await (const line of console) {
     out({ type: "ready", chat: msg.chat, session: sessionOf(msg.chat), model: "fake" })
   }
   if (msg.type === "send" || msg.type === "check_pad") languages.set(msg.chat, msg.language ?? "")
-  if (msg.type === "send") reply(msg.chat, msg.text)
+  if (msg.type === "send" && msg.photo) photoReply(msg.chat, msg.photo.working)
+  else if (msg.type === "send") reply(msg.chat, msg.text)
   if (msg.type === "mathly") askMathly(msg)
   if (msg.type === "phone") phones.answer(msg, news => out({ type: "phone", ...news }))
   if (msg.type === "syllabus") syllabus(msg)

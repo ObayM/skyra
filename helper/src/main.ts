@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { basename, join } from "node:path"
 import { query, getSessionInfo, createSdkMcpServer, tool, z, USAGE_LIMIT_ERROR_PREFIXES } from "../vendor/agent.js"
-import { teacher, subjectContext, memoryContext, mathlyLines, mathlyContext, fields, fieldOf, fieldIn, limnLines, cardRules, cardWriting, type Field } from "./teacher.ts"
+import { teacher, subjectContext, memoryContext, mathlyLines, mathlyContext, fields, fieldOf, fieldIn, limnLines, cardRules, cardWriting, problemPhoto, workingPhoto, type Field } from "./teacher.ts"
 import { readNotes, writeNotes } from "./memory.ts"
 import { Teaching } from "./teaching.ts"
 import { compileScene } from "./scene.ts"
@@ -23,6 +23,7 @@ import { findDesktopClaude, searchPath, spot, type Found } from "./providers/fin
 import { newerThan } from "./providers/claude.ts"
 import type { McpHttp } from "./providers/mcp-http.ts"
 import type { Block, Model } from "./providers/types.ts"
+import type { Photo } from "./wire.ts"
 
 type Kind = "no_claude" | "no_codex" | "no_agy" | "signed_out" | "limit" | "offline" | "folder_gone" | "unknown"
 
@@ -61,6 +62,7 @@ type Chat = {
   posed: boolean
   card: object | null
   padLines: number
+  photo: boolean
   inbox: Inbox
   query: ReturnType<typeof query> | null
   steers: Map<string, string>
@@ -166,6 +168,7 @@ function resetTurn(chat: Chat) {
   chat.steers.clear()
   chat.held = null
   chat.padLines = 0
+  chat.photo = false
   chat.apiError = chat.resetsAt = null
   chat.errorText = ""
   chat.lostConnection = false
@@ -207,7 +210,7 @@ function finish(chat: Chat, m: any) {
 }
 
 const shows = ["mcp__skyra__show_scene", "mcp__skyra__ask_exercise"]
-const allowed = ["mcp__skyra__read_pages", "mcp__skyra__find_files", "mcp__skyra__note_place", "mcp__skyra__mark_pad", "mcp__skyra__remember", "mcp__skyra__set_language", "mcp__skyra__plan_lesson", "mcp__skyra__next_lesson", "mcp__skyra__crop_figure", "mcp__skyra__limn_lines", "mcp__skyra__find_mathly", "mcp__skyra__read_mathly", "mcp__skyra__mark_question", "mcp__skyra__finish_exam", "mcp__skyra__propose_cards", "mcp__skyra__rewrite_card", ...shows]
+const allowed = ["mcp__skyra__read_pages", "mcp__skyra__find_files", "mcp__skyra__note_place", "mcp__skyra__mark_pad", "mcp__skyra__mark_photo", "mcp__skyra__remember", "mcp__skyra__set_language", "mcp__skyra__plan_lesson", "mcp__skyra__next_lesson", "mcp__skyra__crop_figure", "mcp__skyra__limn_lines", "mcp__skyra__find_mathly", "mcp__skyra__read_mathly", "mcp__skyra__mark_question", "mcp__skyra__finish_exam", "mcp__skyra__propose_cards", "mcp__skyra__rewrite_card", ...shows]
 
 function handle(chat: Chat, m: any) {
   if (m.type === "stream_event") {
@@ -417,6 +420,23 @@ function skyraTools(chat: Chat) {
       return { content: [{ type: "text", text: line ? `Line ${line} is marked on the pad, and the learner sees a pointer to it under your text.` : "Every line is marked right on the pad." }] }
     },
   )
+  const markPhoto = tool(
+    "mark_photo",
+    "After the learner sends a photo of their own working, put a box around the first line that goes wrong, before you explain it. Call it with no box when every line is right.",
+    {
+      box: z.array(z.number().min(0).max(1)).length(4).optional().describe("[left, top, right, bottom] of that line, as shares of the photo's width and height from its top left corner. Leave it out when every line is right."),
+    },
+    async ({ box }) => {
+      if (chat.posed) return turnOver(chat, "mark_photo")
+      if (!chat.photo) return refuse("There is no photo to mark. Only call mark_photo in your reply to a photo of the learner's working.")
+      if (box && (box[0]! >= box[2]! || box[1]! >= box[3]!)) return refuse("Give the box as [left, top, right, bottom], with left under right and top under bottom.")
+      if (box && !chat.wrote) return refuse("Write your first sentence before you mark the photo.")
+      if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
+      out({ type: "photo_mark", chat: chat.id, box: box ?? null })
+      if (box) chat.wrote = false
+      return { content: [{ type: "text", text: box ? "That line is boxed on the photo, and the learner sees it." : "The photo is marked right." }] }
+    },
+  )
   const remember = tool(
     "remember",
     "Replace your notes about this learner with a new version: a few short plain lines on what they know, what trips them up and how they like to learn. Send the whole notes, not just the change.",
@@ -547,6 +567,7 @@ function skyraTools(chat: Chat) {
     showScene,
     askExercise,
     markPad,
+    markPhoto,
     remember,
     setLanguage,
     lines,
@@ -747,6 +768,7 @@ function open(msg: any) {
     posed: false,
     card: null,
     padLines: 0,
+    photo: false,
     inbox: createInbox(),
     query: null,
     steers: new Map(),
@@ -923,6 +945,12 @@ function checkWork(chat: Chat, msg: any, claude: string) {
   chat.padLines = lines
 }
 
+function sendPhoto(chat: Chat, text: string, { data, working }: Photo, claude: string) {
+  const note = working ? workingPhoto : problemPhoto
+  send(chat, [{ type: "text", text: text ? `${text}\n\n${note}` : note }, { type: "image", source: { type: "base64", media_type: "image/jpeg", data } }], claude)
+  chat.photo = working
+}
+
 function stop(chat: Chat) {
   if (chat.agent) return chat.agent.stop()
   if (!chat.busy || chat.stopping) return
@@ -992,7 +1020,8 @@ function pass(chat: Chat, msg: any) {
 function route(chat: Chat, msg: any) {
   if (typeof msg.language === "string" && msg.language) chat.language = msg.language
   if (typeof msg.notation === "string") chat.notation = msg.notation
-  if (msg.type === "send" && typeof msg.text === "string") send(chat, msg.text, claude!)
+  if (msg.type === "send" && typeof msg.photo?.data === "string") sendPhoto(chat, msg.text, msg.photo, claude!)
+  else if (msg.type === "send" && typeof msg.text === "string") send(chat, msg.text, claude!)
   else if (msg.type === "steer" && typeof msg.id === "string" && typeof msg.text === "string") steer(chat, msg.id, msg.text)
   else if (msg.type === "check_pad") checkWork(chat, msg, claude!)
   else if (msg.type === "plan") chat.plan = planFrom(msg.plan)
