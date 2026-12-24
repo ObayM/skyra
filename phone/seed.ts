@@ -2,6 +2,8 @@ import { createHash, randomBytes } from "node:crypto"
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { made } from "../../skyra/app/reviews.mjs"
 import { compileExercise } from "../../skyra/helper/src/exercise.ts"
+import { startHost } from "../../skyra/helper/src/host.ts"
+import nacl from "../../skyra/helper/vendor/nacl.js"
 import { linkOf, proven } from "../../skyra/helper/src/phones.ts"
 import { compileScene } from "../../skyra/helper/src/scene.ts"
 import { serve } from "../../skyra/server/main.ts"
@@ -125,7 +127,14 @@ await call("POST", "/v1/sync", { since: 0, changes: records }, token)
 
 const { id, code, device } = await call("POST", "/v1/pair", {}, token)
 const secret = randomBytes(32).toString("base64url")
-writeFileSync(`${out}/link`, linkOf({ code, host: device, key: randomBytes(32).toString("base64url"), secret, name: "lab" }))
+const base64url = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64url")
+const keys = nacl.box.keyPair()
+const dir = process.env.SKYRA_DATA!
+const subjects = [["calc", "Calculus"], ["fizya", "الفيزياء"]].map(([id, name]) => ({ id, name, folder: `${dir}/books-${id}`, created: old.toISOString() }))
+subjects.forEach(({ folder }) => mkdirSync(folder, { recursive: true }))
+writeFileSync(`${dir}/account.json`, JSON.stringify({ token, email: "learner@example.com" }))
+writeFileSync(`${dir}/subjects.json`, JSON.stringify({ subjects }))
+writeFileSync(`${out}/link`, linkOf({ code, host: device, key: base64url(keys.publicKey), secret, name: "lab" }))
 console.log("seeded", records.length)
 
 while (true) {
@@ -133,6 +142,9 @@ while (true) {
   const pair = await call("GET", `/v1/pair/${id}`, undefined, token)
   if (pair.state !== "claimed") continue
   console.log("claimed by", pair.name, "proof", proven(secret, pair.key, pair.proof))
+  const phones = [{ device: pair.device, name: pair.name, key: pair.key, at: "" }]
+  writeFileSync(`${dir}/host.json`, JSON.stringify({ publicKey: base64url(keys.publicKey), secretKey: base64url(keys.secretKey), phones }))
+  startHost({ dir, server: `http://127.0.0.1:${server.port}`, command: [process.execPath, new URL("../../skyra/helper/src/fake.ts", import.meta.url).pathname] })
   break
 }
 let seen = 0
