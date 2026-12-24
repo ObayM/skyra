@@ -19,6 +19,10 @@ export class Outbox {
     private readonly replying: (chat: string) => boolean,
   ) {}
 
+  begin(chat: string) {
+    this.laneOf(chat)
+  }
+
   say(chat: string, event: AgentEvent) {
     const lane = this.laneOf(chat)
     if (lane.skipping && event.type !== "done") return

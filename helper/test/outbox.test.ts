@@ -59,6 +59,13 @@ test("past 20 MB the oldest reply is lost up to its end", () => {
   expect(events().filter(({ chat }) => chat === "c1").map(({ event }) => event)).toEqual([{ type: "done", session: "s" }])
 })
 
+test("a reply that hasn't said anything yet isn't lost", () => {
+  const { outbox, told } = box(true)
+  outbox.begin("c1")
+  outbox.resume([{ chat: "c1", after: 0 }])
+  expect(told).toEqual([])
+})
+
 test("an unknown chat is lost and its next events count on from there", () => {
   const { outbox, told, events } = box()
   const after = Date.now() + 1e9

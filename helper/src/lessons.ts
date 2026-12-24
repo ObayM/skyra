@@ -58,6 +58,7 @@ export class Lessons {
     lesson.closing = false
     if (!lesson.live) this.start(chat)
     lesson.replying = true
+    this.outbox.begin(chat)
     this.write({ type: "send", chat: this.keyOf(chat), text, language, notation })
   }
 
