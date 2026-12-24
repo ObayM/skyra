@@ -20,12 +20,12 @@ export function useSwipe(area: RefObject<HTMLElement | null>, swipe: Swipe) {
   useEffect(() => follow(area.current!, latest), [area])
 }
 
-function follow(area: HTMLElement, swipe: RefObject<Swipe>) {
+export function follow(area: HTMLElement, swipe: RefObject<Swipe>) {
   let held: Held | null = null
 
   const down = (event: PointerEvent) => {
     if (held || !event.isPrimary || event.button || belongsToWidget(event.target as Element, area)) return
-    held = { id: event.pointerId, x: event.clientX, y: event.clientY, from: null, trail: [] }
+    held = { id: event.pointerId, x: event.clientX, y: event.clientY, from: null, trail: [{ at: event.timeStamp, x: event.clientX }] }
   }
 
   const move = (event: PointerEvent) => {
@@ -39,7 +39,7 @@ function follow(area: HTMLElement, swipe: RefObject<Swipe>) {
         return
       }
       held.from = swipe.current.start()
-      held.x = event.clientX
+      held.x += Math.sign(event.clientX - held.x) * SLOP
       area.setPointerCapture(event.pointerId)
     }
     held.trail.push({ at: event.timeStamp, x: event.clientX })
