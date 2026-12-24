@@ -15,7 +15,7 @@ export type ApiOptions = {
   chat: unknown
   home?: string
   config: () => ApiConfig | null
-  instructions: string
+  instructions: string | (() => Promise<string>)
   tools: Tool[]
   shows?: string[]
   model?: string
@@ -292,7 +292,9 @@ export class ApiSession {
   }
 
   private async post(config: ApiConfig, signal: AbortSignal): Promise<Response> {
-    const response = await fetch(`${config.baseUrl}/chat/completions`, { method: "POST", headers: headers(config), body: JSON.stringify(this.request()), signal })
+    const { instructions } = this.opts
+    const system = typeof instructions === "string" ? instructions : await instructions()
+    const response = await fetch(`${config.baseUrl}/chat/completions`, { method: "POST", headers: headers(config), body: JSON.stringify(this.request(system)), signal })
     if (response.ok) return response
     const error = await failure(response)
     if (this.reasoning && this.opts.effort && response.status === 400 && /reasoning/i.test(error.message)) {
@@ -308,10 +310,10 @@ export class ApiSession {
     throw error
   }
 
-  private request() {
+  private request(system: string) {
     return {
       model: this.opts.model,
-      messages: [{ role: "system", content: this.opts.instructions }, ...this.messages],
+      messages: [{ role: "system", content: system }, ...this.messages],
       ...(this.functions.length ? { tools: this.functions } : {}),
       ...(this.reasoning && this.opts.effort ? { reasoning_effort: this.opts.effort } : {}),
       stream: true,

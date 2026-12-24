@@ -1,4 +1,5 @@
 import type { Shelf } from "../../../helper/src/book.ts"
+import type { Mathly } from "../../../helper/src/mathly.ts"
 import type { AgentEvent, HostMessage } from "../../../helper/src/wire.ts"
 import { dayOf } from "../../../app/reviews.mjs"
 import type { Subject } from "../data/records"
@@ -10,7 +11,8 @@ export type Key = Address & { model: string; name: string }
 export type Model = { id: string; name: string }
 export type Found = { models: Model[]; problem?: string }
 export type Spent = { month: string; tokens: number; cost: number | null }
-export type Vault = { read(name: "key" | "spent"): string | null; write(name: "key" | "spent", value: string | null): void }
+type Kept = "key" | "spent" | "mathly" | "mathlyAsked"
+export type Vault = { read(name: Kept): string | null; write(name: Kept, value: string | null): void }
 export type KeyRing = ReturnType<typeof openKeyRing>
 
 type Tell = (chat: string, event: AgentEvent) => void
@@ -22,12 +24,13 @@ type Setup = {
   spent: (usage: Usage) => void
   subject: (id: string) => { name?: string; field?: string } | null
   shelf: (subject: string) => Shelf | null
+  mathly: Mathly
   notes: { read(subject: string): string; write(subject: string, notes: string): null }
 }
 export type Teacher = { openPocket(setup: Setup): Pocket; apiStatus(address: Address): Promise<Found> }
-type Options = { store: Store; vault: Vault; shelf: Setup["shelf"]; load: () => Teacher }
+type Options = { store: Store; vault: Vault; shelf: Setup["shelf"]; mathly: Mathly; load: () => Teacher }
 
-export function openKeyRing({ store, vault, shelf, load }: Options) {
+export function openKeyRing({ store, vault, shelf, mathly, load }: Options) {
   const listeners = new Set<() => void>()
   let key: Key | null = JSON.parse(vault.read("key") ?? "null")
   let pocket: Pocket | null = null
@@ -73,6 +76,7 @@ export function openKeyRing({ store, vault, shelf, load }: Options) {
         spent: count,
         subject: id => (store.subjects().find(subject => subject.id === id) as (Subject & { field?: string }) | undefined) ?? null,
         shelf,
+        mathly,
         notes: { read: store.notes, write: (subject, notes) => (store.keepNotes(subject, notes), null) },
       }))
     return {

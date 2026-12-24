@@ -55,7 +55,7 @@ export type AgentEvent =
   | { type: "photo_mark"; box: [number, number, number, number] | null }
   | { type: "place"; page?: number; topic: string }
   | { type: "steered"; id: string }
-  | { type: "error"; kind: ErrorKind; resetsAt?: string }
+  | { type: "error"; kind: ErrorKind | ProblemKind; resetsAt?: string }
   | { type: "done"; session: string | null }
   | { type: "title"; title: string }
 

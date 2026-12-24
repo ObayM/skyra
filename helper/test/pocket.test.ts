@@ -1,11 +1,21 @@
 import { afterAll, beforeEach, expect, test } from "bun:test"
+import { Mathly } from "../src/mathly.ts"
+import { craft, vaultAt } from "../src/mathlydesk.ts"
 import { openPocket, type PocketConfig } from "../src/pocket.ts"
 import type { Shelf } from "../src/book.ts"
 import type { AgentEvent, Open } from "../src/wire.ts"
+import { removeTempDirs, tempDir } from "./fakes/kit.ts"
+import { slopeSource, startFakeMathly } from "./fakes/mathly.ts"
 import { startFakeApi } from "./fakes/openai.ts"
 
 const api = startFakeApi()
-afterAll(() => api.stop())
+const library = startFakeMathly()
+const vault = vaultAt(`${tempDir("skyra-pocket-")}/mathly.json`)
+afterAll(() => {
+  api.stop()
+  library.stop()
+  removeTempDirs()
+})
 
 const scene = 'scene plane {\n  x: [0, 10]\n  y: [0, 10]\n  point p = (2, 3) {}\n}'
 const quiz = 'quiz {\n  ask "Which is bigger?"\n  * "Two"\n  - "One"\n  skill: "Size"\n}'
@@ -32,6 +42,7 @@ function open(config: PocketConfig | null = { preset: "custom", baseUrl: api.url
     spent: usage => void spent.push(usage),
     subject: id => (id === "s1" ? { name: "Physics" } : null),
     shelf: () => books,
+    mathly: new Mathly(library.origin, vault, craft),
     notes: { read: id => notes.get(id) ?? "", write: (id, text) => (notes.set(id, text), null) },
   })
   const start: Open = { type: "open", chat: "c1", subject: "s1", provider: "claude", model: "sonnet", effort: "low", language: "en", notation: "latin", guess: true, pronouns: "" }
@@ -133,3 +144,24 @@ test("reads the learner's books when the phone can fetch them", async () => {
   const pictures = messages.flatMap(({ content }: any) => (Array.isArray(content) ? content : [])).filter(({ type }: any) => type === "image_url")
   expect(pictures.map(({ image_url }: any) => image_url.url)).toEqual([2, 3].map(n => `data:image/jpeg;base64,${btoa(page(n))}`))
 }, 20_000)
+
+const slope = { kind: "lesson" as const, key: "slope-1", course: "c-alg", title: "Slope", courseTitle: "Algebra basics", subject: "math" }
+
+test("teaches from Mathly's own lesson when the phone is signed in, and says so when it isn't", async () => {
+  o = open()
+  o.pocket.post({ ...o.start, mathly: true, bound: slope })
+  await o.send(replies({ say: ["Hello"] }))
+  expect(o.events).toEqual([{ type: "error", kind: "mathly_out" }, { type: "done", session: null }])
+  expect(o.sent()).toHaveLength(0)
+
+  vault.write(JSON.stringify(library.grant()))
+  o = open()
+  o.pocket.post({ ...o.start, mathly: true, bound: slope })
+  await o.send(replies({ calls: [{ name: "read_mathly", args: { key: "lin-1" } }] }, { calls: [{ name: "plan_lesson", args: { title: "Slope", concepts: ["One", "Two", "Three"] } }] }, { say: ["Done"] }))
+  const requests = o.sent()
+  const system = requests[0].messages[0].content
+  expect(system).toContain(slopeSource)
+  expect(system).not.toContain("their computer is off")
+  expect(requests.at(-1).messages.find(({ role }: any) => role === "tool").content).toContain("# Balancing an equation")
+  expect(requests.map(({ messages }: any) => messages[0].content === system)).not.toContain(false)
+})
