@@ -2,11 +2,13 @@ import { dayOf, made, replayed } from "../../../app/reviews.mjs"
 import type { Database } from "./database"
 import { changeOf, ownerOf, understood } from "./records"
 import type { Answer, Card, Change, Chat, Draft, Fields, Grade, Message, Picture, SavedCard, Schedule, Star, Subject } from "./records"
+import { sha1 } from "./sha1"
 
 export type Topic = "card" | "review" | "subject" | "chat" | "star" | "setting" | "memory" | "picture" | "outbox"
 export type Removed = SavedCard
 export type Store = ReturnType<typeof openStore>
 export type Synced = { changes: unknown[]; cursor: number; more: boolean }
+export type Written = { fields?: Fields; messages?: Message[]; gone?: string[]; stars?: Star[]; cards?: Draft[]; local?: Fields & { turn: unknown } }
 
 type Known = { at: number; deleted: number; owner: string | null; data: string | null; pending: number }
 type Row = { id: string; data: string }
@@ -19,10 +21,13 @@ const tables = [
   "create table if not exists outbox (kind text not null, id text not null, at integer not null, primary key (kind, id))",
   "create table if not exists schedules (card text primary key, data text not null)",
   "create table if not exists pictures (sha text primary key, url text not null)",
+  "create table if not exists live (chat text primary key, busy integer not null, data text not null)",
   "create table if not exists state (key text primary key, value text not null)",
 ]
 
 const byText = (a = "", b = "") => (a < b ? -1 : a > b ? 1 : 0)
+
+const starId = ({ chat, sky = "", skill }: Star) => sha1(`${chat || sky.replace(/^free:/, "")}\n${skill.trim().replace(/\s+/g, " ").toLowerCase()}`).slice(0, 20)
 
 function scheduleOf(card: SavedCard, answers: Answer[]): Schedule {
   const { id, start, ...schedule } = replayed({ id: card.id, start: card.start }, answers)
@@ -224,6 +229,13 @@ export function openStore(db: Database, now: () => number = Date.now) {
     if (known?.pending) db.run("delete from outbox where kind = ? and id = ?", [kind, id])
   }
 
+  function addCard(draft: Draft) {
+    const card = made(draft, newId(), new Date(now()))
+    for (const key of Object.keys(card.start)) delete card[key]
+    save("card", card.id, card)
+    return card.id as string
+  }
+
   function savedCard(id: string) {
     return loadRecords<SavedCard>("card", [id]).get(id) ?? null
   }
@@ -238,6 +250,7 @@ export function openStore(db: Database, now: () => number = Date.now) {
       remember("pulled", 0)
       pulled = null
       db.run("delete from outbox")
+      db.run("delete from live")
       for (const { kind, id, at, data } of db.all<Row & { kind: string; at: number }>("select kind, id, at, data from records where deleted = 0 and kind <> 'file'")) {
         if (understood(kind, id, JSON.parse(data))) queue(kind, id, at)
       }
@@ -280,6 +293,31 @@ export function openStore(db: Database, now: () => number = Date.now) {
     chats: openChats,
     allChats: chats.list,
     stars: stars.list,
+    newId,
+
+    header(id: string) {
+      return loadRecords<Chat>("chat", [id]).get(id) ?? null
+    },
+
+    saveChat(id: string, { fields, messages = [], gone = [], stars = [], cards = [], local }: Written) {
+      transact(() => {
+        if (fields) save("chat", id, { ...loadRecords<Chat>("chat", [id]).get(id), ...fields, id })
+        for (const { id: message, ...body } of messages) save("message", message, { chat: id, message: body })
+        for (const message of gone) save("message", message, null)
+        for (const star of stars) save("star", starId(star), star)
+        cards.forEach(addCard)
+        if (local) db.run("insert or replace into live values (?, ?, ?)", [id, local.turn ? 1 : 0, JSON.stringify(local)])
+      })
+    },
+
+    local<Local>(id: string): Local | null {
+      const row = db.all<{ data: string }>("select data from live where chat = ?", [id])[0]
+      return row ? JSON.parse(row.data) : null
+    },
+
+    unfinished() {
+      return db.all<{ chat: string }>("select chat from live where busy = 1").map(({ chat }) => chat)
+    },
 
     chat(id: string) {
       const rows = db.all<Row>("select id, data from records where kind = 'message' and owner = ? and deleted = 0", [id])
@@ -312,10 +350,7 @@ export function openStore(db: Database, now: () => number = Date.now) {
     },
 
     add(draft: Draft) {
-      const card = made(draft, newId(), new Date(now()))
-      for (const key of Object.keys(card.start)) delete card[key]
-      transact(() => save("card", card.id, card))
-      return card.id as string
+      return transact(() => addCard(draft))
     },
 
     change(id: string, fields: Partial<Draft & { skipped: string }>) {
