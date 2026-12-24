@@ -5,6 +5,7 @@ import type { Store, Synced } from "./store"
 export type Files = {
   sha256(bytes: Uint8Array): Promise<string>
   save(name: string, bytes: Uint8Array): Promise<string>
+  read(url: string): Promise<Uint8Array>
 }
 export type Clock = { now(): number; after(ms: number, run: () => void): () => void }
 export type State = { phase: "idle" | "syncing" | "offline" | "failed" | "signedOut"; syncedAt: number | null; error?: string }
@@ -70,12 +71,12 @@ export function openSync({ store, server, token, email, files, fetch, clock = re
     plan(soonAfterChange)
   }
 
-  async function request<Result>(path: string, body: object | null, read: (response: Response) => Promise<Result>) {
+  async function request<Result>(path: string, { type, ...sent }: { method?: string; type?: string; body?: BodyInit }, read: (response: Response) => Promise<Result>) {
     const controller = new AbortController()
     const stop = clock.after(answerWithin, () => controller.abort())
-    const headers = { authorization: `Bearer ${token}`, ...(body ? { "content-type": "application/json" } : {}) }
+    const headers = { authorization: `Bearer ${token}`, ...(type ? { "content-type": type } : {}) }
     try {
-      const response = await fetch(server + path, { method: body ? "POST" : "GET", headers, body: body ? JSON.stringify(body) : undefined, signal: controller.signal })
+      const response = await fetch(server + path, { ...sent, headers, signal: controller.signal })
       if (!response.ok) throw response.status < 500 ? new Refused(response.status) : new Offline()
       return await read(response)
     } catch (error) {
@@ -89,7 +90,8 @@ export function openSync({ store, server, token, email, files, fetch, clock = re
     let sent = store.remote.outgoing()
     let more = true
     while (more || sent.length) {
-      const answer = await request("/v1/sync", { since: store.remote.cursor(), changes: sent }, syncedFrom)
+      const body = JSON.stringify({ since: store.remote.cursor(), changes: sent })
+      const answer = await request("/v1/sync", { method: "POST", type: "application/json", body }, syncedFrom)
       if (closed) return
       store.remote.receive(sent, answer)
       more = answer.more
@@ -98,20 +100,30 @@ export function openSync({ store, server, token, email, files, fetch, clock = re
   }
 
   async function loadPicture(picture: Picture) {
-    const bytes = await request(`/v1/blobs/${picture.sha}`, null, async response => new Uint8Array(await response.arrayBuffer()))
+    const bytes = await request(`/v1/blobs/${picture.sha}`, {}, async response => new Uint8Array(await response.arrayBuffer()))
     if ((await files.sha256(bytes)) !== picture.sha) return void unusable.add(picture.sha)
     const kind = picture.path.slice(picture.path.lastIndexOf(".")).toLowerCase()
     const url = await files.save(picture.sha + kind, bytes)
     if (!closed) store.remote.savePicture(picture, url)
   }
 
-  async function loadPictures() {
+  async function sendPhoto({ sha, url }: { sha: string; url: string }) {
+    const body = (await files.read(url)) as Uint8Array<ArrayBuffer>
+    await request(`/v1/blobs/${sha}`, { method: "PUT", type: "image/jpeg", body }, async () => {})
+    if (!closed) store.remote.photoSent(sha)
+  }
+
+  async function movePictures() {
     if (loading) return
     loading = true
     try {
+      for (const photo of store.remote.unsentPhotos()) {
+        if (closed) break
+        if (!unusable.has(photo.sha)) await sendPhoto(photo).catch(error => skipRefused(error, 413, photo))
+      }
       for (const picture of store.remote.wantedPictures()) {
         if (closed) break
-        if (!unusable.has(picture.sha)) await loadPicture(picture).catch(error => skipMissing(error, picture))
+        if (!unusable.has(picture.sha)) await loadPicture(picture).catch(error => skipRefused(error, 404, picture))
       }
     } catch (error) {
       fail(error)
@@ -120,9 +132,9 @@ export function openSync({ store, server, token, email, files, fetch, clock = re
     }
   }
 
-  function skipMissing(error: unknown, picture: Picture) {
-    if (!(error instanceof Refused) || error.status !== 404) throw error
-    unusable.add(picture.sha)
+  function skipRefused(error: unknown, status: number, { sha }: { sha: string }) {
+    if (!(error instanceof Refused) || error.status !== status) throw error
+    unusable.add(sha)
   }
 
   function fail(error: unknown) {
@@ -147,7 +159,7 @@ export function openSync({ store, server, token, email, files, fetch, clock = re
         failures = 0
         show({ phase: "idle", syncedAt: clock.now() })
         plan(whenQuiet)
-        void loadPictures()
+        void movePictures()
       } catch (error) {
         fail(error)
       }

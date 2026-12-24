@@ -411,3 +411,45 @@ test("figures download by hash, and a wrong, missing or unrelated file does not"
   await sync.now()
   expect(store.pictureUrl("a.png")).toBeUndefined()
 })
+
+test("a photo is uploaded before its record, once, and reaches another phone", async () => {
+  const blobs = mkdtempSync(join(tmpdir(), "skyra-blobs-"))
+  cleanups.push(() => rmSync(blobs, { recursive: true }))
+  const { url, token, post, phone } = await account({ blobs })
+  const files = memoryFiles()
+  let full = true
+  const sent: string[] = []
+  const guarded = (async (address: string, init: RequestInit) => {
+    if (init.method === "PUT") sent.push(address.slice(-64))
+    return init.method === "PUT" && full ? new Response("", { status: 503 }) : fetch(address, init)
+  }) as typeof fetch
+  const one = await phone({ files, fetch: guarded })
+  await one.sync.now()
+  const bytes = Buffer.from("a photo")
+  const sha = await files.sha256(bytes)
+  const photo = { sha, size: bytes.length, url: await files.save(`${sha}.jpg`, bytes) }
+  expect(one.store.keepPhoto(photo)).toBe(`${sha}.jpg`)
+  expect(one.store.pictureUrl(`${sha}.jpg`)).toBe(photo.url)
+  one.store.set("theme", "light")
+  await one.sync.now()
+  await Bun.sleep(20)
+  const kinds = async () => (await post({ since: 0, changes: [] })).changes.map((change: { kind: string }) => change.kind)
+  expect(await kinds()).toEqual(["setting"])
+  expect(one.sync.state.phase).toBe("offline")
+
+  full = false
+  await one.sync.now()
+  await Bun.sleep(20)
+  expect((await fetch(url(`/v1/blobs/${sha}`), { headers: { authorization: `Bearer ${token}` } })).status).toBe(200)
+  await one.sync.now()
+  expect(await kinds()).toEqual(["setting", "file"])
+  one.store.keepPhoto(photo)
+  await one.sync.now()
+  await Bun.sleep(20)
+  expect(sent).toEqual([sha, sha])
+
+  const two = await phone()
+  await two.sync.now()
+  await Bun.sleep(20)
+  expect(two.store.pictureUrl(`${sha}.jpg`)).toBe(photo.url)
+})

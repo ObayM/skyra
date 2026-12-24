@@ -10,6 +10,7 @@ export type Store = ReturnType<typeof openStore>
 export type Synced = { changes: unknown[]; cursor: number; more: boolean }
 export type Written = { fields?: Fields; messages?: Message[]; gone?: string[]; stars?: Star[]; cards?: Draft[]; local?: Fields & { turn: unknown } }
 
+type Photo = { sha: string; size: number; url: string }
 type Known = { at: number; deleted: number; owner: string | null; data: string | null; pending: number }
 type Row = { id: string; data: string }
 
@@ -21,6 +22,7 @@ const tables = [
   "create table if not exists outbox (kind text not null, id text not null, at integer not null, primary key (kind, id))",
   "create table if not exists schedules (card text primary key, data text not null)",
   "create table if not exists pictures (sha text primary key, url text not null)",
+  "create table if not exists uploads (sha text primary key)",
   "create table if not exists live (chat text primary key, busy integer not null, data text not null)",
   "create table if not exists state (key text primary key, value text not null)",
 ]
@@ -250,6 +252,7 @@ export function openStore(db: Database, now: () => number = Date.now) {
       remember("pulled", 0)
       pulled = null
       db.run("delete from outbox")
+      db.run("delete from uploads")
       db.run("delete from live")
       for (const { kind, id, at, data } of db.all<Row & { kind: string; at: number }>("select kind, id, at, data from records where deleted = 0 and kind <> 'file'")) {
         if (understood(kind, id, JSON.parse(data))) queue(kind, id, at)
@@ -259,7 +262,7 @@ export function openStore(db: Database, now: () => number = Date.now) {
 
   function outgoing(): Change[] {
     if (!filled()) return []
-    const rows = db.all<Row & { kind: string; at: number; deleted: number }>("select kind, id, records.at, deleted, data from outbox join records using (kind, id) order by records.at limit ?", [pushSize])
+    const rows = db.all<Row & { kind: string; at: number; deleted: number }>("select kind, id, records.at, deleted, data from outbox join records using (kind, id) where kind <> 'file' or json_extract(data, '$.sha') not in (select sha from uploads) order by records.at limit ?", [pushSize])
     return rows.map(({ kind, id, at, deleted, data }) => (deleted ? { kind, id, at, deleted: true } : { kind, id, at, deleted: false, data: JSON.parse(data) }))
   }
 
@@ -338,6 +341,19 @@ export function openStore(db: Database, now: () => number = Date.now) {
       return sha ? db.all<{ url: string }>("select url from pictures where sha = ?", [sha])[0]?.url : undefined
     },
 
+    keepPhoto({ sha, size, url }: Photo) {
+      const path = `${sha}.jpg`
+      const known = figures([path])[0]
+      transact(() => {
+        db.run("insert or replace into pictures values (?, ?)", [sha, url])
+        if (!known) {
+          db.run("insert or replace into uploads values (?)", [sha])
+          save("file", `figures/${path}`, { subject: "figures", path, sha, size })
+        }
+      })
+      return path
+    },
+
     grade(card: string, grade: Grade, days: number, repeat = false) {
       const time = new Date(now())
       const answer = { id: newId(), card, at: time.toISOString(), day: dayOf(time), grade, days, ...(repeat ? { repeat } : {}) }
@@ -381,6 +397,13 @@ export function openStore(db: Database, now: () => number = Date.now) {
       outgoing,
       receive,
       wantedPictures,
+      unsentPhotos: () => db.all<{ sha: string; url: string }>("select sha, url from uploads join pictures using (sha)"),
+      photoSent(sha: string) {
+        transact(() => {
+          db.run("delete from uploads where sha = ?", [sha])
+          touch("outbox", sha)
+        })
+      },
       savePicture({ sha, path }: Picture, url: string) {
         transact(() => {
           db.run("insert or replace into pictures values (?, ?)", [sha, url])

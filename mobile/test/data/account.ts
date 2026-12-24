@@ -45,6 +45,7 @@ export function memoryFiles() {
       saved.set(name, bytes)
       return `file:///pictures/${name}`
     },
+    read: async url => saved.get(url.slice("file:///pictures/".length))!,
   }
   return { ...files, saved }
 }

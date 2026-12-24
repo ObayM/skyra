@@ -35,7 +35,10 @@ export const files: Files = {
     file.write(bytes)
     return file.uri
   },
+  read: url => new File(url).bytes(),
 }
+
+export const readBase64 = (url: string) => new File(url).base64Sync()
 
 export function savedAccount(): Account | null {
   const saved = SecureStore.getItem(key)
