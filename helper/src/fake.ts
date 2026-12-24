@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs"
 import { compileScene } from "./scene.ts"
 import { compileExercise } from "./exercise.ts"
+import { Phones } from "./phones.ts"
+import { apiData } from "./providers/api.ts"
 
 const out = (msg: object) => process.stdout.write(JSON.stringify(msg) + "\n")
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -8,6 +10,7 @@ const running = new Map<string, { stopped: boolean; steers?: { id: string; text:
 const folders = new Map<string, string>()
 const opened = new Map<string, { provider: string; session: string }>()
 const bound = new Map<string, { title?: string }>()
+const phones = new Phones(apiData())
 let mathlyIn = process.env.SKYRA_FAKE_MATHLY !== "signed_out"
 
 const english = `Before I show you, make a guess. If a planet sits **twice as far** from the sun as Earth, is its year twice as long, more, or less?
@@ -960,6 +963,7 @@ for await (const line of console) {
   if (msg.type === "send" || msg.type === "check_pad") languages.set(msg.chat, msg.language ?? "")
   if (msg.type === "send") reply(msg.chat, msg.text)
   if (msg.type === "mathly") askMathly(msg)
+  if (msg.type === "phone") phones.answer(msg, news => out({ type: "phone", ...news }))
   if (msg.type === "syllabus") syllabus(msg)
   if (msg.type === "title") out({ type: "title", chat: msg.chat, title: process.env.SKYRA_FAKE_TITLE ?? "" })
   if (msg.type === "stop") { const t = running.get(msg.chat); if (t) t.stopped = true }

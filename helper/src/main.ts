@@ -9,6 +9,7 @@ import { compileScene } from "./scene.ts"
 import { builtCards, cardFields, cardsProblem } from "./cards.ts"
 import { compileExercise } from "./exercise.ts"
 import { examFiles, examFrom, examiner, examTools, questionAt, type Exam } from "./exam.ts"
+import { Phones } from "./phones.ts"
 import { Mathly, MathlyError, boundFrom, slidesFrom, type Bound } from "./mathly.ts"
 import { syllabusPrompt, syllabusRule, syllabusTool, type Lesson } from "./syllabus.ts"
 import { findFilesTool, folderFiles, readPagesTool, type Listing } from "./providers/pages.ts"
@@ -953,6 +954,7 @@ function dispatch(line: string) {
   if (msg?.type === "look") return look()
   if (msg?.type === "signin") return signIn(providerOf(msg.provider))
   if (msg?.type === "mathly") return void askMathly(msg)
+  if (msg?.type === "phone") return void phones.answer(msg, news => out({ type: "phone", ...news }))
   if (msg?.type === "title")
     return void nameChat(msg)
       .catch(error => log("title failed", msg.chat, error))
@@ -1243,6 +1245,7 @@ const ids: Id[] = ["claude", "codex", "agy", "api"]
 const checkedLater: Exclude<Id, "claude">[] = ["codex", "agy", "api"]
 const apiConfig = join(apiData(), "api.json")
 const mathly = new Mathly(join(apiData(), "mathly.json"))
+const phones = new Phones(apiData())
 const states = new Map<Id, State>()
 const asks: Record<Id, number> = { claude: 0, codex: 0, agy: 0, api: 0 }
 const loaded: Partial<Record<AgentId, Promise<Provider>>> = {}
