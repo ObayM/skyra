@@ -1,9 +1,11 @@
 import { expect, test } from "bun:test"
 import { stepsOf } from "../src/steps.mjs"
 
+type Said = { role: string; text: string }
+
 let count = 0
 const say = (role: string, text = "") => ({ id: `m${++count}`, pos: count, role, text })
-const shape = (messages: object[]) => stepsOf(messages).map(step => step.messages.map(message => message.role).join(" "))
+const shape = (messages: object[]) => stepsOf(messages).map(step => step.messages.map((message: Said) => message.role).join(" "))
 const long = (heading: string) => `${heading}\n\n${"Light bends when it slows down. ".repeat(25)}`
 
 test("text and the scene or exercise it leads to are one step", () => {
@@ -35,8 +37,8 @@ test("roles from a newer app stay visible", () => {
 test("a long text splits at its headings", () => {
     const text = [long("## One"), long("## Two"), long("## Three")].join("\n\n")
     const found = stepsOf([say("learner", "why?"), say("agent", text), say("exercise")])
-    expect(found.map(step => step.messages.map(message => message.role).join(" "))).toEqual(["learner agent", "agent", "agent exercise"])
-    expect(found.map(step => step.messages.find(message => message.role === "agent").text.split("\n")[0])).toEqual(["## One", "## Two", "## Three"])
+    expect(found.map(step => step.messages.map((message: Said) => message.role).join(" "))).toEqual(["learner agent", "agent", "agent exercise"])
+    expect(found.map(step => step.messages.find((message: Said) => message.role === "agent").text.split("\n")[0])).toEqual(["## One", "## Two", "## Three"])
     expect(new Set(found.map(step => step.id)).size).toBe(3)
 })
 
