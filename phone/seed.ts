@@ -1,5 +1,5 @@
-import { randomBytes } from "node:crypto"
-import { writeFileSync } from "node:fs"
+import { createHash, randomBytes } from "node:crypto"
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { made } from "../../skyra/app/reviews.mjs"
 import { compileExercise } from "../../skyra/helper/src/exercise.ts"
 import { linkOf, proven } from "../../skyra/helper/src/phones.ts"
@@ -35,6 +35,15 @@ const slope = drawn(await compileScene(`scene plane {
   curve f = x^2
   point p = (a, a^2) { drag: x -> a, label: "slope \${fixed(2*a, 2)}" }
   curve t = 2*a*(x - a) + a^2
+}`))
+const picture = new URL("../../skyra/mobile/assets/icon.png", import.meta.url).pathname
+mkdirSync(`${process.env.SKYRA_DATA}/figures`, { recursive: true })
+copyFileSync(picture, `${process.env.SKYRA_DATA}/figures/icon.png`)
+const pictured = drawn(await compileScene(`scene plane {
+  x: [0, 6]
+  y: [0, 6]
+  image pic = (1.5, 1.5) { w: 3, h: 3, src: "/figures/icon.png", alt: "The app icon" }
+  point p = (4.5, 4.5) { label: "corner" }
 }`))
 const pose = async (block: string, guess = false) => {
   const compiled: any = await compileExercise(block, guess)
@@ -86,6 +95,7 @@ await lesson("l1", { title: "Derivatives as slopes", subject: "calc", language: 
   { role: "scene", title: "Slope of a curve", scene: slope },
   { role: "agent", text: "You saw it: on the right the line climbs, on the left it falls. At $x = a$ the slope is\n\n$$f'(a) = \\lim_{h \\to 0} \\frac{f(a+h) - f(a)}{h} = 2a$$\n\nNow try one." },
   { role: "exercise", pose: quiz },
+  { role: "scene", title: "A picture", scene: pictured },
   { role: "agent", text: "The same idea works for motion. If position is $s(t)$, then $s'(t)$ is velocity.\n\n- A steep position graph means fast.\n- A flat one means standing still." },
 ], now - 3_600_000)
 await lesson("l2", { title: "قانون كبلر الثالث", subject: "fizya", language: "ar" }, [
@@ -99,6 +109,11 @@ put("star", "s1", { skill: "Derivative as slope", chat: "l1", sky: "calc", at: o
 
 await call("POST", "/v1/code", { email: "learner@example.com" })
 const { token } = await call("POST", "/v1/verify", { email: "learner@example.com", code: "123456", device: "lab" })
+const bytes = readFileSync(picture)
+const sha = createHash("sha256").update(bytes).digest("hex")
+const sent = await fetch(`http://127.0.0.1:${server.port}/v1/blobs/${sha}`, { method: "PUT", headers: { authorization: `Bearer ${token}` }, body: bytes })
+if (!sent.ok) throw new Error(`blob ${sent.status}`)
+put("file", "figures/icon.png", { subject: "figures", path: "icon.png", sha, size: bytes.length })
 await call("POST", "/v1/sync", { since: 0, changes: records }, token)
 
 const { id, code, device } = await call("POST", "/v1/pair", {}, token)
