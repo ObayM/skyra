@@ -9,7 +9,7 @@ import type { Pose, Progress } from "./exercise"
 import { blankLocal } from "./shape"
 import type { ErrorKind, Header, Local, Said, Talk } from "./shape"
 import { inPlan, skyOf } from "./stars"
-import { handingOver, sceneState, titleFrom } from "./told"
+import { handingOver, partNote, sceneState, titleFrom } from "./told"
 
 type Options = { id: string; store: Store; talk: Talk; clock: Clock; language: () => string; fresh?: Partial<Header> & Choice; onDone: () => void; onTitle: (title: string) => void }
 type Proposal = { dropped?: number[]; saved?: number; replaced?: boolean }
@@ -47,7 +47,7 @@ export function openChat({ id, store, talk, clock, language, fresh, onDone, onTi
   const failed = () => messages.at(-1)?.role === "error"
   const agent = (): Choice => ({ provider: header.provider, model: header.model, effort: header.effort })
   const subject = () => store.subjects().find(known => known.id === header.subject) 
-  const notation = (): string => mathNotation(header.language, subject() ?? (header.mathly ? { name: header.mathly.subject ?? "" } : null))
+  const notation = () => mathNotation(header.language, subject() ?? (header.mathly ? { name: header.mathly.subject ?? "" } : null)) as "ar" | "latin"
   const taught = () => ({ language: header.language ?? "", notation: notation() })
   const sky = () => skyOf([...store.stars(), ...lit], id)
 
@@ -62,7 +62,7 @@ export function openChat({ id, store, talk, clock, language, fresh, onDone, onTi
 
   function load() {
     const saved = store.local<Local>(id)
-    if (saved?.host === talk.host) local = saved
+    if (saved?.host === talk.host) local = { ...blankLocal(talk.host), ...saved }
     header = { provider: "claude", model: "sonnet", effort: "low", ...store.header(id), id } as Header & Choice
     messages = store.chat(id) as Said[]
     written = new Map(messages.map(message => [message.id, message]))
@@ -176,10 +176,10 @@ export function openChat({ id, store, talk, clock, language, fresh, onDone, onTi
     if (failed()) messages = messages.slice(0, -1)
   }
 
-  function ask(text: string, before: Said[]) {
+  function ask(text: string, before: Said[], context = "") {
     open()
     const { provider } = header
-    const said = [sceneState(moved, messages), text].filter(Boolean).join("\n\n")
+    const said = [sceneState(moved, messages), context, text].filter(Boolean).join("\n\n")
     moved.clear()
     waiting = true
     local.turn = { id: store.newId(), after: messages.at(-1)!.id, text: handingOver(said, kept(before), local.seen[provider], local.behind[provider], starred()) }
@@ -194,23 +194,25 @@ export function openChat({ id, store, talk, clock, language, fresh, onDone, onTi
     for (const steer of steering) if (!steer.taken) talk.deliver({ type: "steer", chat: id, id: steer.id, text: steer.text })
   }
 
-  function send(text: string): void {
+  function send(text: string, part?: { step: string; text: string }): void {
     if (busy()) return queue(text)
     if (!header.title) change({ title: titleFrom(text) })
     fixLanguage(text)
     dropNote()
     add({ role: "learner", text })
-    ask(text, messages.slice(0, -1))
+    if (part) local.after[messages.at(-1)!.id] = part.step
+    ask(text, messages.slice(0, -1), part && partNote(part.text))
   }
 
-  function report(result: string) {
+  function report(result: string, exercise?: string) {
     if (busy()) {
-      local.owed = result
+      local.owed = { text: result, exercise }
       return save()
     }
     open()
     tellPlan()
     add({ role: "result", text: result })
+    if (exercise) local.after[messages.at(-1)!.id] = exercise
     ask(result, messages.slice(0, -1))
   }
 
@@ -327,8 +329,8 @@ export function openChat({ id, store, talk, clock, language, fresh, onDone, onTi
 
   function carryOn() {
     const { owed, queued } = local
-    local.owed = ""
-    if (owed) report(owed)
+    local.owed = null
+    if (owed) report(owed.text, owed.exercise)
     if (busy() || !queued.length) return
     local.queued = queued.slice(1)
     send(queued[0])
@@ -523,7 +525,7 @@ export function openChat({ id, store, talk, clock, language, fresh, onDone, onTi
     const planned = progress.star ? inPlan(header.plan, pose.exercise.skill) : ""
     if (progress.star) light(planned || pose.exercise.skill)
     record(message, progress)
-    if (progress.outcome) report(resultOf(pose, progress, !!planned && sky().completes(header.plan)))
+    if (progress.outcome) report(resultOf(pose, progress, !!planned && sky().completes(header.plan)), message)
   }
 
   function onExercise(message: string, act: (pose: Pose, progress: Progress) => void) {
@@ -577,6 +579,7 @@ export function openChat({ id, store, talk, clock, language, fresh, onDone, onTi
       steering: local.steering.map(steer => steer.text),
       queued: local.queued,
       draft: local.draft,
+      after: local.after,
     }
   }
 

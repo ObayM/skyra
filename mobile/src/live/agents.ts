@@ -25,6 +25,8 @@ export function startingChoice(agents: Agents | null, wanted = usual): Choice {
   return choiceFor(agents, { provider: ready[0], model: "", effort: "low" })
 }
 
+export const agentName = (provider: AgentId) => names[provider]
+
 export function modelName(agents: Agents | null, { provider, model }: Choice) {
   const known = agents?.[provider]?.models.find(({ id }) => id === model)
   return known?.name ?? (model ? model[0].toUpperCase() + model.slice(1) : names[provider])

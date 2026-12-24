@@ -2,12 +2,18 @@ import { handoff, movedOn } from "../../../app/handoff.mjs"
 import type { Plan } from "../../../helper/src/wire.ts"
 import type { Said } from "./shape"
 
+const mostPart = 600
 const asRecorded = (message: { role: string } & Record<string, unknown>) =>
   message.role === "exercise" ? { ...message, pose: JSON.stringify(message.pose), progress: JSON.stringify(message.progress) } : message
 
 export function handingOver(text: string, messages: Said[], seen: number | undefined, movedAt: number | undefined, plan: Plan | null) {
   const note: string = handoff(movedOn(messages.map(asRecorded), movedAt), movedAt ?? seen, plan)
   return [note, text].filter(Boolean).join("\n\n")
+}
+
+export function partNote(text: string) {
+  const part = text.replace(/\s+/g, " ").trim()
+  return `<reading>The learner asks while reading this earlier part of the lesson: "${part.length > mostPart ? `${part.slice(0, mostPart)}...` : part}"</reading>`
 }
 
 const rounded = (value: unknown) => (typeof value === "number" ? Math.round(value * 1000) / 1000 : value)

@@ -1,35 +1,64 @@
-const HIDDEN = new Set(["result", "plan", "check", "switch", "next", "cards"])
-const LONG = 1200
+const HIDDEN = new Set(["result", "plan", "check", "switch", "next", "error"])
+const TURNS = new Set(["learner", "result", "check"])
+const PAGE = 500
 const HEADING = /^#{1,6}\s/
 const FENCE = /^\s*(```|~~~)/
 const BLOCK = /^\s*([-*+>|#]|\d+[.)]\s|\$\$|```|~~~)/
-const REPLY = 400
 
-export function stepsOf(messages) {
-    return answered(gather(messages.filter(message => !HIDDEN.has(message.role))).flatMap(split))
+export const stepsOf = (messages, after) => layOut(messages, after).steps
+
+export function layOut(messages, after = {}) {
+    const steps = []
+    let live = -1
+    for (const turn of turnsOf(messages.filter(message => !hidden(message)))) {
+        const asked = steps.findIndex(step => has(step, after[turn[0].id]))
+        if (asked >= 0)
+            live = asked
+        const open = turn[0].role === "result" && !steps.slice(live + 1).some(asks)
+        for (const next of gather(turn.filter(message => !HIDDEN.has(message.role))).flatMap(split)) {
+            const kept = answering(steps[live], next)
+            if (!kept)
+                continue
+            if (open)
+                live = steps.length - 1
+            steps.splice(++live, 0, kept)
+        }
+    }
+    return { steps, live }
 }
 
-function answered(steps) {
-    const kept = []
-    for (const next of steps) {
-        const before = kept.at(-1)
-        const [reply, rest] = before?.messages.at(-1).role === "exercise" ? replyIn(next.messages[0]) : []
-        if (reply)
-            before.reply = reply
-        const messages = reply ? [...(rest ? [rest] : []), ...next.messages.slice(1)] : next.messages
-        if (messages.length)
-            kept.push({ ...next, messages })
+const has = (step, id) => !!id && (step.id === id || step.messages.some(message => message.id === id))
+const asks = step => step.messages.at(-1).role === "exercise"
+const hidden = message => message.role === "cards" && message.progress?.replaced
+
+function turnsOf(messages) {
+    const turns = []
+    for (const message of messages) {
+        if (!turns.length || (TURNS.has(message.role) && turns.at(-1).at(-1).role !== "learner"))
+            turns.push([])
+        turns.at(-1).push(message)
     }
-    return kept
+    return turns
+}
+
+function answering(before, next) {
+    const [reply, rest] = before?.messages.at(-1).role === "exercise" && !before.reply ? replyIn(next.messages[0]) : []
+    if (!reply)
+        return next
+    before.reply = reply
+    const messages = [...(rest ? [rest] : []), ...next.messages.slice(1)]
+    return messages.length ? { ...next, messages } : null
 }
 
 function replyIn(message) {
     if (message.role !== "agent")
         return []
-    const [first, ...rest] = textOf(message).trim().split(/\n\s*\n/)
-    if (first.length > REPLY || BLOCK.test(first) || /[:：]$/.test(first.trim()))
+    const blocks = textOf(message).trim().split(/\n\s*\n/)
+    if (!blocks[0] || BLOCK.test(blocks[0]))
         return []
-    return [{ ...message, id: `${message.id}:reply`, text: first }, rest.length ? { ...message, text: rest.join("\n\n") } : null]
+    const end = blocks.findIndex(block => !/[:：]$/.test(block.trim())) + 1 || blocks.length
+    const rest = blocks.slice(end).join("\n\n")
+    return [{ ...message, id: `${message.id}:reply`, text: blocks.slice(0, end).join("\n\n") }, rest ? { ...message, text: rest } : null]
 }
 
 function gather(messages) {
@@ -57,16 +86,21 @@ function joins(group, message) {
 }
 
 function split(messages) {
-    const length = messages.reduce((total, message) => total + (message.role === "agent" ? textOf(message).length : 0), 0)
-    if (length <= LONG || messages.some(message => message.role === "scene"))
-        return [step(messages)]
     const pages = [[]]
+    let length = 0
     for (const message of messages) {
-        const [first, ...rest] = message.role === "agent" ? sections(message) : [message]
-        if (opensWithHeading(first) && pages.at(-1).some(earlier => earlier.role === "agent"))
-            pages.push([])
-        pages.at(-1).push(first)
-        pages.push(...rest.map(section => [section]))
+        for (const section of message.role === "agent" ? sections(message) : [message]) {
+            if (length >= PAGE && opensWithHeading(section)) {
+                pages.push([])
+                length = 0
+            }
+            const open = pages.at(-1).at(-1)
+            if (open?.of === section.of && section.of)
+                pages.at(-1).splice(-1, 1, { ...open, text: `${open.text}\n\n${section.text}` })
+            else
+                pages.at(-1).push(section)
+            length += message.role === "agent" ? section.text.length : 0
+        }
     }
     return pages.map(step)
 }
@@ -84,7 +118,7 @@ function sections(message) {
             parts.push([])
         parts.at(-1).push(line)
     }
-    return parts.map((lines, at) => (at ? { ...message, id: `${message.id}:${at}`, text: lines.join("\n").trim() } : { ...message, text: lines.join("\n").trim() }))
+    return parts.map((lines, at) => ({ ...message, id: at ? `${message.id}:${at}` : message.id, of: message.id, text: lines.join("\n").trim() }))
 }
 
 const step = messages => ({ id: messages[0].id, messages })

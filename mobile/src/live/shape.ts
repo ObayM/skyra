@@ -19,11 +19,12 @@ export type Local = {
   turn: Turn | null
   steering: Steer[]
   queued: string[]
-  owed: string
+  owed: { text: string; exercise?: string } | null
   draft: string
+  after: Record<string, string>
 }
 
-export const blankLocal = (host: string): Local => ({ host, sessions: {}, seen: {}, behind: {}, known: [], heard: 0, turn: null, steering: [], queued: [], owed: "", draft: "" })
+export const blankLocal = (host: string): Local => ({ host, sessions: {}, seen: {}, behind: {}, known: [], heard: 0, turn: null, steering: [], queued: [], owed: null, draft: "", after: {} })
 
 export type Reliable = Extract<Outgoing, { type: "send" | "steer" }>
 

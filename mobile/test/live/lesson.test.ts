@@ -142,3 +142,13 @@ test("another agent takes over after the reply and is told what happened", async
   expect(phone.said()).toEqual(both.desktop.said)
   await expectSame(home, phone, chat, both)
 }, 60_000)
+
+test("a question about an earlier part says which part, and stays with it", async () => {
+  const { phone, chat, both } = await lesson()
+  await both.send("Teach me orbits")
+  chat.send("why is that?", { step: "part-1", text: "The  rule\nbehind it." })
+  const { id } = lastOf(chat, "learner")
+  await quiet(chat)
+  expect(phone.said().at(-1)).toBe('<reading>The learner asks while reading this earlier part of the lesson: "The rule behind it."</reading>\n\nwhy is that?')
+  expect(chat.view().after[id]).toBe("part-1")
+}, 20_000)

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { stepsOf } from "../src/steps.mjs"
+import { layOut, stepsOf } from "../src/steps.mjs"
 
 type Said = { role: string; text: string }
 
@@ -26,7 +26,7 @@ test("a learner message opens the step it belongs to", () => {
 })
 
 test("bookkeeping messages are left out and do not cut a step", () => {
-    const messages = ["result", "plan", "agent", "check", "switch", "result", "exercise", "result", "cards", "next"].map(role => say(role))
+    const messages = ["result", "plan", "agent", "switch", "exercise", "result", "next", "error"].map(role => say(role))
     expect(shape(messages)).toEqual(["agent exercise"])
 })
 
@@ -42,9 +42,22 @@ test("a long text splits at its headings", () => {
     expect(new Set(found.map(step => step.id)).size).toBe(3)
 })
 
-test("a long text without headings, or with a scene, stays whole", () => {
+test("a long text without headings stays whole, a scene joins its last part", () => {
     expect(stepsOf([say("agent", long("One").repeat(3))])).toHaveLength(1)
-    expect(stepsOf([say("agent", [long("## One"), long("## Two")].join("\n\n")), say("scene")])).toHaveLength(1)
+    expect(shape([say("agent", [long("## One"), long("## Two")].join("\n\n")), say("scene")])).toEqual(["agent", "agent scene"])
+})
+
+test("a reply that is still being written never moves what is already shown", () => {
+    const text = [long("## One"), long("## Two"), "Now this:", "$$x$$", "## Three", "- a\n- b"].join("\n\n")
+    const before = [say("agent", "Look."), say("exercise"), say("result")]
+    const reply = say("agent", `Right, that holds:\n\n$$2x$$\n\n${text}`)
+    let ids: string[] = []
+    for (let end = 1; end <= reply.text.length; end += 7) {
+        const next = stepsOf([...before, { ...reply, text: reply.text.slice(0, end) }]).map(step => step.id)
+        expect(next.slice(0, ids.length)).toEqual(ids)
+        ids = next
+    }
+    expect(ids).toHaveLength(4)
 })
 
 test("a short text keeps its headings together", () => {
@@ -80,7 +93,29 @@ test("a message that only replies does not leave an empty step", () => {
     expect(stepsOf([say("exercise"), say("agent", "Right.")])).toHaveLength(1)
 })
 
-test("a text that leads into something else is not cut", () => {
-    for (const text of ["Remember this:\n\n$$x$$", "- one\n- two\n\nmore", "## Next\n\nmore", "Long. ".repeat(100)])
-        expect(stepsOf([say("exercise"), say("agent", text)]).map(step => step.reply)).toEqual([undefined, undefined])
+test("a reply keeps what it leads into, a list or heading is no reply", () => {
+    const replies = (text: string) => stepsOf([say("exercise"), say("agent", text)]).map(step => step.reply?.text)
+    expect(replies("Remember this:\n\n$$x$$\n\nNext.")).toEqual(["Remember this:\n\n$$x$$", undefined])
+    for (const text of ["- one\n- two\n\nmore", "## Next\n\nmore"]) expect(replies(text)).toEqual([undefined, undefined])
+})
+
+test("a question asked in the middle is answered right there", () => {
+    const [first, second, exercise, question, answer, result, reply] = [say("agent", "One"), say("scene"), say("exercise"), say("learner", "Why?"), say("agent", "Because."), say("result"), say("agent", "Right.")]
+    const other = say("agent", "Two")
+    const messages = [first, second, other, exercise, question, answer, result, reply]
+    const { steps, live } = layOut(messages, { [question.id]: first.id, [result.id]: other.id })
+    expect(steps.map(step => step.messages.map((message: Said) => message.text || message.role).join(" "))).toEqual(["One scene", "Why? Because.", "Two exercise"])
+    expect(steps[2].reply.text).toBe("Right.")
+    expect(live).toBe(2)
+    expect(layOut(messages.slice(0, 5), { [question.id]: first.id }).live).toBe(1)
+    expect(layOut(messages, {}).steps.map(step => step.id)).toEqual([first.id, other.id, question.id, reply.id])
+})
+
+test("after a question on an open exercise, its answer replies there and the lesson goes on at the end", () => {
+    const [exercise, question, answer, result, reply, next] = [say("exercise"), say("learner", "Why?"), say("agent", "Because."), say("result"), say("agent", "Right.\n\nNow this."), say("exercise")]
+    const messages = [exercise, question, answer, result, reply, next]
+    const { steps, live } = layOut(messages, { [result.id]: exercise.id })
+    expect(steps.map(step => step.id)).toEqual([exercise.id, question.id, reply.id])
+    expect([steps[0].reply.text, live]).toEqual(["Right.", 2])
+    expect(layOut(messages.slice(0, 4), { [result.id]: exercise.id }).live).toBe(0)
 })
