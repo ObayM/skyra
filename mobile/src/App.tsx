@@ -120,7 +120,9 @@ function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolea
 
   return (
     <StageContext value={stage}>
-      <Stage ref={stage} motion={motion} style={{ position: "absolute", left: 0, right: 0, top: top + headerHeight, bottom: bottom + barHeight }} />
+      <View importantForAccessibility={reading ? "auto" : "no-hide-descendants"} style={{ position: "absolute", left: 0, right: 0, top: top + headerHeight, bottom: bottom + barHeight }}>
+        <Stage ref={stage} motion={motion} style={{ flex: 1 }} />
+      </View>
       {reading?.kind === "review" ? <Review store={store} onClose={close} /> : null}
       {reading?.kind === "lesson" ? <Lesson key={reading.id} store={store} id={reading.id} onClose={close} /> : null}
       <Animated.View pointerEvents={reading ? "none" : "auto"} style={[{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, backgroundColor: colors.night }, covering]}>
