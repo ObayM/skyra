@@ -441,13 +441,15 @@ const planRules = `When you teach a lesson from these files, read what it covers
 
 <lesson_start> comes from the app too: the learner pressed Start on a lesson from this subject's list of lessons. Read the pages it names, call plan_lesson, and teach its first concept now. When the plan is complete and a lesson comes after it, name that lesson and call next_lesson with its title exactly as given.`
 
-const fileRules = `Teach from these files when they fit the lesson. Read only what the lesson needs next, a few pages at a time. When the folder has nothing on the topic, say so plainly and teach it anyway.
+const figureRule = `When a figure in the book shows the idea, show the figure: call crop_figure with the file and page, then with the box around the figure, and paste the lines it gives into scene plane. Read every position off its grid. Name a structure with callout at (x, y) = "name" { to: (x, y) }, to: on the structure and the words in a quiet part of the figure, never past its edges. Point with vector, ring with circle, shade with highlight. A labelled figure may have nothing to drag, so follow it with a question or a hotspot.
+
+`
+
+const fileRules = (figures: boolean) => `Teach from these files when they fit the lesson. Read only what the lesson needs next, a few pages at a time. When the folder has nothing on the topic, say so plainly and teach it anyway.
 
 Once you have read a page and start teaching from it, call note_place with that page and the concept on it. When you teach from a page, name it in your text, like "on page 34", with the number you read it at, so the learner can find it in their copy. If a page can't be read, say "Skyra could not read page {page} of {file}. Try another page, or type what is on it in the chat." with the page and the file's name, in the lesson's language.
 
-When a figure in the book shows the idea, show the figure: call crop_figure with the file and page, then with the box around the figure, and paste the lines it gives into scene plane. Read every position off its grid. Name a structure with callout at (x, y) = "name" { to: (x, y) }, to: on the structure and the words in a quiet part of the figure, never past its edges. Point with vector, ring with circle, shade with highlight. A labelled figure may have nothing to drag, so follow it with a question or a hotspot.
-
-<files_added> at the start of a message names files the learner just copied into the folder, one per line. They are not in the list above. Read them when they help the lesson.
+${figures ? figureRule : ""}<files_added> at the start of a message names files the learner just copied into the folder, one per line. They are not in the list above. Read them when they help the lesson.
 
 ${planRules}`
 
@@ -456,10 +458,14 @@ export const fileList = ({ files, cut }: Listing) =>
 
 export const readRule = `Read a file with read_pages and its path as listed. For a PDF give pages, one page like "2" or a short range like "2-4" (at most 4 pages a call). A plain text file or an image comes back whole. Read silently: no notes to yourself in the chat about what you are looking for.`
 
-export const subjectContext = (name: string, listing: Listing) => `This chat is a lesson in the learner's subject "${name}". These are the files in its folder:
+export const subjectContext = (name: string, listing: Listing, figures = true) => `This chat is a lesson in the learner's subject "${name}". These are the files in its folder:
 ${fileList(listing)}
 
-${readRule} ${fileRules}`
+${readRule} ${fileRules(figures)}`
+
+export const booksOnPhone = (name: string, listing: Listing) => `The learner is on their phone and their computer is off. You can still read these files: the phone fetches a file the first time you open it, so only open what the lesson needs.
+
+${subjectContext(name, listing, false)}`
 
 export const withoutBooks = (name: string | undefined) => `The learner is on their phone and their computer is off, so you can't read their files now. Teach from what you know. When they need a page or an exercise from their book, say in one sentence that you can read the book once their computer is on, and ask them for a photo of that page: they can send one here.${name === undefined ? "" : `
 

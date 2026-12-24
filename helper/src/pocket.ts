@@ -1,10 +1,13 @@
+import type { Shelf } from "./book.ts"
 import { examiner, type Exam } from "./exam.ts"
 import { eventOf } from "./lessons.ts"
 import { tooLong } from "./memory.ts"
 import { addressing, photoNote, withNotes } from "./notes.ts"
 import { ApiSession, apiStatus, type Usage } from "./providers/api.ts"
 import type { ApiConfig } from "./providers/apiconfig.ts"
-import { fieldIn, fieldOf, memoryContext, teacher, withoutBooks } from "./teacher.ts"
+import { listLimit } from "./providers/pages.ts"
+import { shelfTools } from "./shelf.ts"
+import { booksOnPhone, fieldIn, fieldOf, memoryContext, teacher, withoutBooks } from "./teacher.ts"
 import { Teaching } from "./teaching.ts"
 import { lessonTools, type Taught } from "./tools.ts"
 import type { AgentEvent, Open, PhoneMessage } from "./wire.ts"
@@ -19,6 +22,7 @@ type Setup = {
   tell: (chat: string, event: AgentEvent) => void
   spent: (usage: Usage) => void
   subject: (id: string) => Subject | null
+  shelf: (subject: string) => Shelf | null
   notes: { read(subject: string): string; write(subject: string, notes: string): string | null }
   log?: (...parts: unknown[]) => void
 }
@@ -28,7 +32,9 @@ const joinFor = 80
 const mostChats = 8
 const effort = "low"
 
-export function openPocket({ config, tell, spent, subject, notes, log = () => {} }: Setup) {
+const listed = ({ files }: Shelf) => ({ files: files.slice(0, listLimit), cut: files.length > listLimit })
+
+export function openPocket({ config, tell, spent, subject, shelf, notes, log = () => {} }: Setup) {
   const pupils = new Map<string, Pupil>()
 
   function open(message: Open) {
@@ -72,17 +78,21 @@ export function openPocket({ config, tell, spent, subject, notes, log = () => {}
   function taughtBy(pupil: Pupil, { subject: at, guess, pronouns }: Open, place: Subject | null) {
     const id = pupil.id as string
     const out = (message: object) => hear(id, message)
+    const books = place && shelf(at)
     pupil.agent = new ApiSession({
       chat: id,
       resume: id,
       config,
       instructions: [
         pupil.exam ? examiner(pupil.exam, pupil.field!, false) : teacher({ guess, field: pupil.field!, figures: false }),
-        withoutBooks(place ? (place.name ?? "") : undefined),
+        books ? booksOnPhone(place.name ?? "", listed(books)) : withoutBooks(place ? (place.name ?? "") : undefined),
         addressing[pronouns],
         memoryContext(notes.read(at)),
       ].join("\n\n"),
-      tools: lessonTools(pupil, { out, log, keepNotes: text => tooLong(text) ?? notes.write(at, text) }),
+      tools: [
+        ...lessonTools(pupil, { out, log, keepNotes: text => tooLong(text) ?? notes.write(at, text) }),
+        ...(books ? shelfTools(books, (page, last) => out({ type: "reading", chat: id, page, last })) : []),
+      ],
       shows: ["show_scene", "ask_exercise"],
       model: config()?.model,
       effort,

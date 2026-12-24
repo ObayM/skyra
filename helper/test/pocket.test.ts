@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, expect, test } from "bun:test"
 import { openPocket, type PocketConfig } from "../src/pocket.ts"
+import type { Shelf } from "../src/book.ts"
 import type { AgentEvent, Open } from "../src/wire.ts"
 import { startFakeApi } from "./fakes/openai.ts"
 
@@ -10,6 +11,17 @@ const scene = 'scene plane {\n  x: [0, 10]\n  y: [0, 10]\n  point p = (2, 3) {}\
 const quiz = 'quiz {\n  ask "Which is bigger?"\n  * "Two"\n  - "One"\n  skill: "Size"\n}'
 const replies = (...list: object[]) => `replies ${JSON.stringify(list)}`
 
+let books: Shelf | null = null
+const page = (n: number) => `page ${n}`
+const shelf: Shelf = {
+  files: ["Physics 12.pdf", "unit 3/notes.txt", "unit 3/graph.png", "locked.pdf"],
+  async book(file) {
+    if (file === "locked.pdf") throw new Error("it is locked")
+    return { count: async () => 9, texts: async (first, last) => [page(first), page(last)], draw: async numbers => numbers.map(n => btoa(page(n))) }
+  },
+  bytes: async () => ({ size: 12, text: async () => "Newton's laws", base64: async () => "UE5H" }),
+}
+
 function open(config: PocketConfig | null = { preset: "custom", baseUrl: api.url, key: "sk-good", model: "fake-1" }) {
   const events: AgentEvent[] = []
   const spent: object[] = []
@@ -19,6 +31,7 @@ function open(config: PocketConfig | null = { preset: "custom", baseUrl: api.url
     tell: (_, event) => void events.push(event),
     spent: usage => void spent.push(usage),
     subject: id => (id === "s1" ? { name: "Physics" } : null),
+    shelf: () => books,
     notes: { read: id => notes.get(id) ?? "", write: (id, text) => (notes.set(id, text), null) },
   })
   const start: Open = { type: "open", chat: "c1", subject: "s1", provider: "claude", model: "sonnet", effort: "low", language: "en", notation: "latin", guess: true, pronouns: "" }
@@ -90,3 +103,33 @@ test("stops, and says when the key is refused", async () => {
   await refused.send("Hello")
   expect(refused.events.find(event => event.type === "error")).toEqual({ type: "error", kind: "signed_out" })
 })
+
+test("reads the learner's books when the phone can fetch them", async () => {
+  books = shelf
+  const reader = open()
+  reader.pocket.post(reader.start)
+  books = null
+  const read = (file: string, pages?: string) => ({ name: "read_pages", args: { file, pages } })
+  await reader.send(
+    replies(
+      { calls: [read("Physics 12.pdf")] },
+      { calls: [read("Physics 12.pdf", "2-3"), read("unit 3/notes.txt")] },
+      { calls: [read("locked.pdf", "1"), read("../secret.pdf", "1"), read("Physics 12.pdf", "12"), { name: "find_files", args: { words: "graph" } }] },
+      { say: ["On page 2."] },
+    ),
+  )
+  const { messages } = reader.sent().at(-1)
+  expect(messages[0].content).toContain("- Physics 12.pdf\n- unit 3/notes.txt")
+  expect(messages[0].content).not.toContain("call crop_figure")
+  const answers = messages.filter(({ role }: any) => role === "tool").map(({ content }: any) => content)
+  expect(answers[0]).toContain("is a PDF of 9 pages")
+  expect(answers[1]).toContain("Pages 2-3 of Physics 12.pdf.")
+  expect(answers[2]).toContain("Newton's laws")
+  expect(answers[3]).toContain("could not open locked.pdf on the phone: it is locked. The learner can send a photo")
+  expect(answers[4]).toContain("There is no file")
+  expect(answers[5]).toContain("The file has 9 pages.")
+  expect(answers[6]).toContain("- unit 3/graph.png")
+  expect(reader.events.filter(({ type }) => type === "reading")).toEqual([{ type: "reading", page: 2, last: 3 }] as never)
+  const pictures = messages.flatMap(({ content }: any) => (Array.isArray(content) ? content : [])).filter(({ type }: any) => type === "image_url")
+  expect(pictures.map(({ image_url }: any) => image_url.url)).toEqual([2, 3].map(n => `data:image/jpeg;base64,${btoa(page(n))}`))
+}, 20_000)
