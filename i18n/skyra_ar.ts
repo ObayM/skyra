@@ -1689,6 +1689,10 @@ Two things and you&apos;re in.</source>
         <translation>تسجيل الدخول إلى Mathly</translation>
     </message>
     <message>
+        <source>Your lesson starts once you sign in.</source>
+        <translation>يبدأ درسك فور تسجيل دخولك.</translation>
+    </message>
+    <message>
         <source>Skyra opened your browser. Finish signing in there.</source>
         <translation>فتح Skyra متصفحك. أكمِل تسجيل الدخول هناك.</translation>
     </message>
@@ -2033,6 +2037,13 @@ Two things and you&apos;re in.</source>
     <message>
         <source>Remove</source>
         <translation>إزالة</translation>
+    </message>
+</context>
+<context>
+    <name>PhotoView</name>
+    <message>
+        <source>This photo is not on this computer yet.</source>
+        <translation>هذه الصورة ليست على هذا الحاسوب بعد.</translation>
     </message>
 </context>
 <context>
