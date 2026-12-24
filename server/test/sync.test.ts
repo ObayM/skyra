@@ -80,3 +80,54 @@ test("sync needs a signed-in computer, and a bad change is skipped without holdi
   expect((await laptop(0, [...bad, star("s1", 10)])).body).toEqual({ changes: [], cursor: 1, more: false })
   expect((await (await computer("a@b.co"))(0)).body.changes.map((change: { id: string }) => change.id)).toEqual(["s1"])
 })
+
+const card = (at: number, front = "What is a limit?") => ({ kind: "card", id: "k1", at, data: { id: "k1", subject: "s1", front, back: "Where it heads", start: { days: 1 } } })
+const review = (at: number, grade = 3) => ({ kind: "review", id: "r1", at, data: { id: "r1", card: "k1", at, day: "2026-12-24", grade, days: 2 } })
+const gone = (kind: string, id: string, at: number) => ({ kind, id, at, deleted: true })
+
+test("cards and reviews reach the other device, and a deleted card stays deleted", async () => {
+  const { computer } = await start()
+  const laptop = await computer("a@b.co")
+  const phone = await computer("a@b.co")
+  await laptop(0, [card(10), review(11)])
+  expect((await phone(0)).body.changes).toEqual([{ ...card(10), deleted: false }, { ...review(11), deleted: false }])
+  await phone(2, [card(20, "Edited"), gone("card", "k1", 30)])
+  expect((await laptop(2, [card(25, "Edited late")])).body.changes).toEqual([{ ...gone("card", "k1", 30), data: null }])
+})
+
+test("a review never changes, and an undo holds even from a device whose clock is behind", async () => {
+  const { computer } = await start()
+  const laptop = await computer("a@b.co")
+  const phone = await computer("a@b.co")
+  await phone(0, [review(100, 3)])
+  expect((await laptop(0, [review(200, 1)])).body.changes).toEqual([{ ...review(100, 3), deleted: false }])
+  await laptop(1, [gone("review", "r1", 50)])
+  expect((await phone(1, [review(300, 4)])).body.changes).toEqual([{ ...gone("review", "r1", 50), data: null }])
+  expect((await laptop(0)).body.changes).toEqual([{ ...gone("review", "r1", 50), data: null }])
+})
+
+test("an undo that arrives before its review still wins", async () => {
+  const { computer } = await start()
+  const laptop = await computer("a@b.co")
+  await laptop(0, [gone("review", "r1", 5)])
+  expect((await laptop(1, [review(10)])).body.changes).toEqual([{ ...gone("review", "r1", 5), data: null }])
+})
+
+test("an app that only knows the older kinds syncs past pages of cards and reviews", async () => {
+  const { computer } = await start()
+  const phone = await computer("a@b.co")
+  const old = await computer("a@b.co")
+  await phone(0, [star("s1", 1), ...Array.from({ length: 600 }, (_, n) => ({ ...review(n), id: `r${n}` })), ...Array.from({ length: 600 }, (_, n) => ({ ...card(n), id: `k${n}` })), star("s2", 2)])
+  const known = new Set(["subject", "file", "chat", "message", "stroke", "typed", "star", "setting", "memory"])
+  const seen: string[] = []
+  let since = 0
+  for (let more = true; more; ) {
+    const { body } = await old(since)
+    seen.push(...body.changes.filter((change: { kind: string }) => known.has(change.kind)).map((change: { id: string }) => change.id))
+    since = body.cursor
+    more = body.more
+  }
+  expect(seen).toEqual(["s1", "s2"])
+  expect((await old(since, [star("s3", 3)])).body).toEqual({ changes: [], cursor: 1203, more: false })
+  expect((await phone(1202)).body.changes).toEqual([{ ...star("s3", 3), deleted: false }])
+})
