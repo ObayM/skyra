@@ -2,7 +2,7 @@ import { afterAll, afterEach, expect, test } from "bun:test"
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { tool, z } from "../vendor/agent.js"
-import { ApiSession, apiModels, apiStatus, imagesNote, oldImage, oldPages, trim } from "../src/providers/api.ts"
+import { ApiSession, apiModels, apiStatus, readApiConfig, imagesNote, oldImage, oldPages, trim } from "../src/providers/api.ts"
 import { collector, removeTempDirs, tempDir } from "./fakes/kit.ts"
 import { startFakeApi } from "./fakes/openai.ts"
 
@@ -51,7 +51,7 @@ function open(extra: Partial<ConstructorParameters<typeof ApiSession>[0]> = {}, 
   const session = new ApiSession({
     chat: 7,
     home,
-    config,
+    config: () => readApiConfig(config),
     instructions: "Teach.",
     tools,
     shows: ["show_scene", "ask_exercise"],
@@ -271,7 +271,7 @@ test("a session resumes from its file", async () => {
     { role: "user", content: "stream" },
     { role: "assistant", content: "Hello" },
   ])
-  const again = open({ home: first.home, config: first.config, resume: first.session.session })
+  const again = open({ home: first.home, resume: first.session.session })
   expect(again.session.session).toBe(first.session.session)
   await turnOf(again, say("more"))
   expect(again.sent().at(-1).messages.slice(1).map((m: any) => m.content)).toEqual(["stream", "Hello", "more"])
@@ -298,11 +298,11 @@ test("models: chat models from /models, each with none to high reasoning, high b
     { id: "fake-2", name: "fake-2", efforts: ["none", "low", "medium", "high"], defaultEffort: "high" },
   ])
   const dir = tempDir("skyra-api-status-")
-  expect(await apiStatus(join(dir, "missing.json"))).toEqual({ signedIn: false, models: [] })
-  expect((await apiStatus(writeConfig(dir, { preset: "openai", baseUrl: api.url, key: "sk-good" }))).models).toHaveLength(2)
-  expect(await apiStatus(writeConfig(dir, { preset: "openai", baseUrl: api.url, key: "sk-bad" }))).toEqual({ signedIn: false, models: [], problem: "signed_out" })
-  expect(await apiStatus(writeConfig(dir, { preset: "local", baseUrl: "http://127.0.0.1:1/v1" }))).toEqual({ signedIn: true, models: [], problem: "offline" })
-  expect(await apiStatus(writeConfig(dir, { preset: "openai", baseUrl: api.url }))).toEqual({ signedIn: false, models: [] })
+  expect(await apiStatus(readApiConfig(join(dir, "missing.json")))).toEqual({ signedIn: false, models: [] })
+  expect((await apiStatus(readApiConfig(writeConfig(dir, { preset: "openai", baseUrl: api.url, key: "sk-good" })))).models).toHaveLength(2)
+  expect(await apiStatus(readApiConfig(writeConfig(dir, { preset: "openai", baseUrl: api.url, key: "sk-bad" })))).toEqual({ signedIn: false, models: [], problem: "signed_out" })
+  expect(await apiStatus(readApiConfig(writeConfig(dir, { preset: "local", baseUrl: "http://127.0.0.1:1/v1" })))).toEqual({ signedIn: true, models: [], problem: "offline" })
+  expect(await apiStatus(readApiConfig(writeConfig(dir, { preset: "openai", baseUrl: api.url })))).toEqual({ signedIn: false, models: [] })
 })
 
 const main = join(import.meta.dir, "../src/main.ts")

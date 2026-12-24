@@ -10,10 +10,12 @@ type Call = { id: string; name: string; arguments: string }
 
 export type ApiConfig = { preset: string; baseUrl: string; key: string }
 
+export type Usage = { input: number; cached: number; output: number; cost: number | null }
+
 export type ApiOptions = {
   chat: unknown
   home?: string
-  config: string
+  config: () => ApiConfig | null
   instructions: string
   tools: Tool[]
   shows?: string[]
@@ -22,6 +24,7 @@ export type ApiOptions = {
   resume?: string
   turn: Turn
   emit: (msg: object) => void
+  spent?: (usage: Usage) => void
   log?: (...parts: unknown[]) => void
 }
 
@@ -66,8 +69,7 @@ export function apiModels(list: any): Model[] {
     .map(m => ({ id: m.id, name: typeof m.name === "string" && m.name ? m.name : m.id, efforts, defaultEffort: "high" }))
 }
 
-export async function apiStatus(file: string): Promise<Status & { problem?: Kind }> {
-  const config = readApiConfig(file)
+export async function apiStatus(config: ApiConfig | null): Promise<Status & { problem?: Kind }> {
   if (!config) return { signedIn: false, models: [] }
   let response: Response
   try {
@@ -136,8 +138,11 @@ export function trim(messages: any[], budget = historyBudget) {
 async function* chunks(body: ReadableStream<Uint8Array>) {
   const decoder = new TextDecoder()
   let buffer = ""
-  for await (const bytes of body) {
-    buffer += decoder.decode(bytes, { stream: true })
+  const reader = body.getReader()
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) return
+    buffer += decoder.decode(value, { stream: true })
     let end
     while ((end = buffer.indexOf("\n")) >= 0) {
       const line = buffer.slice(0, end).trim()
@@ -179,7 +184,7 @@ export class ApiSession {
   private pictured: Call[] = []
   private abort: AbortController | null = null
   private steers: { id: string; blocks: Block[] }[] = []
-  private usage = { input: 0, cached: 0, output: 0, cost: null as number | null }
+  private usage: Usage = { input: 0, cached: 0, output: 0, cost: null }
   private tools: Map<string, Tool>
   private functions: object[]
   private log: (...parts: unknown[]) => void
@@ -209,13 +214,14 @@ export class ApiSession {
     this.load()
     this.messages.push({ role: "user", content: contentOf(blocks) })
     try {
-      const config = readApiConfig(this.opts.config)
+      const config = this.opts.config()
       if (!config) throw new ApiError(401, "no endpoint set up")
       await this.start()
       await this.loop(config)
     } catch (error) {
       if (!turn.stopping && !this.closed) this.fail(error)
     }
+    this.opts.spent?.(this.usage)
     if (this.closed) return
     this.save()
     const { input, cached, output, cost } = this.usage

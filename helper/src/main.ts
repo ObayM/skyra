@@ -536,7 +536,7 @@ async function openApi(chat: Chat, resume?: string) {
   chat.agent = new ApiSession({
     chat: chat.id,
     home: join(apiData(), "providers", "api"),
-    config: apiConfig,
+    config: () => readApiConfig(apiConfig),
     instructions,
     tools: chatTools(chat),
     shows: ["show_scene", "ask_exercise"],
@@ -773,7 +773,7 @@ async function checkAgent(id: AgentId) {
 
 async function checkApi() {
   const asked = ++asks.api
-  const status = await apiStatus(apiConfig)
+  const status = await apiStatus(readApiConfig(apiConfig))
   if (asked !== asks.api) return null
   states.set("api", { id: "api", path: readApiConfig(apiConfig)?.baseUrl ?? "", version: null, signedIn: status.signedIn, ...(status.problem ? { problem: status.problem } : {}) })
   sayHello()
@@ -922,7 +922,7 @@ async function agentAside(id: AgentId, rule: string, text: string, model: unknow
 function apiAside(rule: string, text: string, model: unknown) {
   return firstReply(text, emit => new ApiSession({
     chat: null,
-    config: apiConfig,
+    config: () => readApiConfig(apiConfig),
     instructions: rule,
     tools: [],
     ...(typeof model === "string" && model ? { model } : {}),
