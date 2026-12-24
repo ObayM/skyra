@@ -32,6 +32,7 @@ const en = {
     limit: "Your API key reached its limit for now. Wait a little or check your credit, then try again.",
     offline: "Skyra cannot reach the API address. Check your connection, then try again.",
     images: "This model cannot see photos. Pick another model in Settings, then try again.",
+    mathly_out: "This phone is signed out of Mathly. Sign in to start the lesson.",
   } as Record<string, string>,
 }
 
@@ -66,6 +67,7 @@ const ar: typeof en = {
     limit: "بلغ مفتاح API حدّه حاليًا. انتظر قليلًا أو تحقّق من رصيدك، ثم حاول مجددًا.",
     offline: "لا يمكن لـ Skyra الوصول إلى عنوان API. تحقّق من اتصالك، ثم حاول مجددًا.",
     images: "لا يستطيع هذا النموذج رؤية الصور. اختر نموذجًا آخر في الإعدادات، ثم حاول مجددًا.",
+    mathly_out: "تم تسجيل خروج هذا الهاتف من Mathly. سجّل الدخول لبدء الدرس.",
   },
 }
 

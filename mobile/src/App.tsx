@@ -27,6 +27,8 @@ import { Settings, showTheme } from "./screens/Settings"
 import { Today } from "./screens/Today"
 import { queue } from "./session"
 import { Sky } from "./sky/Sky"
+import { Courses } from "./subject/Courses"
+import { SubjectPage } from "./subject/SubjectPage"
 import { Stage, StageContext, type StageHandle } from "./stage"
 import { LookContext, lookOf, useLook } from "./theme"
 import { Button, Centred, Icon, Txt } from "./ui"
@@ -99,6 +101,7 @@ function useSync(account: Account, onSignedOut: () => void) {
 }
 
 type Reading = { kind: "review"; ids?: string[] } | { kind: "lesson"; chat: LiveChat } | { kind: "card"; opened: Opened }
+type Starting = { photo?: boolean; subject?: string }
 type Tab = "today" | "lessons" | "cards" | "sky"
 
 function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolean) => void }) {
@@ -114,7 +117,9 @@ function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolea
   const stage = useRef<StageHandle>(null)
   const [tab, setTab] = useState<Tab>("today")
   const [settings, setSettings] = useState(false)
-  const [starting, setStarting] = useState<"words" | "photo" | null>(null)
+  const [starting, setStarting] = useState<Starting | null>(null)
+  const [subject, setSubject] = useState<string | null>(null)
+  const [browsing, setBrowsing] = useState(false)
   const [reading, setReading] = useState<Reading | null>(null)
   const cover = useSharedValue(1)
   const covering = useAnimatedStyle(() => ({ opacity: cover.value }))
@@ -131,6 +136,11 @@ function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolea
 
   const readLesson = (id: string) => read(computer.live.open(id))
 
+  const added = (course: string) => {
+    setBrowsing(false)
+    setSubject(course)
+  }
+
   const close = () => {
     computer.live.leave()
     cover.value = withTiming(1, { duration: motion ? 140 : 0 }, () => scheduleOnRN(setReading, null))
@@ -141,6 +151,8 @@ function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolea
   useReviewLink(() => {
     setSettings(false)
     setStarting(null)
+    setSubject(null)
+    setBrowsing(false)
     if (!queue(store).length) setTab("today")
     else if (reading?.kind !== "review") open({ kind: "review" })
   })
@@ -171,9 +183,9 @@ function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolea
       <Animated.View pointerEvents={reading ? "none" : "auto"} style={[{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, backgroundColor: colors.night }, covering]}>
         <View style={{ flex: 1 }}>
           {tab === "today" ? (
-            <Today store={store} updates={updates} onReview={() => open({ kind: "review" })} onLesson={readLesson} onPhoto={() => setStarting("photo")} onSettings={() => setSettings(true)} />
+            <Today store={store} updates={updates} onReview={() => open({ kind: "review" })} onLesson={readLesson} onPhoto={() => setStarting({ photo: true })} onSettings={() => setSettings(true)} />
           ) : tab === "lessons" ? (
-            <Lessons store={store} onLesson={readLesson} onNew={() => setStarting("words")} />
+            <Lessons store={store} onLesson={readLesson} onSubject={setSubject} onCourses={() => setBrowsing(true)} onNew={() => setStarting({})} />
           ) : tab === "sky" ? (
             <Sky store={store} onLesson={readLesson} onReview={ids => open({ kind: "review", ids })} />
           ) : (
@@ -183,12 +195,22 @@ function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolea
         <Tabs tab={tab} onPick={setTab} />
         {settings ? (
           <View style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }}>
-            <Settings store={store} keys={computer.keys} email={account.email} state={state} updates={updates} onClose={() => setSettings(false)} onSignOut={() => onLeave(false)} />
+            <Settings store={store} keys={computer.keys} library={computer.library} email={account.email} state={state} updates={updates} onClose={() => setSettings(false)} onSignOut={() => onLeave(false)} />
+          </View>
+        ) : null}
+        {subject ? (
+          <View style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }}>
+            <SubjectPage key={subject} store={store} computer={computer} id={subject} covered={!!reading || !!starting} onLesson={readLesson} onOpen={read} onNew={() => setStarting({ subject })} onClose={() => setSubject(null)} />
+          </View>
+        ) : null}
+        {browsing ? (
+          <View style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }}>
+            <Courses library={computer.library} onAdded={added} onClose={() => setBrowsing(false)} />
           </View>
         ) : null}
         {starting ? (
           <View style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }}>
-            <New store={store} computer={computer} withPhoto={starting === "photo"} onOpen={read} onClose={() => setStarting(null)} />
+            <New store={store} computer={computer} withPhoto={!!starting.photo} at={starting.subject} onOpen={read} onClose={() => setStarting(null)} />
           </View>
         ) : null}
       </Animated.View>

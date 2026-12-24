@@ -16,16 +16,16 @@ import { useWords } from "../words"
 import { useLessonWords } from "./words"
 
 type Part = { id: string; title: string }
-type Props = { store: Store; computer: Computer; withPhoto: boolean; onOpen: (chat: LiveChat) => void; onClose: () => void }
+type Props = { store: Store; computer: Computer; withPhoto: boolean; at?: string; onOpen: (chat: LiveChat) => void; onClose: () => void }
 
-export function New({ store, computer: { live, link }, withPhoto, onOpen, onClose }: Props) {
+export function New({ store, computer: { live, link }, withPhoto, at = "", onOpen, onClose }: Props) {
   const words = useWords()
   const say = useLessonWords()
   const photoWords = usePhotoWords()
   const { colors } = useLook()
   const bottom = useBottom()
   const { phase, subjects: there } = useSyncExternalStore(link.onState, () => link.state)
-  const [subject, setSubject] = useState("")
+  const [subject, setSubject] = useState(at)
   const [text, setText] = useState("")
   const [taking, setTaking] = useState(withPhoto)
   const [taken, setTaken] = useState<Taken | null>(null)
