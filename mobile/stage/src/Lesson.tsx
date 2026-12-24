@@ -21,6 +21,7 @@ export function Lesson({ steps, first, notation, title, actions }: Props) {
   const [turns, setTurns] = useState<Record<string, Turn>>({})
   const [away, setAway] = useState(false)
   const opened = useRef(false)
+  const pinned = useRef(true)
   useWide(area)
 
   const hear = useCallback((turn: Turn) => setTurns(known => ({ ...known, [turn.id]: turn })), [])
@@ -38,6 +39,12 @@ export function Lesson({ steps, first, notation, title, actions }: Props) {
   }, [at])
 
   useEffect(() => {
+    const watch = new ResizeObserver(() => pinned.current && goTo(restOf(now()), false))
+    watch.observe(area.current!.firstElementChild!)
+    return () => watch.disconnect()
+  }, [])
+
+  useEffect(() => {
     if (from) startTransition(() => setFrom(from - 1))
   }, [from])
 
@@ -52,6 +59,7 @@ export function Lesson({ steps, first, notation, title, actions }: Props) {
 
   useImperativeHandle(actions, () => ({
     press() {
+      pinned.current = false
       if (away) return goTo(restOf(now()))
       if (turn?.does) return turn.act()
       if (at === steps.length - 1) return
@@ -63,7 +71,7 @@ export function Lesson({ steps, first, notation, title, actions }: Props) {
   const scrolled = () => setAway(restOf(now()) - area.current!.scrollTop > area.current!.clientHeight / 3)
 
   return (
-    <div ref={area} className="lesson" onScroll={scrolled}>
+    <div ref={area} className="lesson" onScroll={scrolled} onPointerDown={() => (pinned.current = false)}>
       <div>
         {from === 0 && (
           <h1 className="title" dir="auto">
