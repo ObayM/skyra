@@ -8,7 +8,7 @@ const session = /^[\w-]{1,200}$/
 const modelName = /^(\w[\w.:/@[\] -]{0,119})?$/
 const effortName = /^[a-z]{0,16}$/
 const languageCode = /^([a-z]{2,3})?$/
-const picturePath = /^\/(?:figures\/)?[\w-]{1,80}\.png$/
+const picturePath = /^\/(?:figures\/)?[\w-]{1,80}\.(?:png|jpg)$/
 const longestText = 400_000
 const longestPhoto = 4_000_000
 const jpeg = /^\/9j\/[A-Za-z0-9+/]+={0,2}$/

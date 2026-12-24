@@ -132,7 +132,7 @@ export function startHost({ dir, server, command, idle = idleFor }: Setup) {
     if (message.type === "ack") return lessons.outbox.ack(message.chat, message.seq)
     if (message.type === "resume") return lessons.outbox.resume(message.chats)
     const data = pictureIn(dir, message.src)
-    tell(device, data ? { type: "picture", id: message.id, mime: "image/png", data } : { type: "picture", id: message.id, missing: true })
+    tell(device, data ? { type: "picture", id: message.id, mime: message.src.endsWith(".jpg") ? "image/jpeg" : "image/png", data } : { type: "picture", id: message.id, missing: true })
   }
 
   function leave(device: string) {
