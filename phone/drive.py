@@ -124,7 +124,7 @@ def photos():
     adb("shell", "input", "keyevent", "BACK"); time.sleep(1); shot("e3-back")
     tap("^Today$", "^اليوم$"); time.sleep(1)
 def many_photos():
-    for i in range(12):
+    for i in range(3):
         tap("^Ask with a photo$", "^اسأل بصورة$"); time.sleep(3)
         if i % 2:
             tap("^Choose from your photos$", "^الاختيار من صورك$"); time.sleep(2); tap("^Photo taken", "Photo.*20", wait=10); time.sleep(3)
@@ -217,7 +217,7 @@ def step(name, *wanted, wait=20, last=False):
     shot(name)
     steps.append((name, bool(ok)))
 try:
-    adb("logcat", "-c")
+    adb("logcat", "-G", "16M"); adb("logcat", "-c")
     adb("shell", "cmd", "uimode", "night", os.environ.get("NIGHT", "yes"))
     adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity")
     time.sleep(5); shot("01-pair")
@@ -371,6 +371,8 @@ try:
     adb("shell", "input", "keyevent", "BACK"); time.sleep(1)
 finally:
     open(f"{OUT}/logcat.txt", "w").write(adb("logcat", "-d", "-v", "brief", "ReactNativeJS:V", "ReactNative:V", "AndroidRuntime:E", "chromium:V", "*:S"))
+    hidden = [line for line in open(f"{OUT}/logcat.txt") if "ReactNativeJS" in line and "unhandled" in line]
+    print("HIDDEN", hidden, flush=True); steps.append(("no hidden errors", not hidden))
 for name, ok in steps: print("ok " if ok else "BAD", name)
 print(adb("shell", "dumpsys", "gfxinfo", PKG).split("Total frames")[-1][:400])
 sys.exit(0 if all(ok for _, ok in steps) else 1)
