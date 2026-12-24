@@ -122,7 +122,7 @@ try:
     step("20-exercise", "^Continue$", "^متابعة$")
     step("20b-picked", "At the bottom")
     step("20c-checked", "^Check$", "^تحقق$")
-    seen("the reply in an old lesson", "Then it handed"); time.sleep(2); shot("20d-replied")
+    steps.append(("the reply in an old lesson", bool(find("Then it handed", wait=20)))); time.sleep(2); shot("20d-replied")
     step("21-picture", "^Continue$", "^متابعة$")
     step("22-end", "^Continue$", "^متابعة$")
     swipe(w // 2, h // 3, w // 2, h * 4 // 5, 300); swipe(w // 2, h // 3, w // 2, h * 4 // 5, 300); time.sleep(1); shot("22b-scrolled-back")
