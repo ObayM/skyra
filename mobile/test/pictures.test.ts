@@ -21,3 +21,9 @@ test("a picture that isn't synced yet comes from the computer, once", async () =
   expect(draw(message).scene.src).toBe("data:image/png;base64,y")
   expect(draw(message)).toBe(draw(message))
 })
+
+test("a photo in a message gets its file", () => {
+  const draw = openDrawn(store, async () => null, () => {})
+  const photo: object = { name: "a.png", box: [0, 0, 1, 1] }
+  expect(draw({ role: "learner", text: "Photo", photo }).photo).toEqual({ ...photo, src: "file:///pictures/1.png" })
+})

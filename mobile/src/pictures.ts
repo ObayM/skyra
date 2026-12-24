@@ -35,7 +35,8 @@ export function openDrawn(store: Pictures, ask: (src: string) => Promise<string 
       whole &&= !!url
       return url
     }
-    const shown = withPictures({ pictureUrl }, message)
+    const { photo } = message as { photo?: { name: string } }
+    const shown = { ...withPictures({ pictureUrl }, message), ...(photo ? { photo: { ...photo, src: pictureUrl(photo.name) } } : {}) } as T
     if (whole) drawn.set(message, shown)
     return shown
   }

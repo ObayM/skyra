@@ -260,6 +260,36 @@ body {
   animation: rise 220ms ease-out;
 }
 
+.photo {
+  position: relative;
+  align-self: flex-end;
+  margin-block: 4px 0;
+}
+
+.photo[data-empty] {
+  width: 60%;
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--surface-line);
+  border-radius: 10px;
+  background: var(--raised);
+}
+
+.photo img {
+  display: block;
+  max-width: min(82cqw, 520px);
+  max-height: 60cqh;
+  border-radius: 10px;
+}
+
+.photo span {
+  position: absolute;
+  box-sizing: content-box;
+  margin: -6px;
+  padding: 4px;
+  border: 2px solid #d23f3f;
+  border-radius: 6px;
+}
+
 .tail .bubble {
   margin-block: 0;
   opacity: 0.55;

@@ -5,6 +5,7 @@ import type { Message as Saved, Notation } from "./contract"
 import { Cards } from "./Cards"
 import { Exercise, type Turn } from "./Exercise"
 import { Figure } from "./Figure"
+import { Photo } from "./Photo"
 import { Prose } from "./Prose"
 import { Notated } from "./Settings"
 import { fault } from "./shell"
@@ -28,9 +29,12 @@ function Body({ message, notation, onTurn }: Props) {
   switch (message.role) {
     case "learner":
       return (
-        <p className="bubble" dir={wordLead(message.text) > 0 ? "rtl" : "ltr"}>
-          {message.text}
-        </p>
+        <>
+          {message.photo && <Photo {...message.photo} about={message.text} />}
+          <p className="bubble" dir={wordLead(message.text) > 0 ? "rtl" : "ltr"}>
+            {message.text}
+          </p>
+        </>
       )
     case "agent":
       return <Prose text={message.text} rtl={notation === "ar"} />
