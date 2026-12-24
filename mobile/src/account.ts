@@ -1,5 +1,6 @@
 import * as Crypto from "expo-crypto"
 import * as SecureStore from "expo-secure-store"
+import { fetch as expoFetch } from "expo/fetch"
 import { Directory, File, Paths } from "expo-file-system"
 import { hmac } from "@noble/hashes/hmac.js"
 import { sha256 } from "@noble/hashes/sha2.js"
@@ -10,6 +11,8 @@ import type { Files } from "./data/sync"
 export const server = process.env.EXPO_PUBLIC_SKYRA_SERVER || "https://skyra.obayy.dev"
 
 export type Account = { token: string; email: string; device: string; host: string; hostKey: string; publicKey: string; secretKey: string }
+
+export const fetch = expoFetch as unknown as typeof globalThis.fetch
 
 const key = "account"
 const hex = (bytes: Uint8Array) => Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("")

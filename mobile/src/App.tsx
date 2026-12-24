@@ -1,12 +1,11 @@
 import * as SplashScreen from "expo-splash-screen"
 import * as SystemUI from "expo-system-ui"
-import { fetch } from "expo/fetch"
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react"
 import { ActivityIndicator, AppState, BackHandler, Pressable, StatusBar, useColorScheme, View } from "react-native"
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated"
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context"
 import { scheduleOnRN } from "react-native-worklets"
-import { files, forgetAccount, savedAccount, server, type Account } from "./account"
+import { fetch, files, forgetAccount, savedAccount, server, type Account } from "./account"
 import { openDatabase } from "./data/expo"
 import { openStore, type Store, type Topic } from "./data/store"
 import { openSync, type State, type Sync } from "./data/sync"
@@ -67,7 +66,7 @@ function useSync(account: Account, onSignedOut: () => void) {
   const sync = useRef<Sync | null>(null)
 
   useEffect(() => {
-    const opened = openSync({ store, server, token: account.token, email: account.email, files, fetch: fetch as typeof globalThis.fetch })
+    const opened = openSync({ store, server, token: account.token, email: account.email, files, fetch })
     sync.current = opened
     opened.onState(next => {
       setState(next)

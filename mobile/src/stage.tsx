@@ -51,7 +51,7 @@ const page = "file:///android_asset/stage/index.html"
 export const Stage = forwardRef<StageHandle, { motion: boolean; style?: StyleProp<ViewStyle> }>(function Stage({ motion, style }, ref) {
   const { theme, language, colors } = useLook()
   const { fontScale } = useWindowDimensions()
-  const web = useRef<WebView>(null)
+  const web = useRef<WebView<{}>>(null)
   const ready = useRef(false)
   const hear = useRef<((news: News) => void) | null>(null)
   const shown = useRef<Order | null>(null)
@@ -97,7 +97,7 @@ export const Stage = forwardRef<StageHandle, { motion: boolean; style?: StylePro
   }
 
   return (
-    <WebView
+    <WebView<{}>
       ref={web}
       source={{ uri: page }}
       originWhitelist={["file://*"]}

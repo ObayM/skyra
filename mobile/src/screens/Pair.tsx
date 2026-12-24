@@ -1,15 +1,14 @@
 import { CameraView, useCameraPermissions } from "expo-camera"
-import { fetch } from "expo/fetch"
 import { useEffect, useRef, useState } from "react"
 import { ActivityIndicator, BackHandler, Image, Linking, Platform, StyleSheet, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import { keepAccount, pairCrypto, server, type Account } from "../account"
+import { fetch, keepAccount, pairCrypto, server, type Account } from "../account"
 import { pair, readLink, type Link, type Reason } from "../data/pair"
 import { useLook } from "../theme"
 import { Button, buzz, Txt } from "../ui"
 import { useWords } from "../words"
 
-const phoneName = [Platform.constants.Brand, Platform.constants.Model].filter(Boolean).join(" ") || "Android"
+const phoneName = Platform.OS === "android" ? `${Platform.constants.Brand} ${Platform.constants.Model}` : "Android"
 
 export function Pair({ signedOut, onPaired }: { signedOut: boolean; onPaired: (account: Account) => void }) {
   const words = useWords()
@@ -22,7 +21,7 @@ export function Pair({ signedOut, onPaired }: { signedOut: boolean; onPaired: (a
   const busy = useRef(false)
 
   useEffect(() => {
-    const receive = (url: string | null) => {
+    const receive = (url?: string | null) => {
       const link = url && readLink(url)
       if (link && !("refused" in link)) setOpened(link)
     }
@@ -44,7 +43,7 @@ export function Pair({ signedOut, onPaired }: { signedOut: boolean; onPaired: (a
     if (busy.current) return
     busy.current = true
     setPhase("signingIn")
-    const answer = "refused" in link ? link : await pair({ link, name: phoneName, server, crypto: pairCrypto, fetch: fetch as typeof globalThis.fetch })
+    const answer = "refused" in link ? link : await pair({ link, name: phoneName, server, crypto: pairCrypto, fetch })
     busy.current = false
     setOpened(null)
     if ("refused" in answer) {
