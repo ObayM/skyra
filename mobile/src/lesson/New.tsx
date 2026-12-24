@@ -99,7 +99,7 @@ export function New({ store, computer: { live, link }, withPhoto, onOpen, onClos
         ) : null}
       </ScrollView>
       <View style={{ padding: 12, gap: 10, borderTopWidth: 1, borderColor: colors.line }}>
-        {phase === "away" ? <Txt size={13} color={colors.second} style={{ paddingHorizontal: 8 }}>{say.away}</Txt> : null}
+        {phase === "away" && !live.canAnswer() ? <Txt size={13} color={colors.second} style={{ paddingHorizontal: 8 }}>{say.away}</Txt> : null}
         <Button label={words.start} disabled={starting || !(text.trim() || taken)} onPress={start} style={{ minHeight: 60 }} />
       </View>
     </View>

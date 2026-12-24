@@ -181,7 +181,7 @@ function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolea
         <Tabs tab={tab} onPick={setTab} />
         {settings ? (
           <View style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }}>
-            <Settings store={store} email={account.email} state={state} updates={updates} onClose={() => setSettings(false)} onSignOut={() => onLeave(false)} />
+            <Settings store={store} keys={computer.keys} email={account.email} state={state} updates={updates} onClose={() => setSettings(false)} onSignOut={() => onLeave(false)} />
           </View>
         ) : null}
         {starting ? (

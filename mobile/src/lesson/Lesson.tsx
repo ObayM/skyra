@@ -107,7 +107,7 @@ export function Lesson({ store, computer: { live, link }, chat, onOpen, onClose 
   const next = suggested(view.messages)
   const failed = view.messages.at(-1)?.role === "error"
   const waits = view.busy && (view.sent || computer.phase === "ready")
-  const goesOn = !view.exam && computer.phase === "ready" && !!view.plan?.concepts.some(concept => !concept.dropped && !concept.earned)
+  const goesOn = !view.exam && live.canAnswer() && !!view.plan?.concepts.some(concept => !concept.dropped && !concept.earned)
 
   const button = (() => {
     const pressStage = () => post({ type: "press" })
@@ -150,7 +150,7 @@ export function Lesson({ store, computer: { live, link }, chat, onOpen, onClose 
 function useTail(view: Shown, { phase }: LinkState, at: number): Tail | undefined {
   const say = useLessonWords()
   const last = view.messages.at(-1)
-  if (last?.role === "error") return { at, says: say.error(last.kind as ErrorKind, agentName(view.agent.provider), last.resetsAt as string), busy: false, held: [] }
+  if (last?.role === "error") return { at, says: say.error(last.kind as ErrorKind, agentName(view.agent.provider), last.resetsAt as string, view.keyed), busy: false, held: [] }
   if (!view.busy) return
   const held = [...view.steering, ...view.queued]
   const lost = !view.sent && phase !== "ready"

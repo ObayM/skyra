@@ -23,8 +23,15 @@ const en = {
     missing: agent => `Skyra cannot find ${agent} on your computer. Install it there, then try again.`,
     folder_gone: () => "This subject's folder is not on your computer. Put it back, then try again.",
     cut: () => "This reply stopped before it finished. Try again.",
+    images: () => "This model cannot see photos. Pick another model, then try again.",
     unknown: () => "Something went wrong on Skyra's side. Try again, or start a new lesson.",
   } as Record<string, (agent: string, until: string) => string>,
+  keyErrors: {
+    signed_out: "The API key did not work. Check it in Settings, then try again.",
+    limit: "Your API key reached its limit for now. Wait a little or check your credit, then try again.",
+    offline: "Skyra cannot reach the API address. Check your connection, then try again.",
+    images: "This model cannot see photos. Pick another model in Settings, then try again.",
+  } as Record<string, string>,
 }
 
 const ar: typeof en = {
@@ -49,7 +56,14 @@ const ar: typeof en = {
     missing: agent => `لم يعثر Skyra على \u2068${agent}\u2069 على حاسوبك. ثبّته هناك، ثم حاول مجددًا.`,
     folder_gone: () => "مجلد هذه المادة غير موجود على حاسوبك. أعِده إلى مكانه، ثم حاول مجددًا.",
     cut: () => "توقف هذا الرد قبل أن يكتمل. حاول مجددًا.",
+    images: () => "لا يستطيع هذا النموذج رؤية الصور. اختر نموذجًا آخر، ثم حاول مجددًا.",
     unknown: () => "حدث خلل من جهة Skyra. حاول مجددًا، أو ابدأ درسًا جديدًا.",
+  },
+  keyErrors: {
+    signed_out: "لم يعمل مفتاح API. تحقّق منه في الإعدادات، ثم حاول مجددًا.",
+    limit: "بلغ مفتاح API حدّه حاليًا. انتظر قليلًا أو تحقّق من رصيدك، ثم حاول مجددًا.",
+    offline: "لا يمكن لـ Skyra الوصول إلى عنوان API. تحقّق من اتصالك، ثم حاول مجددًا.",
+    images: "لا يستطيع هذا النموذج رؤية الصور. اختر نموذجًا آخر في الإعدادات، ثم حاول مجددًا.",
   },
 }
 
@@ -65,7 +79,8 @@ export function useLessonWords() {
   const words = language === "ar" ? ar : en
   return {
     ...words,
-    error(kind: ErrorKind, agent: string, resetsAt: string) {
+    error(kind: ErrorKind, agent: string, resetsAt: string, keyed: boolean) {
+      if (keyed && words.keyErrors[kind]) return words.keyErrors[kind]!
       const about = kind.startsWith("no_") ? "missing" : kind
       return (words.errors[about] ?? words.errors.unknown!)(agent, resetsAt && untilIn(language, resetsAt))
     },

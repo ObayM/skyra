@@ -1,10 +1,13 @@
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react"
 import { Alert, Appearance, BackHandler, Modal, Pressable, ScrollView, Switch, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useDayWords, useReminder } from "../day"
 import type { Store } from "../data/store"
 import type { State } from "../data/sync"
 import { close, tick } from "../icons"
+import { KeyPage, serviceName } from "../key/KeyPage"
+import { useKeyWords } from "../key/words"
+import type { KeyRing } from "../live/key"
 import { keepTheme, themeChoice, type ThemeChoice } from "../place"
 import { dailyLimit } from "../session"
 import { useLook } from "../theme"
@@ -12,19 +15,22 @@ import { Button, Icon, IconButton, Txt } from "../ui"
 import { appVersion, useUpdateWords, type Updates } from "../update"
 import { useWords } from "../words"
 
-type Props = { store: Store; email: string; state: State; updates: Updates; onClose: () => void; onSignOut: () => void }
+type Props = { store: Store; keys: KeyRing; email: string; state: State; updates: Updates; onClose: () => void; onSignOut: () => void }
 
 const languages = [["en", "English"], ["ar", "العربية"]] as const
 
 export const showTheme = (choice: ThemeChoice) => Appearance.setColorScheme(choice === "system" ? "unspecified" : choice)
 
-export function Settings({ store, email, state, updates, onClose, onSignOut }: Props) {
+export function Settings({ store, keys, email, state, updates, onClose, onSignOut }: Props) {
   const words = useWords()
   const { colors, language } = useLook()
   const { top, bottom } = useSafeAreaInsets()
   const reminder = useReminder()
   const dayWords = useDayWords()
   const updateWords = useUpdateWords()
+  const keyWords = useKeyWords()
+  const key = useSyncExternalStore(keys.onChange, keys.current)
+  const [onKey, setOnKey] = useState(false)
   const { phase } = updates.update
   const [theme, setTheme] = useState(themeChoice)
   const setting = (key: string, fallback: string) => store.setting(key) || fallback
@@ -44,6 +50,8 @@ export function Settings({ store, email, state, updates, onClose, onSignOut }: P
   }
 
   const confirm = () => Alert.alert(words.signOutTitle, words.signOutMore, [{ text: words.cancel }, { text: words.signOut, onPress: onSignOut }], { cancelable: true })
+
+  if (onKey) return <KeyPage keys={keys} onClose={() => setOnKey(false)} />
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.night, paddingTop: top }}>
@@ -71,6 +79,13 @@ export function Settings({ store, email, state, updates, onClose, onSignOut }: P
           <Toggle label={words.guessFirst} detail={words.guessFirstMore} on={setting("guessFirst", "true") === "true"} onChange={on => store.set("guessFirst", String(on))} />
           <Choice label={words.lessonLanguage} value={setting("language", "follow")} options={[["follow", words.followMe], ...languages]} onPick={value => store.set("language", value)} />
           <Choice label={words.pronouns} value={store.setting("pronouns")} options={Object.entries(words.pronoun)} onPick={value => store.set("pronouns", value)} />
+        </Group>
+        <Group title={keyWords.whenOff}>
+          {key ? (
+            <Link label={serviceName(key.preset) ?? keyWords.title} detail={keyWords.spent(keys.spent())} {...(key.model ? { value: key.name } : { action: keyWords.pick })} onPress={() => setOnKey(true)} />
+          ) : (
+            <Link label={keyWords.add} detail={keyWords.addMore} onPress={() => setOnKey(true)} />
+          )}
         </Group>
         <Group title={words.appearance}>
           <Choice label={words.interface} value={language} options={languages} onPick={value => store.set("interfaceLanguage", value)} />
@@ -139,7 +154,7 @@ function Link({ value, action, onPress, ...row }: RowProps & { value?: string; a
   const { colors } = useLook()
   const shown = value ?? action ?? ""
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${row.label}, ${shown}`} onPress={onPress} style={({ pressed }) => ({ backgroundColor: pressed ? colors.raised : "transparent" })}>
+    <Pressable accessibilityRole="button" accessibilityLabel={shown ? `${row.label}, ${shown}` : row.label} onPress={onPress} style={({ pressed }) => ({ backgroundColor: pressed ? colors.raised : "transparent" })}>
       <Row {...row}>
         <Txt size={16} weight={action ? "medium" : "regular"} color={action ? colors.blueText : colors.second}>{shown}</Txt>
       </Row>
