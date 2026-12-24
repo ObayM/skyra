@@ -1,7 +1,9 @@
 import { examiner, type Exam } from "./exam.ts"
 import { eventOf } from "./lessons.ts"
+import { tooLong } from "./memory.ts"
 import { addressing, photoNote, withNotes } from "./notes.ts"
-import { ApiSession, apiStatus, type ApiConfig, type Usage } from "./providers/api.ts"
+import { ApiSession, apiStatus, type Usage } from "./providers/api.ts"
+import type { ApiConfig } from "./providers/apiconfig.ts"
 import { fieldIn, fieldOf, memoryContext, teacher, withoutBooks } from "./teacher.ts"
 import { Teaching } from "./teaching.ts"
 import { lessonTools, type Taught } from "./tools.ts"
@@ -79,7 +81,7 @@ export function openPocket({ config, tell, spent, subject, notes, log = () => {}
         addressing[pronouns],
         memoryContext(notes.read(at)),
       ].join("\n\n"),
-      tools: lessonTools(pupil, { out, log, keepNotes: text => notes.write(at, text) }),
+      tools: lessonTools(pupil, { out, log, keepNotes: text => tooLong(text) ?? notes.write(at, text) }),
       shows: ["show_scene", "ask_exercise"],
       model: config()?.model,
       effort,

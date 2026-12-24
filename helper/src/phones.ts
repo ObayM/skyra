@@ -1,10 +1,10 @@
 import { createHmac, timingSafeEqual } from "node:crypto"
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { hostname } from "node:os"
-import { dirname, join } from "node:path"
+import { join } from "node:path"
 import { pathOf, qrOf } from "./qr.ts"
 
-export type Phone = { device: string; name: string; key: string; at: string }
+export type Phone = { device: string; name: string; key: string; at: string; apiKey?: "asked" | "kept" }
 export type Problem = "signed_out" | "offline" | "server" | "unsafe"
 export type News = { state: "code"; path: string; size: number } | { state: "paired"; name: string } | { state: "failed"; problem: Problem } | { phones: Phone[] }
 
@@ -36,6 +36,19 @@ export function readHost(dir: string): Host | null {
   }
 }
 
+export function saveHost(dir: string, host: Host) {
+  mkdirSync(dir, { recursive: true })
+  const file = join(dir, "host.json")
+  const temp = `${file}.${process.pid}.tmp`
+  writeFileSync(temp, JSON.stringify(host), { mode: 0o600 })
+  renameSync(temp, file)
+}
+
+export function markKey(dir: string, device: string, apiKey: "asked" | "kept") {
+  const host = readHost(dir)
+  if (host) saveHost(dir, { ...host, phones: host.phones.map(phone => (phone.device === device ? { ...phone, apiKey } : phone)) })
+}
+
 export function readToken(dir: string): string | null {
   try {
     const { token } = JSON.parse(readFileSync(join(dir, "account.json"), "utf8"))
@@ -65,19 +78,12 @@ export class Phones {
     readonly draw = qrOf,
   ) {}
 
-  private get file() {
-    return join(this.dir, "host.json")
-  }
-
   private saved() {
     return readHost(this.dir)
   }
 
   private save(host: Host) {
-    mkdirSync(dirname(this.file), { recursive: true })
-    const temp = `${this.file}.${process.pid}.tmp`
-    writeFileSync(temp, JSON.stringify(host), { mode: 0o600 })
-    renameSync(temp, this.file)
+    saveHost(this.dir, host)
   }
 
   private token() {
@@ -105,6 +111,7 @@ export class Phones {
     if (msg.op === "stop") return this.stop()
     if (msg.op === "pair") await this.pair(tell)
     if (msg.op === "remove" && msg.device) await this.remove(msg.device).catch(error => tell({ state: "failed", problem: problemOf(error) }))
+    if (msg.op === "key" && msg.device) markKey(this.dir, msg.device, "asked")
     tell({ phones: await this.list().catch(() => this.saved()?.phones ?? []) })
   }
 

@@ -104,6 +104,7 @@ const rebuilt: { [T in PhoneMessage["type"]]: (message: any) => PhoneMessage } =
   title: message => ({ type: "title", chat: chatOf(message), text: text(message.text, longestText), ...choiceOf(message) }),
   ack: message => ({ type: "ack", chat: chatOf(message), seq: whole(message.seq, 0) }),
   resume: message => ({ type: "resume", chats: list(message.chats, mostChats, item => ({ chat: chatOf(item ?? {}), after: whole(item.after, 0) })) }),
+  key_kept: () => ({ type: "key_kept" }),
   picture: message => ({ type: "picture", id: shaped(message.id, anyId), src: shaped(message.src, picturePath) }),
 }
 

@@ -9,7 +9,8 @@ import { Child } from "./child.ts"
 import { apiData } from "./data.ts"
 import { Lessons } from "./lessons.ts"
 import { Link } from "./link.ts"
-import { readHost, readToken, type Phone } from "./phones.ts"
+import { markKey, readHost, readToken, type Phone } from "./phones.ts"
+import { readApiConfig } from "./providers/apiconfig.ts"
 import { subjectIds } from "./subjects.ts"
 import { hostEnd, type AgentId, type HostMessage, type PhoneMessage } from "./wire.ts"
 
@@ -60,6 +61,7 @@ function pictureIn(dir: string, src: string) {
 export function startHost({ dir, server, command, idle = idleFor }: Setup) {
   const lock = lockFolder(dir)
   const desks = new Map<string, Desk>()
+  const wantKey = new Set<string>()
   let agents = agentsAtFirst(dir)
   let secret = ""
   let resting: Timer | undefined
@@ -116,9 +118,15 @@ export function startHost({ dir, server, command, idle = idleFor }: Setup) {
     if (heard.fresh) {
       desk.lessons.outbox.pause()
       tell(device, { type: "agents", agents })
+      passKey(device)
     }
     const message = checked(heard.message)
     if (message) answer(device, desk.lessons, message)
+  }
+
+  function passKey(device: string) {
+    const config = wantKey.has(device) ? readApiConfig(join(dir, "api.json")) : null
+    if (config) tell(device, { type: "key", ...config })
   }
 
   function answer(device: string, lessons: Lessons, message: PhoneMessage) {
@@ -131,6 +139,7 @@ export function startHost({ dir, server, command, idle = idleFor }: Setup) {
     if (message.type === "title") return lessons.title(message)
     if (message.type === "ack") return lessons.outbox.ack(message.chat, message.seq)
     if (message.type === "resume") return lessons.outbox.resume(message.chats)
+    if (message.type === "key_kept") return markKey(dir, device, "kept")
     const data = pictureIn(dir, message.src)
     tell(device, data ? { type: "picture", id: message.id, mime: message.src.endsWith(".jpg") ? "image/jpeg" : "image/png", data } : { type: "picture", id: message.id, missing: true })
   }
@@ -152,6 +161,9 @@ export function startHost({ dir, server, command, idle = idleFor }: Setup) {
     for (const [device, { key }] of desks) if (!same || !phones.some(phone => phone.device === device && phone.key === key)) leave(device)
     for (const phone of phones) if (!desks.has(phone.device)) seat(phone, keyFrom(host!.secretKey))
     secret = host?.secretKey ?? ""
+    wantKey.clear()
+    for (const { device, apiKey } of phones) if (apiKey === "asked") wantKey.add(device)
+    wantKey.forEach(passKey)
     aim()
   }
 

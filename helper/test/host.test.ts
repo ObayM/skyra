@@ -1,4 +1,7 @@
 import { afterAll, afterEach, expect, test } from "bun:test"
+import { writeFileSync } from "node:fs"
+import { join } from "node:path"
+import { markKey, readHost } from "../src/phones.ts"
 import { removeTempDirs } from "./fakes/kit.ts"
 import { endDesks, fakeAgent, joined, opening, sending, until } from "./fakes/phone.ts"
 
@@ -179,3 +182,23 @@ test("a host that lost its memory says what is lost", async () => {
   expect(await phone.heard.waitFor(message => message.type === "lost")).toEqual({ type: "lost", chat: "c9" })
   expect(desk.lines()).toEqual([])
 })
+
+test("the computer's API key goes to the phone it was sent to, and only there", async () => {
+  const { desk, phone } = await joined()
+  const other = await desk.pair()
+  await other.join()
+  const config = { preset: "openrouter", baseUrl: "https://openrouter.ai/api/v1", key: "sk-test" }
+  writeFileSync(join(desk.dir, "api.json"), JSON.stringify(config))
+  markKey(desk.dir, phone.device, "asked")
+  await phone.heard.waitFor(message => message.type === "key")
+  expect(phone.heard.of("key")).toEqual([{ type: "key", ...config }])
+  phone.say({ type: "key_kept" })
+  await until(() => readHost(desk.dir)!.phones.find(({ device }) => device === phone.device)!.apiKey === "kept")
+  phone.hangUp()
+  await Bun.sleep(1_200)
+  await phone.dial()
+  await phone.greet()
+  await Bun.sleep(100)
+  expect(phone.heard.of("key")).toHaveLength(1)
+  expect(other.heard.of("key")).toEqual([])
+}, 10_000)

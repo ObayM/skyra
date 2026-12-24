@@ -35,6 +35,7 @@ export type PhoneMessage =
   | { type: "ack"; chat: string; seq: number }
   | { type: "resume"; chats: { chat: string; after: number }[] }
   | { type: "picture"; id: string; src: string }
+  | { type: "key_kept" }
 
 export type AgentEvent =
   | { type: "ready"; session: string; model: string }
@@ -63,6 +64,7 @@ export type HostMessage =
   | { type: "lost"; chat: string }
   | { type: "problem"; chat: string; kind: ProblemKind }
   | { type: "agents"; agents: Agents }
+  | { type: "key"; preset: string; baseUrl: string; key: string }
   | { type: "picture"; id: string; mime: string; data: string }
   | { type: "picture"; id: string; missing: true }
 

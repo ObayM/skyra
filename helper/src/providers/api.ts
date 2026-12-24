@@ -1,14 +1,13 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { z } from "../../vendor/agent.js"
+import type { ApiConfig } from "./apiconfig.ts"
 import { apiKind, type Kind } from "./errors.ts"
 import { smallPage } from "./pages.ts"
 import type { Block, Model, Status, Turn } from "./types.ts"
 
 type Tool = { name: string; description: string; inputSchema: Record<string, any>; handler: (args: any, extra: unknown) => Promise<any> }
 type Call = { id: string; name: string; arguments: string }
-
-export type ApiConfig = { preset: string; baseUrl: string; key: string }
 
 export type Usage = { input: number; cached: number; output: number; cost: number | null }
 
@@ -45,18 +44,6 @@ class ApiError extends Error {
     readonly retryAfter: string | null = null,
   ) {
     super(message)
-  }
-}
-
-export function readApiConfig(file: string): ApiConfig | null {
-  try {
-    const saved = JSON.parse(readFileSync(file, "utf8"))
-    const preset = typeof saved?.preset === "string" ? saved.preset : "custom"
-    const baseUrl = typeof saved?.baseUrl === "string" ? saved.baseUrl.trim().replace(/\/+$/, "") : ""
-    const key = typeof saved?.key === "string" ? saved.key.trim() : ""
-    return baseUrl && (key || preset === "local") ? { preset, baseUrl, key } : null
-  } catch {
-    return null
   }
 }
 
