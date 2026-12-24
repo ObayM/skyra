@@ -28,6 +28,7 @@ type Kept = { at: number; device: string; deleted: number }
 type Row = { kind: string; id: string; seq: number; at: number; deleted: number; data: string | null }
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex")
+const deviceOf = (hash: string) => hash.slice(0, 16)
 const reply = (body: object, status = 200) => Response.json(body, { status })
 const problem = (error: string, status: number) => reply({ error }, status)
 const emailOf = (value: unknown) => (typeof value === "string" ? value.trim().toLowerCase() : "")
@@ -124,7 +125,7 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
     const account = signedIn(request)
     if (!account) return problem("signed_out", 401)
     const computers = db.query("select hash, device, created, used from tokens where account = ? order by created").all(account.id) as { hash: string; device: string; created: number; used: number }[]
-    return reply({ email: account.email, computers: computers.map(({ hash, ...computer }) => ({ ...computer, current: hash === account.hash })), profile: profileOf(account.id) })
+    return reply({ email: account.email, computers: computers.map(({ hash, ...computer }) => ({ id: deviceOf(hash), ...computer, current: hash === account.hash })), profile: profileOf(account.id) })
   }
 
   function profileOf(account: string) {
@@ -192,7 +193,7 @@ export function serve({ db: path, secret, mail, port = 8787, now = Date.now, new
     const incoming = Array.isArray(body?.changes) ? body.changes : []
     if (incoming.length > changesPerSync) return problem("too_large", 413)
     const changes = incoming.map(changeOf).filter((change: Change | null): change is Change => change !== null)
-    const device = account.hash.slice(0, 16)
+    const device = deviceOf(account.hash)
     const written = new Set<string>()
     const lost = new Set<string>()
     const current = db.query("select at, device, deleted from records where account = ? and kind = ? and id = ?")
