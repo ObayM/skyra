@@ -24,6 +24,7 @@ ListView {
     signal nextWanted(int index)
     signal weakWanted(int index)
     signal againWanted(int index)
+    signal rewriteChosen(int index, var progress)
 
     model: chat?.messages ?? null
     clip: true
@@ -104,7 +105,7 @@ ListView {
         id: message
 
         width: view.width
-        heading: message.index === 0 && !view.chat?.exam ? view.chat?.title ?? "" : ""
+        heading: message.index === 0 && !view.chat?.exam && !view.chat?.review ? view.chat?.title ?? "" : ""
         inset: (view.width - view.columnWidth) / 2
         gap: {
             const next = view.chat?.messages.get(message.index + 1)?.role ?? ""
@@ -130,11 +131,14 @@ ListView {
         onWeakWanted: view.weakWanted(message.index)
         onAgainWanted: view.againWanted(message.index)
         onRecorded: progress => view.chat.record(message.index, progress)
+        onCardEdited: (card, fields) => view.chat.editCard(message.index, card, fields)
         onCardsKept: progress => view.chat.keepCards(message.index, progress)
         onSceneMoved: values => {
             if (message.index >= 0 && view.chat)
                 view.chat.keepScene(message.index, values)
         }
+        review: view.chat?.review ?? ""
+        onRewriteChosen: progress => view.rewriteChosen(message.index, progress)
         onFinished: result => {
             view.chat.report(result)
             view.exerciseFinished()

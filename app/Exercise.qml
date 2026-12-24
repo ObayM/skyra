@@ -14,6 +14,7 @@ Item {
     property var plan: null
     property string notation
     property bool exam
+    property bool starless
     property bool flying
     property bool settled
 
@@ -158,7 +159,7 @@ Item {
             next.outcome = "picked"
         } else if (isRight(given)) {
             next.outcome = "right"
-            next.star = planned ? !Sky.earned(chatId, planned) : !Sky.has(exercise.skill)
+            next.star = !starless && (planned ? !Sky.earned(chatId, planned) : !Sky.has(exercise.skill))
         } else if (stepping) {
             next.outcome = "with_misses"
             next.note = { tone: "plain", finished: true }

@@ -1,75 +1,99 @@
 pragma Singleton
 
 import QtQuick
-import "fsrs.mjs" as Fsrs
+import "reviews.mjs" as Rules
 
 QtObject {
     id: reviews
 
-    readonly property int dailyLimit: 20
+    property int dailyLimit: 20
+    property var subjects: ({})
     property var cards: []
+    property var answers: []
     property var covered: []
     property var runs: ({})
-    property string today: dayOf(new Date())
+    property string today: Rules.dayOf(new Date())
+    readonly property int dueCount: queue("all").length
 
     property Timer clock: Timer {
         running: true
         repeat: true
         interval: 60000
-        onTriggered: reviews.today = reviews.dayOf(new Date())
+        onTriggered: reviews.today = Rules.dayOf(new Date())
     }
 
-    Component.onCompleted: {
+    property Connections store: Connections {
+        target: ChatStore
+
+        function onArrived(what) {
+            if (what.cards)
+                reviews.load()
+        }
+    }
+
+    Component.onCompleted: load()
+
+    function load() {
         const saved = ChatStore.loadCards()
-        cards = saved.cards ?? []
+        answers = ChatStore.loadReviews()
+        cards = (saved.cards ?? []).map(card => Rules.replayed(Rules.adopted(card), answers))
         covered = saved.covered ?? []
         runs = saved.runs ?? {}
+        if ((saved.cards ?? []).some(card => !card.start || card.last === undefined))
+            save()
     }
 
     function save() {
         ChatStore.saveCards(JSON.stringify({ cards, covered, runs }))
     }
 
-    function dayOf(date) {
-        const two = n => String(n).padStart(2, "0")
-        return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`
+    function cardOf(id) {
+        return cards.find(card => card.id === id) ?? null
     }
 
-    function dateOf(day) {
-        const [year, month, date] = day.split("-").map(Number)
-        return new Date(year, month - 1, date)
+    function inDeck(deck) {
+        return deck === "all" ? null : card => deckOf(card) === deck
     }
 
-    function after(day, days) {
-        const date = dateOf(day)
-        date.setDate(date.getDate() + days)
-        return dayOf(date)
+    function inside(deck) {
+        return deck === "all" ? cards : cards.filter(inDeck(deck))
     }
 
-    function between(from, to) {
-        return Math.round((dateOf(to) - dateOf(from)) / 86400000)
+    function deckOf(card) {
+        return subjects[card.subject] ? card.subject : "free"
+    }
+
+    function add(card) {
+        const made = Rules.made(card, ChatStore.newId(), new Date())
+        cards = cards.concat([made])
+        save()
+        return made.id
+    }
+
+    function change(id, fields) {
+        cards = cards.map(card => card.id === id ? Object.assign({}, card, fields) : card)
+        save()
+    }
+
+    function remove(id) {
+        const removed = { card: cardOf(id), at: cards.findIndex(card => card.id === id) }
+        cards = cards.filter(card => card.id !== id)
+        save()
+        return removed
+    }
+
+    function restore(removed) {
+        cards = cards.slice(0, removed.at).concat([removed.card], cards.slice(removed.at))
+        save()
     }
 
     function keep(proposed, chat, subject) {
-        const memory = Fsrs.learned()
-        const now = new Date().toISOString()
-        const made = proposed.map(card => Object.assign({
-            id: ChatStore.newId(),
-            subject,
-            chat: card.lesson || chat,
-            concept: card.concept,
-            front: card.front,
-            back: card.back
-        }, card.versions?.length ? { versions: card.versions } : {}, {
-            created: now,
-            last: today,
-            due: after(today, Fsrs.interval(memory.stability)),
-            stability: memory.stability,
-            difficulty: memory.difficulty,
-            reps: 0,
-            lapses: 0
+        const now = new Date()
+        cards = cards.concat(proposed.map(card => {
+            const kept = Object.assign({}, card, { subject, chat: card.lesson || chat })
+            delete kept.lesson
+            return Rules.made(kept, ChatStore.newId(), now)
         }))
-        cards = cards.concat(made)
         if (runs[chat]) {
             covered = covered.concat(runs[chat].filter(id => !covered.includes(id)))
             const left = Object.assign({}, runs)
@@ -77,7 +101,7 @@ QtObject {
             runs = left
         }
         save()
-        return made.length
+        return proposed.length
     }
 
     function asked(chat, lessons) {
@@ -85,45 +109,53 @@ QtObject {
         save()
     }
 
-    function due(subject) {
-        return cards.filter(card => (!subject || card.subject === subject) && card.due <= today)
-                    .sort((a, b) => a.due.localeCompare(b.due) || a.created.localeCompare(b.created))
+    function due(deck) {
+        return Rules.due(cards, today, inDeck(deck))
     }
 
-    function doneToday() {
-        return cards.filter(card => card.reviewed === today).length
+    function queue(deck) {
+        return due(deck).slice(0, Math.max(0, dailyLimit - Rules.reviewedOn(cards, today)))
     }
 
-    function queue(subject) {
-        return due(subject).slice(0, Math.max(0, dailyLimit - doneToday()))
-    }
-
-    function grade(id, knew) {
-        let days = 0
-        cards = cards.map(card => {
-            if (card.id !== id)
-                return card
-            const memory = Fsrs.review(card, between(card.last, today), knew)
-            days = Fsrs.interval(memory.stability)
-            return Object.assign({}, card, memory, {
-                last: today,
-                reviewed: today,
-                due: after(today, days),
-                reps: card.reps + 1,
-                lapses: card.lapses + (knew ? 0 : 1)
-            })
-        })
+    function replay(id) {
+        cards = cards.map(card => card.id === id ? Rules.replayed(card, answers) : card)
         save()
-        return days
     }
 
-    function face(card) {
-        const all = [{ front: card.front, back: card.back }].concat(card.versions ?? [])
-        return all[card.reps % all.length]
+    function grade(id, grade, days, repeat) {
+        const answer = Object.assign({ id: ChatStore.newId(), card: id, at: new Date().toISOString(), day: today, grade, days }, repeat ? { repeat: true } : {})
+        answers = answers.concat([answer])
+        ChatStore.appendReview(answer)
+        replay(id)
+        return answer.id
+    }
+
+    function ungrade(answerId) {
+        const answer = answers.find(known => known.id === answerId)
+        answers = answers.filter(known => known !== answer)
+        ChatStore.appendReview({ undo: answerId })
+        replay(answer.card)
+    }
+
+    function wait(days) {
+        if (days === 1)
+            return qsTr("tomorrow")
+        if (days < 31)
+            return qsTr("%n days", "", days)
+        if (days < 365)
+            return qsTr("%n months", "", Math.round(days / 30.4))
+        return qsTr("%n years", "", Math.round(days / 365))
+    }
+
+    function when(card) {
+        if (Rules.isDue(card, today))
+            return qsTr("due today")
+        const days = Math.max(1, Rules.between(today, card.due))
+        return days === 1 ? qsTr("tomorrow") : qsTr("in %1").arg(wait(days))
     }
 
     function fadingStars() {
-        return cards.filter(card => card.due <= today).reduce((all, card) => Object.assign(all, { [`${card.chat}\n${Sky.key(card.concept)}`]: true }), {})
+        return cards.filter(card => Rules.isDue(card, today)).reduce((all, card) => Object.assign(all, { [`${card.chat}\n${Sky.key(card.concept)}`]: true }), {})
     }
 
     function carded(chat) {

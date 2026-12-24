@@ -26,6 +26,7 @@ Item {
     property var exam: null
     property var marks: []
     property string notation
+    property string review
     property real gap
     property real inset
 
@@ -41,6 +42,8 @@ Item {
     signal cardsKept(var progress)
     signal weakWanted
     signal againWanted
+    signal rewriteChosen(var progress)
+    signal cardEdited(int card, var fields)
 
     readonly property bool card: !["learner", "check", "agent"].includes(role)
 
@@ -94,6 +97,8 @@ Item {
                 return nextCard
             case "cards":
                 return cardsCard
+            case "rewrite":
+                return rewriteCard
             case "mark":
                 return examMark
             case "exam_done":
@@ -242,6 +247,7 @@ Item {
             plan: message.plan
             notation: message.notation
             exam: message.exam !== null
+            starless: message.review !== ""
             onRecorded: progress => message.recorded(progress)
             onFinished: result => message.finished(result)
         }
@@ -277,6 +283,18 @@ Item {
             notation: message.notation
             subjectName: message.subjectName
             onChanged: progress => message.cardsKept(progress)
+            onEdited: (card, fields) => message.cardEdited(card, fields)
+        }
+    }
+
+    Component {
+        id: rewriteCard
+
+        CardRewrite {
+            offer: JSON.parse(message.text)
+            progress: JSON.parse(message.progress || "{}")
+            notation: /[؀-ۿ]/.test(offer.cards[0]?.front ?? "") ? message.notation : "latin"
+            onChosen: progress => message.rewriteChosen(progress)
         }
     }
 

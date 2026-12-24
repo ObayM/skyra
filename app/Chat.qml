@@ -6,6 +6,7 @@ QtObject {
     id: chat
 
     property string chatId
+    property string review
     property string provider: "claude"
     property string model: "sonnet"
     property string effort: "low"
@@ -66,6 +67,8 @@ QtObject {
     readonly property string constellation: Sky.constellationOf(chatId)
     readonly property bool started: messages.count > 0
 
+    signal rewritten(var cards)
+
     property ListModel messages: ListModel {}
     property bool dirty
     property Timer flusher: Timer {
@@ -118,6 +121,8 @@ QtObject {
                 messages.append(entry("next", message.chat, "", "", message.title, "", 0, "", message.mathly ? JSON.stringify(message.mathly) : ""))
             else if (message.role === "cards")
                 messages.append(entry("cards", JSON.stringify(message.cards), "", "", "", JSON.stringify(message.progress ?? {})))
+            else if (message.role === "rewrite")
+                messages.append(entry("rewrite", JSON.stringify({ old: message.old, cards: message.cards }), "", "", "", JSON.stringify(message.progress ?? {})))
             else if (message.role === "mark")
                 addMark(message)
             else if (message.role === "exam_done")
@@ -152,7 +157,7 @@ QtObject {
 
     function open() {
         const examSoFar = exam ? Object.assign({}, exam, { marks: marks.map(({ number, result, concept }) => ({ number, result, concept })), finished: examEnd !== null }) : null
-        Agent.open(chatId, cwd, session, { folder, name: subjectName, field: subjectEntry?.field ?? "", memory: ChatStore.notesFile(folder), bound: mathly ? JSON.stringify(mathly) : "", exam: examSoFar }, { provider, model, effort })
+        Agent.open(chatId, cwd, session, { folder, name: subjectName, field: subjectEntry?.field ?? "", memory: ChatStore.notesFile(folder), bound: mathly ? JSON.stringify(mathly) : "", exam: examSoFar, review }, { provider, model, effort })
         tellLesson()
         tellPlan()
     }
@@ -500,6 +505,27 @@ QtObject {
         save()
     }
 
+    function offer(cards) {
+        flush()
+        reading = 0
+        checking = false
+        waiting = busy
+        rewritten(cards)
+        if (review !== "card")
+            return
+        const card = Reviews.cardOf(chatId.slice(5))
+        messages.append(entry("rewrite", JSON.stringify({ old: card ? { front: card.front, back: card.back } : null, cards }), "", "", "", "{}"))
+        save()
+    }
+
+    function editCard(index, at, fields) {
+        const cards = JSON.parse(messages.get(index).text)
+        const { front, back, versions, concept, frontScene, backScene, frontPicture, backPicture } = fields
+        cards[at] = Object.assign({}, cards[at], { front, back, versions, concept, frontScene, backScene, frontPicture, backPicture })
+        messages.setProperty(index, "text", JSON.stringify(cards))
+        save()
+    }
+
     function keepCards(index, progress) {
         const message = messages.get(index)
         if (progress.saved !== undefined && JSON.parse(message.progress || "{}").saved === undefined) {
@@ -659,6 +685,8 @@ QtObject {
             return Object.assign({ role: "next", title: message.title }, message.text ? { chat: message.text } : {}, message.bound ? { mathly: JSON.parse(message.bound) } : {})
         if (message.role === "cards")
             return { role: "cards", cards: JSON.parse(message.text), progress: JSON.parse(message.progress || "{}") }
+        if (message.role === "rewrite")
+            return Object.assign({ role: "rewrite", progress: JSON.parse(message.progress || "{}") }, JSON.parse(message.text))
         if (message.role === "mark")
             return Object.assign({ role: "mark", number: message.number, result: message.kind, concept: message.text }, JSON.parse(message.progress))
         if (message.role === "exam_done")
@@ -672,7 +700,7 @@ QtObject {
         saver.stop()
         dirty = false
         const kept = saved()
-        if (!kept.length && !title)
+        if (!kept.length && !title || review === "draft")
             return
         if (!quietly)
             touch()
