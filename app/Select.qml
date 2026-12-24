@@ -10,6 +10,7 @@ Pressable {
     property var options: []
     property string value
     property string name
+    property real maximumWidth: 260
     readonly property bool open: menu.opened
     readonly property string current: options.find(option => option.value === value)?.label ?? ""
 
@@ -48,6 +49,9 @@ Pressable {
 
         Text {
             anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(implicitWidth, select.maximumWidth - 52)
+            elide: Text.ElideRight
+            textFormat: Text.PlainText
             text: select.current
             color: Theme.text
             font.pixelSize: Theme.sizeSecond
@@ -116,50 +120,57 @@ Pressable {
             }
         }
 
-        contentItem: Column {
-            Repeater {
-                model: select.options
+        contentItem: ListView {
+            implicitWidth: select.options.some(option => option.label.length > 18) ? 280 : 180
+            implicitHeight: Math.min(contentHeight, 324)
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            model: select.options
 
-                delegate: Pressable {
-                    id: choice
+            Controls.ScrollBar.vertical: ScrollThumb {}
 
-                    required property var modelData
+            delegate: Pressable {
+                id: choice
 
-                    width: 180
-                    height: 36
-                    pressScale: Theme.rowPressScale
-                    Accessible.role: Accessible.MenuItem
-                    Accessible.name: modelData.label
-                    onClicked: {
-                        menu.close()
-                        select.picked(choice.modelData.value)
-                    }
+                required property var modelData
 
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: Theme.radiusRow - 2
-                        color: choice.containsMouse ? Theme.hover : "transparent"
-                    }
+                width: ListView.view.width
+                height: 36
+                pressScale: Theme.rowPressScale
+                Accessible.role: Accessible.MenuItem
+                Accessible.name: modelData.label
+                onClicked: {
+                    menu.close()
+                    select.picked(choice.modelData.value)
+                }
 
-                    Text {
-                        id: label
+                Rectangle {
+                    anchors.fill: parent
+                    radius: Theme.radiusRow - 2
+                    color: choice.containsMouse ? Theme.hover : "transparent"
+                }
 
-                        anchors.left: parent.left
-                        anchors.leftMargin: 12
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: choice.modelData.label
-                        color: Theme.text
-                        font.pixelSize: Theme.sizeSecond
-                    }
+                Text {
+                    id: label
 
-                    Icon {
-                        visible: choice.modelData.value === select.value
-                        anchors.right: parent.right
-                        anchors.rightMargin: 10
-                        anchors.verticalCenter: parent.verticalCenter
-                        color: Theme.text
-                        path: "M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"
-                    }
+                    anchors.left: parent.left
+                    anchors.leftMargin: 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(implicitWidth, parent.width - 48)
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                    text: choice.modelData.label
+                    color: Theme.text
+                    font.pixelSize: Theme.sizeSecond
+                }
+
+                Icon {
+                    visible: choice.modelData.value === select.value
+                    anchors.right: parent.right
+                    anchors.rightMargin: 10
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: Theme.text
+                    path: "M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"
                 }
             }
         }
