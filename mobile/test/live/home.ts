@@ -33,12 +33,13 @@ export async function until(what: string, test: () => unknown, within = 8_000) {
 }
 
 export async function openHome({ speed = 20 } = {}) {
-  const started = startServer({ now: Date.now })
+  const blobs = mkdtempSync(join(tmpdir(), "skyra-blobs-"))
+  const started = startServer({ now: Date.now, blobs })
   const { server, call, url, signIn } = started
   const laptop = await signIn("a@b.co", "laptop")
   const mine = await signIn("a@b.co", "phone")
   const dir = mkdtempSync(join(tmpdir(), "skyra-live-"))
-  cleanups.push(() => rmSync(dir, { recursive: true, force: true }), () => server.stop(true))
+  cleanups.push(() => [dir, blobs].forEach(folder => rmSync(folder, { recursive: true, force: true })), () => server.stop(true))
   const computer = nacl.box.keyPair()
   const keys = nacl.box.keyPair()
   const subject = { id: "s1", name: "Physics", created: "2026-12-01T00:00:00.000Z" }
