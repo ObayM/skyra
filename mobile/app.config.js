@@ -23,7 +23,7 @@ module.exports = {
     allowBackup: false,
   },
   plugins: [
-    ["expo-build-properties", { android: { minSdkVersion: 28, enableProguardInReleaseBuilds: true, enableShrinkResourcesInReleaseBuilds: true, useLegacyPackaging: true } }],
+    ["expo-build-properties", { android: { minSdkVersion: 28, enableProguardInReleaseBuilds: true, enableShrinkResourcesInReleaseBuilds: true, useLegacyPackaging: true, usesCleartextTraffic: (process.env.EXPO_PUBLIC_SKYRA_SERVER ?? "").startsWith("http://") } }],
     ["expo-splash-screen", { image: "./assets/splash.png", imageWidth: 96, backgroundColor: "#ffffff", dark: { image: "./assets/splash-dark.png", backgroundColor: "#121212" } }],
     ["expo-camera", { cameraPermission: "Skyra uses the camera to scan the code on your computer.", recordAudioAndroid: false }],
     ["expo-font", { fonts: ["Inter-Regular", "Inter-Medium", "Inter-SemiBold", "IBMPlexSansArabic-Regular", "IBMPlexSansArabic-Medium", "IBMPlexSansArabic-SemiBold"].map(name => `../app/fonts/${name}.ttf`) }],
