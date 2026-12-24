@@ -3,7 +3,7 @@
   "private": true,
   "main": "index.ts",
   "scripts": {
-    "stage": "node stage/build.mjs",
+    "stage": "node stage/build.mjs && node pocket/build.mjs",
     "typecheck": "tsc --noEmit",
     "test": "bun test test"
   },
