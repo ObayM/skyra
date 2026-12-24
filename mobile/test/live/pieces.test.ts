@@ -48,6 +48,17 @@ test("a lesson of a split subject opens once, and its next lesson is the one aft
   expect(phone.live.startLesson("s1", "gone")).toBeNull()
 }, 20_000)
 
+test("a Mathly lesson tells the agent which lesson was picked", async () => {
+  const home = await openHome({ speed: 40 })
+  home.wake()
+  const mathly = { course: "c-alg", title: "Algebra", subject: "math" }
+  await home.post({ since: 0, changes: [{ kind: "subject", id: "s1", at: Date.now() + 5, data: { name: "Algebra", created: "2026-12-01", mathly, lessons: [{ id: "slope-1", title: "Slope of a line" }] } }] })
+  const phone = await home.phone()
+  const chat = phone.live.startLesson("s1", "slope-1")!
+  expect(chat.view().messages[0].text).toBe('<mathly_start>The learner picked the lesson "Slope of a line" from the course "Algebra" on Mathly to learn now.</mathly_start>')
+  await quiet(chat)
+}, 20_000)
+
 test("a scene's picture comes from the computer", async () => {
   const home = await openHome({ speed: 40 })
   home.wake()

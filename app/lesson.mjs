@@ -31,3 +31,7 @@ export function subjectNotation(subject) {
 export function mathNotation(language, subject) {
     return language === "ar" && (!subject || subjectNotation(subject) === "book") ? "ar" : "latin"
 }
+
+export function mathlyOpening(title, course) {
+    return `<mathly_start>The learner picked the lesson "${title}"${course ? ` from the course "${course}"` : ""} on Mathly to learn now.</mathly_start>`
+}

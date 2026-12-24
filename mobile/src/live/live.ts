@@ -1,4 +1,5 @@
 import type { AgentId, Choice, HostMessage } from "../../../helper/src/wire.ts"
+import { mathlyOpening } from "../../../app/lesson.mjs"
 import type { Subject } from "../data/records"
 import type { Store } from "../data/store"
 import { realClock } from "../data/sync"
@@ -120,7 +121,7 @@ export function openLive({ store, link, language, clock = realClock }: Options) 
     const bound = mathly ? { mathly: { kind: "lesson", key: lesson, course: mathly.course, title, courseTitle: mathly.title, subject: mathly.subject } } : {}
     const started = fresh({ subject, title, named: true, lesson, ...(from ? copied(from) : { language: lastLanguage(subject) }), ...bound })
     started.fixLanguage(title)
-    started.report(mathly ? "<mathly_start>The learner picked this from Mathly to learn now.</mathly_start>" : lessonOpening(lessons[at], lessons[at - 1], lessons[at + 1]))
+    started.report(mathly ? mathlyOpening(title, mathly.title) : lessonOpening(lessons[at], lessons[at - 1], lessons[at + 1]))
     return look(started)
   }
 
