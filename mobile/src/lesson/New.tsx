@@ -41,10 +41,14 @@ export function New({ store, computer: { live, link }, withPhoto, at = "", onOpe
 
   const start = async () => {
     setStarting(true)
-    const photo = taken ? await keep(store, taken) : undefined
-    const chat = live.start({ subject })
-    chat.send(text.trim(), undefined, photo)
-    onOpen(chat)
+    try {
+      const photo = taken ? await keep(store, taken) : undefined
+      const chat = live.start({ subject })
+      onOpen(chat)
+      chat.send(text.trim(), undefined, photo)
+    } finally {
+      setStarting(false)
+    }
   }
 
   const startPart = (part: string) => {
