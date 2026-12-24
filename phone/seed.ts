@@ -4,6 +4,7 @@ import { made } from "../../skyra/app/reviews.mjs"
 import { compileExercise } from "../../skyra/helper/src/exercise.ts"
 import { startHost } from "../../skyra/helper/src/host.ts"
 import nacl from "../../skyra/helper/vendor/nacl.js"
+import { startFakeMathly } from "../../skyra/helper/test/fakes/mathly.ts"
 import { linkOf, proven } from "../../skyra/helper/src/phones.ts"
 import { compileScene } from "../../skyra/helper/src/scene.ts"
 import { serve } from "../../skyra/server/main.ts"
@@ -18,6 +19,7 @@ mkdirSync(`${out}/app`, { recursive: true })
 writeFileSync(`${out}/app/${sum}.apk`, release)
 writeFileSync(`${out}/app/android.json`, JSON.stringify({ version: "9.9.9", build: 999999, sha256: sum, size: release.length }))
 const { server } = serve({ db: ":memory:", secret: "lab", port: 8787, mail: async () => {}, newCode: () => "123456", now: Date.now, blobs: `${out}/blobs`, app: `${out}/app` } as any)
+startFakeMathly({ port: 8789, asks: true })
 const call = async (method: string, path: string, body?: object, token?: string) => {
   const response = await fetch(`http://127.0.0.1:${server.port}${path}`, { method, headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body && JSON.stringify(body) })
   if (!response.ok) throw new Error(`${path} ${response.status} ${await response.text()}`)

@@ -74,6 +74,7 @@ jobs:
       ABI: ${{ matrix.abi }}
       SKYRA_BUILD: ${{ github.run_number }}
       EXPO_PUBLIC_SKYRA_SERVER: ${{ matrix.server }}
+      EXPO_PUBLIC_SKYRA_MATHLY: ${{ matrix.server && 'http://127.0.0.1:8789' }}
     steps:
       - uses: actions/checkout@v4
         with:

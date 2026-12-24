@@ -52,6 +52,12 @@ def js(code):
             if reply.get("id") == 1: return reply["result"]["result"].get("value")
     except Exception as error:
         return f"no page: {error!r}"
+def said(text, wait=20):
+    end = time.time() + wait
+    while time.time() < end:
+        if js(f"document.body.innerText.includes({json.dumps(text)})") is True: return True
+        time.sleep(1)
+    return False
 def log(name): print("PAGE", name, json.dumps(js("log.splice(0)")), flush=True)
 def slow_swipe(name, *path):
     move = sp.Popen(["adb", "shell", "input", "swipe", *map(str, path), "3000"])
@@ -124,6 +130,22 @@ def field(name, *wanted, text):
 def computer(path):
     import urllib.request
     return urllib.request.urlopen(f"http://127.0.0.1:8788/{path}").read().decode()
+def mathly():
+    adb("shell", "echo '_ --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line")
+    adb("shell", "am", "set-debug-app", "--persistent", "com.android.chrome")
+    step("m0-lessons", "^Lessons$", "^الدروس$")
+    step("m1-add", "^Add a Mathly course$", "^إضافة مقرر من Mathly$")
+    step("m2-sign-in", "^Sign in to Mathly$", "^تسجيل الدخول إلى Mathly$"); time.sleep(8); shot("m3-browser")
+    step("m4-allowed", "^Allow$", wait=30); time.sleep(3); shot("m5-courses")
+    step("m6-added", "Algebra basics"); time.sleep(2); shot("m7-course")
+    seen("the units", "Linear equations")
+    step("m8-started", "^Start lesson", "^بدء الدرس")
+    steps.append(("the Mathly lesson", said("straight from the course"))); time.sleep(1); shot("m9-lesson")
+    adb("shell", "input", "keyevent", "BACK"); time.sleep(1); shot("n0-under-way")
+    seen("a lesson under way", "^0 of 3", "^0 من 3")
+    adb("shell", "input", "keyevent", "BACK"); time.sleep(1); shot("n1-lessons")
+    seen("the course among the subjects", "^0 of 3 lessons done$", "^أُنجز 0 من 3")
+    adb("shell", "input", "keyevent", "BACK"); time.sleep(1)
 def key():
     adb_back = lambda: (adb("shell", "input", "keyevent", "BACK"), time.sleep(1))
     step("f0-settings", "^Settings$", "^الإعدادات$")
@@ -140,6 +162,7 @@ def key():
     step("f9-picked", "Lab Small")
     seen("the key in settings", "Lab Small"); adb_back()
     computer("off"); time.sleep(3); shot("g0-off")
+    mathly()
     step("g1-lessons", "^Lessons$", "^الدروس$")
     step("g2-new", "^New lesson$", "^درس جديد$")
     step("g2b-subject", "^Calculus$")
@@ -194,7 +217,7 @@ try:
     print("ALARMS", re.findall(r"dev\.obayy\.skyra\.day\.\w+", adb("shell", "dumpsys", "alarm")), flush=True)
     swipe(w // 2, h * 3 // 4, w // 2, h // 5, 400); time.sleep(1); shot("85-updates")
     adb("shell", "input", "keyevent", "BACK"); time.sleep(1); shot("86-today")
-    adb("root"); time.sleep(4); adb("reverse", "tcp:8787", "tcp:8787"); adb("reverse", "tcp:8788", "tcp:8788")
+    adb("root"); time.sleep(4); adb("reverse", "tcp:8787", "tcp:8787"); adb("reverse", "tcp:8788", "tcp:8788"); adb("reverse", "tcp:8789", "tcp:8789")
     print("REMIND", adb("shell", "am", "broadcast", "-a", "dev.obayy.skyra.day.REMIND", "-n", f"{PKG}/.day.DayReceiver"), flush=True)
     adb("shell", "input", "keyevent", "HOME"); time.sleep(1)
     adb("shell", "cmd", "statusbar", "expand-notifications"); time.sleep(1.5); shot("87-notification")
@@ -234,7 +257,7 @@ try:
     step("20-exercise", "^Continue$", "^متابعة$")
     step("20b-picked", "At the bottom")
     step("20c-checked", "^Check$", "^تحقق$")
-    steps.append(("the reply in an old lesson", bool(find("Then it handed", wait=45)))); time.sleep(2); shot("20d-replied")
+    steps.append(("the reply in an old lesson", said("Then it handed", 45))); time.sleep(2); shot("20d-replied")
     step("21-picture", "^Continue$", "^متابعة$")
     step("22-end", "^Continue$", "^متابعة$")
     swipe(w // 2, h // 3, w // 2, h * 4 // 5, 300); swipe(w // 2, h // 3, w // 2, h * 4 // 5, 300); time.sleep(1); shot("22b-scrolled-back")
