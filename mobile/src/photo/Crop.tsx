@@ -12,6 +12,7 @@ import { cropped, turned, type Image, type Taken } from "./image"
 import { usePhotoWords } from "./words"
 
 const margin = 20
+const clearOfBackSwipe = 40
 
 type Props = { image: Image; working: boolean; label: string; waits: boolean; onAgain: () => void; onDone: (taken: Taken) => void; onFail: () => void }
 
@@ -43,7 +44,7 @@ export function Crop({ image: first, working, label, waits, onAgain, onDone, onF
 
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.night, paddingTop: top, paddingBottom: bottom }}>
-      <View style={{ flex: 1, margin, direction: "ltr" }} onLayout={({ nativeEvent: { layout } }) => setRoom({ width: layout.width, height: layout.height })}>
+      <View style={{ flex: 1, margin, marginHorizontal: clearOfBackSwipe, direction: "ltr" }} onLayout={({ nativeEvent: { layout } }) => setRoom({ width: layout.width, height: layout.height })}>
         {shown ? <Cutter key={image.uri} uri={image.uri} shown={shown} frame={frame} /> : null}
       </View>
       <View style={{ paddingHorizontal: 12, paddingBottom: 12, gap: 8 }}>
