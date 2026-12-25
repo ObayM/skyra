@@ -129,7 +129,26 @@ export const movesAt = (ex, v) => {
     const at = ex.steps.findIndex((step, i) => lastOf(v[i] ?? []) !== step.correct)
     return at < 0 ? ex.steps.length : at
 }
-export const wrongPicks = (ex, v) => (ex.kind === "moves" ? flatten(ex.steps.map((step, i) => (v[i] ?? []).filter(pick => pick !== step.correct))).length : tracePath(ex.path, v).misses)
+export const wrongPicks = (ex, v) => (ex.steps ? flatten(ex.steps.map((step, i) => (step.options ? (v[i] ?? []).filter(pick => pick !== step.correct) : []))).length : tracePath(ex.path, v).misses)
+
+export const isExample = ex => ex.kind === "worked" && !ex.steps.some(step => step.options)
+export const workedAt = (ex, v) => {
+    const at = ex.steps.findIndex((step, i) => (step.options ? lastOf(v[i] ?? []) !== step.correct : !(v[i] ?? []).length))
+    return at < 0 ? ex.steps.length : at
+}
+
+function showGiven(ex, v) {
+    const at = workedAt(ex, v)
+    if (at === ex.steps.length || ex.steps[at].options)
+        return v
+    return showGiven(ex, v.map((picks, i) => (i === at ? [0] : picks)))
+}
+
+export function workedStep(ex, v, pick = 0) {
+    const at = workedAt(ex, v)
+    const next = v.map((picks, i) => (i === at ? picks.concat([pick]) : picks))
+    return isExample(ex) ? next : showGiven(ex, next)
+}
 
 export function tracePath(path, taps) {
     let reached = 0
@@ -190,6 +209,8 @@ export function trayOrder(ex) {
         return shuffledOrder(ex.bank.length, hashText(ex.bank.map(token => token.id).join("|")))
     case "place":
         return seededShuffle(placeChips(ex), hashText(ex.pins.map(pin => pin.text).join("|")))
+    case "worked":
+        return ex.steps.map(step => (step.options ? shuffledOrder(step.options.length, hashText(step.options.map(option => option.tex).join("|"))) : []))
     case "moves":
         return ex.steps.map(step => shuffledOrder(step.options.length, hashText(step.result + step.options.map(option => option.text).join("|"))))
     }
@@ -240,6 +261,8 @@ export function emptyPlacement(ex) {
         return ex.pins.map(() => null)
     case "moves":
         return ex.steps.map(() => [])
+    case "worked":
+        return isExample(ex) ? workedStep(ex, ex.steps.map(() => [])) : showGiven(ex, ex.steps.map(() => []))
     }
     return []
 }
@@ -264,6 +287,8 @@ export function solution(ex) {
         return ex.pins.map(pin => pin.text)
     case "moves":
         return ex.steps.map(step => [step.correct])
+    case "worked":
+        return ex.steps.map(step => [step.correct ?? 0])
     case "mark":
         return [...ex.right]
     case "reach":
@@ -284,6 +309,8 @@ export function placementDone(ex, v) {
         return ex.path ? tracePath(ex.path, v).done : v.length === 2
     case "moves":
         return movesAt(ex, v) === ex.steps.length
+    case "worked":
+        return workedAt(ex, v) === ex.steps.length
     case "mark":
         return v.length > 0
     case "reach":
@@ -328,7 +355,7 @@ export function placedRight(ex, v) {
         return ex.answers.some(answer => answer.length === v.length && answer.every((id, i) => id === v[i]))
     if (ex.kind === "mark")
         return v.length === ex.right.length && ex.right.every(unit => v.includes(unit))
-    if (ex.kind === "moves" || ex.path)
+    if (ex.steps || ex.path)
         return wrongPicks(ex, v) === 0
     if (ex.kind === "reach")
         return holds(ex.goal, v)
@@ -383,6 +410,10 @@ function movesLine(ex, picks, i) {
     return `${i + 1}. ${picks.map(pick => marked(step.options[pick].text, pick !== step.correct)).join(" → ")}`
 }
 
+function workedLine(step, picks, i) {
+    return `line ${i + 1}: ${picks.map(pick => marked(`$${step.options[pick].tex}$`, pick !== step.correct)).join(" → ")}`
+}
+
 function pathLine(ex, v, scene) {
     let reached = 0
     return `tapped: ${v.map(tap => {
@@ -431,6 +462,8 @@ export function describePlacement(ex, v, scene) {
         return ex.pins.map((pin, i) => marked(`${pin.text} ← ${v[i] ?? "nothing"}`, off[i])).join("; ")
     case "moves":
         return v.map((picks, i) => movesLine(ex, picks, i)).filter((line, i) => v[i].length).join("; ")
+    case "worked":
+        return ex.steps.map((step, i) => (step.options && v[i].length ? workedLine(step, v[i], i) : "")).filter(Boolean).join("; ")
     case "mark": {
         const text = unit => markUnits(ex)[unit].text
         if (ex.by === "line")
