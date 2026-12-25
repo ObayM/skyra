@@ -38,6 +38,18 @@ Pressable {
     Accessible.role: Accessible.Button
     Accessible.name: label
     Accessible.description: detail
+    Keys.onSpacePressed: clicked(null)
+    Keys.onReturnPressed: clicked(null)
+
+    Rectangle {
+        visible: root.activeFocus
+        anchors.fill: parent
+        anchors.margins: -4
+        radius: Theme.radiusButton + 4
+        color: "transparent"
+        border.width: 2
+        border.color: Theme.blueLight
+    }
 
     Rectangle {
         visible: root.lifted

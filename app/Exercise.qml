@@ -15,21 +15,26 @@ Item {
     property string notation
     property bool exam
     property bool starless
+    property bool busy
     property bool flying
     property bool settled
 
     signal recorded(var progress)
     signal finished(string result)
+    signal unclear(string words)
 
     readonly property var exercise: pose.exercise
     readonly property bool guess: !!pose.guess
     readonly property bool recall: !!pose.recall
+    readonly property bool probe: !!pose.probe
+    readonly property bool worked: exercise.kind === "worked"
+    readonly property bool example: worked && Answers.isExample(exercise)
     readonly property bool quiz: exercise.kind === "quiz"
     readonly property bool numeric: exercise.kind === "numeric"
     readonly property bool placing: !quiz && !numeric
     readonly property bool tapping: exercise.kind === "hotspot"
     readonly property bool reaching: exercise.kind === "reach"
-    readonly property bool stepping: exercise.kind === "moves" || (tapping && !!exercise.path)
+    readonly property bool stepping: exercise.kind === "moves" || (worked && !example) || (tapping && !!exercise.path)
     readonly property var tries: progress.tries ?? []
     readonly property string outcome: progress.outcome ?? ""
     readonly property bool done: outcome !== ""
@@ -49,6 +54,7 @@ Item {
     readonly property var note: outcome === "right" ? null : progress.note ?? null
     readonly property string feedback: outcome === "right" ? "right" : noteWording(note)
     readonly property string heading: recall ? qsTr("From an earlier lesson") : exam ? (pose.number && pose.total ? Exam.question(pose.number, pose.total) : qsTr("Question"))
+                                    : example ? qsTr("Worked example") : probe ? qsTr("Quick check")
                                     : pose.number && pose.total ? qsTr("Exercise %1 of %2").arg(pose.number).arg(pose.total) : qsTr("Exercise")
     readonly property string rightLine: {
         if (placing)
@@ -96,10 +102,14 @@ Item {
     }
 
     function report(next) {
+        if (example) {
+            finished(`<exercise_result>${JSON.stringify({ skill: exercise.skill, result: next.outcome, worked: "example" })}</exercise_result>`)
+            return
+        }
         const marked = exercise.correct !== undefined
         const body = guess ? Object.assign({ guess: next.tries[0] }, marked ? { matches_your_answer: isRight(next.tries[0]) } : {})
                            : Object.assign({ skill: exercise.skill, result: next.outcome, answers: placing ? (next.tries ?? []).map(given => Answers.describePlacement(exercise, given, pose.scene)) : next.tries, hints_seen: next.hints ?? 0 },
-                                           recall ? { recall: true } : next.outcome === "right" ? { new_star: next.star } : {},
+                                           recall ? { recall: true } : probe ? { probe: true } : worked ? { worked: "blanks" } : next.outcome === "right" ? { new_star: next.star } : {},
                                            next.star && Sky.inPlan(plan, exercise.skill) && Sky.complete(chatId, plan) ? { plan_complete: true } : {})
         finished(`<exercise_result>${JSON.stringify(body)}</exercise_result>`)
     }
@@ -162,7 +172,7 @@ Item {
             next.outcome = "right"
             if (recall)
                 next.held = !misses && !hintsSeen
-            next.star = !starless && !recall && (planned ? !Sky.earned(chatId, planned) : !Sky.has(exercise.skill))
+            next.star = !starless && !recall && !probe && !worked && (planned ? !Sky.earned(chatId, planned) : !Sky.has(exercise.skill))
         } else if (stepping) {
             next.outcome = "with_misses"
             next.note = { tone: "plain", finished: true }
@@ -191,6 +201,16 @@ Item {
         }
         const missed = !!exercise.path && Answers.tracePath(exercise.path, value).lastMissed
         record(Object.assign({}, progress, { draft: value }, exercise.path ? { note: missed ? { tone: "wrong", miss: true } : null } : {}))
+    }
+
+    function nextStep() {
+        if (Answers.placementDone(exercise, draft)) {
+            const next = Object.assign({}, progress, { outcome: "read" })
+            record(next)
+            report(next)
+        } else {
+            place(Answers.workedStep(exercise, draft))
+        }
     }
 
     function tap(at) {
@@ -241,6 +261,21 @@ Item {
         if (!guess && done && index === exercise.correct)
             return "answer"
         return ""
+    }
+
+    component Unclear: Button {
+        visible: !card.done && !card.exam && !card.recall
+        enabled: !card.busy
+        opacity: card.busy ? 0 : 1
+        kind: "ghost"
+        label: qsTr("It didn't click")
+        onClicked: card.unclear(label)
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: Theme.fadeDuration
+            }
+        }
     }
 
     onFeedbackChanged: if (settled && feedback) arrive.restart()
@@ -483,7 +518,8 @@ Item {
         }
 
         Flow {
-            visible: !card.quiz && !(card.stepping && (card.done || card.exercise.hints.length === 0 && card.misses === 0))
+            visible: !card.quiz && !((card.stepping || card.example) && card.done)
+            x: card.stepping ? (card.rtl ? 18 : -18) : 0
             width: parent.width
             spacing: 10
             layoutDirection: card.rtl ? Qt.RightToLeft : Qt.LeftToRight
@@ -547,9 +583,16 @@ Item {
             Button {
                 id: check
 
-                visible: !card.done && !card.stepping
+                visible: !card.done && !card.stepping && !card.example
                 label: qsTr("Check")
                 onClicked: card.check()
+            }
+
+            Button {
+                visible: card.example && !card.done
+                label: Answers.placementDone(card.exercise, card.draft) ? qsTr("Got it, my turn") : qsTr("Next step")
+                activeFocusOnTab: true
+                onClicked: card.nextStep()
             }
 
             Button {
@@ -565,15 +608,17 @@ Item {
                 label: qsTr("Show answer")
                 onClicked: card.reveal()
             }
+
+            Unclear {}
         }
 
         Row {
-            visible: card.quiz && !card.guess && !card.done && !card.exam && (card.exercise.hints.length > 0 || card.misses > 0)
+            visible: card.quiz && !card.done && !card.exam && (!card.recall || card.exercise.hints.length > 0 || card.misses > 0)
             anchors.left: parent.left
             anchors.leftMargin: -18
 
             Button {
-                visible: card.exercise.hints.length > 0
+                visible: !card.guess && card.exercise.hints.length > 0
                 kind: "ghost"
                 label: qsTr("Hint")
                 onClicked: card.hint()
@@ -585,6 +630,8 @@ Item {
                 label: qsTr("Show answer")
                 onClicked: card.reveal()
             }
+
+            Unclear {}
         }
 
         Item {
