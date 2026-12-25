@@ -1,14 +1,14 @@
 import { behindOf } from "../../../app/handoff.mjs"
 import { firstLanguage, languageOf, mathNotation } from "../../../app/lesson.mjs"
 import { backNote, heldStars } from "../../../app/recall.mjs"
-import type { AgentEvent, Choice, Open, Plan, ProblemKind } from "../../../helper/src/wire.ts"
+import type { AgentEvent, Bound, Choice, Open, Plan, ProblemKind } from "../../../helper/src/wire.ts"
 import type { Draft, Fields, Star } from "../data/records"
 import type { Store } from "../data/store"
 import type { Clock } from "../data/sync"
 import { answered, drafted, finishesItself, hinted, resultOf, revealed } from "./exercise"
 import type { Pose, Progress } from "./exercise"
 import { blankLocal } from "./shape"
-import type { ErrorKind, Header, Local, Outgoing, Said, Shot, Spare, Talk } from "./shape"
+import type { ErrorKind, Header, Local, Mathly, Outgoing, Said, Shot, Spare, Talk } from "./shape"
 import { inPlan, skyOf } from "./stars"
 import { didntClickNote, handingOver, partNote, photoText, sceneState, titleFrom } from "./told"
 
@@ -173,10 +173,15 @@ export function openChat({ id, store, talk, spare, nameOf, clock, language, read
     const fixed = { subject: header.subject ?? "", ...agent(), guess: store.setting("guessFirst") !== "false", pronouns: store.setting("pronouns") as Open["pronouns"] }
     if (!again && !local.keyed && opened === JSON.stringify(fixed)) return
     const resume = local.sessions[speaker()]
-    const mathly = store.setting("mathly") === "true" || !!header.mathly
     const plan = starred()
-    const sent = post({ type: "open", chat: id, ...fixed, ...taught(), ...examSoFar(), ...(mathly ? { mathly } : {}), ...(header.mathly ? { bound: header.mathly } : {}), ...(resume ? { resume } : {}), ...(plan ? { plan } : {}) })
+    const bound = header.mathly ?? wholeCourse()
+    const sent = post({ type: "open", chat: id, ...fixed, ...taught(), ...examSoFar(), ...(bound ? { bound } : {}), ...(resume ? { resume } : {}), ...(plan ? { plan } : {}) })
     opened = sent ? JSON.stringify(fixed) : ""
+  }
+
+  function wholeCourse(): Bound | null {
+    const known = subject()?.mathly as Mathly | undefined
+    return known ? { kind: "course", ...known } : null
   }
 
   function tellPlan() {

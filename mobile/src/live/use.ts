@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react"
-import { AppState, Linking } from "react-native"
+import { AppState } from "react-native"
 import nacl from "tweetnacl"
-import { craft, fetch, mathlyOrigin, readBase64, server, vault, type Account } from "../account"
+import { courseShelf, coursesOrigin, fetch, readBase64, server, vault, type Account } from "../account"
 import { openCellar, reader } from "../cellar"
 import type { Store } from "../data/store"
 import { onFreeWifi } from "../update"
@@ -21,8 +21,8 @@ export type Computer = ReturnType<typeof useComputer>
 export function useComputer(store: Store, account: Account, language: () => string) {
   const computer = useMemo(() => {
     const link = openLink({ server, account, nacl, dial, fetch })
-    const library = openLibrary({ store, vault, craft, origin: mathlyOrigin, browse: url => void Linking.openURL(url) })
-    const keys = openKeyRing({ store, vault, mathly: library.mathly, shelf: openBooks({ store, cellar: openCellar(account.token), reader, onFreeWifi }), load })
+    const library = openLibrary({ store, shelf: courseShelf, origin: coursesOrigin })
+    const keys = openKeyRing({ store, vault, courses: library.courses, shelf: openBooks({ store, cellar: openCellar(account.token), reader, onFreeWifi }), load })
     link.onHeard(message => {
       if (message.type !== "key") return
       void keys.receive(message)
@@ -32,10 +32,7 @@ export function useComputer(store: Store, account: Account, language: () => stri
   }, [account.token])
 
   useEffect(() => {
-    const { live, library } = computer
-    const cameBack = (url?: string | null) => void (url && library.cameBack(url))
-    Linking.getInitialURL().then(cameBack)
-    const link = Linking.addEventListener("url", ({ url }) => cameBack(url))
+    const { live } = computer
     live.foreground()
     const change = AppState.addEventListener("change", phase => {
       if (phase === "active") live.foreground()
@@ -43,7 +40,6 @@ export function useComputer(store: Store, account: Account, language: () => stri
     })
     return () => {
       change.remove()
-      link.remove()
       live.close()
     }
   }, [computer])

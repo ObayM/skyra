@@ -32,7 +32,7 @@ export function SubjectPage({ store, computer: { live, library }, id, covered, o
   const path = useMemo(() => pathOf(id, parts, { chats, stars }), [id, parts, chats, stars])
 
   useEffect(() => {
-    if (course && library.entry().phase === "in") library.fill(id, course).catch(() => {})
+    if (course) library.refresh(course).catch(() => {})
   }, [id, course])
 
   useEffect(() => {

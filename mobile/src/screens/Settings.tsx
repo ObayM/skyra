@@ -8,22 +8,20 @@ import { close, tick } from "../icons"
 import { KeyPage, serviceName } from "../key/KeyPage"
 import { useKeyWords } from "../key/words"
 import type { KeyRing } from "../live/key"
-import type { Library } from "../live/library"
 import { keepTheme, themeChoice, type ThemeChoice } from "../place"
 import { dailyLimit } from "../session"
-import { useSubjectWords } from "../subject/words"
 import { useLook } from "../theme"
 import { Button, Icon, IconButton, Txt } from "../ui"
 import { appVersion, useUpdateWords, type Updates } from "../update"
 import { useWords } from "../words"
 
-type Props = { store: Store; keys: KeyRing; library: Library; email: string; state: State; updates: Updates; onClose: () => void; onSignOut: () => void }
+type Props = { store: Store; keys: KeyRing; email: string; state: State; updates: Updates; onClose: () => void; onSignOut: () => void }
 
 const languages = [["en", "English"], ["ar", "العربية"]] as const
 
 export const showTheme = (choice: ThemeChoice) => Appearance.setColorScheme(choice === "system" ? "unspecified" : choice)
 
-export function Settings({ store, keys, library, email, state, updates, onClose, onSignOut }: Props) {
+export function Settings({ store, keys, email, state, updates, onClose, onSignOut }: Props) {
   const words = useWords()
   const { colors, language } = useLook()
   const { top, bottom } = useSafeAreaInsets()
@@ -32,8 +30,6 @@ export function Settings({ store, keys, library, email, state, updates, onClose,
   const updateWords = useUpdateWords()
   const keyWords = useKeyWords()
   const key = useSyncExternalStore(keys.onChange, keys.current)
-  const subjectWords = useSubjectWords()
-  const mathly = useSyncExternalStore(library.onChange, library.entry)
   const [onKey, setOnKey] = useState(false)
   const { phase } = updates.update
   const [theme, setTheme] = useState(themeChoice)
@@ -90,13 +86,6 @@ export function Settings({ store, keys, library, email, state, updates, onClose,
             <Link label={serviceName(key.preset) ?? keyWords.title} detail={keyWords.spent(keys.spent())} {...(key.model ? { value: key.name } : { action: keyWords.pick })} onPress={() => setOnKey(true)} />
           ) : (
             <Link label={keyWords.add} detail={keyWords.addMore} onPress={() => setOnKey(true)} />
-          )}
-        </Group>
-        <Group title="Mathly">
-          {mathly.phase === "in" ? (
-            <Link label={subjectWords.signedIn} action={subjectWords.signOut} onPress={library.signOut} />
-          ) : (
-            <Link label={subjectWords.signIn} detail={mathly.phase === "waiting" ? subjectWords.waiting : mathly.problem ? subjectWords.problems[mathly.problem] : subjectWords.whenOff} onPress={library.signIn} />
           )}
         </Group>
         <Group title={words.appearance}>

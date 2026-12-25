@@ -1,5 +1,5 @@
 import type { AgentEvent, AgentId, Bound, Choice, HostMessage } from "../../../helper/src/wire.ts"
-import { mathlyOpening } from "../../../app/lesson.mjs"
+import { courseOpening } from "../../../app/lesson.mjs"
 import { recallNote } from "../../../app/recall.mjs"
 import type { Subject } from "../data/records"
 import type { Store } from "../data/store"
@@ -130,7 +130,7 @@ export function openLive({ store, link, language, readFile, spare: openSpare = (
     const bound = mathly ? { mathly: { kind: "lesson" as const, key: lesson, course: mathly.course, title, courseTitle: mathly.title, subject: mathly.subject } } : {}
     const started = fresh({ subject, title, named: true, lesson, ...(from ? copied(from) : { language: lastLanguage(subject) }), ...bound })
     started.fixLanguage(title)
-    started.report((mathly ? mathlyOpening(title, mathly.title) : lessonOpening(lessons[at], lessons[at - 1], lessons[at + 1])) + recall(subject))
+    started.report((mathly ? courseOpening(title, mathly.title) : lessonOpening(lessons[at], lessons[at - 1], lessons[at + 1])) + recall(subject))
     return look(started)
   }
 

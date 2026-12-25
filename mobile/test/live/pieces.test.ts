@@ -48,19 +48,14 @@ test("a lesson of a split subject opens once, and its next lesson is the one aft
   expect(phone.live.startLesson("s1", "gone")).toBeNull()
 }, 20_000)
 
-test("a Mathly lesson tells the agent which lesson was picked", async () => {
+test("a course lesson tells the agent which lesson was picked", async () => {
   const home = await openHome({ speed: 40 })
   home.wake()
   const mathly = { course: "c-alg", title: "Algebra", subject: "math" }
   await home.post({ since: 0, changes: [{ kind: "subject", id: "s1", at: Date.now() + 5, data: { name: "Algebra", created: "2026-12-01", mathly, lessons: [{ id: "slope-1", title: "Slope of a line" }] } }] })
   const phone = await home.phone()
   const chat = phone.live.startLesson("s1", "slope-1")!
-  expect(chat.view().messages[0].text).toBe('<mathly_start>The learner picked the lesson "Slope of a line" from the course "Algebra" on Mathly to learn now.</mathly_start>')
-  await quiet(chat)
-  expect(chat.view().messages.at(-1)).toMatchObject({ role: "error", kind: "mathly_out" })
-  writeFileSync(join(home.dir, "mathly.json"), "{}")
-  await Bun.sleep(200)
-  chat.retry()
+  expect(chat.view().messages[0].text).toBe('<course_start>The learner opened the lesson "Slope of a line" of the course "Algebra" to learn now.</course_start>')
   await quiet(chat)
   expect(roles(chat).at(-1)).toBe("exercise")
 }, 20_000)
@@ -68,7 +63,6 @@ test("a Mathly lesson tells the agent which lesson was picked", async () => {
 test("the computer teaches a course that was just added on the phone", async () => {
   const home = await openHome({ speed: 40 })
   home.wake()
-  writeFileSync(join(home.dir, "mathly.json"), "{}")
   const phone = await home.phone()
   const added = phone.store.addSubject({ name: "Algebra", mathly: { course: "c-alg", title: "Algebra", subject: "math" }, lessons: [{ id: "slope-1", title: "Slope of a line" }] })
   const chat = phone.live.startLesson(added, "slope-1")!

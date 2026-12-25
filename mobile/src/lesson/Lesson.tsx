@@ -17,7 +17,6 @@ import { Bar, Header } from "../screens/Reader"
 import { useStage, type Press } from "../stage"
 import { layOut } from "../steps.mjs"
 import { Button, IconButton } from "../ui"
-import { useSubjectWords } from "../subject/words"
 import { useWords } from "../words"
 import { Ask, AskButton, PhotoButton } from "./Ask"
 import { stop } from "./icons"
@@ -28,10 +27,9 @@ let visits = 0
 
 type Props = { store: Store; computer: Computer; chat: LiveChat; onOpen: (chat: LiveChat) => void; onClose: () => void }
 
-export function Lesson({ store, computer: { live, link, library }, chat, onOpen, onClose }: Props) {
+export function Lesson({ store, computer: { live, link }, chat, onOpen, onClose }: Props) {
   const words = useWords()
   const say = useLessonWords()
-  const { signIn: signInToMathly, problems } = useSubjectWords()
   const view = useSyncExternalStore(chat.onChange, chat.view)
   const computer = useSyncExternalStore(link.onState, () => link.state)
   const [found, find] = useReducer((count: number) => count + 1, 0)
@@ -50,21 +48,7 @@ export function Lesson({ store, computer: { live, link, library }, chat, onOpen,
   const [place, setPlace] = useState(() => lastStep(chat.id, steps))
   const at = Math.min(place, last)
   const [press, setPress] = useState<Press>({ does: at === last ? "done" : "next", ready: true })
-  const mathly = useSyncExternalStore(library.onChange, library.entry)
-  const outOfMathly = view.keyed && view.messages.at(-1)?.kind === "mathly_out"
-  const [signingIn, setSigningIn] = useState(false)
-  const tail = useTail(view, computer, newest, outOfMathly && mathly.problem ? problems[mathly.problem] : undefined)
-
-  useEffect(() => {
-    if (!signingIn || mathly.phase !== "in") return
-    setSigningIn(false)
-    if (outOfMathly) chat.retry()
-  }, [mathly.phase])
-
-  const signIn = () => {
-    setSigningIn(true)
-    void library.signIn()
-  }
+  const tail = useTail(view, computer, newest)
 
   const goTo = (step: number, among: Step[] = steps) => {
     setPlace(step)
@@ -142,7 +126,6 @@ export function Lesson({ store, computer: { live, link, library }, chat, onOpen,
     if (press.does === "exercise") return { label: say.toExercise, onPress: pressStage }
     if (at < last) return { label: words.next, onPress: pressStage }
     if (waits) return { label: words.next, disabled: true, onPress: pressStage }
-    if (outOfMathly && mathly.phase !== "in") return { label: signInToMathly, onPress: signIn }
     if (failed) return { label: words.tryAgain, onPress: chat.retry }
     if (next && !view.busy) return { label: say.nextLesson, detail: next.title as string, onPress: () => openNext(next.id) }
     if (goesOn) return { label: words.keepGoing, onPress: () => ask(view.language === "ar" ? "تابع" : "Continue") }
@@ -173,10 +156,10 @@ export function Lesson({ store, computer: { live, link, library }, chat, onOpen,
   )
 }
 
-function useTail(view: Shown, { phase }: LinkState, at: number, trouble?: string): Tail | undefined {
+function useTail(view: Shown, { phase }: LinkState, at: number): Tail | undefined {
   const say = useLessonWords()
   const last = view.messages.at(-1)
-  if (last?.role === "error") return { at, says: trouble ?? say.error(last.kind as ErrorKind, agentName(view.agent.provider), last.resetsAt as string, view.keyed), busy: false, held: [] }
+  if (last?.role === "error") return { at, says: say.error(last.kind as ErrorKind, agentName(view.agent.provider), last.resetsAt as string, view.keyed), busy: false, held: [] }
   if (!view.busy) return
   const held = [...view.steering, ...view.queued]
   const lost = !view.sent && phase !== "ready"

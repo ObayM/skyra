@@ -5,14 +5,14 @@ import { Directory, File, Paths } from "expo-file-system"
 import { hmac } from "@noble/hashes/hmac.js"
 import { sha256 } from "@noble/hashes/sha2.js"
 import nacl from "tweetnacl"
-import type { Craft } from "../../helper/src/mathly.ts"
-import { encoded, type Crypto as PairCrypto, type Paired } from "./data/pair"
+import type { Shelf } from "../../helper/src/courses.ts"
+import type { Crypto as PairCrypto, Paired } from "./data/pair"
 import type { Files } from "./data/sync"
 import type { Vault } from "./live/key"
 
 export const server = process.env.EXPO_PUBLIC_SKYRA_SERVER || "https://skyra.obayy.dev"
 
-export const mathlyOrigin = process.env.EXPO_PUBLIC_SKYRA_MATHLY || "https://en.mathly.obayy.dev"
+export const coursesOrigin = process.env.EXPO_PUBLIC_SKYRA_COURSES || "https://en.skyra.obayy.dev"
 
 export type Account = { token: string; email: string; device: string; host: string; hostKey: string; publicKey: string; secretKey: string }
 
@@ -28,9 +28,11 @@ export const pairCrypto: PairCrypto = {
   hmacSha256: async (secret, message) => hmac(sha256, secret, message),
 }
 
-export const craft: Craft = {
-  random: bytes => encoded(Crypto.getRandomBytes(bytes)),
-  challenge: async verifier => encoded(sha256(new TextEncoder().encode(verifier))),
+const courseFile = new File(Paths.document, "courses.json")
+
+export const courseShelf: Shelf = {
+  read: () => (courseFile.exists ? courseFile.textSync() : null),
+  write: text => courseFile.write(text),
 }
 
 export const files: Files = {
