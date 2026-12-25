@@ -53,7 +53,7 @@ const ar: typeof en = {
   toExercise: "العودة إلى التمرين",
   nextStep: "الخطوة التالية",
   myTurn: "فهمت، دوري الآن",
-  didntClick: "لم تصل الفكرة",
+  didntClick: "لم تتضح الفكرة",
   newLesson: "درس جديد",
   whatToLearn: "ماذا تريد أن تتعلّم؟",
   fromBooks: "التالي في هذه المادة",

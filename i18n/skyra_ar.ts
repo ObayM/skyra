@@ -1137,7 +1137,7 @@
     </message>
     <message>
         <source>It didn&apos;t click</source>
-        <translation>لم تصل الفكرة</translation>
+        <translation>لم تتضح الفكرة</translation>
     </message>
     <message>
         <source>You got there. Next time, try it with no wrong turns.</source>
@@ -3215,7 +3215,7 @@ Two things and you&apos;re in.</source>
     <name>WorkedBoard</name>
     <message>
         <source>What comes next?</source>
-        <translation>ما السطر التالي؟</translation>
+        <translation>ما الخطوة التالية؟</translation>
     </message>
 </context>
 </TS>
