@@ -95,8 +95,8 @@ test("the computer fills in the places, and none of them reach the phone", async
   await phone.done("c1")
   await phone.heard.waitFor(message => message.type === "event" && message.chat === "c2")
   expect(desk.linesOf("open")).toEqual([
-    { type: "open", chat: `${phone.device}-c1`, cwd: folder, folder, name: "Physics", field: "physics", memory: join(folder, ".skyra/memory.md"), provider: "claude", model: "sonnet", effort: "low", language: "en", notation: "latin", guess: true, pronouns: "", plan: { title: "Waves", concepts: [{ name: "Period" }] } },
-    { type: "open", chat: `${phone.device}-c2`, cwd: join(desk.dir, "free"), memory: join(desk.dir, "memory.md"), provider: "claude", model: "sonnet", effort: "low", language: "en", notation: "latin", guess: true, pronouns: "", resume: "abc-1" },
+    { type: "open", phone: true, chat: `${phone.device}-c1`, cwd: folder, folder, name: "Physics", field: "physics", memory: join(folder, ".skyra/memory.md"), provider: "claude", model: "sonnet", effort: "low", language: "en", notation: "latin", guess: true, pronouns: "", plan: { title: "Waves", concepts: [{ name: "Period" }] } },
+    { type: "open", phone: true, chat: `${phone.device}-c2`, cwd: join(desk.dir, "free"), memory: join(desk.dir, "memory.md"), provider: "claude", model: "sonnet", effort: "low", language: "en", notation: "latin", guess: true, pronouns: "", resume: "abc-1" },
   ].map(({ pronouns, ...line }) => line))
   expect(phone.events("c1").map(({ event }) => event)).toContainEqual({ type: "error", kind: "no_claude" })
   const heard = JSON.stringify(phone.heard.events)

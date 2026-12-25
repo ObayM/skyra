@@ -48,6 +48,7 @@ type Chat = {
   memory: string | null
   plan: Plan | null
   exam: Exam | null
+  phone: boolean
   review: "card" | "draft" | null
   mathly: boolean
   bound: Bound | null
@@ -421,6 +422,7 @@ function open(msg: any) {
     memory: typeof msg.memory === "string" && msg.memory ? msg.memory : null,
     plan: planFrom(msg.plan),
     exam,
+    phone: msg.phone === true,
     review: msg.review === "card" || msg.review === "draft" ? msg.review : null,
     mathly: learnsMathly,
     bound,
