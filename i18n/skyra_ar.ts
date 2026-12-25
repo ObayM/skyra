@@ -1144,6 +1144,18 @@
         <translation>صحيح. هذه النجمة لك الآن</translation>
     </message>
     <message>
+        <source>From an earlier lesson</source>
+        <translation>من درس سابق</translation>
+    </message>
+    <message>
+        <source>Right. You still know this one</source>
+        <translation>صحيح. ما زلت تعرف هذا</translation>
+    </message>
+    <message>
+        <source>Right, %1. You still know this one</source>
+        <translation>صحيح، %1. ما زلت تعرف هذا</translation>
+    </message>
+    <message>
         <source>Right.</source>
         <translation>صحيح.</translation>
     </message>
