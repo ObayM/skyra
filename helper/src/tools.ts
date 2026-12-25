@@ -1,12 +1,13 @@
 import { tool, z } from "../vendor/agent.js"
 import { builtCards, cardFields, cardsProblem } from "./cards.ts"
 import { examTools, questionAt, type Exam } from "./exam.ts"
-import { compileExercise } from "./exercise.ts"
+import { compileExercise, type Compiled } from "./exercise.ts"
 import type { Bound } from "./mathly.ts"
 import { languageNames } from "./languages.ts"
 import { compileScene } from "./scene.ts"
 import { limnLines, type Field } from "./teacher.ts"
 import type { Teaching } from "./teaching.ts"
+import { compileWorked, type Blank } from "./worked.ts"
 
 type Concept = { name: string; dropped?: boolean; earned?: boolean }
 export type Plan = { title: string; concepts: Concept[] }
@@ -79,6 +80,23 @@ export function lessonTools(chat: Taught, { out, log, keepNotes }: Around) {
     return refuse("The learner already has an exercise card from this turn. End your turn now.")
   }
 
+  async function poseCard(name: string, teach: string | undefined, compiling: () => Promise<Compiled>, about: object = {}) {
+    if (teach) chat.teaching.say(name, teach)
+    const compiled = await compiling()
+    if ("error" in compiled) {
+      chat.teaching.miss()
+      log("exercise refused", chat.id, compiled.error.replaceAll("\n", " / "))
+      return refuse(compiled.error)
+    }
+    if (chat.stopping) return { content: [{ type: "text" as const, text: "The learner stopped the reply." }] }
+    if (chat.exam) compiled.exercise.hints = []
+    const card = { type: "exercise", chat: chat.id, exercise: compiled.exercise, ...(compiled.scene ? { scene: compiled.scene } : {}), ...about }
+    if (chat.provider === "codex") chat.card = card
+    else out(card)
+    chat.posed = true
+    return { content: [{ type: "text" as const, text: `${shownWhere(chat)} The learner sees it now, so don't send it again. Their answer comes back as your next message. End your turn here, one short line at most.` }] }
+  }
+
   const notePlace = tool(
     "note_place",
     "Save where the lesson is, so the learner can pick up there next time. Call it when the lesson moves to a new topic, or to a new page once you have read it.",
@@ -123,30 +141,54 @@ export function lessonTools(chat: Taught, { out, log, keepNotes }: Around) {
       limn: z.string().describe("Limn source for exactly one quiz, numeric, match, order, sort, table, build, hotspot, mark, moves, place or reach block. The app shuffles a quiz's choices, so never name one by its place. A quiz's right choice never repeats a rule or phrase from teach: ask what happens in a new case, so matching words can't pass it. The new case uses only what they have seen: if it needs a shape, a side or a fact teach left out, show that first"),
       scene: z.string().optional().describe("Limn source for one scene shown above the exercise: what teach describes whenever it can be drawn (tubes, particles, a graph, a figure), without giving the answer away. The first time an idea that can be drawn comes up, draw it then, here or with show_scene, and don't wait for the learner to say they're lost. A hotspot, place or reach needs one"),
       guess: z.boolean().optional().describe("true for a guess before you explain. Mark the real answer with * as usual. The learner sees no right or wrong and earns no star"),
-      ...(chat.exam ? {} : { recall: z.boolean().optional().describe("true for a question on a concept from <recall>, asked cold. Its skill is that concept word for word, and teach is empty or one short line that teaches nothing") }),
+      ...(chat.exam
+        ? {}
+        : {
+            recall: z.boolean().optional().describe("true for a question on a concept from <recall>, asked cold. Its skill is that concept word for word, and teach is empty or one short line that teaches nothing"),
+            probe: z.boolean().optional().describe("true for a quick check on something the idea stands on, asked to find what's missing when it didn't click. One thing, answered in under half a minute, with no new idea in it. It earns no star, and teach is empty or one short warm line that doesn't give the answer away"),
+          }),
       number: z.number().int().positive().optional().describe("Its place in a set of exercises, like 2 in 2 of 3"),
       total: z.number().int().positive().optional().describe("How many exercises the set has"),
     },
-    async ({ limn, scene, guess, recall, number, total, teach }: { limn: string; scene?: string; guess?: boolean; recall?: boolean; number?: number; total?: number; teach?: string }) => {
+    async ({ limn, scene, guess, recall, probe, number, total, teach }: { limn: string; scene?: string; guess?: boolean; recall?: boolean; probe?: boolean; number?: number; total?: number; teach?: string }) => {
       if (chat.posed) return turnOver("ask_exercise")
       if (chat.exam && guess) return refuse("An exam has no guesses. Ask the question as a card without guess.")
       if (guess && recall) return refuse("A recall question is marked, so it can't be a guess. Send it without guess.")
-      if (!chat.exam && !recall && !teach?.trim()) return refuse("teach is empty, so the learner would see a bare card. Put the teaching this card checks in teach, then call ask_exercise again.")
-      if (teach) chat.teaching.say("ask_exercise", teach)
-      const compiled = await compileExercise(limn, !!guess, scene)
-      if ("error" in compiled) {
-        chat.teaching.miss()
-        log("exercise refused", chat.id, compiled.error.replaceAll("\n", " / "))
-        return { content: [{ type: "text", text: compiled.error }], isError: true }
-      }
-      if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
-      if (chat.exam) compiled.exercise.hints = []
+      if (probe && (guess || recall)) return refuse("A quick check is its own kind of question. Send it with probe alone, without guess or recall.")
+      if (!chat.exam && !recall && !probe && !teach?.trim()) return refuse("teach is empty, so the learner would see a bare card. Put the teaching this card checks in teach, then call ask_exercise again.")
       const counted = chat.exam ? questionAt(chat.exam) : number && total ? { number, total } : {}
-      const card = { type: "exercise", chat: chat.id, exercise: compiled.exercise, ...(compiled.scene ? { scene: compiled.scene } : {}), ...(guess ? { guess } : {}), ...(recall ? { recall } : {}), ...counted }
-      if (chat.provider === "codex") chat.card = card
-      else out(card)
-      chat.posed = true
-      return { content: [{ type: "text", text: `${shownWhere(chat)} The learner sees it now, so don't send it again. Their answer comes back as your next message. End your turn here, one short line at most.` }] }
+      return poseCard("ask_exercise", teach, () => compileExercise(limn, !!guess, scene), { ...(guess ? { guess } : {}), ...(recall ? { recall } : {}), ...(probe ? { probe } : {}), ...counted })
+    },
+  )
+  const workExample = tool(
+    "work_example",
+    "Show the learner a worked solution they walk through one line at a time, each line with its reason. It is how a new procedure starts (calculating, solving, balancing, proving). First the whole solution to read, with no blanks. Then the same kind of problem with new numbers and one step blank, two once that goes well. Then they do one alone with ask_exercise. It earns no star. It returns at once, then end your turn: the result comes back as the next message. If it doesn't compile, you get the error and the learner sees no card.",
+    {
+      ...teachField(chat, "What the learner reads right above the card, two or three short sentences: what this kind of problem looks like in real life and how to tell it is one, with any word or symbol they haven't met. Not the steps, the card has them. With a blank, one short line is enough."),
+      limn: z.string().describe(`Limn source for exactly one worked block, 2 to 8 steps:
+worked "Solve $2x + 3 = 11$." {
+  step "2x + 3 = 11" { why: "What we have." }
+  step "2x = \\new{8}" { why: "Take $3$ from both sides, so $2x$ is alone." }
+  step "x = \\new{4}" { why: "Halve both sides." }
+  > So $x = 4$. Put it back: $2 \\times 4 + 3 = 11$.
+}
+The title is the whole problem, in the lesson's language. A step is one line of maths in LaTeX with no $ around it and no words of the lesson in it, one move per step, the first being what the problem gives. \\new{...} colours what just changed. why: is the reason for that move in one short sentence: why it is allowed or what it is for, not what the line already shows. > lines are the closing line, shown at the end. No detail blocks`),
+      skill: z.string().describe("The procedure in a few words, in the lesson's language, the plan's name for it word for word when it has one"),
+      blanks: z
+        .array(
+          z.object({
+            step: z.number().int().positive().describe("The step the learner fills in, counted from 1, never the first"),
+            wrong: z.array(z.object({ line: z.string().describe("The wrong line, LaTeX with no $, written the way the right one is"), why: z.string().describe("One short sentence that points at the slip without giving the right line") })).describe("1 to 3 lines a learner really writes there by mistake"),
+          }),
+        )
+        .optional()
+        .describe("Leave it out for an example to read. With it, those steps are left blank and the learner picks each line from the right one and your wrong ones. Blank the step they most need to learn, the one that makes this procedure what it is, not the arithmetic. No earlier line, title or teach may give a blank away"),
+      scene: z.string().optional().describe("Limn source for one scene shown above the solution, when the problem has a figure"),
+    },
+    async ({ limn, skill, blanks, scene, teach }: { limn: string; skill: string; blanks?: Blank[]; scene?: string; teach?: string }) => {
+      if (chat.posed) return turnOver("work_example")
+      if (!teach?.trim()) return refuse("teach is empty, so the learner would see a bare card. Say in teach what kind of problem this is, then call work_example again.")
+      return poseCard("work_example", teach, () => compileWorked(limn, skill, blanks, scene))
     },
   )
   const markPad = tool(
@@ -307,11 +349,12 @@ export function lessonTools(chat: Taught, { out, log, keepNotes }: Around) {
       return "error" in found ? refuse(found.error) : { content: [{ type: "text", text: found.text }] }
     },
   )
-  if (chat.review) return [showScene, askExercise, remember, setLanguage, lines, rewriteCard]
+  if (chat.review) return [showScene, askExercise, workExample, remember, setLanguage, lines, rewriteCard]
   return [
     notePlace,
     showScene,
     askExercise,
+    ...(chat.exam ? [] : [workExample]),
     markPad,
     markPhoto,
     remember,

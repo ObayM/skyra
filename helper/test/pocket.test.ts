@@ -77,6 +77,7 @@ test("teaches with the same instructions, notes and tools, knowing the books are
   const names = tools.map((tool: any) => tool.function.name)
   expect(names).toContain("show_scene")
   expect(names).toContain("ask_exercise")
+  expect(names).toContain("work_example")
   expect(names).not.toContain("read_pages")
   expect(o.spent).toEqual([{ input: 10, cached: 3, output: 5, cost: 0.0001 }])
 })

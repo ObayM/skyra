@@ -209,7 +209,7 @@ function finish(chat: Chat, m: any) {
   out({ type: "done", chat: chat.id, session: chat.session })
 }
 
-const shows = ["mcp__skyra__show_scene", "mcp__skyra__ask_exercise"]
+const shows = ["mcp__skyra__show_scene", "mcp__skyra__ask_exercise", "mcp__skyra__work_example"]
 const allowed = ["mcp__skyra__read_pages", "mcp__skyra__find_files", "mcp__skyra__note_place", "mcp__skyra__mark_pad", "mcp__skyra__mark_photo", "mcp__skyra__remember", "mcp__skyra__set_language", "mcp__skyra__plan_lesson", "mcp__skyra__next_lesson", "mcp__skyra__crop_figure", "mcp__skyra__limn_lines", "mcp__skyra__find_mathly", "mcp__skyra__read_mathly", "mcp__skyra__mark_question", "mcp__skyra__finish_exam", "mcp__skyra__propose_cards", "mcp__skyra__rewrite_card", ...shows]
 
 function handle(chat: Chat, m: any) {
@@ -480,7 +480,7 @@ async function openAgent(chat: Chat, id: AgentId, resume?: string) {
     home: provider.home,
     instructions,
     mcp: { url: served.url, token: served.token, tools: tools.map(t => t.name) },
-    shows: ["show_scene", "ask_exercise"],
+    shows: ["show_scene", "ask_exercise", "work_example"],
     ...(chat.model ? { model: chat.model } : {}),
     ...(chat.effort ? { effort: chat.effort } : {}),
     resume,
@@ -502,7 +502,7 @@ async function openApi(chat: Chat, resume?: string) {
     config: () => readApiConfig(apiConfig),
     instructions,
     tools: chatTools(chat),
-    shows: ["show_scene", "ask_exercise"],
+    shows: ["show_scene", "ask_exercise", "work_example"],
     ...(chat.model ? { model: chat.model } : {}),
     ...(chat.effort ? { effort: chat.effort } : {}),
     resume,

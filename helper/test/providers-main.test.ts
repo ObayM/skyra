@@ -158,7 +158,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
       headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: mcpServer(h).auth },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
     }).then(r => r.json())
-    expect(listed.result.tools.map((t: any) => t.name)).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "mark_photo", "remember", "set_language", "limn_lines", "propose_cards", "plan_lesson", "next_lesson", "crop_figure", "read_pages", "find_files"])
+    expect(listed.result.tools.map((t: any) => t.name)).toEqual(["note_place", "show_scene", "ask_exercise", "work_example", "mark_pad", "mark_photo", "remember", "set_language", "limn_lines", "propose_cards", "plan_lesson", "next_lesson", "crop_figure", "read_pages", "find_files"])
     expect(chatErrors(h)).toEqual([])
   })
 
@@ -198,14 +198,14 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
   test("without a subject there is no read_pages", async () => {
     const h = startHelper(name)
     await open(h)
-    if (name === "codex") expect(firstStart(h).config["mcp_servers.skyra"].enabled_tools).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "mark_photo", "remember", "set_language", "limn_lines", "propose_cards"])
+    if (name === "codex") expect(firstStart(h).config["mcp_servers.skyra"].enabled_tools).toEqual(["note_place", "show_scene", "ask_exercise", "work_example", "mark_pad", "mark_photo", "remember", "set_language", "limn_lines", "propose_cards"])
     expect(firstStart(h).developerInstructions ?? firstStart(h)._meta.antigravity.systemPrompt.append).not.toContain("read_pages")
   })
 
   test("a chat beside a review card can rewrite it but not plan a lesson", async () => {
     const h = startHelper(name)
     await open(h, { review: "card" })
-    if (name === "codex") expect(firstStart(h).config["mcp_servers.skyra"].enabled_tools).toEqual(["show_scene", "ask_exercise", "remember", "set_language", "limn_lines", "rewrite_card"])
+    if (name === "codex") expect(firstStart(h).config["mcp_servers.skyra"].enabled_tools).toEqual(["show_scene", "ask_exercise", "work_example", "remember", "set_language", "limn_lines", "rewrite_card"])
     await turn(h, say("<draft_card>\n</draft_card>\n\nwhy ice floats"))
     expect(prompts(h).at(-1)[0].text).toContain("Call rewrite_card once with one card")
   })
@@ -263,8 +263,28 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     expect(lastResult(h)).toEqual(refusal("teach is empty, so the learner would see a bare card. Put the teaching this card checks in teach, then call ask_exercise again."))
     const cold = await turn(h, say(tools({ call: "ask_exercise", args: { teach: "", limn: quiz, recall: true } })))
     expect(cold.find(m => m.type === "exercise")).toMatchObject({ recall: true })
+    const probed = await turn(h, say(tools({ call: "ask_exercise", args: { teach: "", limn: quiz, probe: true } })))
+    expect(probed.find(m => m.type === "exercise")).toMatchObject({ probe: true })
+    const both = await turn(h, say(tools({ call: "ask_exercise", args: { teach: "Guess.", limn: quiz, probe: true, guess: true } })))
+    expect(both.filter(m => m.type === "exercise")).toHaveLength(0)
+    expect(lastResult(h)).toEqual(refusal("A quick check is its own kind of question. Send it with probe alone, without guess or recall."))
     const fixed = await turn(h, say(tools(ask("Compare them.", "quiz {"), ask("Compare them again."))))
     expect(shape(fixed)).toEqual(["drawing", "Compare them.", "drawing", "exercise", "done"])
+  })
+
+  test("a worked solution comes with its teaching, one card a turn", async () => {
+    const h = startHelper(name)
+    await open(h)
+    const limn = `worked "Solve $2x = 8$." {\n  step "2x = 8"\n  step "x = 4" { why: "Halve both sides." }\n}`
+    const work = (args: object) => ({ call: "work_example", args: { teach: "Two of them make eight.", limn, skill: "Linear equations", ...args } })
+    const shown = await turn(h, say(tools(work({}), { call: "ask_exercise", args: { teach: "Again.", limn: quiz } })))
+    expect(shape(shown).filter(part => part === "exercise")).toHaveLength(1)
+    expect(shape(shown).slice(0, 2)).toEqual(["drawing", "Two of them make eight."])
+    expect(shown.find(m => m.type === "exercise")).toEqual({ type: "exercise", chat: "c1", exercise: { kind: "worked", prompt: "Solve $2x = 8$.", skill: "Linear equations", hints: [], steps: [{ tex: "2x = 8" }, { tex: "x = 4", why: "Halve both sides." }] } })
+    expect(lastResult(h)).toEqual(refusal("The learner already has an exercise card from this turn. End your turn now."))
+    const bare = await turn(h, say(tools(work({ teach: " " }), work({ blanks: [{ step: 3, wrong: [{ line: "x = 6", why: "No." }] }] }))))
+    expect(bare.filter(m => m.type === "exercise")).toHaveLength(0)
+    expect(lastResult(h)).toEqual(refusal("There is no step 3 to leave blank. The solution has 2 steps."))
   })
 
   test("the learner's pronouns reach the prompt", async () => {
@@ -526,7 +546,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     await turn(h, say(missed))
     expect(prompts(h).at(-1)[0].text).toEndWith(`${missed}\n\n<teaching_note>They missed this card. Before any new card, show the step they missed, in a scene set to their answer if the idea has a shape.</teaching_note>`)
     await turn(h, say("مش فاهم حاجة"))
-    expect(prompts(h).at(-1)[0].text).toEndWith("<teaching_note>They say they're lost. If the idea has a shape, show it in a scene before more words.</teaching_note>")
+    expect(prompts(h).at(-1)[0].text).toEndWith("the last kind of help didn't work, so use another kind.</teaching_note>")
     await turn(h, say(`<exercise_result>{"guess":"a","matches_your_answer":false}</exercise_result>`))
     expect(prompts(h).at(-1)[0].text).toEndWith("<teaching_note>Their guess was off. If the idea has a shape, the scene that shows why comes next.</teaching_note>")
     await turn(h, say(`<exercise_result>{"skill":"Mole ratio","result":"right","answers":["6"],"hints_seen":0}</exercise_result>`))

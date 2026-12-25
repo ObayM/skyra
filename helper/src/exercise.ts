@@ -1,7 +1,7 @@
 import { limn } from "./limn.ts"
 import { compileScene } from "./scene.ts"
 
-type Compiled = { exercise: any; scene?: any } | { error: string }
+export type Compiled = { exercise: any; scene?: any } | { error: string }
 
 const wrapper = `lesson "x" { slide "y" { id: "ex"\n`
 
@@ -49,26 +49,30 @@ function shuffleOptions(quiz: any) {
   quiz.correct = quiz.options.indexOf(right)
 }
 
+export async function compileSlide(source: string, block = source, sceneSource?: string): Promise<{ slide: any } | { error: string; raw: string }> {
+  const { compileLesson, CompileError, formatCompileError } = await limn()
+  const before = sceneSource ? `${sceneSource}\n` : ""
+  const first = before.split("\n").length + 1
+  try {
+    return { slide: compileLesson(`${wrapper}${before}${source}\n} }`).slides[0] ?? {} }
+  } catch (error) {
+    if (!(error instanceof CompileError)) throw error
+    const inBlock = error.line && error.line >= first && error.line < first + block.split("\n").length
+    const moved = new CompileError(error.raw, inBlock ? error.line - first + 1 : undefined, inBlock ? error.col : undefined, error.hint)
+    return { error: formatCompileError(block, moved), raw: error.raw }
+  }
+}
+
 export async function compileExercise(block: string, guess: boolean, sceneSource?: string): Promise<Compiled> {
   if (!sceneSource && /^\s*place\b/.test(block)) return { error: "A place puts names on spots of a scene, and this one has none. Send the figure, flow or chart as scene with it." }
   if (!sceneSource && /^\s*reach\b/.test(block)) return { error: "A reach is answered by moving a scene, and this one has none. Send the scene to move as scene with it." }
   const shown = sceneSource ? await compileScene(sceneSource) : null
   if (shown && "error" in shown) return { error: `In the scene: ${shown.error}` }
-  const { compileLesson, CompileError, formatCompileError } = await limn()
   const unmarked = guess && block.match(options)?.filter(option => option.trim() === "*").length !== 1
-  const source = unmarked ? markFirst(block) : block
-  const before = sceneSource ? `${sceneSource}\n` : ""
-  const first = before.split("\n").length + 1
-  let lesson
-  try {
-    lesson = compileLesson(`${wrapper}${before}${source}\n} }`)
-  } catch (error) {
-    if (!(error instanceof CompileError)) throw error
-    const inBlock = error.line && error.line >= first && error.line < first + block.split("\n").length
-    const moved = new CompileError(error.raw, inBlock ? error.line - first + 1 : undefined, inBlock ? error.col : undefined, error.hint)
-    return { error: formatCompileError(block, moved) }
-  }
-  const exercise = lesson.slides[0]?.exercise
+  const made = await compileSlide(unmarked ? markFirst(block) : block, block, sceneSource)
+  if ("error" in made) return { error: made.error }
+  const { exercise } = made.slide
+  if (!exercise && made.slide.body?.some((part: any) => part.kind === "worked")) return { error: "A worked solution goes through work_example, not ask_exercise." }
   if (!exercise) return { error: "Write exactly one exercise block: quiz, numeric, match, order, sort, table, build, hotspot, mark, moves, place or reach." }
   const refused = problem(exercise, block, guess, shown?.scene)
   if (refused) return { error: refused }

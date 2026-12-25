@@ -121,6 +121,8 @@ function wrongTry(ex: any, scene: any, nth = 0) {
     }
     case "hotspot":
       return [scene.space.xDomain[0] + 0.1, scene.space.yDomain[0] + 0.1]
+    case "worked":
+      return ex.steps.map((step: any) => (step.options ? [(step.correct + 1) % step.options.length, step.correct] : [0]))
     case "reach": {
       const miss = ex.misses?.[nth % ex.misses.length]
       if (miss) return { ...right, ...A.reachPoint(miss.when) }
@@ -269,9 +271,22 @@ export async function runLesson(s: Scenario, t: Teacher, dir: string, apiKey: st
 
   let cards = 0
   let believes = s.policy === "misconception"
+  function answerWorked(posed: Entry) {
+    const ex = posed.pose.exercise
+    if (A.isExample(ex)) {
+      posed.progress = { tries: [], outcome: "read" }
+      return { skill: ex.skill, result: "read", worked: "example" }
+    }
+    const given = s.policy === "struggling" ? wrongTry(ex, null) : A.solution(ex)
+    const outcome = A.wrongPicks(ex, given) ? "with_misses" : "right"
+    posed.progress = { tries: [given], outcome }
+    return { skill: ex.skill, result: outcome, answers: [A.describePlacement(ex, given)], hints_seen: 0, worked: "blanks" }
+  }
+
   function answer(posed: Entry) {
-    const { exercise: ex, scene, guess } = posed.pose
+    const { exercise: ex, scene, guess, probe } = posed.pose
     const n = cards++
+    if (ex.kind === "worked") return answerWorked(posed)
     if (guess) {
       const pick = guessPick(ex, s, n)
       posed.progress = { outcome: "picked", tries: [pick] }
@@ -280,7 +295,7 @@ export async function runLesson(s: Scenario, t: Teacher, dir: string, apiKey: st
     const { tries: given, outcome } = tries(ex, scene, s, n, believes)
     if (outcome === "out_of_tries" && believed(ex, s) !== null) believes = false
     const concept = plan?.concepts.find((c: any) => !c.dropped && key(c.name) === key(ex.skill ?? ""))
-    const star = outcome === "right" && !stars.has(key(ex.skill ?? ""))
+    const star = !probe && outcome === "right" && !stars.has(key(ex.skill ?? ""))
     if (star) stars.add(key(ex.skill ?? ""))
     posed.progress = { tries: given, outcome, ...(star ? { star } : {}) }
     let complete = false
@@ -294,7 +309,7 @@ export async function runLesson(s: Scenario, t: Teacher, dir: string, apiKey: st
       result: outcome,
       answers: placing(ex) ? given.map((v: any) => A.describePlacement(ex, v, scene)) : given,
       hints_seen: 0,
-      ...(outcome === "right" ? { new_star: star } : {}),
+      ...(probe ? { probe } : outcome === "right" ? { new_star: star } : {}),
       ...(complete ? { plan_complete: true } : {}),
     }
   }

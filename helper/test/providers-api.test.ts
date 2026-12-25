@@ -399,7 +399,7 @@ test("through main.ts: hello, models, and a lesson turn with a scene and an exer
   expect(first.model).toBe("fake-2")
   expect(first.reasoning_effort).toBe("medium")
   expect(first.messages[0].content).toContain(`This chat is a lesson in the learner's subject "Chemistry". These are the files in its folder:\n- notes.txt`)
-  expect(first.tools.map((t: any) => t.function.name)).toEqual(["note_place", "show_scene", "ask_exercise", "mark_pad", "mark_photo", "remember", "set_language", "limn_lines", "propose_cards", "plan_lesson", "next_lesson", "crop_figure", "read_pages", "find_files"])
+  expect(first.tools.map((t: any) => t.function.name)).toEqual(["note_place", "show_scene", "ask_exercise", "work_example", "mark_pad", "mark_photo", "remember", "set_language", "limn_lines", "propose_cards", "plan_lesson", "next_lesson", "crop_figure", "read_pages", "find_files"])
   expect(second.messages.filter((m: any) => m.role === "tool").map((m: any) => m.content)).toEqual(["Atoms first.", "Shown."])
   for (let tries = 0; tries < 50 && !/turn c1 /.test(h.logs.join("")); tries++) await Bun.sleep(20)
   expect(h.logs.join("")).toMatch(/turn c1 \$0\.0002 \d+ms in 20 cached 6 out 10 fake-2/)
