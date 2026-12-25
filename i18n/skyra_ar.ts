@@ -1120,6 +1120,26 @@
 <context>
     <name>Exercise</name>
     <message>
+        <source>Worked example</source>
+        <translation>مثال محلول</translation>
+    </message>
+    <message>
+        <source>Quick check</source>
+        <translation>سؤال سريع</translation>
+    </message>
+    <message>
+        <source>Next step</source>
+        <translation>الخطوة التالية</translation>
+    </message>
+    <message>
+        <source>Got it, my turn</source>
+        <translation>فهمت، دوري الآن</translation>
+    </message>
+    <message>
+        <source>It didn&apos;t click</source>
+        <translation>لم تصل الفكرة</translation>
+    </message>
+    <message>
         <source>You got there. Next time, try it with no wrong turns.</source>
         <translation>وصلت إلى الحل. في المرة القادمة، حاول الوصول إليه دون خطوات غير صحيحة.</translation>
     </message>
@@ -3189,6 +3209,13 @@ Two things and you&apos;re in.</source>
     <message>
         <source>Start exam</source>
         <translation>بدء اختبار</translation>
+    </message>
+</context>
+<context>
+    <name>WorkedBoard</name>
+    <message>
+        <source>What comes next?</source>
+        <translation>ما السطر التالي؟</translation>
     </message>
 </context>
 </TS>
