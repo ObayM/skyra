@@ -1,7 +1,7 @@
 import { languageNames } from "./languages.ts"
 import { cardRules, cardWriting, problemPhoto, unsetLanguage, workingPhoto, type Field } from "./teacher.ts"
 
-type Told = { language: string; notation: string; field: Field | null; phone?: boolean }
+type Told = { language: string; notation: string; field: Field | null; phone?: boolean; exam?: unknown }
 
 export const addressing = {
   "": "When you write Arabic, address the learner in the masculine (اكتب، أجب), every time, unless they ask otherwise.",
@@ -18,20 +18,45 @@ function withLanguage(chat: Told, content: string | object[]) {
   return content.map((block: any, i) => (i === 0 && block.type === "text" ? { ...block, text: tag + block.text } : block))
 }
 
-const missedCard = /<exercise_result>\{.*"result":"(out_of_tries|asked_for_answer)"/
-const lost = /مش فاهم|مفهمتش|تهت|مش واضح|\bI'?m lost\b|\b(don'?t|do not) (get|understand)\b|\bconfus/i
+const letter = "[\\u0600-\\u06ff]"
+const lostWords = [
+  String.raw`\b(?:i['’]?m|i am|still)(?: \w+){0,2} lost\b|\byou(?:['’]ve)? lost me\b`,
+  String.raw`(?:^|[.,!?\n]\s*|\bi (?:\w+ )?|\bstill )(?:do|did)(?:n['’]?t| not) (?:\w+ )?(?:get|understand)\b(?! (?:\d|\$|the same|the right|an? ))`,
+  String.raw`\bi (?:\w+ )?(?:can['’]?t|cannot) understand\b`,
+  String.raw`(?:n['’]?t|\bnot)(?: really| quite)? click(?:ed|ing)?\b(?! (?:on|the|it|that|this|any|anything|a|my|your)\b)`,
+  String.raw`(?:^|[.!?\n]\s*|\bbut )(?:(?:it|this|that|none of (?:it|this)|the \w+)(?: \w+)? )?(?:makes? no sense|(?:do|does|did)(?:n['’]?t| not) make (?:any )?sense)\b`,
+  String.raw`(?<!not |n['’]t )\bconfus(?:ed|ing)\b`,
+  String.raw`(?:مش|مو|مب|ماني|مانيش|لست) فاهم|(?:مش|مو) واضح|(?:مش|مو|غير) مفهوم`,
+  String.raw`(?<!${letter})(?:لم|لا|ما|مش) [أاب]+فهم|مش قادر[ةه]? [أا]فهم|لا [أا]ستطيع (?:[أا]ن [أا]فهم|فهم)`,
+  String.raw`(?<!${letter}|(?:على|حسب|مثل|زي|بعد|هذا|هو) )م(?:ا ?)?فهمت(?!ه(?!${letter})| صح)`,
+  String.raw`(?<!${letter})(?:تهت|توهت|تايه|تائه)`,
+  String.raw`(?:مش|مو|ما|لم|لا) (?:راضي[ةه]? )?[يت]?(?:داخل|دخل|راكب|ركب)[ةهت]? (?:ف[يى] )?(?:دماغي|مخي|راسي|رأسي)|مدخلتش (?:دماغي|مخي)`,
+  String.raw`لم تصل(?:ني)? (?:هذه )?الفكر[ةه]|الفكر[ةه] (?:لم تصل|ما وصلت|مش واصل|موصلتش)|(?:ما |م)وصلت(?:ني|لي|ش|نيش|ليش)? الفكر[ةه]`,
+]
+const lost = new RegExp(lostWords.join("|"), "i")
 
-function stuckNote(text: string) {
-  if (missedCard.test(text)) return "They missed this card. Before any new card, show the step they missed, in a scene set to their answer if the idea has a shape."
-  if (/<exercise_result>\{.*"matches_your_answer":false/.test(text)) return "Their guess was off. If the idea has a shape, the scene that shows why comes next."
-  if (!text.includes("<exercise_result>") && lost.test(text)) return "They say they're lost. If the idea has a shape, show it in a scene before more words."
+const missed = /"result":"(?:out_of_tries|asked_for_answer|with_misses)"/
+
+const didntClick = `It didn't click for them. Don't explain it again and don't draw yet. Something underneath is usually missing: what a symbol or a word means, an earlier idea or step, why it happens, or when to use it. Pick the likeliest from the chat. Say in one short warm line that you'll find where it breaks, then ask about that piece with one ask_exercise, probe: true, that they can answer in under half a minute. If they already said which part, skip the check and teach that part. If this is the second time on the same idea, the last kind of help didn't work, so use another kind.`
+const probeMissed = `That is likely the missing piece. Teach only that, from something they can see or count, in two or three short sentences, and check it with one small card, without probe. Once they get it, go back to the idea that didn't click and link the two.`
+const probeHeld = `That piece holds. If you had just taught it, go back to the idea that didn't click and link the two. If it was the first check, ask one more with probe: true, on a different piece. If two have held, the idea needs another way in: a different kind of help from what they've had (a picture after words, one concrete case with small numbers after a picture, work_example after a rule), shorter than before. Then ask what they were stuck on again, in a new case.`
+const exampleRead = `They read the whole solution. Now the same kind of problem with new numbers, through work_example with a blank on the one step that matters most. No new idea.`
+const blanksRight = (chat: Told) => `They filled it in. Now one alone: the same kind of problem with different numbers and a different setting, no steps shown. Use ask_exercise, a numeric when the answer is a number. They can work it out ${chat.phone ? "on paper" : "on the pad"} first. That one earns the star.`
+const blanksMissed = `Say in one line why that step goes the way it does. Then another of the same kind through work_example, new numbers, with the same step blank.`
+
+function resultNote(chat: Told, text: string) {
+  const result = /<exercise_result>\{.*\}<\/exercise_result>/.exec(text)?.[0]
+  if (!result) return ""
+  if (result.includes('"worked":"example"')) return exampleRead
+  if (result.includes('"worked":"blanks"')) return missed.test(result) ? blanksMissed : blanksRight(chat)
+  if (result.includes('"probe":true')) return missed.test(result) ? probeMissed : probeHeld
+  if (chat.field === "languages") return ""
+  if (/"result":"(out_of_tries|asked_for_answer)"/.test(result)) return "They missed this card. Before any new card, show the step they missed, in a scene set to their answer if the idea has a shape."
+  if (result.includes('"matches_your_answer":false')) return "Their guess was off. If the idea has a shape, the scene that shows why comes next."
   return ""
 }
 
-function withStuckNote(chat: Told, content: string | object[]) {
-  const note = typeof content === "string" && chat.field !== "languages" ? stuckNote(content) : ""
-  return note ? `${content}\n\n<teaching_note>${note}</teaching_note>` : content
-}
+const typedIn = (text: string) => text.replace(/<(\w+)>[\s\S]*?<\/\1>/g, "").trim()
 
 const recallNote = `Before this lesson, check what stayed from the earlier ones. Ask about each concept in <recall>, in that order, one ask_exercise with recall: true a turn, before you plan or teach. Say in one short line that these come from earlier lessons, and name no concept and teach nothing before a question. Ask a case or numbers of your own, so they have to work it out rather than recognise it: a numeric or a build where the idea allows, a quiz only when it doesn't. Its skill is the concept word for word. Right: one plain sentence, then the next. Missed: show the step they missed in a few lines, with no second card on it, since it comes back another day. After the last one, start the lesson.`
 
@@ -45,16 +70,23 @@ function cardsNote(chat: Told, text: string) {
   if (text.includes("<past_lessons>")) return `<past_lessons> lists lessons the learner finished before Skyra had review cards, each with its id, its concepts and where they struggled. Write one short line, then call propose_cards once with 2 to 4 cards per lesson, each with lesson: set to its id.\n${cardRules}`
   if (text.includes("<review_card>")) return `The learner opened this chat beside a saved review card, and their message is about it. It is a narrow panel in the middle of a review, so keep it short. To teach the idea again, take a new way in (a scene when it has a shape), then check it with one exercise. When they ask for a better card, or the card is unclear or wrong, call rewrite_card.\n${cardWriting}`
   if (text.includes("<draft_card>")) return `The learner is adding a review card of their own and wants you to write it. Call rewrite_card once with one card on what they typed, in the language they typed it in, and write no text.\n${cardWriting}`
-  if (text.includes("<back_after>")) return backNote
   return ""
 }
 
-function withCardsNote(chat: Told, content: string | object[]) {
-  const note = typeof content === "string" ? cardsNote(chat, content) : ""
+function noteFor(chat: Told, text: string) {
+  if (text.includes("<didnt_click>")) return didntClick
+  const cards = cardsNote(chat, text)
+  if (cards) return cards
+  if (!chat.exam && lost.test(typedIn(text))) return didntClick
+  return text.includes("<back_after>") ? backNote : resultNote(chat, text)
+}
+
+function withNote(chat: Told, content: string | object[]) {
+  const note = typeof content === "string" ? noteFor(chat, content) : ""
   return note ? `${content}\n\n<teaching_note>${note}</teaching_note>` : content
 }
 
-export const withNotes = (chat: Told, content: string | object[]) => withLanguage(chat, withCardsNote(chat, withStuckNote(chat, content)))
+export const withNotes = (chat: Told, content: string | object[]) => withLanguage(chat, withNote(chat, content))
 
 export function photoNote({ language }: Told, text: string, working: boolean) {
   return [text, working ? workingPhoto : problemPhoto, language ? "" : unsetLanguage].filter(Boolean).join("\n\n")
