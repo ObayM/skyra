@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { heldStars, recallNote, recallPicks } from "../../app/recall.mjs"
+import { backNote, heldStars, recallNote, recallPicks } from "../../app/recall.mjs"
 
 const now = new Date("2026-12-25T12:00:00")
 const star = (skill: string, chat: string, day: number, more = {}) => ({ skill, chat, at: new Date(2026, 11, day, 10).toISOString(), ...more })
@@ -26,4 +26,11 @@ test("the note names each concept with its lesson, only from the lessons given",
 test("a star is held once, on a later day, in its own subject", () => {
   const stars = [star("Ohm's law", "a", 10), star("ohm's law", "z", 10), star("Ohm's law", "b", 25), star("Ohm's law", "c", 9, { held: "x" })]
   expect(heldStars(stars, "Ohm's Law", ["a", "b", "c"], now)).toEqual([{ ...stars[0], held: now.toISOString() }])
+})
+
+test("a chat left for a few hours says how long, a short pause says nothing", () => {
+  const ago = (hours: number) => new Date(now.getTime() - hours * 3_600_000).toISOString()
+  expect(backNote(ago(11.4), now)).toBe("<back_after>11 hours</back_after>")
+  expect(backNote(ago(2), now)).toBe("")
+  expect(backNote("", now)).toBe("")
 })

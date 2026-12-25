@@ -37,12 +37,15 @@ const recallNote = `Before this lesson, check what stayed from the earlier ones.
 
 const closingProblem = (chat: Told) => `The lesson's plan is complete, but don't wrap up yet. First give one full problem that needs several of its ideas together, like the longest question an exam on this would ask, with numbers or a case they haven't seen. Write it in your text, not as a card, and don't say which ideas it needs. When it is worked out in steps (maths, physics, chemistry), ask them to ${chat.phone ? "work it on paper and send a photo of it" : "work it on the pad and press Check my work"}. Otherwise ask for the answer in their own words. Then end your turn. When they answer, find the first step that goes off and let them fix it. Once it is right, or they want to skip it, wrap up in the same turn.`
 
+const backNote = `The learner is back after the break in <back_after> and has likely lost the thread. Before anything else, remind them in two or three plain sentences: what the lesson was working out, the picture behind the idea you were on, and what the last question was asking. If they just answered it, say what their answer means in that picture. Then take one small step, no new idea yet. If their message is about something else, or asks for a recap itself, answer that.`
+
 function cardsNote(chat: Told, text: string) {
   if (text.includes('"plan_complete":true')) return `${closingProblem(chat)} After your wrap-up, call propose_cards with the 3 to 5 cards that matter most (fewer for a short lesson, a few more for a long one), then name the next lesson and call next_lesson.\n${cardRules}`
   if (text.includes("<recall>")) return recallNote
   if (text.includes("<past_lessons>")) return `<past_lessons> lists lessons the learner finished before Skyra had review cards, each with its id, its concepts and where they struggled. Write one short line, then call propose_cards once with 2 to 4 cards per lesson, each with lesson: set to its id.\n${cardRules}`
   if (text.includes("<review_card>")) return `The learner opened this chat beside a saved review card, and their message is about it. It is a narrow panel in the middle of a review, so keep it short. To teach the idea again, take a new way in (a scene when it has a shape), then check it with one exercise. When they ask for a better card, or the card is unclear or wrong, call rewrite_card.\n${cardWriting}`
   if (text.includes("<draft_card>")) return `The learner is adding a review card of their own and wants you to write it. Call rewrite_card once with one card on what they typed, in the language they typed it in, and write no text.\n${cardWriting}`
+  if (text.includes("<back_after>")) return backNote
   return ""
 }
 

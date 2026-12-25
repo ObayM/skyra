@@ -1,6 +1,7 @@
 import QtQuick
 import "lesson.mjs" as Lesson
 import "handoff.mjs" as Handoff
+import "recall.mjs" as Recall
 
 QtObject {
     id: chat
@@ -41,6 +42,7 @@ QtObject {
     property int reading
     property string created
     property string updated
+    property string back
     property bool waiting
     property bool streaming
     property bool checking
@@ -294,8 +296,9 @@ QtObject {
     function ask(text, at, context) {
         waiting = true
         turnStart = messages.count
+        touch()
         const state = sceneState()
-        const said = [added.length ? `<files_added>${added.join("\n")}</files_added>` : "", state ? `<scene_state>\n${state}\n</scene_state>` : "", context ?? "", text].filter(Boolean).join("\n\n")
+        const said = [exam ? "" : back, added.length ? `<files_added>${added.join("\n")}</files_added>` : "", state ? `<scene_state>\n${state}\n</scene_state>` : "", context ?? "", text].filter(Boolean).join("\n\n")
         const from = at ?? messages.count - 1
         const { role, progress } = messages.get(from)
         if (role === "learner" && progress)
@@ -303,6 +306,7 @@ QtObject {
         else
             Agent.send(chatId, handingOver(said, from))
         added = []
+        back = ""
     }
 
     function sendPhoto(said, photo) {
@@ -332,6 +336,8 @@ QtObject {
         checking = true
         typedCheck = typed !== ""
         turnStart = messages.count
+        touch()
+        back = ""
         const said = handingOver(text, at ?? messages.count - 1)
         if (typedCheck)
             Agent.checkTyped(chatId, said, typed, lines)
@@ -684,7 +690,9 @@ QtObject {
     }
 
     function touch() {
-        updated = new Date().toISOString()
+        const now = new Date()
+        back = Recall.backNote(updated, now) || back
+        updated = now.toISOString()
     }
 
     function saved(end) {
