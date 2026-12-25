@@ -634,6 +634,11 @@ Window {
                 window.introduced = true
                 composer.focusInput()
             }
+            onFolderWanted: {
+                folderDialog.name = ""
+                folderDialog.notation = ""
+                folderDialog.open()
+            }
         }
     }
 

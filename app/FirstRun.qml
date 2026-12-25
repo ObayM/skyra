@@ -8,6 +8,7 @@ Rectangle {
     required property Library library
 
     signal finished
+    signal folderWanted
 
     readonly property var subject: library.subjectOf(library.lastSubject)
     readonly property var ids: library.agentIds
@@ -76,13 +77,19 @@ Rectangle {
 
         SetupRow {
             width: parent.width
-            heading: qsTr("Your first subject")
-            detail: first.subject ? qsTr("%1, %2").arg(first.subject.name).arg(ChatStore.label(first.subject.folder)) : qsTr("Optional. Make one for a course you take, or just ask anything.")
+            heading: qsTr("Your books")
+            question: qsTr("No books with you?")
+            answer: qsTr("Pick a course")
+            onAnswered: {
+                first.finished()
+                first.library.openCourses()
+            }
+            detail: first.subject ? qsTr("%1, %2").arg(first.subject.name).arg(ChatStore.label(first.subject.folder)) : qsTr("Choose a folder and Skyra teaches from its pages.")
             trailing: Component {
                 Button {
                     kind: "second"
-                    label: qsTr("New subject")
-                    onClicked: first.library.newSubject()
+                    label: qsTr("Choose folder")
+                    onClicked: first.folderWanted()
                 }
             }
         }
