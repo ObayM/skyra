@@ -309,3 +309,15 @@ test("a reach is checked on where the learner left its scene", async () => {
   expect(reachValues({ a: 1, "#step": 0 })).toEqual({ a: 1, step: 1 })
   expect(sceneValues({ a: 1, step: 3 })).toEqual({ a: 1, "#step": 2 })
 })
+
+test("a quiz's right choice moves around, and the same question always looks the same", async () => {
+  const at = [0, 0, 0]
+  for (let n = 0; n < 60; n++) {
+    const block = `quiz {\n  ask "Case ${n}?"\n  * "yes"\n  - "no"\n  - "maybe"\n  skill: "x"\n}`
+    const [first, second] = (await Promise.all([compileExercise(block, false), compileExercise(block, false)])) as any[]
+    expect(first).toEqual(second)
+    expect(first.exercise.options[first.exercise.correct].text).toBe("yes")
+    at[first.exercise.correct]++
+  }
+  expect(Math.min(...at)).toBeGreaterThan(10)
+})

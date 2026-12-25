@@ -35,6 +35,20 @@ function markFirst(block: string) {
   })
 }
 
+function mixed(text: string) {
+  let h = 2166136261
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619)
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b)
+  return (h ^ (h >>> 13)) >>> 0
+}
+
+function shuffleOptions(quiz: any) {
+  const right = quiz.options[quiz.correct]
+  const place = new Map(quiz.options.map((option: any) => [option, mixed(`${quiz.prompt}\n${option.text}`)]))
+  quiz.options.sort((a: any, b: any) => (place.get(a) as number) - (place.get(b) as number))
+  quiz.correct = quiz.options.indexOf(right)
+}
+
 export async function compileExercise(block: string, guess: boolean, sceneSource?: string): Promise<Compiled> {
   if (!sceneSource && /^\s*place\b/.test(block)) return { error: "A place puts names on spots of a scene, and this one has none. Send the figure, flow or chart as scene with it." }
   if (!sceneSource && /^\s*reach\b/.test(block)) return { error: "A reach is answered by moving a scene, and this one has none. Send the scene to move as scene with it." }
@@ -58,6 +72,7 @@ export async function compileExercise(block: string, guess: boolean, sceneSource
   if (!exercise) return { error: "Write exactly one exercise block: quiz, numeric, match, order, sort, table, build, hotspot, mark, moves, place or reach." }
   const refused = problem(exercise, block, guess, shown?.scene)
   if (refused) return { error: refused }
+  if (exercise.kind === "quiz") shuffleOptions(exercise)
   if (unmarked) delete exercise.correct
   return shown ? { exercise, scene: shown.scene } : { exercise }
 }
