@@ -134,7 +134,10 @@ void PenArea::unlockAfterCrash()
 void PenArea::ask(const QByteArray &request, std::function<void(const QByteArray &)> answer)
 {
     auto *socket = new QLocalSocket(this);
-    connect(socket, &QLocalSocket::connected, socket, [socket, request] { socket->write(request); });
+    connect(socket, &QLocalSocket::connected, socket, [socket, request] {
+        socket->write(request);
+        socket->flush();
+    });
     connect(socket, &QLocalSocket::disconnected, this, [socket, answer] {
         answer(socket->readAll());
         socket->deleteLater();
