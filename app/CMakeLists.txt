@@ -104,6 +104,7 @@ qt_add_qml_module(skyra
         handoff.mjs
         fsrs.mjs
         reviews.mjs
+        recall.mjs
     SOURCES
         account.h account.cpp
         agent.h agent.cpp
