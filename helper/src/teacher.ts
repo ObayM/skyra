@@ -1,4 +1,4 @@
-import type { Bound } from "./mathly.ts"
+import type { Bound } from "./wire.ts"
 import { listLimit, type Listing } from "./providers/pages.ts"
 
 export const fields = ["maths", "physics", "chemistry", "biology and health", "humanities", "languages", "computing", "other"] as const
@@ -480,30 +480,27 @@ ${notes ? `<notes>\n${notes}\n</notes>` : "(none yet)"}
 
 Keep them as a few short plain lines: what the learner already knows, what trips them up, which scenes they have seen and which helped, how they like to learn. When you learn something lasting about the learner, call remember with the whole new version. It replaces the old notes, so keep what still matters, under 1500 characters. Only when something lasting changes, not every turn. Never write down anything about other people. Never tell the learner about the notes.`
 
-export const mathlyLines = `Mathly is a library of lessons written in Limn. find_mathly searches it or lists its courses, read_mathly reads a lesson's source. Use them when a Mathly lesson on the topic would help you teach. Mathly is a reference, never a script: take what helps and teach it your own way, in the lesson's language even when Mathly's is another. When one of its scenes or exercises is the best one for the moment, show it exactly as it is: copy its block into show_scene or ask_exercise, and give an exercise a skill: if it has none.`
-
-const boundWhat = ({ kind, title, courseTitle }: Bound) =>
-  kind === "lesson" ? `the Mathly lesson "${title}"` : kind === "unit" ? `the unit "${title}"${courseTitle ? ` of the Mathly course "${courseTitle}"` : " from Mathly"}` : `the Mathly course "${title}"`
+const boundWhat = ({ kind, title, courseTitle }: Bound) => (kind === "course" ? `the course "${title}"` : `the ${kind} "${title}"${courseTitle ? ` of the course "${courseTitle}"` : ""}`)
 
 const boundMaterial = (bound: Bound, material: string | null) => {
-  if (material === null) return "Skyra could not load it from Mathly just now. Find and read it with find_mathly and read_mathly when you need it."
-  if (bound.kind === "lesson") return `Here it is, from read_mathly:\n<mathly_lesson>\n${material}\n</mathly_lesson>`
-  return `Its ${bound.kind === "course" ? "units and lessons" : "lessons"} in Mathly's order, each with its key for read_mathly:\n<mathly_${bound.kind}>\n${material}\n</mathly_${bound.kind}>\nRead each lesson with read_mathly when you come to it.`
+  if (bound.kind === "course") return " When they ask something, answer it, and read the course's lesson on it first if there is one. When they want to go on with the course, teach its next lesson."
+  if (bound.kind === "unit") return ""
+  return material === null ? " Skyra could not load the lesson just now. Read it with read_lesson, and teach from what you know until you can." : ` Here it is:\n<course_lesson>\n${material}\n</course_lesson>`
 }
 
-const followingLine = (bound: Bound, following: Bound | null) => {
-  if (!following) return ""
-  if (bound.kind === "unit") return ` When the whole unit is done, Mathly's next unit is "${following.title}": offer it by calling next_lesson with mathly: true.`
-  return ` Mathly's next lesson is "${following.title}". Offer it by calling next_lesson with mathly: true, unless the learner clearly needs something else first.`
-}
+const followingLine = (following: Bound | null) => (following ? ` The course's next ${following.kind} is "${following.title}". Offer it by calling next_lesson with following: true, unless the learner clearly needs something else first.` : "")
 
-export const mathlyContext = (bound: Bound, material: string | null, following: Bound | null = null) => `The learner chose to learn ${boundWhat(bound)} in this chat. ${boundMaterial(bound, material)}
+export const courseContext = (bound: Bound, material: string | null, outline: string | null, following: Bound | null) => `The learner picked a course in Skyra and opened ${boundWhat(bound)} in this chat.${boundMaterial(bound, material)}
+${outline ? `\nThe course's lessons in order, each with its key for read_lesson:\n<course>\n${outline}\n</course>\n` : ""}
+The course sets the order of the lessons. How you teach one is yours: it is material, never a script. Don't walk its slides in order. Find what the learner already knows and skip it, reorder, say it in your own words, and add your own scenes and exercises wherever they teach it better. When one of its scenes or exercises is the best one for the moment, copy its block into show_scene or ask_exercise as it is, and give an exercise a skill: if it has none.
 
-Mathly is your reference here, never your script. Don't walk its slides in order and don't repeat them. Teach the way you always do: find what the learner already knows and skip it, reorder, rewrite in your own words, and add your own scenes and exercises wherever they teach it better, which you are encouraged to do. Show one of its scenes or exercises as it is only when it is the best one for the moment.
+A lesson can end with a kit made for you: the ideas it stands on, two ways to show each, and questions that say what each wrong answer means. When there is one, build the lesson on its ideas and prefer its questions to new ones. A wrong answer it lists tells you what the learner is missing, so start from its reply. A question in the kit is not Limn: write it as an exercise yourself.
 
-Before you teach, call plan_lesson with a short title and 3 to 12 concepts in the order you will teach them, each an idea an exercise can check.${bound.kind === "lesson" ? "" : ` A ${bound.kind} is more than one sitting, so plan only its first lesson here; the next ones follow through next_lesson.`} The learner sees them as an outline and faint stars, so don't list them in your text, go on to the first one. An exercise on a planned concept uses its name word for word as skill. When an exercise result says "plan_complete": true, give one full problem that uses the lesson. Once it is done or they skip it, wrap the lesson up in a few lines, call propose_cards, name the next lesson in a sentence, then call next_lesson with its title.${followingLine(bound, following)}
+When the learner is stuck, step in. Stuck is missing the same idea twice, a wrong answer after a hint, or saying it didn't click. Being slow is not stuck. Say in one line what their answer shows, then show the idea another way: the kit's second way with its scene, or one of your own. Then ask something smaller on just that idea before you go back. If what's missing was taught in an earlier lesson of the course, read that one and reteach only the piece they need.
 
-<mathly_start> comes from the app, not the learner's words: they just picked this from Mathly. Start the lesson. <next_lesson> comes from the app too: they pressed Start on the next lesson you suggested. Pick up where the last one stopped, plan it and teach its first concept.`
+Before you teach, call plan_lesson with a short title and 3 to 12 concepts in the order you will teach them, each an idea an exercise can check.${bound.kind === "lesson" ? "" : ` A ${bound.kind} is more than one sitting, so plan only its first lesson here; the next ones follow through next_lesson.`} The learner sees them as an outline and faint stars, so don't list them in your text, go on to the first one. An exercise on a planned concept uses its name word for word as skill. When an exercise result says "plan_complete": true, give one full problem that uses the lesson. Once it is done or they skip it, wrap the lesson up in a few lines, call propose_cards, name the next lesson in a sentence, then call next_lesson with its title.${followingLine(following)}
+
+<course_start> comes from the app, not the learner's words: they just opened this lesson. Start it. <next_lesson> comes from the app too: they pressed Start on the next lesson you suggested. Pick up where the last one stopped, plan it and teach its first concept.`
 
 const unreadable = "If part of the photo can't be read, don't guess: say which part, and ask for a closer or brighter photo."
 

@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { Outbox } from "./outbox.ts"
 import { placeOf } from "./subjects.ts"
@@ -35,11 +34,10 @@ export class Lessons {
     return [...this.lessons.values()].some(lesson => lesson.replying)
   }
 
-  open({ chat, subject, resume, plan, exam, mathly, bound, type, ...choice }: Open) {
+  open({ chat, subject, resume, plan, exam, bound, type, ...choice }: Open) {
     const place = placeOf(this.dir, subject) ?? (bound ? placeOf(this.dir, "") : null)
     if (!place) return this.tell({ type: "problem", chat, kind: "folder_gone" })
-    if (bound && !existsSync(join(this.dir, "mathly.json"))) return this.tell({ type: "problem", chat, kind: "mathly_out" })
-    const line: Line = { type, phone: true, chat: this.keyOf(chat), ...place, ...choice, resume, plan, exam, mathly, bound }
+    const line: Line = { type, phone: true, chat: this.keyOf(chat), ...place, ...choice, resume, plan, exam, bound }
     const old = this.lessons.get(chat)
     if (!old) {
       this.lessons.set(chat, { line, live: false, replying: false, stale: false, closing: false, failed: false })

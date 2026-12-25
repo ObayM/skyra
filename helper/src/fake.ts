@@ -4,7 +4,7 @@ import { compileExercise } from "./exercise.ts"
 import { compileWorked } from "./worked.ts"
 import { Phones } from "./phones.ts"
 import { apiData } from "./data.ts"
-import { boundFrom } from "./mathly.ts"
+import { boundFrom, type Course } from "./courses.ts"
 
 const out = (msg: object) => process.stdout.write(JSON.stringify(msg) + "\n")
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -13,7 +13,7 @@ const folders = new Map<string, string>()
 const opened = new Map<string, { provider: string; session: string }>()
 const bound = new Map<string, { title?: string }>()
 const phones = new Phones(apiData())
-let mathlyIn = process.env.SKYRA_FAKE_MATHLY !== "signed_out"
+const coursesFail = process.env.SKYRA_FAKE_COURSES ?? ""
 
 const english = `Before I show you, make a guess. If a planet sits **twice as far** from the sun as Earth, is its year twice as long, more, or less?
 
@@ -603,55 +603,34 @@ async function syllabus(msg: any) {
   out({ type: "syllabus", subject: msg.subject, lessons })
 }
 
-const row = (key: string, title: string, summary: string | null = null) => ({ key, title, summary })
-const mathlyCourses = [
-  {
-    id: "alg",
-    name: "Algebra basics",
-    summary: "Equations, lines and their graphs.",
-    lang: "en",
-    subject: "math",
-    units: [
-      { name: "Linear equations", lessons: [row("lin-1", "Balancing an equation", "Do the same to both sides."), row("lin-2", "Two-step equations"), row("lin-3", "Equations with brackets")] },
-      { name: "Lines and graphs", lessons: [row("slope", "Slope", "How steep a line is."), row("intercept", "The y-intercept", "Where a line crosses the y-axis."), row("graph", "Graphing a line")] },
-    ],
-  },
-  { id: "motion", name: "Motion", summary: "Speed, velocity and acceleration.", lang: "en", subject: "physics", units: [{ name: "Describing motion", lessons: [row("speed", "Speed"), row("velocity", "Velocity")] }] },
-  { id: "atoms", name: "Atoms and bonds", summary: null, lang: "en", subject: "chemistry", units: [{ name: "Inside the atom", lessons: [row("atom", "Protons, neutrons and electrons")] }] },
-  {
-    id: "jabr",
-    name: "أساسيات الجبر",
-    summary: "المعادلات والمستقيمات ورسمها.",
-    lang: "ar",
-    subject: "math",
-    units: [{ name: "المستقيمات", lessons: [row("ar-slope", "الميل", "مدى انحدار المستقيم."), row("ar-intercept", "نقطة التقاطع مع محور y")] }],
-  },
+const course = (id: string, lang: string, subject: string, name: string, summary: string | null, chapters: Record<string, string[]>): Course => ({
+  id,
+  name,
+  summary,
+  lang,
+  subject,
+  lessons: Object.entries(chapters).flatMap(([unit, titles], chapter) => titles.map((title, at) => ({ key: `${id}-${chapter + 1}-${at + 1}`, title, summary: null, unit, practice: title.startsWith("تدريب") }))),
+})
+
+const courses = [
+  course("circuits", "ar", "physics", "التيار الكهربي وقانون أوم وقانونا كيرشوف", null, {
+    "التيار الكهربي وقانون أوم": ["شدة التيار", "فرق الجهد", "المقاومة وقانون أوم", "الطاقة والقدرة الكهربية", "مقاومة الموصل", "سحب السلك وإعادة تشكيله", "تدريب: التيار الكهربي وقانون أوم"],
+    "توصيل المقاومات": ["التوالي", "التوازي", "دوائر مركبة", "توزيع التيار والجهد", "تدريب: توصيل المقاومات"],
+    "قانون أوم للدائرة المغلقة": ["قانون أوم للدائرة المغلقة", "فرق الجهد بين قطبي المصدر", "المفتاح والريوستات", "تدريب: الدائرة المغلقة"],
+  }),
+  course("magnets", "ar", "physics", "التأثير المغناطيسي للتيار الكهربي", null, { "المجال المغناطيسي": ["خطوط المجال", "الفيض", "سلك مستقيم", "ملف دائري", "ملف حلزوني"], "القوة المغناطيسية": ["قوة على سلك", "سلكان متوازيان", "عزم الازدواج"] }),
+  course("anions", "ar", "chemistry", "الكيمياء التحليلية", "إزاي تكشف عن أنيون أو كاتيون من راسب ولون وغاز.", { "الكشف عن الأنيونات": ["التجربة الأساسية", "الكربونات والبيكربونات", "الكبريتيت", "الكبريتيد"], "الكشف عن الكاتيونات": ["المجموعة الأولى", "المجموعة الثانية", "المجموعة الثالثة"] }),
+  course("jabr", "ar", "math", "أساسيات الجبر", "المعادلات والمستقيمات ورسمها.", { "المستقيمات": ["الميل", "نقطة التقاطع مع محور y"] }),
+  course("algebra", "en", "math", "Algebra basics", "Equations, lines and their graphs.", {
+    "Linear equations": ["Balancing an equation", "Two-step equations", "Equations with brackets"],
+    "Lines and graphs": ["Slope", "The y-intercept", "Graphing a line"],
+  }),
+  course("motion", "en", "physics", "Motion", "Speed, velocity and acceleration.", { "Describing motion": ["Speed", "Velocity"] }),
 ]
 
-function mathlyCatalog(course?: string) {
-  if (!course) return { count: mathlyCourses.length, courses: mathlyCourses.map(({ units, ...about }) => ({ ...about, part: null, units: units.length, lessons: units.flatMap(unit => unit.lessons).length })) }
-  const found = mathlyCourses.find(entry => entry.id === course)
-  if (!found) return null
-  const { units, ...about } = found
-  return { course: { ...about, part: null }, units }
-}
-
-async function askMathly(msg: any) {
-  if (msg.op === "status") return out({ type: "mathly", state: mathlyIn ? "signed_in" : "signed_out" })
-  if (msg.op === "signout") {
-    mathlyIn = false
-    return out({ type: "mathly", state: "signed_out" })
-  }
-  if (msg.op === "signin") {
-    await sleep(1500)
-    mathlyIn = true
-    return out({ type: "mathly", state: "signed_in" })
-  }
-  if (msg.op === "catalog") {
-    await sleep(600)
-    const catalog = mathlyCatalog(msg.course || undefined)
-    out({ type: "mathly", id: msg.id, ...(catalog ? { catalog } : { problem: "unknown" }) })
-  }
+async function listCourses() {
+  await sleep(600)
+  out(coursesFail ? { type: "courses", problem: coursesFail } : { type: "courses", courses })
 }
 
 const slope = await compileScene(`scene plane {
@@ -680,18 +659,18 @@ const arabicSlopeQuiz = await compileExercise(`quiz {
   skill: "الميل"
 }`, false)
 
-async function mathlyLesson(chat: string, turn: { stopped: boolean }, inArabic: boolean) {
+async function courseLesson(chat: string, turn: { stopped: boolean }, inArabic: boolean) {
   await stream(chat, turn, inArabic
-    ? "يبدأ درس Mathly بتعريف الميل. لنبدأ بالصورة بدلاً من ذلك. حرّك المنزلق وراقب كيف يميل المستقيم كلما تغيّر $m$."
-    : "Mathly's lesson opens with the definition. Let's start with the picture instead. Move the slider and watch the line tilt as $m$ changes.")
+    ? "لنبدأ بالصورة. حرّك المنزلق وراقب كيف يميل المستقيم كلما تغيّر $m$."
+    : "Let's start with the picture. Move the slider and watch the line tilt as $m$ changes.")
   if (turn.stopped || !("scene" in slope)) return
   out({ type: "drawing", chat })
   await sleep(600)
   out({ type: "scene", chat, scene: slope.scene, title: inArabic ? "الارتفاع على الإزاحة" : "Rise over run" })
   await sleep(300)
   await stream(chat, turn, inArabic
-    ? "عند $m = 2$ يرتفع المستقيم وحدتين لكل خطوة إلى اليمين. هذا العدد هو الميل. جرّب هذا السؤال، وهو من Mathly كما هو."
-    : "At $m = 2$ the line goes up 2 for every step to the right. That number is the slope. Try this one, straight from Mathly.")
+    ? "عند $m = 2$ يرتفع المستقيم وحدتين لكل خطوة إلى اليمين. هذا العدد هو الميل. جرّب هذا السؤال."
+    : "At $m = 2$ the line goes up 2 for every step to the right. That number is the slope. Try this one.")
   const compiled = inArabic ? arabicSlopeQuiz : slopeQuiz
   if (turn.stopped || "error" in compiled) return
   out({ type: "drawing", chat })
@@ -929,7 +908,7 @@ async function reply(chat: string, text: string) {
   else if (text.includes('"plan_complete":true')) await wrapUp(chat, turn)
   else if (text.includes("<recall>") || text.includes('"recall":true')) await recallOne(chat, turn, text)
   else if (text.includes("<exercise_result>")) await react(chat, turn, text)
-  else if (text.includes("<mathly_start>")) await mathlyLesson(chat, turn, /[؀-ۿ]/.test(bound.get(chat)?.title ?? ""))
+  else if (text.includes("<course_start>")) await courseLesson(chat, turn, /[؀-ۿ]/.test(bound.get(chat)?.title ?? ""))
   else if (folders.has(chat) && (text.includes("<next_lesson>") || text.includes("<lesson_start>") || /\b(re)?plan\b/.test(text))) await plan(chat, turn, text)
   else if (asked) await quizOn(chat, turn, asked)
   else if (/\bfigure\b/i.test(text)) await showFigure(chat, turn)
@@ -1110,7 +1089,7 @@ for await (const line of console) {
   if (msg.type === "send" || msg.type === "check_pad") languages.set(msg.chat, msg.language ?? "")
   if (msg.type === "send" && msg.photo) photoReply(msg.chat, msg.photo.working)
   else if (msg.type === "send") reply(msg.chat, msg.text)
-  if (msg.type === "mathly") askMathly(msg)
+  if (msg.type === "courses") listCourses()
   if (msg.type === "phone") phones.answer(msg, news => out({ type: "phone", ...news }))
   if (msg.type === "syllabus") syllabus(msg)
   if (msg.type === "title") out({ type: "title", chat: msg.chat, title: process.env.SKYRA_FAKE_TITLE ?? "" })

@@ -2,16 +2,16 @@ import { existsSync, readFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { basename, join } from "node:path"
 import { query, getSessionInfo, createSdkMcpServer, tool, z, USAGE_LIMIT_ERROR_PREFIXES } from "../vendor/agent.js"
-import { teacher, subjectContext, memoryContext, mathlyLines, fields, fieldOf, fieldIn, type Field } from "./teacher.ts"
+import { teacher, subjectContext, memoryContext, fields, fieldOf, fieldIn, type Field } from "./teacher.ts"
 import { readNotes, writeNotes } from "./memory.ts"
 import { addressing, photoNote, withNotes } from "./notes.ts"
 import { lessonTools, planFrom, refuse, type Plan } from "./tools.ts"
 import { Teaching } from "./teaching.ts"
 import { examFiles, examFrom, examiner, type Exam } from "./exam.ts"
 import { Phones, type News } from "./phones.ts"
-import { boundFrom, troubleOf, type Bound } from "./mathly.ts"
-import { DeskMathly } from "./mathlydesk.ts"
-import { boundField, boundLesson, mathlyTools } from "./mathlytools.ts"
+import { boundFrom, Courses, troubleOf, type Bound } from "./courses.ts"
+import { boundField, boundLesson, readLesson } from "./coursetools.ts"
+import { coursesOrigin, shelfAt } from "./courseshelf.ts"
 import { syllabusPrompt, syllabusRule, syllabusTool, type Lesson } from "./syllabus.ts"
 import { findFilesTool, folderFiles, readPagesTool, type Listing } from "./providers/pages.ts"
 import { cropFigureTool } from "./providers/figure.ts"
@@ -50,7 +50,6 @@ type Chat = {
   exam: Exam | null
   phone: boolean
   review: "card" | "draft" | null
-  mathly: boolean
   bound: Bound | null
   following: Bound | null
   language: string
@@ -210,7 +209,7 @@ function finish(chat: Chat, m: any) {
 }
 
 const shows = ["mcp__skyra__show_scene", "mcp__skyra__ask_exercise", "mcp__skyra__work_example"]
-const allowed = ["mcp__skyra__read_pages", "mcp__skyra__find_files", "mcp__skyra__note_place", "mcp__skyra__mark_pad", "mcp__skyra__mark_photo", "mcp__skyra__remember", "mcp__skyra__set_language", "mcp__skyra__plan_lesson", "mcp__skyra__next_lesson", "mcp__skyra__crop_figure", "mcp__skyra__limn_lines", "mcp__skyra__find_mathly", "mcp__skyra__read_mathly", "mcp__skyra__mark_question", "mcp__skyra__finish_exam", "mcp__skyra__propose_cards", "mcp__skyra__rewrite_card", ...shows]
+const allowed = ["mcp__skyra__read_pages", "mcp__skyra__find_files", "mcp__skyra__note_place", "mcp__skyra__mark_pad", "mcp__skyra__mark_photo", "mcp__skyra__remember", "mcp__skyra__set_language", "mcp__skyra__plan_lesson", "mcp__skyra__next_lesson", "mcp__skyra__crop_figure", "mcp__skyra__limn_lines", "mcp__skyra__read_lesson", "mcp__skyra__mark_question", "mcp__skyra__finish_exam", "mcp__skyra__propose_cards", "mcp__skyra__rewrite_card", ...shows]
 
 function handle(chat: Chat, m: any) {
   if (m.type === "stream_event") {
@@ -298,17 +297,10 @@ function tell(chat: Chat, text: string, first: boolean) {
 function skyraTools(chat: Chat) {
   const { memory } = chat
   const keepNotes = memory ? (notes: string) => writeNotes(memory, notes) : null
-  return [...lessonTools(chat, { out, log, keepNotes }), ...(chat.folder ? [cropFigureTool(chat.folder)] : []), ...(chat.mathly && !chat.review ? mathlyTools(mathly, mathlyEars(chat)) : [])]
+  return [...lessonTools(chat, { out, log, keepNotes }), ...(chat.folder ? [cropFigureTool(chat.folder)] : []), ...(chat.bound && !chat.review ? [readLesson(courses, courseLog(chat))] : [])]
 }
 
-const mathlyEars = (chat: Chat) => ({ log: (...parts: unknown[]) => log("mathly", chat.id, ...parts), trouble: mathlyTrouble })
-
-function mathlyTrouble(error: unknown) {
-  const problem = troubleOf(error)
-  log("mathly", problem, (error as Error)?.message)
-  if (problem === "signed_out" || problem === "denied") out({ type: "mathly", state: "signed_out", ...(problem === "denied" ? { problem } : {}) })
-  return problem
-}
+const courseLog = (chat: Chat) => (...parts: unknown[]) => log("course", chat.id, ...parts)
 
 const fieldsGuessed = new Map<string, Promise<Field | null>>()
 
@@ -336,11 +328,10 @@ async function systemPrompt(chat: Chat) {
   const field = chat.field ?? "other"
   const parts = [chat.exam ? examiner(chat.exam, field, !!chat.folder) : teacher({ guess: chat.guess, field, figures: !!chat.folder })]
   if (chat.folder && listing && chat.exam) parts.push(examFiles(chat.name, listing))
-  else if (chat.folder && listing) parts.push(subjectContext(chat.name, listing))
-  if (chat.mathly) parts.push(mathlyLines)
+  else if (chat.folder && listing && (!chat.bound || listing.files.length)) parts.push(subjectContext(chat.name, listing))
   parts.push(addressing[chat.pronouns])
   if (chat.bound) {
-    const { following, context } = await boundLesson(mathly, chat.bound, mathlyEars(chat))
+    const { following, context } = await boundLesson(courses, chat.bound, courseLog(chat))
     chat.following = following
     parts.push(context)
   }
@@ -398,9 +389,8 @@ function unavailable(chat: unknown, id: Id) {
 
 function open(msg: any) {
   const provider = providerOf(msg.provider)
-  const learnsMathly = msg.mathly === true && mathly.signedIn()
   const exam = examFrom(msg.exam)
-  const bound = learnsMathly && !exam ? boundFrom(msg.bound) : null
+  const bound = exam ? null : boundFrom(msg.bound)
   const old = chats.get(msg.chat)
   if (old) close(old)
   absent.delete(msg.chat)
@@ -424,7 +414,6 @@ function open(msg: any) {
     exam,
     phone: msg.phone === true,
     review: msg.review === "card" || msg.review === "draft" ? msg.review : null,
-    mathly: learnsMathly,
     bound,
     following: null,
     language: typeof msg.language === "string" ? msg.language : "",
@@ -615,7 +604,7 @@ function dispatch(line: string) {
   if (msg?.type === "check") return check(msg.provider)
   if (msg?.type === "look") return look()
   if (msg?.type === "signin") return signIn(providerOf(msg.provider))
-  if (msg?.type === "mathly") return void askMathly(msg)
+  if (msg?.type === "courses") return void listCourses()
   if (msg?.type === "phone") return void phones.answer(msg, tellPhones)
   if (msg?.type === "title")
     return void nameChat(msg)
@@ -662,29 +651,15 @@ function route(chat: Chat, msg: any) {
   else log("unknown message", JSON.stringify(msg).slice(0, 200))
 }
 
-async function askMathly(msg: any) {
-  if (msg.op === "status") return out({ type: "mathly", state: mathly.signedIn() ? "signed_in" : "signed_out" })
-  if (msg.op === "signout") {
-    mathly.signOut()
-    return out({ type: "mathly", state: "signed_out" })
-  }
-  if (msg.op === "signin") {
-    try {
-      await mathly.signIn(url => out({ type: "mathly", state: "signing_in", url }), typeof msg.page === "string" ? msg.page : "")
-      log("mathly signed in")
-      return out({ type: "mathly", state: "signed_in" })
-    } catch (error) {
-      const problem = troubleOf(error)
-      log("mathly sign in", problem, (error as Error)?.message)
-      return out({ type: "mathly", state: "signed_out", ...(problem === "signed_out" ? {} : { problem }) })
-    }
-  }
-  if (msg.op === "catalog") {
-    try {
-      out({ type: "mathly", id: msg.id, catalog: await mathly.catalog(typeof msg.course === "string" && msg.course ? msg.course : undefined) })
-    } catch (error) {
-      out({ type: "mathly", id: msg.id, problem: mathlyTrouble(error) })
-    }
+async function listCourses() {
+  const saved = courses.saved()
+  if (saved) out({ type: "courses", courses: saved })
+  try {
+    const listed = await courses.list()
+    if (listed !== saved) out({ type: "courses", courses: listed })
+  } catch (error) {
+    log("courses failed", troubleOf(error), (error as Error)?.message)
+    if (!saved) out({ type: "courses", problem: troubleOf(error) })
   }
 }
 
@@ -912,7 +887,7 @@ async function loadProvider(name: AgentId) {
 const ids: Id[] = ["claude", "codex", "agy", "api"]
 const checkedLater: Exclude<Id, "claude">[] = ["codex", "agy", "api"]
 const apiConfig = join(apiData(), "api.json")
-const mathly = new DeskMathly(join(apiData(), "mathly.json"))
+const courses = new Courses(coursesOrigin(), shelfAt(join(apiData(), "courses.json")))
 const phones = new Phones(apiData())
 const states = new Map<Id, State>()
 const asks: Record<Id, number> = { claude: 0, codex: 0, agy: 0, api: 0 }

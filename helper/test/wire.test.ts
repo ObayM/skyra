@@ -71,7 +71,7 @@ test("changed, foreign and broken bodies don't open", () => {
 })
 
 const fine: Record<string, PhoneMessage> = {
-  open: opening("c1", { subject: "s1", resume: "abc-1", plan: { title: "Waves", concepts: [{ name: "Period", earned: true }] }, exam: { difficulty: "hard", scope: "all", count: 3, marks: [{ number: 1, result: "right", concept: "Limits" }], finished: false }, mathly: true, bound: { kind: "lesson", key: "slope-1", course: "c-alg", title: "Slope" } }),
+  open: opening("c1", { subject: "s1", resume: "abc-1", plan: { title: "Waves", concepts: [{ name: "Period", earned: true }] }, exam: { difficulty: "hard", scope: "all", count: 3, marks: [{ number: 1, result: "right", concept: "Limits" }], finished: false }, bound: { kind: "lesson", key: "slope-1", course: "c-alg", title: "Slope" } }),
   send: sending("hi"),
   photo: { ...sending("look"), photo: { data: "/9j/AAAA", working: true } },
   steer: { type: "steer", chat: "c1", id: "12345678", text: "wait" },
@@ -92,12 +92,12 @@ test("good messages come out as they went in, without anything extra", () => {
 })
 
 test("a bad type in any field refuses the whole message", () => {
-  const optional = ["resume", "plan", "exam", "mathly", "bound"]
+  const optional = ["resume", "plan", "exam", "bound"]
   for (const [type, message] of Object.entries(fine))
     for (const field of Object.keys(message)) {
       for (const bad of [7.5, -1, [], {}, [null], { length: 1 }, "\0", "../../etc", true, null, undefined]) {
         const given = { ...message, [field]: bad }
-        const allowed = (field === "text" && typeof bad === "string") || (["guess", "mathly"].includes(field) && bad === true) || (type === "open" && optional.includes(field) && !bad) || (field === "photo" && !bad) || (field === "chats" && Array.isArray(bad) && !bad.length)
+        const allowed = (field === "text" && typeof bad === "string") || (field === "guess" && bad === true) || (type === "open" && optional.includes(field) && !bad) || (field === "photo" && !bad) || (field === "chats" && Array.isArray(bad) && !bad.length)
         if (!allowed && checked(given) !== null) throw new Error(`${type}.${field} took ${JSON.stringify(bad)}`)
       }
     }

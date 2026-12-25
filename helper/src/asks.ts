@@ -98,7 +98,6 @@ function openOf(message: any): Open {
     ...(message.resume ? { resume: shaped(message.resume, session) } : {}),
     ...(message.plan ? { plan: planOf(message.plan) } : {}),
     ...(message.exam ? { exam: examOf(message.exam) } : {}),
-    ...(message.mathly ? { mathly: yesNo(message.mathly) } : {}),
     ...(message.bound ? { bound: boundOf(message.bound) } : {}),
   }
 }

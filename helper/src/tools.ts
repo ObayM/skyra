@@ -2,7 +2,7 @@ import { tool, z } from "../vendor/agent.js"
 import { builtCards, cardFields, cardsProblem } from "./cards.ts"
 import { examTools, questionAt, type Exam } from "./exam.ts"
 import { compileExercise, type Compiled } from "./exercise.ts"
-import type { Bound } from "./mathly.ts"
+import type { Bound } from "./wire.ts"
 import { languageNames } from "./languages.ts"
 import { compileScene } from "./scene.ts"
 import { limnLines, type Field } from "./teacher.ts"
@@ -279,9 +279,9 @@ The title is the whole problem, in the lesson's language. A step is one line of 
     "After you wrap up a finished lesson, suggest the next one. The learner sees its title under your text with a Start button that opens it as a new chat. Call it last, it ends your turn.",
     {
       title: z.string().describe("The next lesson's title, a few words in the lesson's language, in plain text with no $...$"),
-      ...(chat.bound ? { mathly: z.boolean().optional().describe("true to offer Mathly's next lesson or unit named in your instructions") } : {}),
+      ...(chat.bound ? { following: z.boolean().optional().describe("true to offer the course's next lesson named in your instructions") } : {}),
     },
-    async ({ title, mathly: offered }: { title: string; mathly?: boolean }) => {
+    async ({ title, following: offered }: { title: string; following?: boolean }) => {
       if (chat.posed) return turnOver("next_lesson")
       if (!chat.plan) return refuse("This chat has no lesson plan, so there is no next lesson to start. Suggest what to learn next in words.")
       if (!title.trim()) return refuse("Give the next lesson a short title.")
