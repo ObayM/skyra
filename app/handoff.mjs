@@ -1,4 +1,4 @@
-import { describePlacement, solution } from "./answers.mjs"
+import { describePlacement, isExample, solution } from "./answers.mjs"
 
 const CAP = 40000
 
@@ -27,13 +27,17 @@ export function movedOn(messages, at) {
 }
 
 function exerciseLine(pose, progress) {
-    const { exercise, guess } = JSON.parse(pose)
+    const { exercise, guess, probe } = JSON.parse(pose)
+    const { outcome } = JSON.parse(progress || "{}")
+    if (isExample(exercise))
+        return `[Worked example to read: ${exercise.prompt} Lines: ${exercise.steps.map(step => `$${step.tex}$`).join("; ")}.${outcome ? "" : " Not read to the end yet."}]`
     const choices = exercise.options ? ` Choices: ${exercise.options.map(option => option.text).join(" | ")}.` : ""
     const key = guess ? "" : exercise.kind === "quiz" ? exercise.options[exercise.correct].text
               : exercise.kind === "numeric" ? `${exercise.answers[0]}${exercise.unit ? ` ${exercise.unit}` : ""}`
               : describePlacement(exercise, solution(exercise))
-    const open = JSON.parse(progress || "{}").outcome ? "" : " Not answered yet."
-    return `[${guess ? "Guess" : "Exercise"}: ${exercise.prompt}${choices}${key ? ` Answer: ${key}.` : ""}${open}]`
+    const open = outcome ? "" : " Not answered yet."
+    const name = guess ? "Guess" : probe ? "Quick check" : exercise.kind === "worked" ? "Worked solution with blanks" : "Exercise"
+    return `[${name}: ${exercise.prompt}${choices}${key ? ` Answer: ${key}.` : ""}${open}]`
 }
 
 function appNote(text) {

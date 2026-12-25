@@ -95,6 +95,17 @@ test("a placing exercise hands over its answer in words", () => {
   expect(note).toContain("[Exercise: Tap the foramen ovale. Answer: tapped (6.2, 8.4). Not answered yet.]")
 })
 
+test("a worked example has no answer key, its blanks do, and a quick check says it is one", () => {
+  const steps = [{ tex: "2x + 3 = 11" }, { tex: "2x = \\textcolor{primary}{8}" }, { tex: "x = 4" }]
+  const worked = { kind: "worked", prompt: "Solve $2x + 3 = 11$.", skill: "Linear equations", hints: [], steps }
+  const blank = { ...worked, steps: steps.map((step, i) => (i === 1 ? { ...step, options: [{ tex: "2x = 8" }, { tex: "2x = 14", why: "Adding." }], correct: 0 } : step)) }
+  const line = (pose: object, progress = {}) => handoff([{ role: "exercise", pose: JSON.stringify(pose), progress: JSON.stringify(progress) }], undefined, null)
+  expect(line({ exercise: worked })).toContain("[Worked example to read: Solve $2x + 3 = 11$. Lines: $2x + 3 = 11$; $2x = \\textcolor{primary}{8}$; $x = 4$. Not read to the end yet.]")
+  expect(line({ exercise: worked }, { outcome: "read" })).toContain("$x = 4$.]")
+  expect(line({ exercise: blank }, { outcome: "with_misses" })).toContain("[Worked solution with blanks: Solve $2x + 3 = 11$. Answer: line 2: $2x = 8$.]")
+  expect(line({ ...JSON.parse(quiz), probe: true })).toContain("[Quick check: Which law ties a year to a distance?")
+})
+
 test("an agent that has replied is no longer behind", () => {
   expect(caughtUp({ claude: 3, codex: 5 }, "claude")).toEqual({ codex: 5 })
   expect(caughtUp({}, "claude")).toEqual({})
