@@ -1,6 +1,7 @@
 pragma Singleton
 
 import QtQuick
+import "recall.mjs" as Recall
 
 QtObject {
     id: sky
@@ -38,10 +39,12 @@ QtObject {
             const id = lessonOf(star)
             let bucket = byLesson.get(id)
             if (!bucket) {
-                bucket = { skills: new Set(), stars: [] }
+                bucket = { skills: new Set(), held: new Set(), stars: [] }
                 byLesson.set(id, bucket)
             }
             bucket.skills.add(k)
+            if (star.held)
+                bucket.held.add(k)
             bucket.stars.push(star)
         }
         return { all, byLesson }
@@ -61,6 +64,10 @@ QtObject {
 
     function earned(chat, skill) {
         return index.byLesson.get(chat)?.skills.has(key(skill)) ?? false
+    }
+
+    function held(chat, skill) {
+        return index.byLesson.get(chat)?.held.has(key(skill)) ?? false
     }
 
     function lit(chat, skill) {
@@ -126,6 +133,15 @@ QtObject {
         ChatStore.saveStars(stars)
         landing = skill
         flying(skill, from)
+    }
+
+    function hold(skill, subject) {
+        const lessons = ChatStore.list().filter(chat => chat.subject === subject).map(chat => chat.chatId)
+        const found = Recall.heldStars(stars, skill, lessons, new Date())
+        if (!found.length)
+            return
+        stars = stars.map(star => found.find(other => lessonOf(other) === lessonOf(star) && other.skill === star.skill) ?? star)
+        ChatStore.saveStars(stars)
     }
 
     function land(skill) {

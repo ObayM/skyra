@@ -1,5 +1,6 @@
 import QtQuick
 import "lesson.mjs" as Lesson
+import "recall.mjs" as Recall
 
 QtObject {
     id: library
@@ -777,7 +778,7 @@ QtObject {
         lastChat = started.chatId
         lastSubject = subject.id
         started.fixLanguage(lesson.title)
-        started.report(subject.mathly ? Lesson.mathlyOpening(lesson.title, subject.mathly.title) : lessonOpening(lesson, subject.lessons[at - 1], subject.lessons[at + 1]))
+        started.report((subject.mathly ? Lesson.mathlyOpening(lesson.title, subject.mathly.title) : lessonOpening(lesson, subject.lessons[at - 1], subject.lessons[at + 1])) + recallNote(subject.id))
         refresh()
         return started.chatId
     }
@@ -787,6 +788,11 @@ QtObject {
             + (before ? ` The lesson before it is "${before.title}".` : "")
             + (after ? ` The lesson after it is "${after.title}".` : "")
             + "</lesson_start>"
+    }
+
+    function recallNote(subjectId) {
+        const lessons = ChatStore.list().filter(chat => subjectId && chat.subject === subjectId).map(chat => ({ id: chat.chatId, title: chat.title }))
+        return Recall.recallNote(Sky.stars, lessons, new Date())
     }
 
     function followingLesson(chat) {
@@ -968,7 +974,7 @@ QtObject {
         from.save(true)
         current = lesson
         lastChat = lesson.chatId
-        lesson.report(nextOpening(from, card.title))
+        lesson.report(nextOpening(from, card.title) + recallNote(from.subject))
         refresh()
     }
 

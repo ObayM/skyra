@@ -23,6 +23,7 @@ Item {
 
     readonly property var exercise: pose.exercise
     readonly property bool guess: !!pose.guess
+    readonly property bool recall: !!pose.recall
     readonly property bool quiz: exercise.kind === "quiz"
     readonly property bool numeric: exercise.kind === "numeric"
     readonly property bool placing: !quiz && !numeric
@@ -47,16 +48,16 @@ Item {
     readonly property Item figure: sceneLoader.item
     readonly property var note: outcome === "right" ? null : progress.note ?? null
     readonly property string feedback: outcome === "right" ? "right" : noteWording(note)
-    readonly property string heading: exam ? (pose.number && pose.total ? Exam.question(pose.number, pose.total) : qsTr("Question"))
+    readonly property string heading: recall ? qsTr("From an earlier lesson") : exam ? (pose.number && pose.total ? Exam.question(pose.number, pose.total) : qsTr("Question"))
                                     : pose.number && pose.total ? qsTr("Exercise %1 of %2").arg(pose.number).arg(pose.total) : qsTr("Exercise")
     readonly property string rightLine: {
         if (placing)
-            return progress.star ? qsTr("Right. That one is yours now") : qsTr("Right.")
+            return progress.star ? qsTr("Right. That one is yours now") : progress.held ? qsTr("Right. You still know this one") : qsTr("Right.")
         const given = tries[tries.length - 1] ?? ""
         const printed = quiz ? given : given.replace(/(^|[\s(,=])-(?=[\d.])/g, "$1\u2212")
         const shown = quiz || !exercise.unit || given.endsWith(exercise.unit) ? printed : `${printed} ${exercise.unit}`
         const isolated = `\u2068${shown}\u2069`
-        return progress.star ? qsTr("Right, %1. That one is yours now").arg(isolated) : qsTr("Right, %1.").arg(isolated)
+        return (progress.star ? qsTr("Right, %1. That one is yours now") : progress.held ? qsTr("Right, %1. You still know this one") : qsTr("Right, %1.")).arg(isolated)
     }
 
     implicitHeight: column.implicitHeight
@@ -98,7 +99,7 @@ Item {
         const marked = exercise.correct !== undefined
         const body = guess ? Object.assign({ guess: next.tries[0] }, marked ? { matches_your_answer: isRight(next.tries[0]) } : {})
                            : Object.assign({ skill: exercise.skill, result: next.outcome, answers: placing ? (next.tries ?? []).map(given => Answers.describePlacement(exercise, given, pose.scene)) : next.tries, hints_seen: next.hints ?? 0 },
-                                           next.outcome === "right" ? { new_star: next.star } : {},
+                                           recall ? { recall: true } : next.outcome === "right" ? { new_star: next.star } : {},
                                            next.star && Sky.inPlan(plan, exercise.skill) && Sky.complete(chatId, plan) ? { plan_complete: true } : {})
         finished(`<exercise_result>${JSON.stringify(body)}</exercise_result>`)
     }
@@ -153,13 +154,15 @@ Item {
     function answer(given) {
         if (done)
             return
-        const planned = guess ? "" : Sky.inPlan(plan, exercise.skill)
+        const planned = guess || recall ? "" : Sky.inPlan(plan, exercise.skill)
         const next = Object.assign({}, progress, { tries: tries.concat([given]) })
         if (guess) {
             next.outcome = "picked"
         } else if (isRight(given)) {
             next.outcome = "right"
-            next.star = !starless && (planned ? !Sky.earned(chatId, planned) : !Sky.has(exercise.skill))
+            if (recall)
+                next.held = !misses && !hintsSeen
+            next.star = !starless && !recall && (planned ? !Sky.earned(chatId, planned) : !Sky.has(exercise.skill))
         } else if (stepping) {
             next.outcome = "with_misses"
             next.note = { tone: "plain", finished: true }
@@ -174,6 +177,8 @@ Item {
             column.forceLayout()
             Sky.light(planned || exercise.skill, chatId, subject, learnedStar)
         }
+        if (next.held)
+            Sky.hold(exercise.skill, subject)
         if (next.outcome)
             report(next)
     }
@@ -284,6 +289,7 @@ Item {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 width: Math.min(implicitWidth, parent.width * 0.6)
+                visible: !card.recall || card.done
                 text: card.exercise.skill ?? ""
                 elide: Text.ElideRight
                 color: Theme.secondText
@@ -628,7 +634,7 @@ Item {
                 Star {
                     id: learnedStar
 
-                    visible: !!card.progress.star
+                    visible: !!card.progress.star || !!card.progress.held
                     opacity: card.flying ? 0 : 1
                     y: (learned.firstLine - size) / 2
                     size: 16
@@ -636,7 +642,7 @@ Item {
                 }
 
                 Icon {
-                    visible: !card.progress.star
+                    visible: !learnedStar.visible
                     y: (learned.firstLine - size) / 2
                     size: 16
                     color: Theme.gold
