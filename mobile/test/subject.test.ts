@@ -25,4 +25,6 @@ test("a course knows what is done, what is under way and what comes next", () =>
   expect(unitsOf(path.rows).map(({ title, data }) => [title, data.length])).toEqual([["One", 2], ["Two", 2]])
   expect(pathOf("s", parts, { chats: [], stars: [] }).next!.id).toBe("a")
   expect(pathOf("s", [], { chats, stars }).next).toBe(null)
+  const joined = pathOf("s", parts, { chats: [], stars: [], finished: { a: { at: "2026-10-14", missed: 6 } } })
+  expect([joined.done, joined.next!.id]).toEqual([1, "b"])
 })

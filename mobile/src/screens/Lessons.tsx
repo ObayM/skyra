@@ -5,7 +5,7 @@ import { plus } from "../cards/icons"
 import type { Chat, Subject } from "../data/records"
 import type { Store } from "../data/store"
 import { useLessonWords } from "../lesson/words"
-import { pathOf, type Part } from "../subject/progress"
+import { pathOf, type Finished, type Part } from "../subject/progress"
 import { useSubjectWords } from "../subject/words"
 import { useLook } from "../theme"
 import { Button, Icon, Txt } from "../ui"
@@ -32,7 +32,7 @@ export function Lessons({ store, onLesson, onSubject, onCourses, onNew }: Props)
     const ofChat = (detailed: boolean) => (chat: Chat): Item => ({ id: chat.id, title: chat.title || words.freeStudy, detail: detailed ? (names.get(chat.subject ?? "") ?? "") : "", open: () => onLesson(chat.id) })
     const ofSubject = (subject: Subject): Item => {
       const parts = (subject.lessons ?? []) as Part[]
-      const { done, others } = pathOf(subject.id, parts, { chats: all, stars })
+      const { done, others } = pathOf(subject.id, parts, { chats: all, stars, finished: subject.finished as Finished | undefined })
       return { id: subject.id, title: subject.name, detail: parts.length ? say.done(done, parts.length) : say.count("lessons", others.length), open: () => onSubject(subject.id) }
     }
     const lastUsed = ({ id, created = "" }: Subject) => chats.find(chat => chat.subject === id)?.updated ?? created

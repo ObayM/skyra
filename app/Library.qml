@@ -366,10 +366,11 @@ QtObject {
 
     function lessonRows(lessons, subjectId) {
         const chats = subjectId ? ChatStore.list().filter(chat => chat.subject === subjectId) : []
+        const finished = subjectOf(subjectId)?.finished ?? {}
         return lessons.map(lesson => {
             const chat = chats.find(known => known.lesson === lesson.id && (known.plan || !known.archived)) ?? null
             const { lit, total } = chat ? Sky.progress(chat.chatId, chat.plan ?? null) : { lit: 0, total: 0 }
-            return { lesson, chat, lit, total, done: total > 0 && lit === total }
+            return { lesson, chat, lit, total, done: !!finished[lesson.id] || (total > 0 && lit === total) }
         })
     }
 
@@ -765,7 +766,7 @@ QtObject {
         lastChat = started.chatId
         lastSubject = subject.id
         started.fixLanguage(lesson.title)
-        started.report((subject.mathly ? Lesson.courseOpening(lesson.title, subject.mathly.title) : lessonOpening(lesson, subject.lessons[at - 1], subject.lessons[at + 1])) + recallNote(subject.id))
+        started.report((subject.mathly ? Lesson.courseOpening(lesson, subject) : lessonOpening(lesson, subject.lessons[at - 1], subject.lessons[at + 1])) + recallNote(subject.id))
         refresh()
         return started.chatId
     }

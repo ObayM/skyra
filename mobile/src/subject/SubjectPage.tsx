@@ -11,10 +11,10 @@ import { useBottom } from "../screens/Reader"
 import { useLook } from "../theme"
 import { Button, Txt } from "../ui"
 import { useWords } from "../words"
-import { pathOf, progressOf, skillsOf, unitsOf, type Part, type Row } from "./progress"
+import { pathOf, progressOf, skillsOf, unitsOf, type Finished, type Part, type Row } from "./progress"
 import { useSubjectWords } from "./words"
 
-type Shown = Subject & { lessons?: Part[]; mathly?: { course: string } }
+type Shown = Subject & { lessons?: Part[]; mathly?: { course: string }; finished?: Finished }
 type Item = { id: string; title: string; detail: string; lit: number; total: number; open: () => void }
 type Props = { store: Store; computer: Computer; id: string; covered: boolean; onLesson: (id: string) => void; onOpen: (chat: LiveChat) => void; onNew: () => void; onClose: () => void }
 
@@ -29,7 +29,7 @@ export function SubjectPage({ store, computer: { live, library }, id, covered, o
   const subject = store.subjects().find(known => known.id === id) as Shown | undefined
   const parts = subject?.lessons ?? []
   const course = subject?.mathly?.course
-  const path = useMemo(() => pathOf(id, parts, { chats, stars }), [id, parts, chats, stars])
+  const path = useMemo(() => pathOf(id, parts, { chats, stars, finished: subject?.finished }), [id, parts, chats, stars, subject?.finished])
 
   useEffect(() => {
     if (course) library.refresh(course).catch(() => {})

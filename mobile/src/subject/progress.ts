@@ -5,7 +5,8 @@ import { keyOf } from "../sky/shape"
 
 export type Part = { id: string; title: string; unit?: string; summary?: string; file?: string; from?: number; to?: number }
 export type Row = { id: string; part: Part; chat: Chat | null; lit: number; total: number; done: boolean }
-export type Records = { chats: Chat[]; stars: Star[] }
+export type Finished = Record<string, { at: string; missed: number }>
+export type Records = { chats: Chat[]; stars: Star[]; finished?: Finished }
 
 const lessonOf = (star: Star) => star.chat || (star.sky ?? "").replace(/^free:/, "")
 
@@ -26,20 +27,20 @@ export function progressOf(chat: Chat, skills: Map<string, Set<string>>) {
   return { lit: concepts.filter(name => own.has(keyOf(name))).length, total: concepts.length }
 }
 
-export function pathOf(subject: string, parts: Part[], { chats, stars }: Records) {
+export function pathOf(subject: string, parts: Part[], { chats, stars, finished = {} }: Records) {
   const skills = skillsOf(stars)
   const own = chats.filter(chat => chat.subject === subject)
   const ids = new Set<unknown>(parts.map(({ id }) => id))
   const rows = parts.map((part): Row => {
     const chat = own.find(({ lesson, plan, archived }) => lesson === part.id && (plan || !archived)) ?? null
     const progress = chat ? progressOf(chat, skills) : { lit: 0, total: 0 }
-    return { id: part.id, part, chat, ...progress, done: progress.total > 0 && progress.lit === progress.total }
+    return { id: part.id, part, chat, ...progress, done: !!finished[part.id] || (progress.total > 0 && progress.lit === progress.total) }
   })
   const going = rows.filter(({ chat, done }) => chat && !done).sort((a, b) => ((a.chat!.updated ?? "") < (b.chat!.updated ?? "") ? 1 : -1))
   return {
     rows,
     others: own.filter(({ archived, lesson }) => !archived && !ids.has(lesson)),
-    next: going.at(0) ?? rows.find(({ chat }) => !chat) ?? null,
+    next: going.at(0) ?? rows.find(({ chat, done }) => !chat && !done) ?? null,
     done: rows.filter(({ done }) => done).length,
     stars: own.reduce((count, { id }) => count + (skills.get(id)?.size ?? 0), 0),
   }

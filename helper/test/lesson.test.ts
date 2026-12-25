@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { courseLessons, firstLanguage, languageOf, mathNotation, sameLessons, subjectNotation } from "../../app/lesson.mjs"
+import { courseLessons, courseOpening, firstLanguage, languageOf, mathNotation, sameLessons, subjectNotation } from "../../app/lesson.mjs"
 
 test("a set teaching language wins over the message", () => {
   expect(languageOf("ar", "How do I differentiate sin x?", "en")).toBe("ar")
@@ -63,4 +63,13 @@ test("a course's lessons only count as changed when something in them did", () =
   expect(sameLessons(course("A"), course("B"))).toBe(false)
   expect(sameLessons([{ id: "a", title: "A", unit: "", summary: "" }], course("A"))).toBe(false)
   expect(sameLessons(undefined, course("A"))).toBe(false)
+})
+
+test("a course lesson says what was finished on the site", () => {
+  const lessons = [{ id: "a", title: "Ohm" }, { id: "b", title: "Power" }, { id: "c", title: "Cells" }]
+  const subject = { mathly: { title: "Circuits" }, lessons }
+  expect(courseOpening(lessons[0], subject)).toBe('<course_start>The learner opened the lesson "Ohm" of the course "Circuits" to learn now.</course_start>')
+  const finished = { a: { at: "2026-10-14T12:00:00.000Z", missed: 6 }, b: { at: "2026-10-15T12:00:00.000Z", missed: 0 } }
+  expect(courseOpening(lessons[0], { ...subject, finished })).toContain('on 2026-10-14, with 6 questions still wrong, so find what is shaky and work on that, not the whole lesson. Also finished on the site: "Power".')
+  expect(courseOpening(lessons[2], { ...subject, finished })).toEndWith('Also finished on the site: "Ohm", "Power".</course_start>')
 })

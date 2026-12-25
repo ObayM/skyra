@@ -10,12 +10,13 @@ import { openChat } from "./chat"
 import type { LiveChat } from "./chat"
 import type { Link } from "./link"
 import { openPictures } from "./pictures"
+import type { Finished } from "../subject/progress"
 import type { Header, Mathly, Spare } from "./shape"
 import { conceptsOf } from "./stars"
 import { excerptOf } from "./told"
 
 type Part = { id: string; title: string; file?: string; from?: number; to?: number }
-type Course = Subject & { lessons?: Part[]; mathly?: Mathly }
+type Course = Subject & { lessons?: Part[]; mathly?: Mathly; finished?: Finished }
 type Start = { subject?: string; choice?: Choice }
 type Options = { store: Store; link: Link; language: () => string; readFile: (url: string) => string; spare?: (tell: (chat: string, event: AgentEvent) => void) => Spare; clock?: Clock }
 export type Live = ReturnType<typeof openLive>
@@ -130,7 +131,7 @@ export function openLive({ store, link, language, readFile, spare: openSpare = (
     const bound = mathly ? { mathly: { kind: "lesson" as const, key: lesson, course: mathly.course, title, courseTitle: mathly.title, subject: mathly.subject } } : {}
     const started = fresh({ subject, title, named: true, lesson, ...(from ? copied(from) : { language: lastLanguage(subject) }), ...bound })
     started.fixLanguage(title)
-    started.report((mathly ? courseOpening(title, mathly.title) : lessonOpening(lessons[at], lessons[at - 1], lessons[at + 1])) + recall(subject))
+    started.report((mathly ? courseOpening(lessons[at], subjectOf(subject)!) : lessonOpening(lessons[at], lessons[at - 1], lessons[at + 1])) + recall(subject))
     return look(started)
   }
 
