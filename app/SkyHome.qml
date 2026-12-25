@@ -36,8 +36,8 @@ Item {
             id: chat.chatId,
             title: chat.title,
             started: chat.created || chat.updated,
-            stars: chat.plan ? chat.plan.concepts.map(concept => ({ skill: concept.name, planned: !Sky.lit(chat.chatId, concept.name), dropped: !!concept.dropped, faded: home.fades(chat.chatId, concept.name) }))
-                             : earnedIn(chat).map(star => ({ skill: star.skill, planned: false, faded: home.fades(chat.chatId, star.skill) }))
+            stars: chat.plan ? chat.plan.concepts.map(concept => ({ skill: concept.name, planned: !Sky.lit(chat.chatId, concept.name), dropped: !!concept.dropped, faded: home.fades(chat.chatId, concept.name), held: Sky.held(chat.chatId, concept.name) }))
+                             : earnedIn(chat).map(star => ({ skill: star.skill, planned: false, faded: home.fades(chat.chatId, star.skill), held: !!star.held }))
         }
     }
 
@@ -52,7 +52,7 @@ Item {
                     planned.add(Sky.key(concept.name))
             for (const star of earnedIn(chat))
                 if (!planned.has(Sky.key(star.skill)))
-                    out.push({ skill: star.skill })
+                    out.push({ skill: star.skill, held: !!star.held })
         }
         return out
     }

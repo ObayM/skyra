@@ -72,7 +72,7 @@ Item {
         const core = boxes.length ? { x: minX, y: minY, w: maxX - minX, h: maxY - minY } : { x: 0, y: -20, w: 0, h: 14 }
         const mid = core.x + core.w / 2
         const name = { x: mid - group.name.length * 3.6 - 6, y: core.y + core.h + 2, w: group.name.length * 7.2 + 12, h: 20, text: group.name }
-        const extras = boxes.length ? [] : [{ x: mid - 3, y: core.y - 3, w: 6, h: 6, kind: 1, hint: true }]
+        const extras = boxes.length ? [] : [{ x: mid - 3, y: core.y - 3, w: 6, h: 6, kind: 1, hint: true, held: false }]
         const taken = boxes.concat(extras, [name])
         for (const extra of group.extras) {
             const roll = Sky.random(Sky.hash(extra.skill))
@@ -83,7 +83,7 @@ Item {
                 const sy = core.y + core.h / 2 + Math.sin(angle) * (core.h / 2 + out * 0.6) - 3
                 const kind = Math.floor(roll() * 2)
                 if (!overlaps(sx, sy, 6, 6, taken, 6)) {
-                    const spot = { x: sx, y: sy, w: 6, h: 6, kind, hint: false }
+                    const spot = { x: sx, y: sy, w: 6, h: 6, kind, hint: false, held: !!extra.held }
                     extras.push(spot)
                     taken.push(spot)
                     break
@@ -175,7 +175,7 @@ Item {
             width: size
             height: size
             radius: size / 2
-            color: Theme.starInk
+            color: modelData.held ? Theme.gold : Theme.starInk
             opacity: modelData.hint ? 0.3 : 0.55
             antialiasing: true
         }

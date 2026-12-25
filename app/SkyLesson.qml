@@ -28,9 +28,10 @@ Pressable {
         kind: star.kind,
         planned: stars[i].planned,
         faded: !!stars[i].faded,
+        held: !!stars[i].held && !stars[i].planned,
         x: width / 2 + (points[i].x - (minX + maxX) / 2) * fit,
         y: height / 2 + (points[i].y - (minY + maxY) / 2) * fit
-    })) : [{ skill: "", kind: 1, planned: true, x: width / 2, y: height / 2 }]
+    })) : [{ skill: "", kind: 1, planned: true, held: false, x: width / 2, y: height / 2 }]
     readonly property bool unlit: !stars.length
     readonly property var lit: placed.filter(star => !star.planned)
     readonly property int newest: bright ? placed.reduce((found, star, i) => star.planned ? found : i, -1) : -1
@@ -71,7 +72,7 @@ Pressable {
             required property var modelData
             required property int index
             readonly property bool newest: index === root.newest
-            readonly property bool sparkle: modelData.planned ? !root.unlit : newest || modelData.kind === 3 && root.dot >= 1
+            readonly property bool sparkle: modelData.planned ? !root.unlit : newest || modelData.held || modelData.kind === 3 && root.dot >= 1
             readonly property real radius: (root.unlit ? 1.6 : modelData.planned ? 1.1 : 0.9 + modelData.kind * 0.5) * root.dot
             readonly property real sparkleSize: modelData.planned ? 7 : newest ? 12 : 9
             readonly property bool twinkles: !modelData.planned && Sky.hash(modelData.skill) % 13 === 0
@@ -106,7 +107,7 @@ Pressable {
                     y: -star.sparkleSize / 2
                     size: star.sparkleSize
                     viewBox: 12
-                    color: Theme.starInk
+                    color: star.modelData.held ? Theme.gold : Theme.starInk
                     path: "M6 0Q6 6 12 6Q6 6 6 12Q6 6 0 6Q6 6 6 0z"
                 }
             }
