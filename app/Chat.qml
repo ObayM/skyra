@@ -43,6 +43,7 @@ QtObject {
     property string created
     property string updated
     property string back
+    property string aside
     property bool waiting
     property bool streaming
     property bool checking
@@ -248,6 +249,10 @@ QtObject {
         if (!title)
             title = titleFrom(text)
         fixLanguage(text)
+        say(text, context)
+    }
+
+    function say(text, context) {
         dropNote()
         messages.append(entry("learner", text))
         ask(text, undefined, context)
@@ -271,6 +276,7 @@ QtObject {
         streaming = false
         waiting = true
         messages.append(entry("learner", taken.text))
+        aside = ""
         turnStart = messages.count
         save()
     }
@@ -295,10 +301,11 @@ QtObject {
 
     function ask(text, at, context) {
         waiting = true
+        aside = context ?? ""
         turnStart = messages.count
         touch()
         const state = sceneState()
-        const said = [exam ? "" : back, added.length ? `<files_added>${added.join("\n")}</files_added>` : "", state ? `<scene_state>\n${state}\n</scene_state>` : "", context ?? "", text].filter(Boolean).join("\n\n")
+        const said = [exam ? "" : back, added.length ? `<files_added>${added.join("\n")}</files_added>` : "", state ? `<scene_state>\n${state}\n</scene_state>` : "", aside, text].filter(Boolean).join("\n\n")
         const from = at ?? messages.count - 1
         const { role, progress } = messages.get(from)
         if (role === "learner" && progress)
@@ -366,7 +373,7 @@ QtObject {
             if (message.role === "check")
                 askToCheck(message.text, message.number, message.typed, i)
             else
-                ask(message.text, i)
+                ask(message.text, i, aside)
             return
         }
     }

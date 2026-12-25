@@ -114,6 +114,7 @@ ListView {
         rises: message.index >= (view.chat?.settled ?? 0)
         agent: view.chat?.provider ?? "claude"
         live: !!view.chat?.streaming && message.index === view.count - 1
+        busy: view.chat?.busy ?? false
         chatId: view.chat?.chatId ?? ""
         subject: view.chat?.subject ?? ""
         folder: view.chat?.cwd ?? ""
@@ -139,6 +140,7 @@ ListView {
         }
         review: view.chat?.review ?? ""
         onRewriteChosen: progress => view.rewriteChosen(message.index, progress)
+        onUnclear: (prompt, words) => view.chat.say(words, `<didnt_click>${prompt}</didnt_click>`)
         onFinished: result => {
             view.chat.report(result)
             view.exerciseFinished()

@@ -18,6 +18,7 @@ Item {
     property bool rises
     property string agent
     property bool live
+    property bool busy
     property string chatId
     property string subject
     property string folder
@@ -35,6 +36,7 @@ Item {
     signal recorded(var progress)
     signal sceneMoved(var values)
     signal finished(string result)
+    signal unclear(string prompt, string words)
     signal padWanted
     signal settingsWanted
     signal folderWanted
@@ -249,8 +251,10 @@ Item {
             notation: message.notation
             exam: message.exam !== null
             starless: message.review !== ""
+            busy: message.busy
             onRecorded: progress => message.recorded(progress)
             onFinished: result => message.finished(result)
+            onUnclear: words => message.unclear(exercise.prompt, words)
         }
     }
 
