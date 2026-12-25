@@ -1,6 +1,6 @@
 import { behindOf } from "../../../app/handoff.mjs"
 import { firstLanguage, languageOf, mathNotation } from "../../../app/lesson.mjs"
-import { heldStars } from "../../../app/recall.mjs"
+import { backNote, heldStars } from "../../../app/recall.mjs"
 import type { AgentEvent, Choice, Open, Plan, ProblemKind } from "../../../helper/src/wire.ts"
 import type { Draft, Fields, Star } from "../data/records"
 import type { Store } from "../data/store"
@@ -39,6 +39,7 @@ export function openChat({ id, store, talk, spare, nameOf, clock, language, read
   let saving = false
   let stale = false
   let opened = ""
+  let back = ""
   let cancelLazy: (() => void) | null = null
   let lazyQuietly = true
   let cancelWaiting: (() => void) | null = null
@@ -82,6 +83,11 @@ export function openChat({ id, store, talk, spare, nameOf, clock, language, read
     patch = { ...patch, ...fields }
   }
 
+  function touch() {
+    back = (header.updated && backNote(header.updated, new Date(clock.now()))) || back
+    change({ updated: now() })
+  }
+
   function tell(message: string | null = null) {
     shown = null
     for (const listener of [...listeners]) listener(message)
@@ -104,7 +110,7 @@ export function openChat({ id, store, talk, spare, nameOf, clock, language, read
     lazyQuietly = true
     const mine = kept()
     if (!mine.length && !header.title) return
-    if (!quietly) change({ updated: now() })
+    if (!quietly) touch()
     const ids = new Set(mine.map(message => message.id))
     local.known = [...ids]
     saving = true
@@ -186,8 +192,10 @@ export function openChat({ id, store, talk, spare, nameOf, clock, language, read
   }
 
   function ask(text: string, before: Said[], { context = "", photo }: { context?: string; photo?: Shot } = {}) {
-    const said = [sceneState(moved, messages), context, text].filter(Boolean).join("\n\n")
+    touch()
+    const said = [header.exam ? "" : back, sceneState(moved, messages), context, text].filter(Boolean).join("\n\n")
     moved.clear()
+    back = ""
     waiting = true
     local.turn = { id: store.newId(), after: messages.at(-1)!.id, before: kept(before).length, text: said, ...(photo ? { photo } : {}) }
     if (!route()) save()

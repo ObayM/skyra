@@ -45,3 +45,25 @@ test("a new lesson first asks about earlier ones, and a star is held only when t
   expect(held).toBeTruthy()
   expect(kept).toEqual({ skill: first, chat: "old", sky: "old", subject: "", at: old })
 }, 40_000)
+
+test("a chat left for hours says so once, on the next message", async () => {
+  const home = await openHome({ speed: 40 })
+  const left = new Date(Date.now() - 11 * 3_600_000).toISOString()
+  await home.post({
+    since: 0,
+    changes: [
+      { kind: "chat", id: "old", at: Date.now(), data: { title: "Circuits", subject: "", created: left, updated: left, language: "en" } },
+      { kind: "message", id: "m1", at: Date.now(), data: { chat: "old", message: { role: "learner", text: "hi", pos: 1 } } },
+    ],
+  })
+  home.wake()
+  const phone = await home.phone()
+  await until("the computer", () => phone.link.state.phase === "ready")
+  const chat = phone.live.open("old")
+  chat.send("and then?")
+  await quiet(chat)
+  expect(phone.said().at(-1)).toMatch(/<back_after>11 hours<\/back_after>\n\nand then\?$/)
+  chat.send("go on")
+  await quiet(chat)
+  expect(phone.said().at(-1)).not.toContain("<back_after>")
+}, 40_000)

@@ -50,7 +50,7 @@ export function openDesktopChat({ id, subject, choice, teaching = "follow", lang
   const chat = bring({
     chatId: id, review: "", ...choice, picked: false, title: "", named: false, unseen: false, pinned: false, archived: false, sessions: {}, seen: {}, behind: {}, cwd: subject?.folder ?? "/free",
     subject: subject?.id ?? "", lesson: "", language: "", teaching, subjects: subject ? [subject] : [], oldBook: {}, plan: null, mathly: null, exam: null, marks: [], examEnd: null, page: 0, topic: "",
-    reading: 0, created: "", updated: "", waiting: false, streaming: false, checking: false, typedCheck: false, settled: 0, turnStart: 0, pending: "", owed: "", steering: [], queued: [], added: [], movedScenes: [],
+    reading: 0, created: "", updated: "", back: "", waiting: false, streaming: false, checking: false, typedCheck: false, settled: 0, turnStart: 0, pending: "", owed: "", steering: [], queued: [], added: [], movedScenes: [],
     steers: 0, halted: false, nextAgent: null, draft: "", stale: false, messages: listModel(), dirty: false, flusher: quiet, saver: quiet, rewritten() {},
     get session() { return this.sessions[this.provider] ?? "" },
     get subjectEntry() { return subject ?? null },
@@ -59,7 +59,7 @@ export function openDesktopChat({ id, subject, choice, teaching = "follow", lang
     get notation() { return Lesson.mathNotation(this.language, this.subjectEntry) },
     get busy() { return this.waiting || this.streaming },
     get started() { return this.messages.count > 0 },
-  }, "Chat.qml", { Agent, ChatStore, Sky, Reviews, Lesson, Handoff, Language: { current: language }, qsTr })
+  }, "Chat.qml", { Agent, ChatStore, Sky, Reviews, Lesson, Handoff, Recall, Language: { current: language }, qsTr })
 
   function rename(title: string) {
     if (!title.trim()) return
