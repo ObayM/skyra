@@ -400,6 +400,7 @@ type Pose = { guess?: boolean; number?: number; total?: number }
 const keplerPlan = ["Kepler's first law", "Kepler's second law", "Kepler's third law", "Orbital period", "Orbital speed", "Escape velocity"]
 const practicePlan = ["The Moon's orbit", "Geostationary orbit", "Transfer orbits", "Comets"]
 const plans = new Map<string, string[]>()
+const recalls = new Map<string, { left: string[]; text: string }>()
 
 const conceptQuiz = (concept: string) =>
   compileExercise(`quiz {
@@ -422,6 +423,18 @@ async function plan(chat: string, turn: { stopped: boolean }, text: string) {
   await sleep(900)
   if (/\breplan\b/.test(text)) out({ type: "text", chat, delta: "\n\n" })
   await stream(chat, turn, next ? "We start with the Moon. It takes about $27.3$ days to go round the Earth once." : "We start with the first law. A planet's orbit is an ellipse, and the sun sits at one focus.")
+}
+
+async function recallOne(chat: string, turn: { stopped: boolean }, text: string) {
+  const asked = /<recall>\n([\s\S]*?)\n<\/recall>/.exec(text)?.[1]
+  if (asked) recalls.set(chat, { left: [...asked.matchAll(/^"(.+)", from the lesson/gm)].map(found => found[1]!), text: text.replace(/<recall>[\s\S]*<\/recall>/, "") })
+  const { left, text: opening } = recalls.get(chat)!
+  const concept = left.shift()
+  if (!concept) return plan(chat, turn, opening)
+  await stream(chat, turn, asked ? "First, a few questions from earlier lessons." : "Right. The next one.")
+  const compiled = await conceptQuiz(concept)
+  if (turn.stopped || "error" in compiled) return
+  out({ type: "exercise", chat, exercise: compiled.exercise, recall: true })
 }
 
 async function quizOn(chat: string, turn: { stopped: boolean }, which: string) {
@@ -818,6 +831,7 @@ async function reply(chat: string, text: string) {
   else if (text.includes("<draft_card>")) await draftCard(chat)
   else if (/\bcards?\b/.test(text) && !text.startsWith("<")) await changeCards(chat, turn)
   else if (text.includes('"plan_complete":true')) await wrapUp(chat, turn)
+  else if (text.includes("<recall>") || text.includes('"recall":true')) await recallOne(chat, turn, text)
   else if (text.includes("<exercise_result>")) await react(chat, turn, text)
   else if (text.includes("<mathly_start>")) await mathlyLesson(chat, turn, /[؀-ۿ]/.test(bound.get(chat)?.title ?? ""))
   else if (folders.has(chat) && (text.includes("<next_lesson>") || text.includes("<lesson_start>") || /\b(re)?plan\b/.test(text))) await plan(chat, turn, text)

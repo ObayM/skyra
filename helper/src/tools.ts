@@ -16,6 +16,7 @@ export type Taught = {
   provider: string
   folder: string | null
   away?: boolean
+  phone?: boolean
   field: Field | null
   plan: Plan | null
   exam: Exam | null
@@ -119,16 +120,18 @@ export function lessonTools(chat: Taught, { out, log, keepNotes }: Around) {
     "Show the learner one exercise card in the chat. The app checks the answer itself. It returns at once, then end your turn: the result comes back as the next message. If it doesn't compile, you get the error and the learner sees no card.",
     {
       ...teachField(chat, "What the learner reads right above the card, all of it: the idea and every term, fact and list the card asks about, explained in full as if they have never seen them. The card alone teaches nothing. On a guess, only the situation, never the answer."),
-      limn: z.string().describe("Limn source for exactly one quiz, numeric, match, order, sort, table, build, hotspot, mark, moves, place or reach block"),
+      limn: z.string().describe("Limn source for exactly one quiz, numeric, match, order, sort, table, build, hotspot, mark, moves, place or reach block. The app shuffles a quiz's choices, so never name one by its place"),
       scene: z.string().optional().describe("Limn source for one scene shown above the exercise, like a figure or graph it asks about. A hotspot, place or reach needs one"),
       guess: z.boolean().optional().describe("true for a guess before you explain. Mark the real answer with * as usual. The learner sees no right or wrong and earns no star"),
+      ...(chat.exam ? {} : { recall: z.boolean().optional().describe("true for a question on a concept from <recall>, asked cold. Its skill is that concept word for word, and teach is empty or one short line that teaches nothing") }),
       number: z.number().int().positive().optional().describe("Its place in a set of exercises, like 2 in 2 of 3"),
       total: z.number().int().positive().optional().describe("How many exercises the set has"),
     },
-    async ({ limn, scene, guess, number, total, teach }: { limn: string; scene?: string; guess?: boolean; number?: number; total?: number; teach?: string }) => {
+    async ({ limn, scene, guess, recall, number, total, teach }: { limn: string; scene?: string; guess?: boolean; recall?: boolean; number?: number; total?: number; teach?: string }) => {
       if (chat.posed) return turnOver("ask_exercise")
       if (chat.exam && guess) return refuse("An exam has no guesses. Ask the question as a card without guess.")
-      if (!chat.exam && !teach?.trim()) return refuse("teach is empty, so the learner would see a bare card. Put the teaching this card checks in teach, then call ask_exercise again.")
+      if (guess && recall) return refuse("A recall question is marked, so it can't be a guess. Send it without guess.")
+      if (!chat.exam && !recall && !teach?.trim()) return refuse("teach is empty, so the learner would see a bare card. Put the teaching this card checks in teach, then call ask_exercise again.")
       if (teach) chat.teaching.say("ask_exercise", teach)
       const compiled = await compileExercise(limn, !!guess, scene)
       if ("error" in compiled) {
@@ -139,7 +142,7 @@ export function lessonTools(chat: Taught, { out, log, keepNotes }: Around) {
       if (chat.stopping) return { content: [{ type: "text", text: "The learner stopped the reply." }] }
       if (chat.exam) compiled.exercise.hints = []
       const counted = chat.exam ? questionAt(chat.exam) : number && total ? { number, total } : {}
-      const card = { type: "exercise", chat: chat.id, exercise: compiled.exercise, ...(compiled.scene ? { scene: compiled.scene } : {}), ...(guess ? { guess } : {}), ...counted }
+      const card = { type: "exercise", chat: chat.id, exercise: compiled.exercise, ...(compiled.scene ? { scene: compiled.scene } : {}), ...(guess ? { guess } : {}), ...(recall ? { recall } : {}), ...counted }
       if (chat.provider === "codex") chat.card = card
       else out(card)
       chat.posed = true
@@ -226,7 +229,7 @@ export function lessonTools(chat: Taught, { out, log, keepNotes }: Around) {
         out({ type: "planned", chat: chat.id, plan: shownPlan(plan) })
       })
       const done = plan.concepts.every(c => c.dropped || c.earned)
-      return { content: [{ type: "text", text: done ? "Saved. Every concept in the plan is earned, so the lesson is done. Wrap it up in a few lines, call propose_cards, then name the next lesson and call next_lesson." : "Saved. The learner sees the outline. Teach the concepts in this order, starting now, and give each exercise on one of them its name word for word as skill." }] }
+      return { content: [{ type: "text", text: done ? "Saved. Every concept in the plan is earned, so the lesson is done. Give one full problem that uses it, then wrap it up in a few lines, call propose_cards, name the next lesson and call next_lesson." : "Saved. The learner sees the outline. Teach the concepts in this order, starting now, and give each exercise on one of them its name word for word as skill." }] }
     },
   )
   const nextLesson = tool(

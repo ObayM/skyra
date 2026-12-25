@@ -44,7 +44,7 @@ export type AgentEvent =
   | { type: "drawing" }
   | { type: "reading"; page: number; last?: number }
   | { type: "scene"; scene: any; title?: string }
-  | { type: "exercise"; exercise: any; scene?: any; guess?: boolean; number?: number; total?: number }
+  | { type: "exercise"; exercise: any; scene?: any; guess?: boolean; recall?: boolean; number?: number; total?: number }
   | { type: "planned"; plan: Plan }
   | { type: "next"; title: string; mathly?: Bound }
   | { type: "cards"; cards: any[] }

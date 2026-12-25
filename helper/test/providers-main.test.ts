@@ -242,7 +242,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     expect(events.find(m => m.type === "exercise")).toEqual({
       type: "exercise",
       chat: "c1",
-      exercise: { kind: "quiz", options: [{ text: "3" }, { text: "2" }], correct: 0, prompt: "Which is bigger?", hints: [], skill: "comparing numbers" },
+      exercise: { kind: "quiz", options: expect.arrayContaining([{ text: "3" }, { text: "2" }]), correct: expect.any(Number), prompt: "Which is bigger?", hints: [], skill: "comparing numbers" },
     })
     expect(readFileSync(memory, "utf8").trim()).toBe("Likes pictures.")
   })
@@ -261,6 +261,8 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     const bare = await turn(h, say(tools(ask(" "), ask(" "))))
     expect(bare.filter(m => m.type === "exercise")).toHaveLength(0)
     expect(lastResult(h)).toEqual(refusal("teach is empty, so the learner would see a bare card. Put the teaching this card checks in teach, then call ask_exercise again."))
+    const cold = await turn(h, say(tools({ call: "ask_exercise", args: { teach: "", limn: quiz, recall: true } })))
+    expect(cold.find(m => m.type === "exercise")).toMatchObject({ recall: true })
     const fixed = await turn(h, say(tools(ask("Compare them.", "quiz {"), ask("Compare them again."))))
     expect(shape(fixed)).toEqual(["drawing", "Compare them.", "drawing", "exercise", "done"])
   })
@@ -535,12 +537,21 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     const h = startHelper(name)
     await open(h)
     await turn(h, say(`<exercise_result>{"skill":"Mole ratio","result":"right","answers":["6"],"hints_seen":0,"new_star":true,"plan_complete":true}</exercise_result>`))
-    expect(prompts(h).at(-1)[0].text).toContain("<teaching_note>The lesson's plan is complete. After your wrap-up, call propose_cards")
+    expect(prompts(h).at(-1)[0].text).toContain("<teaching_note>The lesson's plan is complete, but don't wrap up yet.")
+    expect(prompts(h).at(-1)[0].text).toContain("work it on the pad and press Check my work")
+    expect(prompts(h).at(-1)[0].text).toContain("After your wrap-up, call propose_cards")
     expect(prompts(h).at(-1)[0].text).toContain("How to write review cards:")
     await turn(h, say(`<past_lessons>\nLesson "Moles" (id abc). Concepts: Mole ratio.\n</past_lessons>\n\nMake review cards for my past lessons.`))
     expect(prompts(h).at(-1)[0].text).toContain("each with lesson: set to its id.\nHow to write review cards:")
     await turn(h, say(`<review_card>\nQuestion: Why?\nAnswer: Because.\n</review_card>\n\nwhy though`))
     expect(prompts(h).at(-1)[0].text).toContain("the card is unclear or wrong, call rewrite_card.\nHow to write review cards:")
+  })
+
+  test("a new lesson with concepts to recall comes with the note on how to ask them", async () => {
+    const h = startHelper(name)
+    await open(h)
+    await turn(h, say(`<lesson_start>The learner pressed Start on "Moles".</lesson_start>\n\n<recall>\n"Ohm's law", from the lesson "Circuits"\n</recall>`))
+    expect(prompts(h).at(-1)[0].text).toContain("<teaching_note>Before this lesson, check what stayed from the earlier ones.")
   })
 
   test("a language subject gets no note to show a scene", async () => {
