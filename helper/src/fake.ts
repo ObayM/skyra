@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs"
 import { compileScene } from "./scene.ts"
 import { compileExercise } from "./exercise.ts"
+import { compileWorked } from "./worked.ts"
 import { Phones } from "./phones.ts"
 import { apiData } from "./data.ts"
 import { boundFrom } from "./mathly.ts"
@@ -293,6 +294,92 @@ const arabicMoves = await compileExercise(`moves {
   skill: "نزيف ما بعد الولادة"
 }`, false, caseLines.replace('"Pulse \${hr}"', '"النبض \${hr}"').replace('"Fundus soft"', '"الرحم رخو"').replace('"Fundus firm"', '"الرحم متماسك"'))
 
+const example = await compileWorked(`worked "Solve $2x + 3 = 11$." {
+  step "2x + 3 = 11" { why: "What we have." }
+  step "2x = \\new{8}" { why: "Take $3$ from both sides, so $2x$ is alone." }
+  step "x = \\new{4}" { why: "Halve both sides." }
+  > So $x = 4$. Put it back: $2 \\times 4 + 3 = 11$.
+}`, "Linear equations")
+
+const arabicExample = await compileWorked(`worked "حل المعادلة $2x + 3 = 11$." {
+  step "2x + 3 = 11" { why: "هذا ما لدينا." }
+  step "2x = \\new{8}" { why: "نطرح $3$ من الطرفين ليبقى $2x$ وحده." }
+  step "x = \\new{4}" { why: "نقسم الطرفين على $2$." }
+  > إذن $x = 4$. نعوّض للتأكد: $2 \\times 4 + 3 = 11$.
+}`, "المعادلات الخطية")
+
+const blanks = await compileWorked(`worked "Solve $5x - 4 = 2x + 11$." {
+  step "5x - 4 = 2x + 11" { why: "What we have." }
+  step "\\new{3x} - 4 = 11" { why: "Take $2x$ from both sides, so $x$ is on one side only." }
+  step "3x = \\new{15}" { why: "Add $4$ to both sides, which undoes the $-4$." }
+  step "x = \\new{5}" { why: "Divide both sides by $3$." }
+  > So $x = 5$. Both sides come to $21$.
+}`, "Linear equations", [
+  { step: 2, wrong: [{ line: "7x - 4 = 11", why: "You added the $2x$. What undoes a $+2x$ on the right?" }, { line: "3x - 4 = 13", why: "The $x$ terms went together, but the $11$ changed too." }] },
+  { step: 3, wrong: [{ line: "3x = 7", why: "You took $4$ away. What undoes a $-4$?" }] },
+])
+
+const arabicBlanks = await compileWorked(`worked "حل المعادلة $5x - 4 = 2x + 11$." {
+  step "5x - 4 = 2x + 11" { why: "هذا ما لدينا." }
+  step "\\new{3x} - 4 = 11" { why: "نطرح $2x$ من الطرفين ليبقى $x$ في طرف واحد." }
+  step "3x = \\new{15}" { why: "نضيف $4$ إلى الطرفين فتختفي $-4$." }
+  step "x = \\new{5}" { why: "نقسم الطرفين على $3$." }
+  > إذن $x = 5$. كلا الطرفين يساوي $21$.
+}`, "المعادلات الخطية", [
+  { step: 2, wrong: [{ line: "7x - 4 = 11", why: "جمعت $2x$. ما الذي يلغي $+2x$ في الطرف الأيمن؟" }, { line: "3x - 4 = 13", why: "جمعت حدود $x$ جيدًا، لكن $11$ تغيّر أيضًا." }] },
+  { step: 3, wrong: [{ line: "3x = 7", why: "طرحت $4$. ما الذي يلغي $-4$؟" }] },
+])
+
+const alone = await compileExercise(`numeric {
+  ask "A taxi costs 4 to start and 3 for each km. The ride cost 25. How many km was it?"
+  answer: 7
+  expect: (25 - 4) / 3
+  unit: "km"
+  hint "Write the ride as an equation with $x$ for the km."
+  skill: "Linear equations"
+}`, false)
+
+const arabicAlone = await compileExercise(`numeric {
+  ask "تبدأ أجرة التاكسي بـ 4 جنيهات، ثم 3 جنيهات لكل كيلومتر. دفعت 25 جنيهًا. كم كيلومترًا قطعت؟"
+  answer: 7
+  expect: (25 - 4) / 3
+  unit: "كم"
+  hint "اكتب الرحلة في معادلة، و$x$ عدد الكيلومترات."
+  skill: "المعادلات الخطية"
+}`, false)
+
+const probes = [
+  await compileExercise(`quiz {
+  ask "What does $2x$ stand for?"
+  * "Two of the number $x$"
+  - "The number $x$ with 2 added" { why: "That would be $x + 2$. There is no plus sign here." }
+  - "Twenty-something, like 25" { why: "$x$ is a number, not a digit. What sits between the 2 and the $x$?" }
+  skill: "What 2x means"
+}`, false),
+  await compileExercise(`quiz {
+  ask "A scale is level. You take 3 from the left side only. What does it do?"
+  * "It tips to the right"
+  - "It stays level" { why: "One side is lighter now." }
+  skill: "Keeping both sides equal"
+}`, false),
+]
+
+const arabicProbes = [
+  await compileExercise(`quiz {
+  ask "ماذا يعني $2x$؟"
+  * "العدد $x$ مرتين"
+  - "العدد $x$ مضافًا إليه 2" { why: "هذا $x + 2$، ولا توجد علامة جمع هنا." }
+  - "عدد في العشرينات مثل 25" { why: "$x$ عدد كامل وليس رقمًا. ما العملية بين 2 و $x$؟" }
+  skill: "معنى 2x"
+}`, false),
+  await compileExercise(`quiz {
+  ask "ميزان متزن. رفعت 3 من الكفة اليسرى فقط. ماذا يحدث؟"
+  * "يميل إلى اليمين"
+  - "يبقى متزنًا" { why: "صارت إحدى الكفتين أخف." }
+  skill: "تساوي الطرفين"
+}`, false),
+]
+
 const chestPain = `scene flow {
   box pain = "Chest pain"
   box st = "ST raised"
@@ -395,11 +482,12 @@ const arabicPlaceFlow = await compileExercise(`place {
   skill: "صنع البروتين"
 }`, false, proteinFlow.replace('"DNA in the nucleus"', '"DNA في النواة"').replace('"A protein is made"', '"يُصنع البروتين"'))
 
-type Pose = { guess?: boolean; number?: number; total?: number }
+type Pose = { guess?: boolean; probe?: boolean; number?: number; total?: number }
 
 const keplerPlan = ["Kepler's first law", "Kepler's second law", "Kepler's third law", "Orbital period", "Orbital speed", "Escape velocity"]
 const practicePlan = ["The Moon's orbit", "Geostationary orbit", "Transfer orbits", "Comets"]
 const plans = new Map<string, string[]>()
+const probed = new Map<string, number>()
 const recalls = new Map<string, { left: string[]; text: string }>()
 
 const conceptQuiz = (concept: string) =>
@@ -762,6 +850,12 @@ async function examCheck(chat: string, lines: number, run: ExamRun) {
 }
 
 const exercises: [RegExp, typeof guess, Pose][] = [
+  [/\bworked\b/i, example, {}],
+  [/مثال/, arabicExample, {}],
+  [/\bblanks?\b/i, blanks, {}],
+  [/فراغ/, arabicBlanks, {}],
+  [/\bprobe\b/i, probes[0]!, { probe: true }],
+  [/سؤال سريع/, arabicProbes[0]!, { probe: true }],
   [/\breach\b/i, reach, {}],
   [/\bplace flow\b/i, placeFlow, {}],
   [/\bplace\b/i, place, {}],
@@ -823,7 +917,9 @@ async function reply(chat: string, text: string) {
   const picked = exercises.find(([pattern]) => pattern.test(text))
   const asked = /\bask (\d+|off)\b/.exec(text)?.[1]
   const handoff = /<handoff>\n(.*)\n[\s\S]*<\/handoff>/.exec(text)?.[1]
-  if (text.includes("<start_exam>") || examAsked) await startExam(chat, turn, exams.get(chat)!)
+  if (text.includes("<didnt_click>")) await findGap(chat, turn, inArabic)
+  else if (/"worked":"|"probe":true/.test(text)) await afterHelp(chat, turn, inArabic, text)
+  else if (text.includes("<start_exam>") || examAsked) await startExam(chat, turn, exams.get(chat)!)
   else if (exam?.pending) await answerExam(chat, turn, exam, text)
   else if (handoff) await stream(chat, turn, `${opened.get(chat)?.provider} here. The app told me: "${handoff}" Then it handed me ${text.split("</handoff>")[0].split("\n\n").length - 1} more parts.`)
   else if (text.includes("<past_lessons>")) await pastCards(chat, turn, text)
@@ -884,8 +980,29 @@ function react(chat: string, turn: { stopped: boolean }, text: string) {
   return stream(chat, turn, right ? "Right. At twice the distance the year is about **2.8 times** as long, because $T^2 = r^3$." : "Not quite. Drag the planet to 2 AU, read the year, then guess again.")
 }
 
-async function pose(chat: string, turn: { stopped: boolean }, inArabic: boolean, compiled: any, extra: Pose) {
-  if (extra.guess) await stream(chat, turn, "Before I show you, make a guess.")
+function findGap(chat: string, turn: { stopped: boolean }, inArabic: boolean) {
+  probed.set(chat, 1)
+  return pose(chat, turn, inArabic, (inArabic ? arabicProbes : probes)[0], { probe: true }, inArabic ? "لا بأس. لنعرف أين توقفت الفكرة، بسؤال قصير." : "That's fine. Let's find where it breaks, with one short question.")
+}
+
+function afterHelp(chat: string, turn: { stopped: boolean }, inArabic: boolean, text: string) {
+  const clean = text.includes('"result":"right"')
+  const say = (english: string, arabic: string) => (inArabic ? arabic : english)
+  if (text.includes('"worked":"example"')) return pose(chat, turn, inArabic, inArabic ? arabicBlanks : blanks, {}, say("The same kind of equation, with $x$ on both sides. Pick the lines that are missing.", "النوع نفسه من المعادلات، و$x$ في الطرفين. اختر السطور الناقصة."))
+  if (text.includes('"worked":"blanks"') && clean) return pose(chat, turn, inArabic, inArabic ? arabicAlone : alone, {}, say("Now one on your own.", "والآن واحدة وحدك."))
+  if (text.includes('"worked":"blanks"')) return pose(chat, turn, inArabic, inArabic ? arabicBlanks : blanks, {}, say("Adding $4$ undoes the $-4$, so $3x$ is left alone. Once more.", "إضافة $4$ تلغي $-4$ فيبقى $3x$ وحده. مرة أخرى."))
+  if (!clean) return stream(chat, turn, say("That is the missing piece. If one bag holds $x$ apples, two bags hold $x + x$, and we write that $2x$.", "هذه هي القطعة الناقصة. إذا كان في الكيس $x$ تفاحة، ففي كيسين $x + x$، ونكتبها $2x$."))
+  const count = probed.get(chat) ?? 1
+  probed.set(chat, count + 1)
+  if (count === 1) return pose(chat, turn, inArabic, (inArabic ? arabicProbes : probes)[1], { probe: true }, say("That part holds. One more.", "هذا الجزء ثابت. سؤال آخر."))
+  return pose(chat, turn, inArabic, inArabic ? arabicExample : example, {}, say("Both hold. Let's go another way, one line at a time.", "كلاهما ثابت. لنأخذ طريقًا آخر، سطرًا سطرًا."))
+}
+
+async function pose(chat: string, turn: { stopped: boolean }, inArabic: boolean, compiled: any, extra: Pose, said?: string) {
+  if (said) await stream(chat, turn, said)
+  else if (extra.guess) await stream(chat, turn, "Before I show you, make a guess.")
+  else if (compiled.exercise?.kind === "worked") await stream(chat, turn, inArabic ? "انظر إلى هذه، سطرًا سطرًا." : "Look at this one, line by line.")
+  else if (extra.probe) await stream(chat, turn, inArabic ? "سؤال قصير أولًا." : "One short question first.")
   else await stream(chat, turn, inArabic ? "دورك. استخدم القانون الذي وجدته للتو." : "Your turn. Use the law you just found.")
   if (turn.stopped || "error" in compiled) return
   out({ type: "drawing", chat })
