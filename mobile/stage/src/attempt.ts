@@ -1,7 +1,7 @@
 import { exercises } from "limn/components/lesson/exercises/index"
 
-type Pose = { exercise: any; scene?: any; guess?: boolean; number?: number; total?: number }
-type Progress = { tries?: any[]; draft?: any; outcome?: string; star?: boolean }
+type Pose = { exercise: any; scene?: any; guess?: boolean; recall?: boolean; number?: number; total?: number }
+type Progress = { tries?: any[]; draft?: any; outcome?: string; star?: boolean; held?: boolean }
 
 export type Attempt = { value: any; state: "open" | "given" | "right" | "wrong" | "shown" }
 

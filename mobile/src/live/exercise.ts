@@ -1,9 +1,9 @@
 import { checkNumber, describePlacement, matchRights, placedRight, placementDone, tracePath } from "../../../app/answers.mjs"
 
-export type Pose = { exercise: any; scene?: any; guess?: boolean; number?: number; total?: number }
+export type Pose = { exercise: any; scene?: any; guess?: boolean; recall?: boolean; number?: number; total?: number }
 type Note = { tone: "wrong" | "plain"; given?: unknown; missed?: number; last?: boolean; miss?: boolean; finished?: boolean; hint?: number }
 type Outcome = "picked" | "right" | "with_misses" | "out_of_tries" | "asked_for_answer"
-export type Progress = { tries?: unknown[]; draft?: unknown; outcome?: Outcome | ""; star?: boolean; hints?: number; note?: Note | null }
+export type Progress = { tries?: unknown[]; draft?: unknown; outcome?: Outcome | ""; star?: boolean; held?: boolean; hints?: number; note?: Note | null }
 
 const typed = (exercise: any) => exercise.kind === "quiz" || exercise.kind === "numeric"
 const stepping = (exercise: any) => exercise.kind === "moves" || !!exercise.path
@@ -46,13 +46,13 @@ export function drafted({ exercise }: Pose, progress: Progress, draft: any): Pro
 export const finishesItself = ({ exercise }: Pose, draft: any) => stepping(exercise) && placementDone(exercise, draft)
 
 export function answered(pose: Pose, progress: Progress, given: unknown, rules: { exam: boolean; newStar: () => boolean }): Progress {
-  const { exercise, guess } = pose
+  const { exercise, guess, recall } = pose
   if (!finished(exercise, given)) return { ...progress, note: { tone: "plain" } }
   const kept = typed(exercise) || exercise.kind === "reach" ? progress : { ...progress, draft: given, ...(stepping(exercise) ? { note: null } : {}) }
   const tries = progress.tries ?? []
   const next = { ...kept, tries: [...tries, given] }
   if (guess) return { ...next, outcome: "picked" }
-  if (isRight(exercise, given)) return { ...next, outcome: "right", star: rules.newStar() }
+  if (isRight(exercise, given)) return { ...next, outcome: "right", ...(recall ? { held: !tries.length && !progress.hints } : {}), star: !recall && rules.newStar() }
   return { ...next, ...missed(exercise, tries, given, rules.exam) }
 }
 
@@ -64,10 +64,10 @@ export function hinted({ exercise }: Pose, progress: Progress): Progress {
 
 export const revealed = (progress: Progress): Progress => ({ ...progress, outcome: "asked_for_answer", note: null })
 
-export function resultOf({ exercise, scene, guess }: Pose, { tries, outcome, hints = 0, star }: Progress, completesPlan: boolean) {
+export function resultOf({ exercise, scene, guess, recall }: Pose, { tries, outcome, hints = 0, star }: Progress, completesPlan: boolean) {
   const answers = typed(exercise) ? tries : (tries ?? []).map(given => describePlacement(exercise, given, scene))
   const body = guess
     ? { guess: tries?.[0], ...(exercise.correct === undefined ? {} : { matches_your_answer: isRight(exercise, tries?.[0]) }) }
-    : { skill: exercise.skill, result: outcome, answers, hints_seen: hints, ...(outcome === "right" ? { new_star: star } : {}), ...(star && completesPlan ? { plan_complete: true } : {}) }
+    : { skill: exercise.skill, result: outcome, answers, hints_seen: hints, ...(recall ? { recall } : outcome === "right" ? { new_star: star } : {}), ...(star && completesPlan ? { plan_complete: true } : {}) }
   return `<exercise_result>${JSON.stringify(body)}</exercise_result>`
 }

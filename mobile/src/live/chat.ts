@@ -1,5 +1,6 @@
 import { behindOf } from "../../../app/handoff.mjs"
 import { firstLanguage, languageOf, mathNotation } from "../../../app/lesson.mjs"
+import { heldStars } from "../../../app/recall.mjs"
 import type { AgentEvent, Choice, Open, Plan, ProblemKind } from "../../../helper/src/wire.ts"
 import type { Draft, Fields, Star } from "../data/records"
 import type { Store } from "../data/store"
@@ -606,9 +607,12 @@ export function openChat({ id, store, talk, spare, nameOf, clock, language, read
   function conclude(message: string, pose: Pose, progress: Progress) {
     const planned = progress.star ? inPlan(header.plan, pose.exercise.skill) : ""
     if (progress.star) light(planned || pose.exercise.skill)
+    if (progress.held) lit = [...lit, ...heldStars(store.stars(), pose.exercise.skill, lessonsOf(), new Date(clock.now())).map(({ id: _, ...star }: Fields) => star as Star)]
     record(message, progress)
     if (progress.outcome) report(resultOf(pose, progress, !!planned && sky().completes(header.plan)), message)
   }
+
+  const lessonsOf = () => store.allChats().filter(known => known.subject === header.subject).map(known => known.id)
 
   function onExercise(message: string, act: (pose: Pose, progress: Progress) => void) {
     const { pose, progress = {} }: Fields = find(message, "exercise") ?? {}

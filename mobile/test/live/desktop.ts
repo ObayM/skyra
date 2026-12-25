@@ -3,6 +3,7 @@ import { join } from "node:path"
 import * as Answers from "../../../app/answers.mjs"
 import * as Handoff from "../../../app/handoff.mjs"
 import * as Lesson from "../../../app/lesson.mjs"
+import * as Recall from "../../../app/recall.mjs"
 import { modelName } from "../../src/live/agents"
 
 const read = (name: string) => readFileSync(join(import.meta.dir, "../../../app", name), "utf8")
@@ -45,7 +46,7 @@ export function openDesktopChat({ id, subject, choice, teaching = "follow", lang
   const quiet = { start() {}, stop() {}, restart() {}, running: false }
   const qsTr = (text: string) => text
 
-  const Sky = bring({ stars: [], landing: "", flying() {}, get index() { return this.buildIndex(this.stars) } }, "Sky.qml", { ChatStore })
+  const Sky = bring({ stars: [], landing: "", flying() {}, get index() { return this.buildIndex(this.stars) } }, "Sky.qml", { ChatStore, Recall })
   const chat = bring({
     chatId: id, review: "", ...choice, picked: false, title: "", named: false, unseen: false, pinned: false, archived: false, sessions: {}, seen: {}, behind: {}, cwd: subject?.folder ?? "/free",
     subject: subject?.id ?? "", lesson: "", language: "", teaching, subjects: subject ? [subject] : [], oldBook: {}, plan: null, mathly: null, exam: null, marks: [], examEnd: null, page: 0, topic: "",
@@ -103,6 +104,7 @@ export function openDesktopChat({ id, subject, choice, teaching = "follow", lang
       recorded: (progress: any) => chat.record(at, progress), finished: (result: string) => chat.report(result),
       get exercise() { return this.pose.exercise },
       get guess() { return !!this.pose.guess },
+      get recall() { return !!this.pose.recall },
       get quiz() { return this.exercise.kind === "quiz" },
       get numeric() { return this.exercise.kind === "numeric" },
       get placing() { return !this.quiz && !this.numeric },

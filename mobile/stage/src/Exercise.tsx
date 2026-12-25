@@ -17,8 +17,8 @@ type Props = { message: Message; notation: Notation; onTurn?(turn: Turn): void }
 export const Exercise = memo(function Exercise({ message, notation, onTurn }: Props) {
   const words = useWords()
   const { pose } = message
-  const { exercise, guess, number, total } = pose
-  const { outcome, star, hints: hinted = 0 } = message.progress ?? {}
+  const { exercise, guess, recall, number, total } = pose
+  const { outcome, star, held, hints: hinted = 0 } = message.progress ?? {}
   const [attempt, setAttempt] = useState<Attempt>(() => savedAttempt(pose, message.progress))
   const [hints, setHints] = useState(hinted)
   const round = useRef(0)
@@ -106,11 +106,11 @@ export const Exercise = memo(function Exercise({ message, notation, onTurn }: Pr
   return (
     <section className="exercise framed" dir={directionOf(exercise.prompt, rtl)}>
       <header>
-        <span>{number && total ? words.exerciseOf(number, total) : words.exercise}</span>
-        <span dir="auto">{exercise.skill}</span>
+        <span>{recall ? words.earlier : number && total ? words.exerciseOf(number, total) : words.exercise}</span>
+        {(!recall || solved) && <span dir="auto">{exercise.skill}</span>}
       </header>
       {body}
-      {state === "right" && <Learned star={star} text={star ? words.learned : words.right} />}
+      {state === "right" && <Learned star={star || held} text={star ? words.learned : held ? words.held : words.right} />}
       {state === "wrong" && !SAYS_SO.has(exercise.kind) && <p className="missed"><bdi>{words.notYet}</bdi></p>}
       <footer>
         {left && (

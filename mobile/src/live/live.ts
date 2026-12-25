@@ -1,5 +1,6 @@
 import type { AgentEvent, AgentId, Bound, Choice, HostMessage } from "../../../helper/src/wire.ts"
 import { mathlyOpening } from "../../../app/lesson.mjs"
+import { recallNote } from "../../../app/recall.mjs"
 import type { Subject } from "../data/records"
 import type { Store } from "../data/store"
 import { realClock } from "../data/sync"
@@ -129,8 +130,13 @@ export function openLive({ store, link, language, readFile, spare: openSpare = (
     const bound = mathly ? { mathly: { kind: "lesson" as const, key: lesson, course: mathly.course, title, courseTitle: mathly.title, subject: mathly.subject } } : {}
     const started = fresh({ subject, title, named: true, lesson, ...(from ? copied(from) : { language: lastLanguage(subject) }), ...bound })
     started.fixLanguage(title)
-    started.report(mathly ? mathlyOpening(title, mathly.title) : lessonOpening(lessons[at], lessons[at - 1], lessons[at + 1]))
+    started.report((mathly ? mathlyOpening(title, mathly.title) : lessonOpening(lessons[at], lessons[at - 1], lessons[at + 1])) + recall(subject))
     return look(started)
+  }
+
+  function recall(subject?: string) {
+    const lessons = store.allChats().filter(known => subject && known.subject === subject)
+    return recallNote(store.stars(), lessons, new Date(clock.now()))
   }
 
   function following({ subject, lesson }: Header) {
@@ -157,7 +163,7 @@ export function openLive({ store, link, language, readFile, spare: openSpare = (
     const known = lesson && lessonChat(from.subject, lesson)
     if (known) return look(chat(known.id))
     const started = fresh({ subject: from.subject, title, named: true, ...copied(from), ...(mathly ? { mathly } : {}), ...(lesson ? { lesson } : {}) })
-    started.report(nextOpening(from, title))
+    started.report(nextOpening(from, title) + recall(from.subject))
     return look(started)
   }
 
