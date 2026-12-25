@@ -49,10 +49,7 @@ PenArea::PenArea(QObject *parent)
     m_follow.setInterval(followInterval);
     connect(&m_follow, &QTimer::timeout, this, &PenArea::follow);
     connect(qApp, &QCoreApplication::aboutToQuit, this, &PenArea::unlock);
-    if (run("local _ = hl.get_config") == "ok")
-        findTablet();
-    else
-        m_socket.clear();
+    findTablet();
 }
 
 PenArea::~PenArea()
@@ -64,6 +61,14 @@ void PenArea::findTablet()
 {
     if (m_socket.isEmpty())
         return;
+    if (!m_speaksLua) {
+        ask("eval local _ = hl.get_config", [this](const QByteArray &answer) {
+            m_speaksLua = answer.trimmed() == "ok";
+            if (m_speaksLua)
+                findTablet();
+        });
+        return;
+    }
     ask("devices", [this](const QByteArray &devices) {
         const QSizeF found = tabletIn(devices);
         if (found == m_tablet)

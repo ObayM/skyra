@@ -36,6 +36,7 @@ private:
     void unlockAfterCrash();
 
     QString m_socket;
+    bool m_speaksLua = false;
     QSizeF m_tablet;
     QRectF m_area;
     qreal m_windowWidth = 0;
