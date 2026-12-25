@@ -79,7 +79,7 @@ Flickable {
         Text {
             anchors.left: parent.left
             topPadding: 28
-            text: ({ account: qsTr("Account"), phone: qsTr("Phone"), general: qsTr("General"), appearance: qsTr("Appearance"), agents: qsTr("Agents"), keyboard: qsTr("Keyboard"), experimental: qsTr("Experimental") })[view.section] ?? ""
+            text: ({ account: qsTr("Account"), phone: qsTr("Phone"), general: qsTr("General"), appearance: qsTr("Appearance"), agents: qsTr("Agents"), keyboard: qsTr("Keyboard") })[view.section] ?? ""
             color: Theme.text
             font.pixelSize: Theme.sizeTitle
             font.weight: Font.DemiBold
@@ -323,39 +323,6 @@ Flickable {
 
                 width: parent.width
                 library: view.library
-            }
-        }
-
-        Group {
-            visible: view.section === "experimental"
-            label: qsTr("Still being tried. They may change or go away.")
-
-            SettingsRow {
-                width: parent.width
-                first: true
-                label: "Mathly"
-                detail: qsTr("Learn Mathly's courses, units and lessons here. Your agent uses them as a reference and teaches in its own way.")
-
-                Switch {
-                    name: "Mathly"
-                    on: view.library.mathlyOn
-                    onToggled: view.library.mathlyOn = !view.library.mathlyOn
-                }
-            }
-
-            SettingsRow {
-                visible: view.library.mathlyOn
-                width: parent.width
-                label: qsTr("Mathly account")
-                detail: view.library.mathlySignedIn ? qsTr("Signed in. Add a course with New subject.") : view.library.mathlySigningIn ? qsTr("Skyra opened your browser. Finish signing in there.") : qsTr("Sign in to browse its courses.")
-                problem: view.library.mathlyProblemText
-
-                Button {
-                    kind: view.library.mathlySignedIn || view.library.mathlySigningIn ? "second" : "primary"
-                    small: true
-                    label: view.library.mathlySignedIn ? qsTr("Sign out") : view.library.mathlySigningIn ? qsTr("Cancel") : qsTr("Sign in")
-                    onClicked: view.library.mathlySignedIn || view.library.mathlySigningIn ? view.library.mathlySignOut() : view.library.mathlySignIn()
-                }
             }
         }
 

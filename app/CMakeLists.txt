@@ -10,7 +10,8 @@ qt_add_qml_module(skyra
         Main.qml
         Theme.qml
         Library.qml
-        MathlyView.qml
+        CoursesPage.qml
+        Trail.qml
         Chat.qml
         PhoneSettings.qml
         Sidebar.qml
@@ -106,6 +107,7 @@ qt_add_qml_module(skyra
         fsrs.mjs
         reviews.mjs
         recall.mjs
+        trail.mjs
     SOURCES
         account.h account.cpp
         agent.h agent.cpp

@@ -1,6 +1,7 @@
 import QtQuick
 import "lesson.mjs" as Lesson
 import "recall.mjs" as Recall
+import "trail.mjs" as Trail
 
 QtObject {
     id: library
@@ -16,16 +17,9 @@ QtObject {
     property bool browsing
     property string reviewing
     property bool reviewsOpen
-    property bool mathlyOn
-    property bool mathlySignedIn
-    property var mathlyWaiting: null
-    property bool mathlySigningIn
-    property string mathlyProblem
-    readonly property string mathlyProblemText: ({
-        denied: qsTr("This Mathly account cannot read lessons here. Sign in with another one."),
-        offline: qsTr("Skyra cannot reach Mathly. Check your connection and try again."),
-        unknown: qsTr("Signing in to Mathly did not work. Try again.")
-    })[mathlyProblem] ?? ""
+    property string coursePage
+    property var courses: []
+    property string coursesProblem
     property string defaultProvider: "claude"
     property string defaultModel: "sonnet"
     property string defaultEffort: "low"
@@ -163,8 +157,8 @@ QtObject {
         function onCardRewritten(chat, cards) {
             library.live[chat]?.offer(cards)
         }
-        function onSuggested(chat, title, mathly) {
-            library.live[chat]?.suggest(title, mathly)
+        function onSuggested(chat, title, bound) {
+            library.live[chat]?.suggest(title, bound)
         }
         function onReading(chat, page) {
             library.live[chat]?.read(page)
@@ -208,18 +202,10 @@ QtObject {
         function onSyllabusAnswered(answer) {
             library.keepLessons(answer)
         }
-        function onMathlyAnswered(answer) {
-            if (typeof answer.id === "string")
-                return library.keepCourse(answer)
-            if (!answer.state)
-                return
-            library.mathlySigningIn = answer.state === "signing_in"
-            if (answer.state === "signing_in")
-                return Qt.openUrlExternally(answer.url)
-            library.mathlySignedIn = answer.state === "signed_in"
-            library.mathlyProblem = answer.problem ?? ""
-            if (library.mathlySignedIn && library.mathlyWaiting)
-                library.startLesson(library.mathlyWaiting.subject, library.mathlyWaiting.lesson, library.mathlyWaiting.from)
+        function onCoursesAnswered(answer) {
+            library.coursesProblem = answer.problem ?? ""
+            if (answer.courses)
+                library.keepCourses(answer.courses)
         }
         function onTitled(chat, title) {
             delete library.naming[chat]
@@ -229,13 +215,6 @@ QtObject {
         }
     }
 
-    onMathlyOnChanged: {
-        refresh()
-        if (mathlyOn)
-            Agent.mathly({ op: "status" })
-        else
-            browsing = false
-    }
     onDefaultProviderChanged: followDefault()
     onDefaultModelChanged: followDefault()
     onDefaultEffortChanged: followDefault()
@@ -307,9 +286,9 @@ QtObject {
     }
 
     function start() {
-        if (mathlyOn)
-            Agent.mathly({ op: "status" })
-        adoptMathly()
+        adoptCourses()
+        if (subjects.some(subject => subject.mathly))
+            Agent.listCourses()
         refresh()
         unnamed = ChatStore.list().filter(chat => !chat.named).map(chat => chat.chatId)
         nameNext()
@@ -324,7 +303,7 @@ QtObject {
         if (browsing)
             return
         reviewsOpen = false
-        mathlyWaiting = null
+        coursePage = ""
     }
     onCurrentChanged: {
         if (current)
@@ -356,61 +335,76 @@ QtObject {
         subjectPage = ""
     }
 
-    function openMathly() {
-        mathlyWaiting = null
-        settingsOpen = false
-        reviewsOpen = false
+    function openCourses() {
+        goHome()
         browsing = true
-        subjectPage = ""
     }
 
-    function mathlySignIn() {
-        mathlyProblem = ""
-        mathlySigningIn = true
-        Agent.mathly({ op: "signin", page: qsTr("You can close this tab and go back to Skyra.") })
+    function openCourse(id) {
+        const subject = subjects.find(known => known.mathly?.course === id)
+        if (subject)
+            return openSubject(subject.id)
+        openCourses()
+        coursePage = id
     }
 
-    function mathlySignOut() {
-        Agent.mathly({ op: "signout" })
-    }
-
-    function courseSubject(course, name, field) {
+    function courseSubject({ id: course, name, subject: field, lessons }) {
         const known = subjects.find(subject => subject.mathly?.course === course)
         if (known)
             return known
         const folder = ChatStore.subjectFolder(name)
         ChatStore.makeFolder(folder)
-        const subject = { id: ChatStore.newId(), name, folder, created: new Date().toISOString(), mathly: { course, title: name, subject: field ?? "" } }
+        const subject = Object.assign({ id: ChatStore.newId(), name, folder, created: new Date().toISOString(), mathly: { course, title: name, subject: field ?? "" } }, lessons ? { lessons: Lesson.courseLessons({ lessons }) } : {})
         subjects = subjects.concat([subject])
         ChatStore.saveSubjects(subjects)
         return subject
     }
 
-    function addCourse(course) {
-        browsing = false
-        openSubject(courseSubject(course.id, course.name, course.subject).id)
-        refresh()
+    function startCourse(id, lessonId) {
+        startLesson(courseSubject(courses.find(course => course.id === id)).id, lessonId)
     }
 
-    function adoptMathly() {
+    function lessonRows(lessons, subjectId) {
+        const chats = subjectId ? ChatStore.list().filter(chat => chat.subject === subjectId) : []
+        return lessons.map(lesson => {
+            const chat = chats.find(known => known.lesson === lesson.id && (known.plan || !known.archived)) ?? null
+            const { lit, total } = chat ? Sky.progress(chat.chatId, chat.plan ?? null) : { lit: 0, total: 0 }
+            return { lesson, chat, lit, total, done: total > 0 && lit === total }
+        })
+    }
+
+    function courseSize(steps) {
+        const done = steps.filter(step => step.done).length
+        if (done)
+            return qsTr("%1 of %2 lessons done").arg(done).arg(steps.length)
+        return qsTr("%1 in %2").arg(qsTr("%n lessons", "", steps.length)).arg(qsTr("%n chapters", "", Trail.chaptersOf(steps).length))
+    }
+
+    function courseSteps(course) {
+        const subject = subjects.find(known => known.mathly?.course === course.id)
+        return lessonRows(Lesson.courseLessons(course), subject?.id ?? "").map(({ lesson, chat, done }) => Object.assign({ done, begun: !!chat }, lesson))
+    }
+
+    function adoptCourses() {
         for (const row of ChatStore.list().filter(chat => chat.mathly && !subjectOf(chat.subject))) {
             const bound = ChatStore.load(row.chatId).mathly
             if (!bound?.course)
                 continue
-            const subject = courseSubject(bound.course, bound.kind === "course" ? bound.title : bound.courseTitle || bound.title, bound.subject)
+            const subject = courseSubject({ id: bound.course, name: bound.kind === "course" ? bound.title : bound.courseTitle || bound.title, subject: bound.subject })
             change(row.chatId, Object.assign({ subject: subject.id }, bound.kind === "lesson" ? { lesson: bound.key } : {}))
         }
     }
 
-    function keepCourse(answer) {
-        const subject = subjectOf(answer.id)
-        if (!subject)
+    function keepCourses(listed) {
+        courses = listed
+        const updated = subjects.map(subject => {
+            const course = subject.mathly && listed.find(({ id }) => id === subject.mathly.course)
+            const lessons = course && Lesson.courseLessons(course)
+            return !lessons || Lesson.sameLessons(subject.lessons, lessons) ? subject : Object.assign({}, subject, { lessons })
+        })
+        if (updated.every((subject, at) => subject === subjects[at]))
             return
-        splits = Object.assign({}, splits, { [subject.id]: answer.catalog || subject.lessons ? "" : "problem" })
-        if (!answer.catalog)
-            return
-        const lessons = Lesson.courseLessons(answer.catalog)
-        subjects = subjects.map(entry => entry.id === subject.id ? Object.assign({}, entry, { lessons }) : entry)
+        subjects = updated
         ChatStore.saveSubjects(subjects)
     }
 
@@ -717,7 +711,9 @@ QtObject {
         lastSubject = id
         next.useSubject(id)
         const subject = subjectOf(id)
-        if (subject.mathly || !subject.lessons && !splits[id])
+        if (subject.mathly)
+            Agent.listCourses()
+        else if (!subject.lessons && !splits[id])
             split(id)
     }
 
@@ -725,12 +721,8 @@ QtObject {
         const subject = subjectOf(id)
         if (splits[id] === "running")
             return
-        if (!subject.mathly || !subject.lessons)
-            splits = Object.assign({}, splits, { [id]: "running" })
-        if (subject.mathly)
-            Agent.mathly({ op: "catalog", id, course: subject.mathly.course })
-        else
-            Agent.syllabus(id, subject.folder, starting())
+        splits = Object.assign({}, splits, { [id]: "running" })
+        Agent.syllabus(id, subject.folder, starting())
     }
 
     function splitAgain(id) {
@@ -762,11 +754,6 @@ QtObject {
             return known.chatId
         }
         const subject = subjectOf(subjectId)
-        if (subject.mathly && mathlyOn && !mathlySignedIn) {
-            openMathly()
-            mathlyWaiting = { subject: subjectId, lesson: lessonId, from }
-            return ""
-        }
         const at = subject.lessons.findIndex(lesson => lesson.id === lessonId)
         const lesson = subject.lessons[at]
         const copied = from ? { picked: true, provider: from.provider, model: from.model, effort: from.effort, language: from.language } : { language: lastLanguage(subject.id) }
@@ -778,7 +765,7 @@ QtObject {
         lastChat = started.chatId
         lastSubject = subject.id
         started.fixLanguage(lesson.title)
-        started.report((subject.mathly ? Lesson.mathlyOpening(lesson.title, subject.mathly.title) : lessonOpening(lesson, subject.lessons[at - 1], subject.lessons[at + 1])) + recallNote(subject.id))
+        started.report((subject.mathly ? Lesson.courseOpening(lesson.title, subject.mathly.title) : lessonOpening(lesson, subject.lessons[at - 1], subject.lessons[at + 1])) + recallNote(subject.id))
         refresh()
         return started.chatId
     }
@@ -955,10 +942,7 @@ QtObject {
             return openChat(card.text)
         const following = followingLesson(from)
         if (following) {
-            const started = startLesson(from.subject, following.id, from)
-            if (!started)
-                return
-            from.messages.setProperty(index, "text", started)
+            from.messages.setProperty(index, "text", startLesson(from.subject, following.id, from))
             return from.save(true)
         }
         const bound = card.bound ? JSON.parse(card.bound) : from.mathly?.kind === "lesson" ? null : from.mathly
@@ -1039,7 +1023,7 @@ QtObject {
     }
 
     function whereText(chat) {
-        const where = qsTr("%1 in %2").arg(ago(chat.updated)).arg(subjectOf(chat.subject)?.name ?? (mathlyOn && chat.mathly ? "Mathly" : qsTr("Free study")))
+        const where = qsTr("%1 in %2").arg(ago(chat.updated)).arg(subjectOf(chat.subject)?.name ?? qsTr("Free study"))
         return chat.topic ? qsTr("%1, on %2").arg(where).arg(chat.topic) : where
     }
 

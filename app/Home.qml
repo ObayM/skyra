@@ -273,7 +273,7 @@ Item {
 
                         Text {
                             width: parent.width
-                            text: home.library.subjectOf(lesson.modelData.subject)?.name ?? (lesson.modelData.mathly ? "Mathly" : qsTr("Free study"))
+                            text: home.library.subjectOf(lesson.modelData.subject)?.name ?? qsTr("Free study")
                             textFormat: Text.PlainText
                             elide: Text.ElideRight
                             horizontalAlignment: Text.AlignLeft

@@ -2,6 +2,8 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls.Basic as Controls
+import "lesson.mjs" as Lesson
+import "trail.mjs" as Trail
 
 Flickable {
     id: page
@@ -11,10 +13,17 @@ Flickable {
     readonly property string subjectId: library.subjectPage
     readonly property var subject: library.subjectOf(subjectId)
     readonly property string split: library.splits[subjectId] ?? ""
-    readonly property bool splitting: split === "running"
-    readonly property bool problem: split === "problem"
-    readonly property bool empty: !!subject?.lessons && !subject.lessons.length && !splitting
-    readonly property bool course: !!subject?.mathly
+    readonly property bool splitting: course ? !entry && !lessons.length && !problem : split === "running"
+    readonly property bool problem: course ? !lessons.length && library.coursesProblem !== "" : split === "problem"
+    readonly property bool empty: (!!subject?.lessons || !!entry) && !lessons.length && !splitting && !problem
+    readonly property string courseId: subject?.mathly?.course ?? library.coursePage
+    readonly property bool course: courseId !== ""
+    readonly property var entry: library.courses.find(({ id }) => id === courseId) ?? null
+    readonly property var lessons: subject?.lessons ?? (entry ? Lesson.courseLessons(entry) : [])
+    readonly property var steps: rows.map(({ lesson, chat, done }) => Object.assign({ done, begun: !!chat }, lesson))
+    property string pointed
+    readonly property string backIcon: "M165.66,202.34a8,8,0,0,1-11.32,11.32l-80-80a8,8,0,0,1,0-11.32l80-80a8,8,0,0,1,11.32,11.32L91.31,128Z"
+    readonly property string forwardIcon: "M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"
     property var rows: []
     property var others: []
     property var nextUp: null
@@ -102,19 +111,19 @@ Flickable {
     }
 
     function refresh() {
-        if (!visible || !subject)
+        if (!visible || !subject && !course)
             return
-        const lessons = subject.lessons ?? []
-        const chats = ChatStore.list().filter(chat => chat.subject === subject.id)
+        const chats = subject ? ChatStore.list().filter(chat => chat.subject === subject.id) : []
         const ids = lessons.map(lesson => lesson.id)
-        rows = lessons.map(lesson => {
-            const chat = chats.find(known => known.lesson === lesson.id && (known.plan || !known.archived)) ?? null
-            const progress = chat ? Sky.progress(chat.chatId, chat.plan ?? null) : { lit: 0, total: 0 }
-            return { lesson, chat, lit: progress.lit, total: progress.total, done: progress.total > 0 && progress.lit === progress.total }
-        })
+        rows = library.lessonRows(lessons, subjectId)
         others = chats.filter(chat => !chat.archived && !ids.includes(chat.lesson))
         stars = Sky.count(star => chats.some(chat => chat.chatId === Sky.lessonOf(star)))
-        past = library.pastLessons(subject.id).length
+        past = subject ? library.pastLessons(subject.id).length : 0
+        if (course) {
+            const next = Trail.nextLesson(steps)
+            nextUp = rows.find(row => row.lesson.id === next?.id) ?? null
+            return
+        }
         const going = rows.filter(row => row.chat && !row.done).sort((a, b) => b.chat.updated.localeCompare(a.chat.updated))
         nextUp = going[0] ?? rows.find(row => !row.chat) ?? null
     }
@@ -132,6 +141,13 @@ Flickable {
         return qsTr("%1, %2").arg(done).arg(stars === 1 ? qsTr("1 star") : qsTr("%1 stars").arg(stars))
     }
 
+    function startLesson(id) {
+        if (subject)
+            library.startLesson(subjectId, id)
+        else
+            library.startCourse(courseId, id)
+    }
+
     function pages(lesson) {
         return lesson.file ? qsTr("Pages %1 to %2").arg(lesson.from).arg(lesson.to) : ""
     }
@@ -145,6 +161,12 @@ Flickable {
     onVisibleChanged: refresh()
     onSubjectChanged: refresh()
     onSubjectIdChanged: contentY = 0
+    onCourseIdChanged: {
+        contentY = 0
+        pointed = ""
+        refresh()
+    }
+    onLessonsChanged: refresh()
 
     Connections {
         target: page.library
@@ -166,7 +188,7 @@ Flickable {
         id: column
 
         x: (page.width - width) / 2
-        y: 40
+        y: page.course ? 16 : 40
         width: Math.min(Theme.columnWidth, page.width - 2 * Theme.sideGutter)
         spacing: 28
 
@@ -174,9 +196,19 @@ Flickable {
             width: parent.width
             spacing: 10
 
+            Button {
+                visible: page.course
+                x: Language.rightToLeft ? parent.width - width + 12 : -12
+                kind: "ghost"
+                small: true
+                icon: Language.rightToLeft ? page.forwardIcon : page.backIcon
+                label: qsTr("Courses")
+                onClicked: page.library.openCourses()
+            }
+
             Text {
                 width: parent.width
-                text: Prose.isolated(page.subject?.name ?? "")
+                text: Prose.isolated(page.subject?.name ?? page.entry?.name ?? "")
                 textFormat: Text.PlainText
                 horizontalAlignment: Text.AlignLeft
                 wrapMode: Text.Wrap
@@ -187,13 +219,83 @@ Flickable {
             }
 
             Text {
-                visible: page.rows.length > 0
+                visible: text !== ""
                 width: parent.width
-                text: page.summary()
+                text: page.course ? Prose.isolated(page.entry?.summary ?? "") : page.rows.length ? page.summary() : ""
+                textFormat: Text.PlainText
                 horizontalAlignment: Text.AlignLeft
-                color: Theme.faintText
+                wrapMode: Text.Wrap
+                color: page.course ? Theme.secondText : Theme.faintText
                 font.pixelSize: Theme.sizeBody
                 font.features: Theme.numbers
+            }
+        }
+
+        Rectangle {
+            id: sky
+
+            visible: page.course && page.rows.length > 0
+            width: parent.width
+            height: 236
+            radius: Theme.radiusCard
+            color: Theme.sidebar
+            border.color: Theme.surfaceLine
+
+            Trail {
+                id: trail
+
+                x: 24
+                y: 22
+                width: parent.width - 48
+                height: 160
+                course: page.courseId
+                lessons: page.steps
+                starSize: 12
+                shown: page.pointed
+            }
+
+            MouseArea {
+                anchors.fill: trail
+                anchors.margins: -12
+                hoverEnabled: true
+                cursorShape: page.pointed ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onPositionChanged: mouse => page.pointed = trail.lessonAt(mouse.x - 12, mouse.y - 12)?.id ?? ""
+                onExited: page.pointed = ""
+                onClicked: if (page.pointed) page.startLesson(page.pointed)
+            }
+
+            Text {
+                id: about
+
+                readonly property var lesson: page.lessons.find(({ id }) => id === page.pointed) ?? null
+
+                anchors.left: parent.left
+                anchors.leftMargin: 24
+                anchors.right: chapter.left
+                anchors.rightMargin: 24
+                y: 208 - baselineOffset
+                text: lesson ? Prose.isolated(lesson.title) : page.library.courseSize(page.steps)
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                horizontalAlignment: Text.AlignLeft
+                color: lesson ? Theme.text : Theme.secondText
+                font.pixelSize: Theme.sizeSecond
+                font.weight: lesson ? Font.Medium : Font.Normal
+                font.features: Theme.numbers
+            }
+
+            Text {
+                id: chapter
+
+                anchors.right: parent.right
+                anchors.rightMargin: 24
+                anchors.baseline: about.baseline
+                width: Math.min(implicitWidth, parent.width / 2)
+                text: about.lesson ? Prose.isolated(about.lesson.unit) : ""
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                color: Theme.secondText
+                font.pixelSize: Theme.sizeSecond
             }
         }
 
@@ -217,7 +319,7 @@ Flickable {
 
                 Thinking {
                     visible: page.splitting
-                    label: page.course ? qsTr("Loading this course from Mathly") : qsTr("Reading your books to split them into lessons")
+                    label: page.course ? qsTr("Loading the course") : qsTr("Reading your books to split them into lessons")
                 }
 
                 Label {
@@ -228,7 +330,7 @@ Flickable {
                 Text {
                     visible: !page.splitting
                     width: parent.width
-                    text: page.course ? page.problem ? qsTr("Skyra could not load this course from Mathly.") : qsTr("This course has no lessons yet.")
+                    text: page.course ? page.problem ? qsTr("Skyra could not load this course. Check your connection and try again.") : qsTr("This course has no lessons yet.")
                         : page.problem ? qsTr("Skyra could not split this folder into lessons.") : qsTr("No lessons found in %1. Add your books to this folder, then split again.").arg(page.subject?.folder ?? "")
                     horizontalAlignment: Text.AlignLeft
                     wrapMode: Text.Wrap
@@ -249,7 +351,12 @@ Flickable {
                 kind: "second"
                 small: true
                 label: page.problem ? qsTr("Try again") : qsTr("Split again")
-                onClicked: page.library.split(page.subjectId)
+                onClicked: {
+                    if (!page.course)
+                        return page.library.split(page.subjectId)
+                    page.library.coursesProblem = ""
+                    Agent.listCourses()
+                }
             }
         }
 
@@ -316,7 +423,7 @@ Flickable {
                 spacing: 6
 
                 Label {
-                    text: qsTr("Next up")
+                    text: page.course && !page.steps.some(step => step.done || step.begun) ? qsTr("Starts with") : qsTr("Next up")
                 }
 
                 Text {
@@ -350,13 +457,13 @@ Flickable {
                 anchors.right: parent.right
                 anchors.rightMargin: Theme.cardPadding
                 anchors.verticalCenter: parent.verticalCenter
-                label: page.nextUp?.chat ? qsTr("Continue") : qsTr("Start lesson")
-                onClicked: page.library.startLesson(page.subjectId, page.nextUp.lesson.id)
+                label: page.nextUp?.chat ? qsTr("Continue") : page.course && !page.subject ? qsTr("Start course") : qsTr("Start lesson")
+                onClicked: page.startLesson(page.nextUp.lesson.id)
             }
         }
 
         Column {
-            visible: page.rows.length > 0 || page.splitting
+            visible: !page.course && page.rows.length > 0 || page.splitting
             width: parent.width
             spacing: 2
 
@@ -389,7 +496,7 @@ Flickable {
             }
 
             Repeater {
-                model: page.rows
+                model: page.course ? [] : page.rows
 
                 Column {
                     id: lessonItem
@@ -417,6 +524,109 @@ Flickable {
                         lit: lessonItem.modelData.lit
                         total: lessonItem.modelData.total
                         onClicked: page.library.startLesson(page.subjectId, lessonItem.modelData.lesson.id)
+                    }
+                }
+            }
+        }
+
+        Repeater {
+            model: page.course ? Trail.chaptersOf(page.steps) : []
+
+            Column {
+                id: chapterList
+
+                required property var modelData
+                readonly property int done: modelData.lessons.filter(step => step.done).length
+
+                width: column.width
+                spacing: 2
+
+                Item {
+                    width: parent.width
+                    height: title.height + 6
+
+                    Text {
+                        id: title
+
+                        anchors.left: parent.left
+                        anchors.right: tallied.left
+                        anchors.rightMargin: 16
+                        text: Prose.isolated(chapterList.modelData.name)
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        horizontalAlignment: Text.AlignLeft
+                        color: Theme.secondText
+                        font.pixelSize: Theme.sizeSecond
+                        font.weight: Font.Medium
+                    }
+
+                    Text {
+                        id: tallied
+
+                        anchors.right: parent.right
+                        text: chapterList.done ? qsTr("%1 of %2").arg(chapterList.done).arg(chapterList.modelData.lessons.length) : ""
+                        color: Theme.faintText
+                        font.pixelSize: Theme.sizeSecond
+                        font.features: Theme.numbers
+                    }
+                }
+
+                Repeater {
+                    model: chapterList.modelData.lessons
+
+                    Pressable {
+                        id: step
+
+                        required property var modelData
+                        readonly property bool next: page.nextUp?.lesson.id === modelData.id
+
+                        x: -14
+                        width: parent.width + 28
+                        height: 46
+                        pressScale: Theme.rowPressScale
+                        Accessible.role: Accessible.Button
+                        Accessible.name: modelData.title
+                        onEntered: page.pointed = modelData.id
+                        onExited: if (page.pointed === modelData.id) page.pointed = ""
+                        onClicked: page.startLesson(modelData.id)
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: Theme.radiusRow
+                            color: step.containsMouse || page.pointed === step.modelData.id ? Theme.raised : "transparent"
+
+                            Behavior on color {
+                                ColorAnimation {
+                                    duration: Theme.hoverDuration
+                                }
+                            }
+                        }
+
+                        Star {
+                            id: mark
+
+                            anchors.left: parent.left
+                            anchors.leftMargin: 14
+                            anchors.verticalCenter: parent.verticalCenter
+                            size: 13
+                            color: step.modelData.done ? Theme.text : Theme.faintText
+                            opacity: step.modelData.done || step.next ? 1 : 0.5
+                        }
+
+                        Text {
+                            anchors.left: mark.right
+                            anchors.leftMargin: 14
+                            anchors.right: parent.right
+                            anchors.rightMargin: 14
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Prose.isolated(step.modelData.title)
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            horizontalAlignment: Text.AlignLeft
+                            color: step.modelData.done || step.next || step.containsMouse ? Theme.text : Theme.secondText
+                            font.pixelSize: Theme.sizeBody
+                            font.weight: step.next ? Font.Medium : Font.Normal
+                        }
                     }
                 }
             }

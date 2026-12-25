@@ -162,9 +162,17 @@ QtObject {
 
     function open() {
         const examSoFar = exam ? Object.assign({}, exam, { marks: marks.map(({ number, result, concept }) => ({ number, result, concept })), finished: examEnd !== null }) : null
-        Agent.open(chatId, cwd, session, { folder, name: subjectName, field: subjectEntry?.field ?? "", memory: ChatStore.notesFile(folder), bound: mathly ? JSON.stringify(mathly) : "", exam: examSoFar, review }, { provider, model, effort })
+        Agent.open(chatId, cwd, session, { folder, name: subjectName, field: subjectEntry?.field ?? "", memory: ChatStore.notesFile(folder), bound: courseBound(), exam: examSoFar, review }, { provider, model, effort })
         tellLesson()
         tellPlan()
+    }
+
+    function courseBound() {
+        if (review)
+            return ""
+        const course = subjectEntry?.mathly
+        const bound = mathly ?? (course ? { kind: "course", course: course.course, title: course.title, subject: course.subject } : null)
+        return bound ? JSON.stringify(bound) : ""
     }
 
     function tellLesson() {

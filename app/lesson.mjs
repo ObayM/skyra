@@ -32,10 +32,14 @@ export function mathNotation(language, subject) {
     return language === "ar" && (!subject || subjectNotation(subject) === "book") ? "ar" : "latin"
 }
 
-export function mathlyOpening(title, course) {
-    return `<mathly_start>The learner picked the lesson "${title}"${course ? ` from the course "${course}"` : ""} on Mathly to learn now.</mathly_start>`
+export function courseOpening(title, course) {
+    return `<course_start>The learner opened the lesson "${title}"${course ? ` of the course "${course}"` : ""} to learn now.</course_start>`
 }
 
-export function courseLessons({ units = [] }) {
-    return [].concat(...units.map(unit => unit.lessons.map(lesson => ({ id: lesson.key, title: lesson.title || lesson.key, unit: unit.name ?? "", summary: lesson.summary ?? "" }))))
+export function courseLessons({ lessons }) {
+    return lessons.map(({ key, title, unit, summary, practice }) => ({ id: key, title: title || key, unit: unit ?? "", summary: summary ?? "", practice: !!practice }))
+}
+
+export function sameLessons(before = [], after) {
+    return before.length === after.length && after.every((lesson, at) => Object.keys(lesson).every(key => lesson[key] === before[at][key]))
 }

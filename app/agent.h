@@ -42,7 +42,7 @@ public:
     Q_INVOKABLE void signIn(const QString &provider);
     Q_INVOKABLE QVariantMap apiSetup() const;
     Q_INVOKABLE void setApi(const QString &preset, const QString &baseUrl, const QString &key);
-    Q_INVOKABLE void mathly(const QVariantMap &message);
+    Q_INVOKABLE void listCourses();
     Q_INVOKABLE void phone(const QVariantMap &message);
     Q_INVOKABLE void syllabus(const QString &subject, const QString &folder, const QVariantMap &choice);
 
@@ -62,7 +62,7 @@ signals:
     void padMarked(const QString &chat, int wrong);
     void photoMarked(const QString &chat, const QVariantList &box);
     void planned(const QString &chat, const QVariantMap &plan);
-    void suggested(const QString &chat, const QString &title, const QString &mathly);
+    void suggested(const QString &chat, const QString &title, const QString &bound);
     void cardsProposed(const QString &chat, const QVariantList &cards);
     void cardRewritten(const QString &chat, const QVariantList &cards);
     void examMarked(const QString &chat, const QVariantMap &mark);
@@ -71,7 +71,7 @@ signals:
     void failed(const QString &chat, const QString &kind, const QString &resetsAt);
     void titled(const QString &chat, const QString &title);
     void fieldGuessed(const QString &chat, const QString &field);
-    void mathlyAnswered(const QVariantMap &answer);
+    void coursesAnswered(const QVariantMap &answer);
     void phoneAnswered(const QVariantMap &answer);
     void syllabusAnswered(const QVariantMap &answer);
 

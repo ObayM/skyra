@@ -22,6 +22,7 @@ Window {
     property string pronouns
     property int dailyReviews: 20
     property bool signInOfferClosed
+    property string coursesLanguage
     property bool motion: true
     property string appearance: "system"
     readonly property bool light: appearance === "light" || appearance === "system" && Application.styleHints.colorScheme === Qt.ColorScheme.Light
@@ -116,7 +117,7 @@ Window {
     Binding {
         target: Agent
         property: "profile"
-        value: ({ guess: window.guessFirst, pronouns: window.pronouns, mathly: library.mathlyOn && library.mathlySignedIn })
+        value: ({ guess: window.guessFirst, pronouns: window.pronouns })
     }
 
     Binding {
@@ -202,17 +203,15 @@ Window {
         property alias foldedGroups: library.foldedGroups
         property alias interfaceLanguage: window.interfaceLanguage
         property alias padEdge: window.padEdge
-        property alias mathly: library.mathlyOn
-        property alias mathlySignedIn: library.mathlySignedIn
+        property alias coursesLanguage: window.coursesLanguage
     }
 
     Connections {
         target: ChatStore
 
         function onSettingArrived(key, value) {
-            const owner = key === "mathly" ? library : window
-            const name = key === "mathly" ? "mathlyOn" : key
-            owner[name] = typeof owner[name] === "boolean" ? value === true || value === "true" : typeof owner[name] === "number" ? Number(value) : value
+            if (key in window)
+                window[key] = typeof window[key] === "boolean" ? value === true || value === "true" : typeof window[key] === "number" ? Number(value) : value
         }
     }
 
@@ -342,7 +341,6 @@ Window {
 
             width: parent.width
             chat: library.settingsOpen || library.browsing ? null : library.current
-            mathlyShown: library.mathlyOn
             padOpen: window.padOpen
             sidebarOpen: window.sidebarOpen
             scrolled: chatView.visible && !chatView.atYBeginning && !examBar.visible
@@ -365,12 +363,12 @@ Window {
         }
 
         SubjectPage {
-            visible: window.subjectShown
+            visible: window.subjectShown || library.browsing && library.coursePage !== ""
             anchors.top: topBar.bottom
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: composer.height - composer.boxHeight
+            anchors.bottomMargin: composer.visible ? composer.height - composer.boxHeight : 0
             width: parent.width
-            covered: composer.boxHeight
+            covered: composer.visible ? composer.boxHeight : 64
             library: library
         }
 
@@ -437,16 +435,16 @@ Window {
         }
 
         Loader {
-            id: mathlyView
-
-            active: library.browsing && !library.reviewsOpen
+            active: library.browsing && !library.reviewsOpen && !library.coursePage
             anchors.top: topBar.bottom
             anchors.bottom: parent.bottom
             width: parent.width
             onLoaded: item.forceActiveFocus()
 
-            sourceComponent: MathlyView {
+            sourceComponent: CoursesPage {
                 library: window.library
+                chosen: window.coursesLanguage
+                onLanguagePicked: language => window.coursesLanguage = language
             }
         }
 
@@ -708,6 +706,8 @@ Window {
         onActivated: {
             if (reviewsPage.item?.goBack())
                 return
+            if (library.coursePage)
+                return library.openCourses()
             library.browsing = false
             composer.focusInput()
         }

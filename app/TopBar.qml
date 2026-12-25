@@ -6,7 +6,6 @@ Item {
     property Chat chat
     property bool padOpen
     property bool scrolled
-    property bool mathlyShown
     property bool sidebarOpen
 
     signal padToggled
@@ -14,7 +13,7 @@ Item {
     signal pinToggled
     signal examAsked
 
-    readonly property string group: chat ? chat.subjectName || (mathlyShown && chat.mathly ? "Mathly" : qsTr("Free study")) : ""
+    readonly property string group: chat ? chat.subjectName || qsTr("Free study") : ""
     readonly property real room: width - 2 * Theme.sideGutter - sidebarToggle.width - (pin.visible ? 42 : 0) - (padToggle.visible ? padToggle.width + 10 : 0) - (examButton.visible ? examButton.width + 8 : 0)
 
     height: Theme.topBarHeight

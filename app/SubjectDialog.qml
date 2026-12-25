@@ -116,16 +116,15 @@ Controls.Popup {
             Button {
                 id: course
 
-                visible: dialog.library.mathlyOn
                 anchors.right: parent.right
                 anchors.rightMargin: -10
                 anchors.verticalCenter: parent.verticalCenter
                 kind: "ghost"
                 small: true
-                label: qsTr("Add Mathly course")
+                label: qsTr("Pick a course")
                 onClicked: {
                     dialog.close()
-                    dialog.library.openMathly()
+                    dialog.library.openCourses()
                 }
             }
         }

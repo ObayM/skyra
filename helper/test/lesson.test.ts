@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { firstLanguage, languageOf, mathNotation, subjectNotation } from "../../app/lesson.mjs"
+import { courseLessons, firstLanguage, languageOf, mathNotation, sameLessons, subjectNotation } from "../../app/lesson.mjs"
 
 test("a set teaching language wins over the message", () => {
   expect(languageOf("ar", "How do I differentiate sin x?", "en")).toBe("ar")
@@ -54,4 +54,13 @@ test("a subject's own notation choice wins over its name", () => {
   expect(subjectNotation({ name: "Chemistry", notation: "book" })).toBe("book")
   expect(mathNotation("ar", { name: "Calculus", notation: "latin" })).toBe("latin")
   expect(subjectNotation({ name: "Calculus" })).toBe("book")
+})
+
+test("a course's lessons only count as changed when something in them did", () => {
+  const course = (title: string) => courseLessons({ lessons: [{ key: "a", title, unit: null, summary: null, practice: false }] })
+  expect(course("A")).toEqual([{ id: "a", title: "A", unit: "", summary: "", practice: false }])
+  expect(sameLessons([{ unit: "", title: "A", summary: "", practice: false, id: "a" }], course("A"))).toBe(true)
+  expect(sameLessons(course("A"), course("B"))).toBe(false)
+  expect(sameLessons([{ id: "a", title: "A", unit: "", summary: "" }], course("A"))).toBe(false)
+  expect(sameLessons(undefined, course("A"))).toBe(false)
 })

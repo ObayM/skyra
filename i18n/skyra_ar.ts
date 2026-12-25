@@ -798,6 +798,53 @@
     </message>
 </context>
 <context>
+    <name>CoursesPage</name>
+    <message>
+        <source>Physics</source>
+        <translation>الفيزياء</translation>
+    </message>
+    <message>
+        <source>Chemistry</source>
+        <translation>الكيمياء</translation>
+    </message>
+    <message>
+        <source>Maths</source>
+        <translation>الرياضيات</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>متابعة</translation>
+    </message>
+    <message>
+        <source>Courses</source>
+        <translation>المقررات</translation>
+    </message>
+    <message>
+        <source>Pick one and your agent teaches it, lesson by lesson. Each star is a lesson.</source>
+        <translation>اختر مقررًا ويشرحه لك مساعدك درسًا بعد درس. كل نجمة درس.</translation>
+    </message>
+    <message>
+        <source>Skyra cannot reach the courses</source>
+        <translation>لا يمكن لـ Skyra الوصول إلى المقررات</translation>
+    </message>
+    <message>
+        <source>The courses did not load</source>
+        <translation>لم تُحمَّل المقررات</translation>
+    </message>
+    <message>
+        <source>Check your connection and try again.</source>
+        <translation>تحقّق من اتصالك وحاول مجددًا.</translation>
+    </message>
+    <message>
+        <source>Try again in a moment.</source>
+        <translation>حاول مجددًا بعد لحظة.</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>حاول مجددًا</translation>
+    </message>
+</context>
+<context>
     <name>DecksTab</name>
     <message>
         <source>Free study</source>
@@ -1313,20 +1360,8 @@ Two things and you&apos;re in.</source>
 خطوتان وتبدأ.</translation>
     </message>
     <message>
-        <source>Your first subject</source>
-        <translation>مادتك الأولى</translation>
-    </message>
-    <message>
         <source>%1, %2</source>
         <translation>%1، %2</translation>
-    </message>
-    <message>
-        <source>Optional. Make one for a course you take, or just ask anything.</source>
-        <translation>اختياري. أنشئ مادة لمنهج تدرسه، أو اسأل عن أي شيء.</translation>
-    </message>
-    <message>
-        <source>New subject</source>
-        <translation>مادة جديدة</translation>
     </message>
     <message>
         <source>Your agent</source>
@@ -1363,6 +1398,26 @@ Two things and you&apos;re in.</source>
     <message>
         <source>Ready</source>
         <translation>جاهز</translation>
+    </message>
+    <message>
+        <source>Your books</source>
+        <translation>كتبك</translation>
+    </message>
+    <message>
+        <source>No books with you?</source>
+        <translation>ليست معك كتب؟</translation>
+    </message>
+    <message>
+        <source>Pick a course</source>
+        <translation>اختر مقررًا</translation>
+    </message>
+    <message>
+        <source>Choose a folder and Skyra teaches from its pages.</source>
+        <translation>اختر مجلدًا ويشرح لك Skyra من صفحاته.</translation>
+    </message>
+    <message>
+        <source>Choose folder</source>
+        <translation>اختر مجلدًا</translation>
     </message>
     <message>
         <source>Sign in</source>
@@ -1469,22 +1524,6 @@ Two things and you&apos;re in.</source>
 <context>
     <name>Library</name>
     <message>
-        <source>This Mathly account cannot read lessons here. Sign in with another one.</source>
-        <translation>لا يستطيع حساب Mathly هذا قراءة الدروس هنا. سجّل الدخول بحساب آخر.</translation>
-    </message>
-    <message>
-        <source>Skyra cannot reach Mathly. Check your connection and try again.</source>
-        <translation>لا يمكن لـ Skyra الوصول إلى Mathly. تحقّق من اتصالك وحاول مجددًا.</translation>
-    </message>
-    <message>
-        <source>Signing in to Mathly did not work. Try again.</source>
-        <translation>لم ينجح تسجيل الدخول إلى Mathly. حاول مجددًا.</translation>
-    </message>
-    <message>
-        <source>You can close this tab and go back to Skyra.</source>
-        <translation>يمكنك إغلاق علامة التبويب هذه والعودة إلى Skyra.</translation>
-    </message>
-    <message>
         <source>Review cards for past lessons</source>
         <translation>بطاقات مراجعة للدروس السابقة</translation>
     </message>
@@ -1515,6 +1554,32 @@ Two things and you&apos;re in.</source>
     <message>
         <source>%1 in %2</source>
         <translation>%1 في %2</translation>
+    </message>
+    <message>
+        <source>%1 of %2 lessons done</source>
+        <translation>أُنجز %1 من %2 من الدروس</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n lessons</source>
+        <translation>
+            <numerusform>لا توجد دروس</numerusform>
+            <numerusform>درس واحد</numerusform>
+            <numerusform>درسان</numerusform>
+            <numerusform>%n دروس</numerusform>
+            <numerusform>%n درسًا</numerusform>
+            <numerusform>%n درس</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n chapters</source>
+        <translation>
+            <numerusform>لا توجد فصول</numerusform>
+            <numerusform>فصل واحد</numerusform>
+            <numerusform>فصلين</numerusform>
+            <numerusform>%n فصول</numerusform>
+            <numerusform>%n فصلًا</numerusform>
+            <numerusform>%n فصل</numerusform>
+        </translation>
     </message>
     <message>
         <source>%1, on %2</source>
@@ -1662,111 +1727,6 @@ Two things and you&apos;re in.</source>
     <message>
         <source>Keep working</source>
         <translation>مواصلة العمل</translation>
-    </message>
-</context>
-<context>
-    <name>MathlyView</name>
-    <message>
-        <source>Maths</source>
-        <translation>الرياضيات</translation>
-    </message>
-    <message>
-        <source>Physics</source>
-        <translation>الفيزياء</translation>
-    </message>
-    <message>
-        <source>Chemistry</source>
-        <translation>الكيمياء</translation>
-    </message>
-    <message>
-        <source>1 unit</source>
-        <translation>وحدة واحدة</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n units</source>
-        <translation>
-            <numerusform>لا توجد وحدات</numerusform>
-            <numerusform>وحدة واحدة</numerusform>
-            <numerusform>وحدتان</numerusform>
-            <numerusform>%n وحدات</numerusform>
-            <numerusform>%n وحدة</numerusform>
-            <numerusform>%n وحدة</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>1 lesson</source>
-        <translation>درس واحد</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n lessons</source>
-        <translation>
-            <numerusform>لا توجد دروس</numerusform>
-            <numerusform>درس واحد</numerusform>
-            <numerusform>درسان</numerusform>
-            <numerusform>%n دروس</numerusform>
-            <numerusform>%n درسًا</numerusform>
-            <numerusform>%n درس</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>%1, %2</source>
-        <translation>%1، %2</translation>
-    </message>
-    <message>
-        <source>Pick a course to add it as a subject. Its lessons show on the subject&apos;s page.</source>
-        <translation>اختر مقررًا لإضافته كمادة. تظهر دروسه في صفحة المادة.</translation>
-    </message>
-    <message>
-        <source>Sign in to Mathly</source>
-        <translation>تسجيل الدخول إلى Mathly</translation>
-    </message>
-    <message>
-        <source>Your lesson starts once you sign in.</source>
-        <translation>يبدأ درسك فور تسجيل دخولك.</translation>
-    </message>
-    <message>
-        <source>Skyra opened your browser. Finish signing in there.</source>
-        <translation>فتح Skyra متصفحك. أكمِل تسجيل الدخول هناك.</translation>
-    </message>
-    <message>
-        <source>Its courses show here once you sign in.</source>
-        <translation>تظهر مقرراته هنا بمجرد تسجيل دخولك.</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>إلغاء</translation>
-    </message>
-    <message>
-        <source>Sign in</source>
-        <translation>تسجيل الدخول</translation>
-    </message>
-    <message>
-        <source>Skyra cannot reach Mathly</source>
-        <translation>لا يمكن لـ Skyra الوصول إلى Mathly</translation>
-    </message>
-    <message>
-        <source>Mathly did not answer</source>
-        <translation>لم يستجب Mathly</translation>
-    </message>
-    <message>
-        <source>Check your connection and try again.</source>
-        <translation>تحقّق من اتصالك وحاول مجددًا.</translation>
-    </message>
-    <message>
-        <source>Try again in a moment.</source>
-        <translation>حاول مجددًا بعد لحظة.</translation>
-    </message>
-    <message>
-        <source>Try again</source>
-        <translation>حاول مجددًا</translation>
-    </message>
-    <message>
-        <source>No courses yet</source>
-        <translation>لا توجد مقررات بعد</translation>
-    </message>
-    <message>
-        <source>Mathly&apos;s courses show here once it has some.</source>
-        <translation>تظهر مقررات Mathly هنا عندما تتوفر.</translation>
     </message>
 </context>
 <context>
@@ -2462,10 +2422,6 @@ Two things and you&apos;re in.</source>
         <translation>اللغة التي يشرح بها المساعد. يأخذ خيار «حسب لغتي» لغة أول رسالة في كل درس.</translation>
     </message>
     <message>
-        <source>Experimental</source>
-        <translation>تجريبي</translation>
-    </message>
-    <message>
         <source>Account</source>
         <translation>الحساب</translation>
     </message>
@@ -2594,42 +2550,6 @@ Two things and you&apos;re in.</source>
         <translation>مساعدوك</translation>
     </message>
     <message>
-        <source>Still being tried. They may change or go away.</source>
-        <translation>لا تزال قيد التجربة. قد تتغير أو تُزال.</translation>
-    </message>
-    <message>
-        <source>Learn Mathly&apos;s courses, units and lessons here. Your agent uses them as a reference and teaches in its own way.</source>
-        <translation>تعلّم مقررات Mathly ووحداتها ودروسها هنا. يستخدمها مساعدك كمرجع ويشرح بطريقته.</translation>
-    </message>
-    <message>
-        <source>Mathly account</source>
-        <translation>حساب Mathly</translation>
-    </message>
-    <message>
-        <source>Skyra opened your browser. Finish signing in there.</source>
-        <translation>فتح Skyra متصفحك. أكمِل تسجيل الدخول هناك.</translation>
-    </message>
-    <message>
-        <source>Sign in to browse its courses.</source>
-        <translation>سجّل الدخول لتصفّح مقرراته.</translation>
-    </message>
-    <message>
-        <source>Signed in. Add a course with New subject.</source>
-        <translation>تم تسجيل الدخول. أضِف مقررًا عبر مادة جديدة.</translation>
-    </message>
-    <message>
-        <source>Sign out</source>
-        <translation>تسجيل الخروج</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>إلغاء</translation>
-    </message>
-    <message>
-        <source>Sign in</source>
-        <translation>تسجيل الدخول</translation>
-    </message>
-    <message>
         <source>New chat</source>
         <translation>محادثة جديدة</translation>
     </message>
@@ -2729,12 +2649,12 @@ Two things and you&apos;re in.</source>
         <translation>لوحة المفاتيح</translation>
     </message>
     <message>
-        <source>Experimental</source>
-        <translation>تجريبي</translation>
-    </message>
-    <message>
         <source>Reviews</source>
         <translation>المراجعات</translation>
+    </message>
+    <message>
+        <source>Courses</source>
+        <translation>المقررات</translation>
     </message>
     <message>
         <source>Search</source>
@@ -3005,8 +2925,8 @@ Two things and you&apos;re in.</source>
         <translation>مادة جديدة</translation>
     </message>
     <message>
-        <source>Add Mathly course</source>
-        <translation>إضافة مقرر من Mathly</translation>
+        <source>Pick a course</source>
+        <translation>اختر مقررًا</translation>
     </message>
     <message>
         <source>Subject name</source>
@@ -3080,10 +3000,6 @@ Two things and you&apos;re in.</source>
         <translation>الصفحات من %1 إلى %2</translation>
     </message>
     <message>
-        <source>Loading this course from Mathly</source>
-        <translation>جارٍ تحميل هذا المقرر من Mathly</translation>
-    </message>
-    <message>
         <source>Reading your books to split them into lessons</source>
         <translation>جارٍ قراءة كتبك لتقسيمها إلى دروس</translation>
     </message>
@@ -3092,12 +3008,20 @@ Two things and you&apos;re in.</source>
         <translation>يستغرق هذا نحو دقيقة.</translation>
     </message>
     <message>
-        <source>Skyra could not load this course from Mathly.</source>
-        <translation>لم يتمكن Skyra من تحميل هذا المقرر من Mathly.</translation>
+        <source>Courses</source>
+        <translation>المقررات</translation>
+    </message>
+    <message>
+        <source>Loading the course</source>
+        <translation>جارٍ تحميل المقرر</translation>
     </message>
     <message>
         <source>This course has no lessons yet.</source>
         <translation>لا يحتوي هذا المقرر على دروس بعد.</translation>
+    </message>
+    <message>
+        <source>Skyra could not load this course. Check your connection and try again.</source>
+        <translation>لم يتمكن Skyra من تحميل هذا المقرر. تحقّق من اتصالك وحاول مجددًا.</translation>
     </message>
     <message>
         <source>Skyra could not split this folder into lessons.</source>
@@ -3139,12 +3063,24 @@ Two things and you&apos;re in.</source>
         <translation>التالي</translation>
     </message>
     <message>
+        <source>Starts with</source>
+        <translation>يبدأ بدرس</translation>
+    </message>
+    <message>
         <source>Continue</source>
         <translation>متابعة</translation>
     </message>
     <message>
         <source>Start lesson</source>
         <translation>بدء الدرس</translation>
+    </message>
+    <message>
+        <source>Start course</source>
+        <translation>ابدأ المقرر</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 من %2</translation>
     </message>
     <message numerus="yes">
         <source>%n past lessons have no review cards yet.</source>
