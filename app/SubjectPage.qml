@@ -581,7 +581,7 @@ Flickable {
                         readonly property bool next: page.nextUp?.lesson.id === modelData.id
 
                         x: -14
-                        width: parent.width + 28
+                        width: chapterList.width + 28
                         height: 46
                         pressScale: Theme.rowPressScale
                         Accessible.role: Accessible.Button
