@@ -2,7 +2,7 @@ import { memo, useEffect, type ReactNode } from "react"
 import { Image, View } from "react-native"
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from "react-native-reanimated"
 import type { Chart, ChartLine, ChartStar } from "./chart"
-import { useInk } from "./look"
+import { useInk, type Ink } from "./look"
 import { hash } from "./shape"
 
 const sparkle = require("./sparkle.png")
@@ -33,9 +33,9 @@ function Twinkle({ delay, children }: { delay: number; children: ReactNode }) {
   return <Animated.View style={style}>{children}</Animated.View>
 }
 
-function Mark({ star, thickness, color, motion }: { star: ChartStar; thickness: number; color: string; motion: boolean }) {
+function Mark({ star, thickness, ink, motion }: { star: ChartStar; thickness: number; ink: Ink; motion: boolean }) {
   const Shape = star.sparkle ? Sparkle : Dot
-  const mark = <Shape x={star.x} y={star.y} size={star.size * thickness} color={color} opacity={star.opacity} />
+  const mark = <Shape x={star.x} y={star.y} size={star.size * thickness} color={star.star.held ? ink.held : ink.star} opacity={star.opacity} />
   return star.twinkles && motion ? <Twinkle delay={hash(star.star.skill) % 4000}>{mark}</Twinkle> : mark
 }
 
@@ -45,7 +45,7 @@ export const Stars = memo(function Stars({ chart, thickness, motion }: { chart: 
     <View collapsable={false} style={{ width: chart.width, height: chart.height }}>
       {chart.lines.map((line, i) => <Edge key={`line${i}`} line={line} width={0.8 * thickness} color={ink.line} />)}
       {chart.specks.map(({ x, y, size, opacity }, i) => <Dot key={`speck${i}`} x={x} y={y} size={size * thickness} color={ink.star} opacity={opacity} />)}
-      {chart.stars.map((star, i) => <Mark key={`star${i}`} star={star} thickness={thickness} color={ink.star} motion={motion} />)}
+      {chart.stars.map((star, i) => <Mark key={`star${i}`} star={star} thickness={thickness} ink={ink} motion={motion} />)}
     </View>
   )
 })

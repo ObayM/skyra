@@ -46,7 +46,7 @@ function drawLesson(box: LessonBox, bright: boolean) {
   const stars = placed.map((point): ChartStar => {
     const { star, x, y, kind } = point
     if (star.planned) return { star, x, y, size: 7, sparkle: true, opacity: 0.35, twinkles: false }
-    const sparkle = point === newest || kind === 3
+    const sparkle = point === newest || kind === 3 || star.held
     return { star, x, y, sparkle, size: point === newest ? 12 : sparkle ? 9 : 1.8 + kind, opacity: star.due.length ? shown * 0.45 : shown, twinkles: hash(star.skill) % 13 === 0 }
   })
   const lines = lit.slice(1).map((to, i): ChartLine => {

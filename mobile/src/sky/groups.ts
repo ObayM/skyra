@@ -2,7 +2,7 @@ import { after, between, isDue } from "../../../app/reviews.mjs"
 import type { Card, Chat, Star, Subject } from "../data/records"
 import { keyOf } from "./shape"
 
-export type SkyStar = { id: string; lesson: string; skill: string; planned: boolean; dropped: boolean; cards: Card[]; due: string[]; back: number | null }
+export type SkyStar = { id: string; lesson: string; skill: string; planned: boolean; dropped: boolean; held: boolean; cards: Card[]; due: string[]; back: number | null }
 export type SkyLesson = { id: string; title: string; subject: string; started: string; stars: SkyStar[]; extras: SkyStar[] }
 export type Group = { id: string; name: string; lessons: SkyLesson[] }
 export type Records = { chats: Chat[]; stars: Star[]; subjects: Subject[]; cards: Card[] }
@@ -34,11 +34,13 @@ export function groupsOf({ chats, stars, subjects, cards }: Records, today: stri
   const earned = gathered(stars, lessonOf)
   const cardsOf = gathered(cards, card => cardKey(card.chat ?? "", card.concept ?? ""))
 
+  const held = new Set(stars.filter(star => star.held).map(star => cardKey(lessonOf(star), star.skill)))
+
   const starOf = (chat: Chat, skill: string, planned: boolean, dropped = false): SkyStar => {
     const id = cardKey(chat.id, skill)
     const own = cardsOf.get(id) ?? []
     const due = own.filter(card => isDue(card, today)).map(card => card.id)
-    return { id, lesson: chat.id, skill, planned, dropped, cards: own, due, back: due.length ? 0 : own.length ? Math.min(...own.map(card => daysUntil(card, today))) : null }
+    return { id, lesson: chat.id, skill, planned, dropped, held: held.has(id), cards: own, due, back: due.length ? 0 : own.length ? Math.min(...own.map(card => daysUntil(card, today))) : null }
   }
 
   const lessonFrom = (chat: Chat, subject: string): SkyLesson => {
