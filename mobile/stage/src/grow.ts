@@ -5,7 +5,7 @@ type Growth = Extract<ToStage, { type: "grow" }>
 
 const messagesOf = ({ messages, reply }: Step) => (reply ? [...messages, reply] : messages)
 
-export function grown(lesson: Lesson, { steps, messages, notation, title, tail }: Growth): Lesson {
+export function grown(lesson: Lesson, { steps, messages, notation, title, tail, canAsk }: Growth): Lesson {
   const known = new Map(lesson.steps.flatMap(messagesOf).map(message => [message.id, message]))
   const before = new Map(lesson.steps.map(step => [step.id, step]))
   for (const message of messages) known.set(message.id, posedAsBefore(message, known.get(message.id)))
@@ -14,7 +14,7 @@ export function grown(lesson: Lesson, { steps, messages, notation, title, tail }
     const old = before.get(id)
     return old && isSame(old, step) ? old : step
   })
-  return { ...lesson, steps: next, notation, title, tail }
+  return { ...lesson, steps: next, notation, title, tail, canAsk }
 }
 
 const posedAsBefore = (message: Message, old?: Message) => (old?.pose && message.pose ? { ...message, pose: old.pose } : message)

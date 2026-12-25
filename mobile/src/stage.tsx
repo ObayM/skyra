@@ -16,7 +16,7 @@ export type Face = {
   notation: "ar" | "latin"
   source: string
 }
-export type Press = { does: "check" | "retry" | "next" | "done" | "return" | "exercise"; ready: boolean }
+export type Press = { does: "check" | "retry" | "step" | "read" | "next" | "done" | "return" | "exercise"; ready: boolean }
 
 type Order =
   | { type: "review"; cards: Face[]; at: number; flipped?: boolean; still?: boolean }
@@ -33,7 +33,7 @@ export type News =
   | { type: "step"; at: number }
   | ({ type: "button" } & Press)
   | { type: "answered" | "drafted"; id: string; value: unknown }
-  | { type: "hinted" | "revealed" | "kept"; id: string }
+  | { type: "hinted" | "revealed" | "didnt_click" | "kept"; id: string }
   | { type: "dropped"; id: string; at: number }
   | { type: "moved"; id: string; values: Record<string, unknown> }
   | { type: "moment"; kind: keyof typeof buzz }

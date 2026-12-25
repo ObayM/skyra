@@ -87,6 +87,9 @@ export function Lesson({ store, computer: { live, link, library }, chat, onOpen,
         return chat.hint(news.id)
       case "revealed":
         return chat.showAnswer(news.id)
+      case "didnt_click":
+        chat.didntClick(news.id, say.didntClick)
+        return goToReply()
       case "moved":
         return chat.moveScene(news.id, news.values)
       case "dropped":
@@ -96,12 +99,16 @@ export function Lesson({ store, computer: { live, link, library }, chat, onOpen,
     }
   })
 
-  useEffect(() => post({ type: "lesson", id: visit, steps, at, notation: view.notation, title: view.title, tail }))
+  useEffect(() => post({ type: "lesson", id: visit, steps, at, notation: view.notation, title: view.title, tail, canAsk: !view.busy && !view.exam }))
 
   const ask = (text: string, photo?: Shot) => {
     setAsking(false)
     if (view.busy) return chat.steer(text)
     chat.send(text, at < last ? { step: steps[at]!.id, text: textOf(steps[at]!) } : undefined, photo)
+    goToReply()
+  }
+
+  function goToReply() {
     const { messages, after } = chat.view()
     const { steps: next, live } = layOut(messages, after)
     goTo(live, next)
@@ -129,6 +136,8 @@ export function Lesson({ store, computer: { live, link, library }, chat, onOpen,
     const pressStage = () => post({ type: "press" })
     if (press.does === "check") return { label: words.check, disabled: !press.ready, onPress: pressStage }
     if (press.does === "retry") return { label: words.tryAgain, onPress: pressStage }
+    if (press.does === "step") return { label: say.nextStep, onPress: pressStage }
+    if (press.does === "read") return { label: say.myTurn, onPress: pressStage }
     if (press.does === "return") return { label: words.toLesson, onPress: pressStage }
     if (press.does === "exercise") return { label: say.toExercise, onPress: pressStage }
     if (at < last) return { label: words.next, onPress: pressStage }

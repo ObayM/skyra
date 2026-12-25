@@ -16,6 +16,8 @@ export function partNote(text: string) {
   return `<reading>The learner asks while reading this earlier part of the lesson: "${part.length > mostPart ? `${part.slice(0, mostPart)}...` : part}"</reading>`
 }
 
+export const didntClickNote = (prompt: string) => `<didnt_click>${prompt}</didnt_click>`
+
 const rounded = (value: unknown) => (typeof value === "number" ? Math.round(value * 1000) / 1000 : value)
 
 function sceneLine(title: string, values: Record<string, unknown>) {

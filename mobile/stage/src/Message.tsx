@@ -10,6 +10,7 @@ import { Prose } from "./Prose"
 import { Notated } from "./Settings"
 import { fault } from "./shell"
 import { useWords } from "./words"
+import { Worked } from "./Worked"
 
 type Props = { message: Saved; notation: Notation; onTurn?(turn: Turn): void }
 
@@ -41,7 +42,7 @@ function Body({ message, notation, onTurn }: Props) {
     case "scene":
       return <Figure about={`scene ${message.id}`} scene={message.scene} title={message.title} notation={notation} id={message.id} />
     case "exercise":
-      return <Exercise message={message} notation={notation} onTurn={onTurn} />
+      return message.pose.exercise.kind === "worked" ? <Worked message={message} notation={notation} onTurn={onTurn} /> : <Exercise message={message} notation={notation} onTurn={onTurn} />
     case "pad":
       return <p className="quiet">{padLine(message.wrong)}</p>
     case "switch":

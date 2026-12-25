@@ -1,6 +1,7 @@
 import SlideView from "limn/components/lesson/SlideView"
 import { reachStart } from "limn/engine/checks/reach"
-import { memo, useEffect, useMemo, useRef, useState } from "react"
+import { createContext, memo, useContext, useEffect, useMemo, useRef, useState } from "react"
+import { isExample } from "../../../app/answers.mjs"
 import { blank, checkerOf, checksItself, savedAttempt, shownAnswer, slideOf, type Attempt } from "./attempt"
 import { wordLead } from "./clean"
 import type { Message, Notation } from "./contract"
@@ -10,14 +11,16 @@ import { useWords } from "./words"
 
 const SAYS_SO = new Set(["numeric", "name", "configuration", "hotspot", "sketch"])
 
-export type Turn = { id: string; solved: boolean; does: "check" | "retry" | null; ready: boolean; act(): void }
+export type Turn = { id: string; solved: boolean; does: "check" | "retry" | "step" | "read" | null; ready: boolean; act(): void }
 
-type Props = { message: Message; notation: Notation; onTurn?(turn: Turn): void }
+export type ExerciseProps = { message: Message; notation: Notation; onTurn?(turn: Turn): void }
 
-export const Exercise = memo(function Exercise({ message, notation, onTurn }: Props) {
+export const CanAsk = createContext(false)
+
+export const Exercise = memo(function Exercise({ message, notation, onTurn }: ExerciseProps) {
   const words = useWords()
   const { pose } = message
-  const { exercise, guess, recall, number, total } = pose
+  const { exercise, guess, recall } = pose
   const { outcome, star, held, hints: hinted = 0 } = message.progress ?? {}
   const [attempt, setAttempt] = useState<Attempt>(() => savedAttempt(pose, message.progress))
   const [hints, setHints] = useState(hinted)
@@ -100,13 +103,14 @@ export const Exercise = memo(function Exercise({ message, notation, onTurn }: Pr
     return (
       <div className="exercise guess" dir={directionOf(exercise.prompt, rtl)}>
         {body}
+        <footer>{!solved && <DidntClick message={message} />}</footer>
       </div>
     )
 
   return (
     <section className="exercise framed" dir={directionOf(exercise.prompt, rtl)}>
       <header>
-        <span>{recall ? words.earlier : number && total ? words.exerciseOf(number, total) : words.exercise}</span>
+        <span>{headingOf(pose, words)}</span>
         {(!recall || solved) && <span dir="auto">{exercise.skill}</span>}
       </header>
       {body}
@@ -127,12 +131,31 @@ export const Exercise = memo(function Exercise({ message, notation, onTurn }: Pr
             {words.showAnswer}
           </button>
         )}
+        {!solved && <DidntClick message={message} />}
       </footer>
     </section>
   )
 })
 
-const directionOf = (prompt: string, rtl: boolean) => {
+export function headingOf({ exercise, recall, probe, number, total }: Message["pose"], words: ReturnType<typeof useWords>) {
+  if (recall) return words.earlier
+  if (isExample(exercise)) return words.workedExample
+  if (probe) return words.quickCheck
+  return number && total ? words.exerciseOf(number, total) : words.exercise
+}
+
+export function DidntClick({ message }: { message: Message }) {
+  const words = useWords()
+  const offered = useContext(CanAsk) && !message.pose.recall && !message.progress?.outcome
+  if (!offered) return null
+  return (
+    <button className="ghost" onClick={() => tell({ type: "didnt_click", id: message.id })}>
+      {words.didntClick}
+    </button>
+  )
+}
+
+export const directionOf = (prompt: string, rtl: boolean) => {
   const lead = wordLead(prompt.replace(/\$[^$]*\$/g, ""))
   return lead > 0 || (lead === 0 && rtl) ? "rtl" : "ltr"
 }
@@ -140,7 +163,7 @@ const directionOf = (prompt: string, rtl: boolean) => {
 const STAR = "M12 1c1 7 4 10 11 11-7 1-10 4-11 11-1-7-4-10-11-11 7-1 10-4 11-11z"
 const TICK = "M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"
 
-function Learned({ star, text }: { star?: boolean; text: string }) {
+export function Learned({ star, text }: { star?: boolean; text: string }) {
   return (
     <p className="learned">
       <svg viewBox={star ? "0 0 24 24" : "0 0 256 256"} aria-hidden="true">

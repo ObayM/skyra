@@ -1,6 +1,6 @@
 import { memo, startTransition, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react"
 import type { Notation, Press, Step, Tail as Ending } from "./contract"
-import type { Turn } from "./Exercise"
+import { CanAsk, type Turn } from "./Exercise"
 import { Message } from "./Message"
 import { useSettings } from "./Settings"
 import { tell } from "./shell"
@@ -8,12 +8,12 @@ import { useWide } from "./wide"
 
 export type LessonActions = { press(): void; go(at: number): void }
 
-type Props = { steps: Step[]; first: number; notation: Notation; title: string; tail?: Ending; actions: Ref<LessonActions> }
+type Props = { steps: Step[]; first: number; notation: Notation; title: string; tail?: Ending; canAsk?: boolean; actions: Ref<LessonActions> }
 
 const PEEK = 76
 const ROOM = 24
 
-export function Lesson({ steps, first, notation, title, tail, actions }: Props) {
+export function Lesson({ steps, first, notation, title, tail, canAsk = false, actions }: Props) {
   const { motion } = useSettings()
   const area = useRef<HTMLDivElement>(null)
   const [at, setAt] = useState(first)
@@ -111,9 +111,11 @@ export function Lesson({ steps, first, notation, title, tail, actions }: Props) 
             {title}
           </h1>
         )}
-        {steps.slice(from, at + 1).map((step, index) => (
-          <Beat key={step.id} step={step} notation={notation} now={from + index === at} replied={from + index < at || !!turnOf(step)?.solved} tail={tail?.at === from + index ? tail : undefined} onTurn={hear} />
-        ))}
+        <CanAsk value={canAsk}>
+          {steps.slice(from, at + 1).map((step, index) => (
+            <Beat key={step.id} step={step} notation={notation} now={from + index === at} replied={from + index < at || !!turnOf(step)?.solved} tail={tail?.at === from + index ? tail : undefined} onTurn={hear} />
+          ))}
+        </CanAsk>
       </div>
     </div>
   )

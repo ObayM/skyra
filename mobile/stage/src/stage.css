@@ -664,6 +664,66 @@ body {
   color: var(--red);
 }
 
+.worked > figure {
+  border-radius: 0;
+  padding: 0;
+  background: none;
+}
+
+.worked .read-md {
+  font-size: 1.0625rem;
+}
+
+.worked[dir="rtl"] ol[dir="ltr"] {
+  grid-template-columns: 1fr auto auto;
+}
+
+.worked > * {
+  scroll-margin-bottom: 24px;
+}
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.choices > p {
+  font-size: 0.875rem;
+  color: var(--look-second);
+}
+
+.choices button {
+  min-height: 52px;
+  border: 1.5px solid var(--surface-line);
+  border-radius: 12px;
+  padding: 10px 16px;
+  touch-action: manipulation;
+}
+
+.choices .math-display {
+  margin: 0;
+}
+
+.choices .katex-display > .katex {
+  text-align: left;
+}
+
+.worked[dir="rtl"] .choices .katex-display > .katex {
+  text-align: right;
+}
+
+.choices button:disabled {
+  border-color: var(--red);
+  background: var(--red-fill);
+  color: var(--red);
+}
+
+.note.wrong {
+  background: var(--red-fill);
+  color: var(--red);
+}
+
 .learned {
   display: flex;
   align-items: center;

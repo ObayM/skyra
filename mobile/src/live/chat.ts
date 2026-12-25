@@ -10,7 +10,7 @@ import type { Pose, Progress } from "./exercise"
 import { blankLocal } from "./shape"
 import type { ErrorKind, Header, Local, Outgoing, Said, Shot, Spare, Talk } from "./shape"
 import { inPlan, skyOf } from "./stars"
-import { handingOver, partNote, photoText, sceneState, titleFrom } from "./told"
+import { didntClickNote, handingOver, partNote, photoText, sceneState, titleFrom } from "./told"
 
 type Options = { id: string; store: Store; talk: Talk; spare: Spare; nameOf: (choice: Choice) => string; clock: Clock; language: () => string; readPhoto: (name: string) => string | null; fresh?: Partial<Header> & Choice; onDone: () => void; onTitle: (title: string) => void }
 type Proposal = { dropped?: number[]; saved?: number; replaced?: boolean }
@@ -40,6 +40,7 @@ export function openChat({ id, store, talk, spare, nameOf, clock, language, read
   let stale = false
   let opened = ""
   let back = ""
+  let aside = ""
   let cancelLazy: (() => void) | null = null
   let lazyQuietly = true
   let cancelWaiting: (() => void) | null = null
@@ -193,6 +194,7 @@ export function openChat({ id, store, talk, spare, nameOf, clock, language, read
 
   function ask(text: string, before: Said[], { context = "", photo }: { context?: string; photo?: Shot } = {}) {
     touch()
+    aside = context
     const said = [header.exam ? "" : back, sceneState(moved, messages), context, text].filter(Boolean).join("\n\n")
     moved.clear()
     back = ""
@@ -275,10 +277,14 @@ export function openChat({ id, store, talk, spare, nameOf, clock, language, read
     fixLanguage(words, photo && !words ? "" : undefined)
     const text = words || photoText(!!photo?.working, header.language || language())
     if (!header.title) change({ title: titleFrom(text) })
+    say(text, { after: part?.step, context: part && partNote(part.text), photo })
+  }
+
+  function say(text: string, { after, context, photo }: { after?: string; context?: string; photo?: Shot }) {
     dropNote()
     add({ role: "learner", text, ...(photo ? { photo } : {}) })
-    if (part) local.after[messages.at(-1)!.id] = part.step
-    ask(text, messages.slice(0, -1), { context: part && partNote(part.text), photo })
+    if (after) local.after[messages.at(-1)!.id] = after
+    ask(text, messages.slice(0, -1), { context, photo })
   }
 
   function report(result: string, exercise?: string) {
@@ -329,7 +335,7 @@ export function openChat({ id, store, talk, spare, nameOf, clock, language, read
     const at = messages.findLastIndex(message => ["learner", "result"].includes(message.role))
     if (at < 0) return
     dropNote()
-    ask(messages[at].text as string, messages.slice(0, at), { photo: messages[at].photo as Shot | undefined })
+    ask(messages[at].text as string, messages.slice(0, at), { context: aside, photo: messages[at].photo as Shot | undefined })
   }
 
   function agentReady(provider: string) {
@@ -506,6 +512,7 @@ export function openChat({ id, store, talk, spare, nameOf, clock, language, read
     if (!steer) return
     local.steering = local.steering.filter(known => known !== steer)
     streaming = false
+    aside = ""
     hold({ role: "learner", text: steer.text })
     local.turn = { ...local.turn!, after: messages.at(-1)!.id }
   }
@@ -703,6 +710,11 @@ export function openChat({ id, store, talk, spare, nameOf, clock, language, read
     },
     hint: (message: string) => onExercise(message, (pose, progress) => record(message, hinted(pose, progress))),
     showAnswer: (message: string) => onExercise(message, (pose, progress) => conclude(message, pose, revealed(progress))),
+    didntClick(message: string, words: string) {
+      onExercise(message, ({ exercise }) => {
+        if (!busy()) say(words, { after: message, context: didntClickNote(exercise.prompt) })
+      })
+    },
     moveScene: (message: string, values: Fields) => void moved.set(message, values),
     keepCards,
     dropCard(message: string, at: number) {

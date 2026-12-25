@@ -48,7 +48,7 @@ function Stage({ receiver }: { receiver: Ref<Receiver> }) {
   return (
     <SettingsProvider value={look}>
       <div className="stage limn-root" data-look={look.theme} data-still={!look.motion || undefined} dir={look.language === "ar" ? "rtl" : "ltr"} lang={look.language} onErrorCapture={hidePicture}>
-        {lesson ? <Lesson key={opened.current} steps={lesson.steps} first={lesson.at} notation={lesson.notation} title={lesson.title} tail={lesson.tail} actions={reader} /> : <Review actions={review} />}
+        {lesson ? <Lesson key={opened.current} steps={lesson.steps} first={lesson.at} notation={lesson.notation} title={lesson.title} tail={lesson.tail} canAsk={lesson.canAsk} actions={reader} /> : <Review actions={review} />}
       </div>
     </SettingsProvider>
   )
