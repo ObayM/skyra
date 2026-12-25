@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(skyra VERSION 0.1.6 LANGUAGES CXX)
+project(skyra VERSION 0.1.7 LANGUAGES CXX)
 
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
