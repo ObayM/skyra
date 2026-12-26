@@ -32,9 +32,9 @@ export function mathNotation(language, subject) {
     return language === "ar" && (!subject || subjectNotation(subject) === "book") ? "ar" : "latin"
 }
 
-export function courseOpening({ id, title }, { mathly, finished = {}, lessons = [] }) {
+export function courseOpening({ id, title }, { mathly, finished = {}, lessons }) {
     const before = finished[id]
-    const others = lessons.filter(lesson => lesson.id !== id && finished[lesson.id]).map(lesson => `"${lesson.title}"`)
+    const others = (lessons ?? []).filter(lesson => lesson.id !== id && finished[lesson.id]).map(lesson => `"${lesson.title}"`)
     return `<course_start>The learner opened the lesson "${title}" of the course "${mathly.title}" to learn now.`
         + (before ? ` They finished it on the Skyra site on ${before.at.slice(0, 10)}${before.missed ? `, with ${before.missed} questions still wrong` : ""}, so find what is shaky and work on that, not the whole lesson.` : "")
         + (others.length ? ` Also finished on the site: ${others.join(", ")}.` : "")

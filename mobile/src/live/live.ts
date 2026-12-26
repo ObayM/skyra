@@ -124,14 +124,14 @@ export function openLive({ store, link, language, readFile, spare: openSpare = (
   function startLesson(subject: string, lesson: string, from?: Header & Choice) {
     const known = lessonChat(subject, lesson)
     if (known) return look(chat(known.id))
-    const { lessons = [], mathly } = subjectOf(subject) ?? {}
+    const { lessons = [], mathly, finished } = subjectOf(subject) ?? {}
     const at = lessons.findIndex(part => part.id === lesson)
     if (at < 0) return null
     const { title } = lessons[at]
     const bound = mathly ? { mathly: { kind: "lesson" as const, key: lesson, course: mathly.course, title, courseTitle: mathly.title, subject: mathly.subject } } : {}
     const started = fresh({ subject, title, named: true, lesson, ...(from ? copied(from) : { language: lastLanguage(subject) }), ...bound })
     started.fixLanguage(title)
-    started.report((mathly ? courseOpening(lessons[at], subjectOf(subject)!) : lessonOpening(lessons[at], lessons[at - 1], lessons[at + 1])) + recall(subject))
+    started.report((mathly ? courseOpening(lessons[at], { mathly, finished, lessons }) : lessonOpening(lessons[at], lessons[at - 1], lessons[at + 1])) + recall(subject))
     return look(started)
   }
 
