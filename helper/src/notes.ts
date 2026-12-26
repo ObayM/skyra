@@ -10,6 +10,8 @@ export const addressing = {
   they: "The learner's pronouns are they/them. When you write Arabic, address them in the plural (اكتبوا، أجيبوا), every time.",
 }
 
+export const dialect = "When the lesson is in Arabic, write the Arabic the learner writes: once they write Egyptian, answer in simple Egyptian, on cards too, and stay in it. Keep the book's terms as they are."
+
 function withLanguage(chat: Told, content: string | object[]) {
   if (!/^[a-z]{2,3}$/.test(chat.language)) return content
   const notation = chat.notation === "ar" ? "<math_notation>arabic</math_notation>\n" : ""

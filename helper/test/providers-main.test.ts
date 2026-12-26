@@ -150,6 +150,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     expect(instructions).not.toContain(folder)
     expect(instructions).not.toContain("Read tool")
     expect(instructions).toContain("When you write Arabic, address the learner in the masculine (اكتب، أجب), every time, unless they ask otherwise.")
+    expect(instructions).toContain("once they write Egyptian, answer in simple Egyptian")
     if (name === "codex") expect(params.model).toBeUndefined()
     else expect(sent(h.home, "session/set_config_option")).toEqual([])
     expect(h.logs.join("")).toContain(`start c1 ${name} default effort default`)

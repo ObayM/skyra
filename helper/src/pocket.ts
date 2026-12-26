@@ -4,7 +4,7 @@ import { eventOf } from "./lessons.ts"
 import { boundFrom, type Courses } from "./courses.ts"
 import { boundField, boundLesson, readLesson } from "./coursetools.ts"
 import { tooLong } from "./memory.ts"
-import { addressing, photoNote, withNotes } from "./notes.ts"
+import { addressing, dialect, photoNote, withNotes } from "./notes.ts"
 import { ApiSession, apiStatus, type Usage } from "./providers/api.ts"
 import type { ApiConfig } from "./providers/apiconfig.ts"
 import { listLimit } from "./providers/pages.ts"
@@ -95,6 +95,7 @@ export function openPocket({ config, tell, spent, subject, shelf, courses, notes
         pupil.exam ? examiner(pupil.exam, pupil.field!, false, !!pupil.bound) : teacher({ guess, field: pupil.field!, figures: false }),
         books ? booksOnPhone(place.name ?? "", listed(books)) : lesson ? "" : withoutBooks(place ? (place.name ?? "") : undefined),
         addressing[pronouns],
+        dialect,
         lesson ? lesson.context : "",
         memoryContext(notes.read(at)),
       ].filter(Boolean).join("\n\n")

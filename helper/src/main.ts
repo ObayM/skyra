@@ -4,7 +4,7 @@ import { basename, join } from "node:path"
 import { query, getSessionInfo, createSdkMcpServer, tool, z, USAGE_LIMIT_ERROR_PREFIXES } from "../vendor/agent.js"
 import { teacher, subjectContext, memoryContext, fields, fieldOf, fieldIn, type Field } from "./teacher.ts"
 import { readNotes, writeNotes } from "./memory.ts"
-import { addressing, photoNote, withNotes } from "./notes.ts"
+import { addressing, dialect, photoNote, withNotes } from "./notes.ts"
 import { lessonTools, planFrom, refuse, type Plan } from "./tools.ts"
 import { Teaching } from "./teaching.ts"
 import { examFiles, examFrom, examiner, type Exam } from "./exam.ts"
@@ -329,7 +329,7 @@ async function systemPrompt(chat: Chat) {
   const parts = [chat.exam ? examiner(chat.exam, field, !!chat.folder && (!chat.bound || !!listing?.files.length), !!chat.bound) : teacher({ guess: chat.guess, field, figures: !!chat.folder })]
   if (chat.folder && listing && chat.exam && (!chat.bound || listing.files.length)) parts.push(examFiles(chat.name, listing))
   else if (chat.folder && listing && !chat.exam && (!chat.bound || listing.files.length)) parts.push(subjectContext(chat.name, listing))
-  parts.push(addressing[chat.pronouns])
+  parts.push(addressing[chat.pronouns], dialect)
   if (chat.bound) {
     const { following, context } = await boundLesson(courses, chat.bound, courseLog(chat), !!chat.exam)
     chat.following = following
