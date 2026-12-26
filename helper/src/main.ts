@@ -326,12 +326,12 @@ async function systemPrompt(chat: Chat) {
   const listing = chat.folder ? await folderFiles(chat.folder) : null
   if (chat.folder && listing && (chat.field ?? "other") === "other") chat.field = await subjectField(chat, chat.folder, listing)
   const field = chat.field ?? "other"
-  const parts = [chat.exam ? examiner(chat.exam, field, !!chat.folder) : teacher({ guess: chat.guess, field, figures: !!chat.folder })]
-  if (chat.folder && listing && chat.exam) parts.push(examFiles(chat.name, listing))
-  else if (chat.folder && listing && (!chat.bound || listing.files.length)) parts.push(subjectContext(chat.name, listing))
+  const parts = [chat.exam ? examiner(chat.exam, field, !!chat.folder && (!chat.bound || !!listing?.files.length), !!chat.bound) : teacher({ guess: chat.guess, field, figures: !!chat.folder })]
+  if (chat.folder && listing && chat.exam && (!chat.bound || listing.files.length)) parts.push(examFiles(chat.name, listing))
+  else if (chat.folder && listing && !chat.exam && (!chat.bound || listing.files.length)) parts.push(subjectContext(chat.name, listing))
   parts.push(addressing[chat.pronouns])
   if (chat.bound) {
-    const { following, context } = await boundLesson(courses, chat.bound, courseLog(chat))
+    const { following, context } = await boundLesson(courses, chat.bound, courseLog(chat), !!chat.exam)
     chat.following = following
     parts.push(context)
   }
@@ -390,7 +390,7 @@ function unavailable(chat: unknown, id: Id) {
 function open(msg: any) {
   const provider = providerOf(msg.provider)
   const exam = examFrom(msg.exam)
-  const bound = exam ? null : boundFrom(msg.bound)
+  const bound = boundFrom(msg.bound)
   const old = chats.get(msg.chat)
   if (old) close(old)
   absent.delete(msg.chat)

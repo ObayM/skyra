@@ -46,7 +46,7 @@ export function openPocket({ config, tell, spent, subject, shelf, courses, notes
     if (known) return void Object.assign(known, { language, notation, plan })
     makeRoom()
     const place = message.subject ? subject(message.subject) : null
-    const bound = exam ? null : boundFrom(message.bound)
+    const bound = boundFrom(message.bound)
     const pupil: Omit<Pupil, "agent"> = {
       id,
       provider: "api",
@@ -88,11 +88,11 @@ export function openPocket({ config, tell, spent, subject, shelf, courses, notes
     const courseLog = (...parts: unknown[]) => log("course", id, ...parts)
 
     async function script() {
-      const lesson = pupil.bound && (await boundLesson(courses, pupil.bound, courseLog))
+      const lesson = pupil.bound && (await boundLesson(courses, pupil.bound, courseLog, !!pupil.exam))
       if (lesson) pupil.following = lesson.following
       if (lesson && !lesson.loaded) pupil.script = null
       return [
-        pupil.exam ? examiner(pupil.exam, pupil.field!, false) : teacher({ guess, field: pupil.field!, figures: false }),
+        pupil.exam ? examiner(pupil.exam, pupil.field!, false, !!pupil.bound) : teacher({ guess, field: pupil.field!, figures: false }),
         books ? booksOnPhone(place.name ?? "", listed(books)) : lesson ? "" : withoutBooks(place ? (place.name ?? "") : undefined),
         addressing[pronouns],
         lesson ? lesson.context : "",

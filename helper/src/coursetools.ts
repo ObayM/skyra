@@ -1,5 +1,6 @@
 import { tool, z } from "../vendor/agent.js"
 import { followingIn, outline, troubleOf, type Bound, type Courses } from "./courses.ts"
+import { examCourse } from "./exam.ts"
 import { courseContext, type Field } from "./teacher.ts"
 import { refuse } from "./tools.ts"
 
@@ -9,12 +10,12 @@ const fields: Record<string, Field> = { math: "maths", physics: "physics", chemi
 
 export const boundField = (bound: Bound | null | undefined) => fields[bound?.subject ?? ""] ?? null
 
-export async function boundLesson(courses: Courses, bound: Bound, log: Log) {
+export async function boundLesson(courses: Courses, bound: Bound, log: Log, exam = false) {
   const failed = (error: unknown) => (log("failed", troubleOf(error), (error as Error)?.message), null)
   const [course, material] = await Promise.all([courses.course(bound).catch(failed), bound.kind === "lesson" ? courses.lesson(bound.key!).catch(failed) : null])
   const following = followingIn(course, bound)
   log("lesson", bound.kind, material?.length ?? "none", "lessons", course?.lessons.length ?? "none", "next", following?.title ?? "none")
-  return { loaded: !!course && (bound.kind !== "lesson" || material !== null), following, context: courseContext(bound, material, course && outline(course), following) }
+  return { loaded: !!course && (bound.kind !== "lesson" || material !== null), following, context: exam ? examCourse(bound.title, course && outline(course)) : courseContext(bound, material, course && outline(course), following) }
 }
 
 export const readLesson = (courses: Courses, log: Log) =>
