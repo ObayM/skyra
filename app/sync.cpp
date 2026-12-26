@@ -554,6 +554,8 @@ void Sync::apply(const QJsonArray &changes)
                         QDir().mkpath(folder);
                     }
                     entry[u"folder"] = folder;
+                    if (at >= 0 && !entry.contains(u"finished") && subjects[at][u"finished"].isObject())
+                        entry[u"finished"] = subjects[at][u"finished"];
                     if (at >= 0)
                         subjects[at] = entry;
                     else
