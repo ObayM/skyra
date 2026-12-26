@@ -1,10 +1,11 @@
 import { createHash, randomBytes } from "node:crypto"
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { courseLessons } from "../../skyra/app/lesson.mjs"
 import { made } from "../../skyra/app/reviews.mjs"
 import { compileExercise } from "../../skyra/helper/src/exercise.ts"
 import { startHost } from "../../skyra/helper/src/host.ts"
 import nacl from "../../skyra/helper/vendor/nacl.js"
-import { startFakeMathly } from "../../skyra/helper/test/fakes/mathly.ts"
+import { algebra, slopeSource } from "../../skyra/helper/test/fakes/courses.ts"
 import { linkOf, proven } from "../../skyra/helper/src/phones.ts"
 import { compileScene } from "../../skyra/helper/src/scene.ts"
 import { serve } from "../../skyra/server/main.ts"
@@ -19,7 +20,27 @@ mkdirSync(`${out}/app`, { recursive: true })
 writeFileSync(`${out}/app/${sum}.apk`, release)
 writeFileSync(`${out}/app/android.json`, JSON.stringify({ version: "9.9.9", build: 999999, sha256: sum, size: release.length }))
 const { server } = serve({ db: ":memory:", secret: "lab", port: 8787, mail: async () => {}, newCode: () => "123456", now: Date.now, blobs: `${out}/blobs`, app: `${out}/app` } as any)
-startFakeMathly({ port: 8789, asks: true })
+
+const part = (key: string, title: string, unit: string, practice = false) => ({ key, title, summary: null, unit, practice })
+const circuits = [
+  { id: "c-circuits", name: "Simple circuits", summary: "Current, voltage and what slows them down.", lang: "en", subject: "physics", lessons: [part("circ-1", "What current is", "Current"), part("circ-2", "Voltage as a push", "Current"), part("circ-3", "Resistance", "Ohm's law"), part("circ-4", "Mixed practice", "Ohm's law", true)] },
+  { id: "c-dawair", name: "دوائر بسيطة", summary: "التيار والجهد وما يبطئهما.", lang: "ar", subject: "physics", lessons: [part("ar-circ-1", "ما هو التيار", "التيار"), part("ar-circ-2", "الجهد كدفعة", "التيار"), part("ar-circ-3", "المقاومة", "قانون أوم"), part("ar-circ-4", "تدريب متنوع", "قانون أوم", true)] },
+]
+const jabr = { id: "c-jabr", name: "أساسيات الجبر", summary: "المعادلات والرسوم البيانية.", lang: "ar", subject: "math", lessons: [part("ar-lin-1", "موازنة المعادلة", "المعادلات"), part("ar-lin-2", "معادلات من خطوتين", "المعادلات"), part("ar-slope-1", "الميل", "الرسوم البيانية")] }
+const courses = [algebra, jabr, ...circuits]
+Bun.serve({
+  hostname: "127.0.0.1",
+  port: 8789,
+  fetch(request) {
+    const { pathname } = new URL(request.url)
+    console.log("courses", pathname)
+    if (pathname === "/api/library/courses") return Response.json({ courses })
+    const found = courses.flatMap(({ lessons }) => lessons).find(({ key }) => pathname === `/api/library/lessons/${key}`)
+    if (!found) return new Response("No such lesson", { status: 404 })
+    return new Response(`# ${found.title}\nkey: ${found.key}\n\n## Source\n\`\`\`limn\n${slopeSource}\n\`\`\``)
+  },
+})
+
 const call = async (method: string, path: string, body?: object, token?: string) => {
   const response = await fetch(`http://127.0.0.1:${server.port}${path}`, { method, headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body && JSON.stringify(body) })
   if (!response.ok) throw new Error(`${path} ${response.status} ${await response.text()}`)
@@ -72,6 +93,9 @@ const card = (id: string, fields: object) => put("card", id, Object.fromEntries(
 put("setting", "interfaceLanguage", { value: language })
 put("subject", "calc", { id: "calc", name: "Calculus", created: old.toISOString() })
 put("subject", "fizya", { id: "fizya", name: "الفيزياء", created: new Date(now - 8 * 86_400_000).toISOString(), notation: "book" })
+const held = circuits.find(({ lang }) => lang === language)!
+const finished = Object.fromEntries(held.lessons.slice(0, 2).map(({ key }, missed) => [key, { at: old.toISOString(), missed }]))
+put("subject", "circuits", { id: "circuits", name: held.name, created: new Date(now).toISOString(), mathly: { course: held.id, title: held.name, subject: held.subject }, lessons: courseLessons(held), finished })
 card("c1", { subject: "calc", chat: "l1", concept: "Derivative as slope", front: "What does $f'(a)$ tell you about the graph of $f$ at $x = a$?", back: "The slope of the tangent line there.\n\nFor $f(x) = x^2$ it is $f'(a) = 2a$.", backScene: slope })
 card("c2", { subject: "fizya", chat: "l2", concept: "قانون كبلر الثالث", front: "ما العلاقة بين زمن دورة الكوكب $T$ وبعده عن الشمس $r$؟", back: "مربع الزمن يتناسب مع مكعب البعد:\n\n$$T^2 = r^3$$\n\nعندما $r = 4$ يكون $T = \\sqrt{64} = 8$ سنوات." })
 card("c3", { subject: "calc", chat: "l1", concept: "Product rule", front: "Differentiate $u(x) \\cdot v(x)$.", back: "$$\\frac{d}{dx}(uv) = u'v + uv'$$" })

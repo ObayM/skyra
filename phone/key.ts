@@ -17,7 +17,7 @@ const quiz = `quiz {
   skill: "Top of a hill"
 }`
 const said: [RegExp, object[]][] = [
-  [/mathly_start/, [
+  [/course_start/, [
     { calls: [{ name: "plan_lesson", args: { title: "Balancing an equation", concepts: ["Balance", "Both sides", "Checking"] } }] },
     { say: ["This one is straight from the course. What do you do to $x + 3 = 5$?"] },
   ]],
@@ -57,7 +57,7 @@ export function startKey(dir: string, port: number, turn: (on: boolean) => void)
       if (buttons[pathname]) return buttons[pathname](), new Response("ok")
       const body = request.method === "POST" ? await request.json() : null
       const pictures = (body?.messages ?? []).flatMap((message: any) => (Array.isArray(message.content) ? message.content : [])).filter((part: any) => part.type === "image_url")
-      console.log("key", pathname, body?.model ?? "", body?.messages.length ?? "", pictures.length, String(body?.messages[0].content).includes("<mathly_lesson>") ? "with Mathly's lesson" : "")
+      console.log("key", pathname, body?.model ?? "", body?.messages.length ?? "", pictures.length, String(body?.messages[0].content).includes("<course_lesson>") ? "with the course lesson" : "")
       pictures.forEach((part: any, at: number) => writeFileSync(`${process.env.OUT ?? "."}/page-${at}.jpg`, Buffer.from(part.image_url.url.split(",")[1], "base64")))
       return fetch(api.url + pathname.replace("/v1", ""), { method: request.method, headers: { authorization: request.headers.get("authorization") ?? "", "content-type": "application/json" }, body: body && JSON.stringify({ ...body, messages: body.messages.map(script) }) })
     },
