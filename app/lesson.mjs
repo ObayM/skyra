@@ -25,6 +25,8 @@ export function firstLanguage(messages) {
 const MATH_SUBJECTS = /math|geometr|algebra|calculus|trig|statist|رياض|هندس|جبر|تفاضل|تكامل|مثلث|إحصاء|احصاء/i
 
 export function subjectNotation(subject) {
+    if (subject?.mathly?.subject && !subject.notation)
+        return subject.mathly.subject === "math" ? "book" : "latin"
     return subject?.notation ?? (MATH_SUBJECTS.test(subject?.name ?? "") ? "book" : "latin")
 }
 
@@ -39,6 +41,17 @@ export function courseOpening({ id, title }, { mathly, finished = {}, lessons })
         + (before ? ` They finished it on the Skyra site on ${before.at.slice(0, 10)}${before.missed ? `, with ${before.missed} questions still wrong` : ""}, so find what is shaky and work on that, not the whole lesson.` : "")
         + (others.length ? ` Also finished on the site: ${others.join(", ")}.` : "")
         + "</course_start>"
+}
+
+export function lessonAfter(subject, id, card) {
+    const { finished, mathly } = subject
+    const lessons = subject.lessons ?? []
+    const others = lessons.filter(lesson => lesson.id !== id)
+    const named = card && others.find(lesson => lesson.id === card.key || lesson.title === card.title)
+    if (named || card && mathly && !card.key)
+        return named ?? null
+    const at = lessons.findIndex(lesson => lesson.id === id)
+    return at < 0 ? null : lessons.slice(at + 1).find(lesson => !finished?.[lesson.id]) ?? null
 }
 
 export function courseLessons({ lessons }) {

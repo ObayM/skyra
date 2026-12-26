@@ -175,7 +175,7 @@ export function openChat({ id, store, talk, spare, nameOf, clock, language, read
     const resume = local.sessions[speaker()]
     const plan = starred()
     const bound = header.mathly ?? wholeCourse()
-    const sent = post({ type: "open", chat: id, ...fixed, ...taught(), ...examSoFar(), ...(bound ? { bound } : {}), ...(resume ? { resume } : {}), ...(plan ? { plan } : {}) })
+    const sent = post({ type: "open", chat: id, ...fixed, ...taught(), ...examSoFar(), ...(bound ? { bound: { ...bound, done: Object.keys(subject()?.finished ?? {}) } } : {}), ...(resume ? { resume } : {}), ...(plan ? { plan } : {}) })
     opened = sent ? JSON.stringify(fixed) : ""
   }
 

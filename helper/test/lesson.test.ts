@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { courseLessons, courseOpening, firstLanguage, languageOf, mathNotation, sameLessons, subjectNotation } from "../../app/lesson.mjs"
+import { courseLessons, courseOpening, firstLanguage, languageOf, lessonAfter, mathNotation, sameLessons, subjectNotation } from "../../app/lesson.mjs"
 
 test("a set teaching language wins over the message", () => {
   expect(languageOf("ar", "How do I differentiate sin x?", "en")).toBe("ar")
@@ -72,4 +72,22 @@ test("a course lesson says what was finished on the site", () => {
   const finished = { a: { at: "2026-10-14T12:00:00.000Z", missed: 6 }, b: { at: "2026-10-15T12:00:00.000Z", missed: 0 } }
   expect(courseOpening(lessons[0], { ...subject, finished })).toContain('on 2026-10-14, with 6 questions still wrong, so find what is shaky and work on that, not the whole lesson. Also finished on the site: "Power".')
   expect(courseOpening(lessons[2], { ...subject, finished })).toEndWith('Also finished on the site: "Ohm", "Power".</course_start>')
+})
+
+test("the next lesson skips what was finished on the site, and a card opens the lesson it names", () => {
+  const lessons = ["a", "b", "c", "d"].map(id => ({ id, title: id.toUpperCase() }))
+  const course = { lessons, finished: { b: { at: "2026-10-14", missed: 0 } }, mathly: { course: "c" } }
+  const books = { lessons }
+  expect(lessonAfter(course, "a")!.id).toBe("c")
+  expect(lessonAfter(course, "a", { title: "C", key: "c" })!.id).toBe("c")
+  expect(lessonAfter(course, "c", { title: "A" })!.id).toBe("a")
+  expect(lessonAfter(course, "c", { title: "Fractions again" })).toBeNull()
+  expect(lessonAfter(books, "a", { title: "On to the next" })!.id).toBe("b")
+  expect(lessonAfter(books, "d", { title: "Anything" })).toBeNull()
+  expect(lessonAfter({}, "a", { title: "Anything" })).toBeNull()
+})
+
+test("a course's notation follows its field, not its name", () => {
+  expect(subjectNotation({ name: "الأساسيات", mathly: { subject: "math" } })).toBe("book")
+  expect(subjectNotation({ name: "الجبر", mathly: { subject: "chemistry" } })).toBe("latin")
 })

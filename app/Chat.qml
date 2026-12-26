@@ -172,7 +172,7 @@ QtObject {
             return ""
         const course = subjectEntry?.mathly
         const bound = mathly ?? (course ? { kind: "course", course: course.course, title: course.title, subject: course.subject } : null)
-        return bound ? JSON.stringify(bound) : ""
+        return bound ? JSON.stringify(Object.assign({}, bound, { done: Object.keys(subjectEntry?.finished ?? {}) })) : ""
     }
 
     function tellLesson() {

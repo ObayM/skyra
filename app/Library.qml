@@ -352,12 +352,19 @@ QtObject {
         const known = subjects.find(subject => subject.mathly?.course === course)
         if (known)
             return known
-        const folder = ChatStore.subjectFolder(name)
+        const folder = freeFolder(name)
         ChatStore.makeFolder(folder)
         const subject = Object.assign({ id: ChatStore.newId(), name, folder, created: new Date().toISOString(), mathly: { course, title: name, subject: field ?? "" } }, lessons ? { lessons: Lesson.courseLessons({ lessons }) } : {})
         subjects = subjects.concat([subject])
         ChatStore.saveSubjects(subjects)
         return subject
+    }
+
+    function freeFolder(name) {
+        let folder = ChatStore.subjectFolder(name)
+        for (let i = 2; subjects.some(known => known.folder === folder); i++)
+            folder = ChatStore.subjectFolder(`${name} ${i}`)
+        return folder
     }
 
     function startCourse(id, lessonId) {
@@ -387,7 +394,7 @@ QtObject {
     }
 
     function adoptCourses() {
-        for (const row of ChatStore.list().filter(chat => chat.mathly && !subjectOf(chat.subject))) {
+        for (const row of ChatStore.list().filter(chat => chat.mathly && !chat.subject)) {
             const bound = ChatStore.load(row.chatId).mathly
             if (!bound?.course)
                 continue
@@ -685,6 +692,11 @@ QtObject {
 
     function addSubject(name, folder, notation) {
         let subject = subjects.find(known => known.folder === folder)
+        if (subject?.mathly && name) {
+            subject = null
+            folder = freeFolder(name)
+            ChatStore.makeFolder(folder)
+        }
         if (!subject) {
             subject = Object.assign({ id: ChatStore.newId(), name: name || folder.split("/").filter(Boolean).pop() || folder, folder, created: new Date().toISOString() }, notation ? { notation } : {})
             subjects = subjects.concat([subject])
@@ -783,10 +795,8 @@ QtObject {
         return Recall.recallNote(Sky.stars, lessons, new Date())
     }
 
-    function followingLesson(chat) {
-        const lessons = subjectOf(chat.subject)?.lessons ?? []
-        const at = lessons.findIndex(lesson => lesson.id === chat.lesson)
-        return at >= 0 ? lessons[at + 1] ?? null : null
+    function followingLesson(chat, card) {
+        return Lesson.lessonAfter(subjectOf(chat.subject) ?? {}, chat.lesson, card)
     }
 
     function renameSubject(id, name) {
@@ -941,12 +951,13 @@ QtObject {
         const card = from.messages.get(index)
         if (card.text && ChatStore.load(card.text).id)
             return openChat(card.text)
-        const following = followingLesson(from)
+        const offered = card.bound ? JSON.parse(card.bound) : null
+        const following = followingLesson(from, { title: card.title, key: offered?.key })
         if (following) {
             from.messages.setProperty(index, "text", startLesson(from.subject, following.id, from))
             return from.save(true)
         }
-        const bound = card.bound ? JSON.parse(card.bound) : from.mathly?.kind === "lesson" ? null : from.mathly
+        const bound = offered ? offered : from.mathly?.kind === "lesson" ? null : from.mathly
         const key = bound?.kind === "lesson" ? bound.key : ""
         const known = key ? lessonChat(from.subject, key) : null
         if (known) {

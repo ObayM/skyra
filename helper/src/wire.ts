@@ -19,7 +19,7 @@ export type Plan = { title: string; concepts: Concept[] }
 export type Mark = { number: number; result: "right" | "partly" | "wrong"; concept: string }
 export type Exam = { difficulty: "exam" | "hard" | "brutal"; scope: string; count: number; marks: Mark[]; finished: boolean }
 export type Choice = { provider: AgentId; model: string; effort: string }
-export type Bound = { kind: "lesson" | "unit" | "course"; key?: string; course?: string; unit?: string; title: string; courseTitle?: string; subject?: string }
+export type Bound = { kind: "lesson" | "unit" | "course"; key?: string; course?: string; unit?: string; title: string; courseTitle?: string; subject?: string; done?: string[] }
 export type Photo = { data: string; working: boolean }
 export type Lesson = { language: string; notation: string }
 

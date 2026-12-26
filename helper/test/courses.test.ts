@@ -73,6 +73,7 @@ test("what comes next follows the course's order, across chapters", () => {
   expect(followingIn(algebra, { kind: "unit", course: "c-alg", unit: "Linear equations", title: "Linear equations" })).toMatchObject({ kind: "unit", unit: "Graphs" })
   expect(followingIn(algebra, { kind: "unit", course: "c-alg", unit: "Gone", title: "Gone" })).toBeNull()
   expect(followingIn(algebra, { kind: "course", course: "c-alg", title: "Algebra basics" })).toBeNull()
+  expect(followingIn(algebra, { ...lesson("lin-1", "Balancing an equation"), done: ["lin-2"] })?.key).toBe("slope-1")
   expect(followingIn(null, lesson("lin-2", "Two-step equations"))).toBeNull()
 })
 
@@ -188,4 +189,20 @@ test("through main.ts: the list comes from the site, then at once from disk even
   const fresh = startHelper(down)
   fresh.write({ type: "courses" })
   expect((await fresh.waitFor(m => m.type === "courses")).problem).toBe("unknown")
+})
+
+test("a lesson read before is still there when the site goes away, and a full disk doesn't hide the list", async () => {
+  const server = fake()
+  const courses = new Courses(server.origin, { read: () => null, write: () => { throw new Error("no space left") } })
+  expect(await courses.list()).toEqual([algebra])
+  const read = await courses.lesson("slope-1")
+  server.stop()
+  const now = Date.now
+  Date.now = () => now() + 3_600_000
+  try {
+    expect(await courses.lesson("slope-1")).toBe(read)
+    expect((await courses.course(lesson("slope-1", "Slope")))?.name).toBe("Algebra basics")
+  } finally {
+    Date.now = now
+  }
 })

@@ -1,5 +1,5 @@
 import type { AgentEvent, AgentId, Bound, Choice, HostMessage } from "../../../helper/src/wire.ts"
-import { courseOpening } from "../../../app/lesson.mjs"
+import { courseOpening, lessonAfter } from "../../../app/lesson.mjs"
 import { recallNote } from "../../../app/recall.mjs"
 import type { Subject } from "../data/records"
 import type { Store } from "../data/store"
@@ -140,19 +140,13 @@ export function openLive({ store, link, language, readFile, spare: openSpare = (
     return recallNote(store.stars(), lessons, new Date(clock.now()))
   }
 
-  function following({ subject, lesson }: Header) {
-    const lessons = subjectOf(subject)?.lessons ?? []
-    const at = lessons.findIndex(part => part.id === lesson)
-    return at < 0 ? undefined : lessons[at + 1]
-  }
-
   function startNext(id: string, message: string) {
     const from = chat(id)
     const card = from.view().messages.find(known => known.id === message && known.role === "next")
     if (!card) return null
     if (card.chat && store.header(card.chat as string)) return look(chat(card.chat as string))
     const header = from.header()
-    const next = following(header)
+    const next = lessonAfter(subjectOf(header.subject) ?? {}, header.lesson, { title: card.title, key: (card.mathly as Bound | undefined)?.key })
     const started = next ? startLesson(header.subject!, next.id, header) : startSuggested(header, card.title as string, card.mathly as Bound | undefined)
     if (started) from.linkNext(message, started.id)
     return started

@@ -41,32 +41,36 @@ export class Courses {
     if (this.known && Date.now() - this.listed < freshFor) return this.known
     const { courses } = await (await this.ask("courses")).json()
     if (!Array.isArray(courses)) throw new CourseError("unknown", "the course list came back in another shape")
-    this.shelf.write(JSON.stringify(courses))
     this.listed = Date.now()
-    return (this.known = courses)
+    this.known = courses
+    try {
+      this.shelf.write(JSON.stringify(courses))
+    } catch {}
+    return courses
   }
 
   async lesson(key: string, slides = ""): Promise<string> {
     const path = `lessons/${encodeURIComponent(key)}${slides ? `?slides=${encodeURIComponent(slides)}` : ""}`
     const kept = this.read.get(path)
     if (kept && Date.now() - kept.at < freshFor) return kept.text
-    const text = await (await this.ask(path)).text()
+    const text = await this.ask(path).then(response => response.text()).catch(error => {
+      if (kept && troubleOf(error) === "offline") return kept.text
+      throw error
+    })
     this.read.set(path, { at: Date.now(), text })
     return text
   }
 
   async course({ course: id }: Bound): Promise<Course | null> {
-    const courses = await this.list().catch(error => {
-      const saved = this.saved()
-      if (saved) return saved
-      throw error
-    })
-    return courses.find(course => course.id === id) ?? null
+    const listed = this.list()
+    listed.catch(() => {})
+    const known = this.saved()?.find(course => course.id === id)
+    return known ?? (await listed).find(course => course.id === id) ?? null
   }
 
   private async ask(path: string) {
     const url = `${this.origin}/api/library/${path}`
-    const response = await fetch(url, { signal: AbortSignal.timeout(30_000) }).catch(error => {
+    const response = await fetch(url, { signal: AbortSignal.timeout(10_000) }).catch(error => {
       throw new CourseError("offline", `${url}: ${(error as Error).message}`)
     })
     if (!response.ok) throw new CourseError("unknown", response.status === 404 ? await response.text() : `${url} answered ${response.status}`)
@@ -83,7 +87,7 @@ export function followingIn(course: Course | null, bound: Bound): Bound | null {
     return next?.unit && lessons.some(({ unit }) => unit === bound.unit) ? { kind: "unit", unit: next.unit, title: next.unit, ...base } : null
   }
   const at = lessons.findIndex(({ key }) => key === bound.key)
-  const next = at < 0 ? undefined : lessons[at + 1]
+  const next = at < 0 ? undefined : lessons.slice(at + 1).find(({ key }) => !bound.done?.includes(key))
   return next ? { kind: "lesson", key: next.key, title: next.title ?? next.key, ...base } : null
 }
 

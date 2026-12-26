@@ -79,7 +79,7 @@ function boundOf(value: any): Bound {
   const kind = oneOf(value?.kind, ["lesson", "unit", "course"])
   const said = (name: string) => (value[name] ? { [name]: text(value[name], longestLine) } : {})
   need(!!(kind === "lesson" ? value.key : value.course))
-  return { kind, title: text(value.title, longestLine), ...said("key"), ...said("course"), ...said("unit"), ...said("courseTitle"), ...said("subject") }
+  return { kind, title: text(value.title, longestLine), ...said("key"), ...said("course"), ...said("unit"), ...said("courseTitle"), ...said("subject"), ...(Array.isArray(value.done) ? { done: value.done.slice(0, 500).map((key: unknown) => text(key, longestLine)) } : {}) }
 }
 
 function photoOf(value: any): Photo {
