@@ -36,7 +36,8 @@ Item {
     }
 
     function subjectIcon(chat) {
-        const name = library.subjectOf(chat.subject)?.name ?? ""
+        const subject = library.subjectOf(chat.subject)
+        const name = subject ? `${subject.mathly?.subject ?? ""} ${subject.name}`.trim() : ""
         if (/phys|astron|فيز|فلك/i.test(name))
             return atomIcon
         if (/biol|أحياء|احياء/i.test(name))

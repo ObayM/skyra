@@ -13,9 +13,9 @@ Flickable {
     readonly property string subjectId: library.subjectPage
     readonly property var subject: library.subjectOf(subjectId)
     readonly property string split: library.splits[subjectId] ?? ""
-    readonly property bool splitting: course ? !entry && !lessons.length && !problem : split === "running"
+    readonly property bool splitting: course ? !entry && !lessons.length && !problem && !library.courses.length : split === "running"
     readonly property bool problem: course ? !lessons.length && library.coursesProblem !== "" : split === "problem"
-    readonly property bool empty: (!!subject?.lessons || !!entry) && !lessons.length && !splitting && !problem
+    readonly property bool empty: (!!subject?.lessons || !!entry || course) && !lessons.length && !splitting && !problem
     readonly property string courseId: subject?.mathly?.course ?? library.coursePage
     readonly property bool course: courseId !== ""
     readonly property var entry: library.courses.find(({ id }) => id === courseId) ?? null
