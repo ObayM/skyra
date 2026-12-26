@@ -38,6 +38,10 @@ test("a quick check's result says whether that piece is the missing one", () => 
   for (const missed of ["out_of_tries", "asked_for_answer", "with_misses"]) expect(noteOf(result({ result: missed, answers: ["5"], probe: true }))).toStartWith("That is likely the missing piece.")
 })
 
+test("a second press teaches instead of checking again", () => {
+  expect(noteOf("it didn't click")).toContain("about the check you just gave, don't check again: teach that piece now")
+})
+
 test("an example leads to a blank, and blanks to one alone", () => {
   expect(noteOf(result({ result: "read", worked: "example" }))).toContain("work_example with a blank on the one step that matters most")
   expect(noteOf(result({ result: "right", worked: "blanks" }))).toContain("Now one alone")
