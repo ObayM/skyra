@@ -8,7 +8,7 @@ import { useLessonWords } from "../lesson/words"
 import { pathOf, type Finished, type Part } from "../subject/progress"
 import { useSubjectWords } from "../subject/words"
 import { useLook } from "../theme"
-import { Button, Icon, Txt } from "../ui"
+import { Button, Icon, Txt, useSide } from "../ui"
 import { useWords } from "../words"
 
 type Item = { id: string; title: string; detail: string; open: () => void }
@@ -67,10 +67,11 @@ export function Lessons({ store, onLesson, onSubject, onCourses, onNew }: Props)
 
 function Row({ title, detail, open }: Item) {
   const { colors } = useLook()
+  const side = useSide()
   return (
     <Pressable accessibilityRole="button" onPress={open} style={({ pressed }) => ({ minHeight: 56, justifyContent: "center", paddingHorizontal: 20, paddingVertical: 10, backgroundColor: pressed ? colors.raised : "transparent" })}>
-      <Txt size={17} lines={2}>{title}</Txt>
-      {detail ? <Txt size={13} color={colors.second} lines={1}>{detail}</Txt> : null}
+      <Txt size={17} lines={2} style={side}>{title}</Txt>
+      {detail ? <Txt size={13} color={colors.second} lines={1} style={side}>{detail}</Txt> : null}
     </Pressable>
   )
 }

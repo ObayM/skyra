@@ -1,12 +1,14 @@
 import type { Plan } from "../../../helper/src/wire.ts"
 import type { Chat, Star } from "../data/records"
+import { nextLesson } from "../../../app/trail.mjs"
 import { conceptsOf } from "../live/stars"
 import { keyOf } from "../sky/shape"
 
-export type Part = { id: string; title: string; unit?: string; summary?: string; file?: string; from?: number; to?: number }
+export type Part = { id: string; title: string; unit?: string; summary?: string; file?: string; from?: number; to?: number; practice?: boolean }
 export type Row = { id: string; part: Part; chat: Chat | null; lit: number; total: number; done: boolean }
+export type Step = Part & { done: boolean; begun: boolean }
 export type Finished = Record<string, { at: string; missed: number }>
-export type Records = { chats: Chat[]; stars: Star[]; finished?: Finished }
+export type Records = { chats: Chat[]; stars: Star[]; finished?: Finished; course?: boolean }
 
 const lessonOf = (star: Star) => star.chat || (star.sky ?? "").replace(/^free:/, "")
 
@@ -27,7 +29,7 @@ export function progressOf(chat: Chat, skills: Map<string, Set<string>>) {
   return { lit: concepts.filter(name => own.has(keyOf(name))).length, total: concepts.length }
 }
 
-export function pathOf(subject: string, parts: Part[], { chats, stars, finished = {} }: Records) {
+export function pathOf(subject: string, parts: Part[], { chats, stars, finished = {}, course }: Records) {
   const skills = skillsOf(stars)
   const own = chats.filter(chat => chat.subject === subject)
   const ids = new Set<unknown>(parts.map(({ id }) => id))
@@ -37,14 +39,17 @@ export function pathOf(subject: string, parts: Part[], { chats, stars, finished 
     return { id: part.id, part, chat, ...progress, done: !!finished[part.id] || (progress.total > 0 && progress.lit === progress.total) }
   })
   const going = rows.filter(({ chat, done }) => chat && !done).sort((a, b) => ((a.chat!.updated ?? "") < (b.chat!.updated ?? "") ? 1 : -1))
+  const upcoming = course ? rows.find(({ id }) => id === nextLesson(trailOf(rows))?.id) : (going.at(0) ?? rows.find(({ chat, done }) => !chat && !done))
   return {
     rows,
     others: own.filter(({ archived, lesson }) => !archived && !ids.has(lesson)),
-    next: going.at(0) ?? rows.find(({ chat, done }) => !chat && !done) ?? null,
+    next: upcoming ?? null,
     done: rows.filter(({ done }) => done).length,
     stars: own.reduce((count, { id }) => count + (skills.get(id)?.size ?? 0), 0),
   }
 }
+
+export const trailOf = (rows: Row[]): Step[] => rows.map(({ part, chat, done }) => ({ ...part, done, begun: !!chat }))
 
 export function unitsOf(rows: Row[]) {
   const units: { key: string; title: string; data: Row[] }[] = []

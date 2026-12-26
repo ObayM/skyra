@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { Chat, Star } from "../src/data/records"
-import { pathOf, unitsOf } from "../src/subject/progress"
+import { pathOf, trailOf, unitsOf } from "../src/subject/progress"
 
 const parts = ["a", "b", "c", "d"].map((id, at) => ({ id, title: id.toUpperCase(), unit: at < 2 ? "One" : "Two" }))
 const plan = (...names: string[]) => ({ title: "", concepts: names.map(name => ({ name })) })
@@ -27,4 +27,13 @@ test("a course knows what is done, what is under way and what comes next", () =>
   expect(pathOf("s", [], { chats, stars }).next).toBe(null)
   const joined = pathOf("s", parts, { chats: [], stars: [], finished: { a: { at: "2026-10-14", missed: 6 } } })
   expect([joined.done, joined.next!.id]).toEqual([1, "b"])
+})
+
+test("a course goes on from the last lesson touched, and a page of books from what was left half done", () => {
+  const finished = { a: { at: "2026-10-14", missed: 0 }, c: { at: "2026-10-15", missed: 2 } }
+  const chats = [chat("2", "b", "2026-12-03", { plan: plan("Run") })]
+  const course = pathOf("s", parts, { chats, stars: [], finished, course: true })
+  expect(course.next!.id).toBe("d")
+  expect(pathOf("s", parts, { chats, stars: [], finished }).next!.id).toBe("b")
+  expect(trailOf(course.rows).map(({ done, begun }) => [done, begun])).toEqual([[true, false], [false, true], [true, false], [false, false]])
 })

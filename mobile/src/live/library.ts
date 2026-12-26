@@ -12,6 +12,7 @@ export function openLibrary({ store, shelf, origin }: Options) {
 
   return {
     courses,
+    holding,
     add(course: Course) {
       const { id, name, subject } = course
       return holding(id)?.id ?? store.addSubject({ name, mathly: { course: id, title: name, subject }, lessons: courseLessons(course) })

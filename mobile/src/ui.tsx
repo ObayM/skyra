@@ -21,6 +21,8 @@ export function Txt({ children, size = 16, weight = "regular", color, lines, sty
   )
 }
 
+export const useSide = (): TextStyle => ({ textAlign: useLook().language === "ar" ? "right" : "left" })
+
 export function Icon({ path, size = 24, color }: { path: string; size?: number; color?: string }) {
   const { colors } = useLook()
   return (

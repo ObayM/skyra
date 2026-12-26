@@ -17,6 +17,7 @@ import { book, cards, sky, sun } from "./icons"
 import { Lesson } from "./lesson/Lesson"
 import { New } from "./lesson/New"
 import type { LiveChat } from "./live/chat"
+import type { Course } from "./live/library"
 import { useComputer } from "./live/use"
 import { Lessons } from "./screens/Lessons"
 import { Pair } from "./screens/Pair"
@@ -102,6 +103,7 @@ function useSync(account: Account, onSignedOut: () => void) {
 
 type Reading = { kind: "review"; ids?: string[] } | { kind: "lesson"; chat: LiveChat } | { kind: "card"; opened: Opened }
 type Starting = { photo?: boolean; subject?: string }
+type Place = { subject: string; course?: undefined } | { course: Course; subject?: undefined }
 type Tab = "today" | "lessons" | "cards" | "sky"
 
 function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolean) => void }) {
@@ -118,7 +120,7 @@ function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolea
   const [tab, setTab] = useState<Tab>("today")
   const [settings, setSettings] = useState(false)
   const [starting, setStarting] = useState<Starting | null>(null)
-  const [subject, setSubject] = useState<string | null>(null)
+  const [place, setPlace] = useState<Place | null>(null)
   const [browsing, setBrowsing] = useState(false)
   const [reading, setReading] = useState<Reading | null>(null)
   const cover = useSharedValue(1)
@@ -136,11 +138,6 @@ function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolea
 
   const readLesson = (id: string) => read(computer.live.open(id))
 
-  const added = (course: string) => {
-    setBrowsing(false)
-    setSubject(course)
-  }
-
   const close = () => {
     computer.live.leave()
     cover.value = withTiming(1, { duration: motion ? 140 : 0 }, () => scheduleOnRN(setReading, null))
@@ -151,13 +148,13 @@ function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolea
   useReviewLink(() => {
     setSettings(false)
     setStarting(null)
-    setSubject(null)
+    setPlace(null)
     setBrowsing(false)
     if (!queue(store).length) setTab("today")
     else if (reading?.kind !== "review") open({ kind: "review" })
   })
 
-  const covered = settings || browsing || !!subject || !!starting
+  const covered = settings || browsing || !!place || !!starting
 
   const goBack = useRef<() => boolean>(() => false)
   goBack.current = () => {
@@ -188,7 +185,7 @@ function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolea
             {tab === "today" ? (
               <Today store={store} updates={updates} onReview={() => open({ kind: "review" })} onLesson={readLesson} onPhoto={() => setStarting({ photo: true })} onSettings={() => setSettings(true)} />
             ) : tab === "lessons" ? (
-              <Lessons store={store} onLesson={readLesson} onSubject={setSubject} onCourses={() => setBrowsing(true)} onNew={() => setStarting({})} />
+              <Lessons store={store} onLesson={readLesson} onSubject={subject => setPlace({ subject })} onCourses={() => setBrowsing(true)} onNew={() => setStarting({})} />
             ) : tab === "sky" ? (
               <Sky store={store} onLesson={readLesson} onReview={ids => open({ kind: "review", ids })} />
             ) : (
@@ -202,14 +199,14 @@ function Home({ account, onLeave }: { account: Account; onLeave: (forced: boolea
             <Settings store={store} keys={computer.keys} email={account.email} state={state} updates={updates} onClose={() => setSettings(false)} onSignOut={() => onLeave(false)} />
           </View>
         ) : null}
-        {subject ? (
-          <View importantForAccessibility={starting ? "no-hide-descendants" : "auto"} style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }}>
-            <SubjectPage key={subject} store={store} computer={computer} id={subject} covered={!!reading || !!starting} onLesson={readLesson} onOpen={read} onNew={() => setStarting({ subject })} onClose={() => setSubject(null)} />
+        {browsing ? (
+          <View importantForAccessibility={place || starting ? "no-hide-descendants" : "auto"} style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }}>
+            <Courses store={store} library={computer.library} covered={!!place || !!reading || !!starting} onOpen={course => setPlace({ course })} onClose={() => setBrowsing(false)} />
           </View>
         ) : null}
-        {browsing ? (
-          <View style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }}>
-            <Courses library={computer.library} onAdded={added} onClose={() => setBrowsing(false)} />
+        {place ? (
+          <View importantForAccessibility={starting ? "no-hide-descendants" : "auto"} style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }}>
+            <SubjectPage key={place.subject ?? place.course.id} store={store} computer={computer} id={place.subject} offered={place.course} covered={!!reading || !!starting} onLesson={readLesson} onOpen={read} onNew={subject => setStarting({ subject })} onClose={() => setPlace(null)} />
           </View>
         ) : null}
         {starting ? (
