@@ -546,7 +546,7 @@ describe.each(["codex", "agy"] as const)("%s through main.ts", name => {
     await turn(h, say(missed))
     expect(prompts(h).at(-1)[0].text).toEndWith(`${missed}\n\n<teaching_note>They missed this card. Before any new card, show the step they missed, in a scene set to their answer if the idea has a shape.</teaching_note>`)
     await turn(h, say("مش فاهم حاجة"))
-    expect(prompts(h).at(-1)[0].text).toEndWith("the last kind of help didn't work, so use another kind.</teaching_note>")
+    expect(prompts(h).at(-1)[0].text).toEndWith("with one concrete case they can see or count, then one small card.</teaching_note>")
     await turn(h, say(`<exercise_result>{"guess":"a","matches_your_answer":false}</exercise_result>`))
     expect(prompts(h).at(-1)[0].text).toEndWith("<teaching_note>Their guess was off. If the idea has a shape, the scene that shows why comes next.</teaching_note>")
     await turn(h, say(`<exercise_result>{"skill":"Mole ratio","result":"right","answers":["6"],"hints_seen":0}</exercise_result>`))
