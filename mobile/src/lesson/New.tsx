@@ -10,12 +10,12 @@ import { keep, type Taken } from "../photo/image"
 import { TakePhoto } from "../photo/TakePhoto"
 import { usePhotoWords } from "../photo/words"
 import { useBottom } from "../screens/Reader"
+import { partsLeft, type Finished, type Part } from "../subject/progress"
 import { useLook } from "../theme"
 import { Icon, IconButton, Button, Txt } from "../ui"
 import { useWords } from "../words"
 import { useLessonWords } from "./words"
 
-type Part = { id: string; title: string }
 type Props = { store: Store; computer: Computer; withPhoto: boolean; at?: string; onOpen: (chat: LiveChat) => void; onClose: () => void }
 
 export function New({ store, computer: { live, link }, withPhoto, at = "", onOpen, onClose }: Props) {
@@ -31,7 +31,8 @@ export function New({ store, computer: { live, link }, withPhoto, at = "", onOpe
   const [taken, setTaken] = useState<Taken | null>(null)
   const [starting, setStarting] = useState(false)
   const subjects = store.subjects().filter(({ id }) => phase !== "ready" || there.includes(id) || id === at)
-  const parts = partsLeft(store, subject)
+  const { lessons = [], finished } = (store.subjects().find(({ id }) => id === subject) ?? {}) as { lessons?: Part[]; finished?: Finished }
+  const parts = partsLeft(lessons, subject, { chats: store.allChats(), finished })
 
   useEffect(() => {
     if (taking) return
@@ -109,10 +110,4 @@ export function New({ store, computer: { live, link }, withPhoto, at = "", onOpe
       </View>
     </View>
   )
-}
-
-function partsLeft(store: Store, subject: string): Part[] {
-  const { lessons = [] } = (store.subjects().find(({ id }) => id === subject) ?? {}) as { lessons?: Part[] }
-  const started = new Set(store.allChats().filter(chat => chat.subject === subject && (chat.plan || !chat.archived)).map(chat => chat.lesson))
-  return lessons.filter(({ id }) => !started.has(id))
 }

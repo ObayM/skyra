@@ -31,7 +31,7 @@ export function progressOf(chat: Chat, skills: Map<string, Set<string>>) {
 
 export function pathOf(subject: string, parts: Part[], { chats, stars, finished = {}, course }: Records) {
   const skills = skillsOf(stars)
-  const own = chats.filter(chat => chat.subject === subject)
+  const own = subject ? chats.filter(chat => chat.subject === subject) : []
   const ids = new Set<unknown>(parts.map(({ id }) => id))
   const rows = parts.map((part): Row => {
     const chat = own.find(({ lesson, plan, archived }) => lesson === part.id && (plan || !archived)) ?? null
@@ -50,6 +50,11 @@ export function pathOf(subject: string, parts: Part[], { chats, stars, finished 
 }
 
 export const trailOf = (rows: Row[]): Step[] => rows.map(({ part, chat, done }) => ({ ...part, done, begun: !!chat }))
+
+export function partsLeft(parts: Part[], subject: string, { chats, finished = {} }: Omit<Records, "stars">) {
+  const started = new Set(chats.filter(chat => chat.subject === subject && (chat.plan || !chat.archived)).map(chat => chat.lesson))
+  return parts.filter(({ id }) => !started.has(id) && !finished[id])
+}
 
 export function unitsOf(rows: Row[]) {
   const units: { key: string; title: string; data: Row[] }[] = []

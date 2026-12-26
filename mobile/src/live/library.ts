@@ -18,11 +18,12 @@ export function openLibrary({ store, shelf, origin }: Options) {
       return holding(id)?.id ?? store.addSubject({ name, mathly: { course: id, title: name, subject }, lessons: courseLessons(course) })
     },
     async refresh(id: string) {
-      const course = (await courses.list()).find(known => known.id === id)
+      const listed = await courses.list()
+      const course = listed.find(known => known.id === id)
       const subject = holding(id)
-      if (!course || !subject) return
-      const lessons = courseLessons(course)
-      if (!sameLessons(subject.lessons as object[] | undefined, lessons)) store.changeSubject(subject.id, { lessons })
+      const lessons = course && courseLessons(course)
+      if (subject && lessons && !sameLessons(subject.lessons as object[] | undefined, lessons)) store.changeSubject(subject.id, { lessons })
+      return listed
     },
   }
 }

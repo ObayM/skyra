@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { Chat, Star } from "../src/data/records"
-import { pathOf, trailOf, unitsOf } from "../src/subject/progress"
+import { partsLeft, pathOf, trailOf, unitsOf } from "../src/subject/progress"
 
 const parts = ["a", "b", "c", "d"].map((id, at) => ({ id, title: id.toUpperCase(), unit: at < 2 ? "One" : "Two" }))
 const plan = (...names: string[]) => ({ title: "", concepts: names.map(name => ({ name })) })
@@ -36,4 +36,12 @@ test("a course goes on from the last lesson touched, and a page of books from wh
   expect(course.next!.id).toBe("d")
   expect(pathOf("s", parts, { chats, stars: [], finished }).next!.id).toBe("b")
   expect(trailOf(course.rows).map(({ done, begun }) => [done, begun])).toEqual([[true, false], [false, true], [true, false], [false, false]])
+})
+
+test("a course not added yet has no chats of its own, and finished lessons are not offered again", () => {
+  const free = [{ ...chat("1", "a", "2026-12-01"), subject: "" }, { ...chat("2", undefined, "2026-12-02"), subject: "" }]
+  const preview = pathOf("", parts, { chats: free, stars: [], course: true })
+  expect([preview.others.length, preview.rows.filter(({ chat }) => chat).length, preview.next!.id]).toEqual([0, 0, "a"])
+  const left = partsLeft(parts, "s", { chats: [chat("3", "b", "2026-12-03", { plan: plan("Run") })], finished: { a: { at: "2026-10-14", missed: 0 } } })
+  expect(left.map(({ id }) => id)).toEqual(["c", "d"])
 })

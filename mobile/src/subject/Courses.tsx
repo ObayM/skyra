@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { memo, useEffect, useMemo, useState } from "react"
 import { ActivityIndicator, BackHandler, Pressable, ScrollView, useWindowDimensions, View } from "react-native"
 import { troubleOf } from "../../../helper/src/courses.ts"
 import { courseLessons } from "../../../app/lesson.mjs"
@@ -8,7 +8,7 @@ import type { Store } from "../data/store"
 import type { Course, Library } from "../live/library"
 import { useBottom } from "../screens/Reader"
 import { useLook } from "../theme"
-import { Button, Txt, useSide } from "../ui"
+import { Button, Txt } from "../ui"
 import { useWords } from "../words"
 import { pathOf, trailOf, type Finished, type Part, type Step } from "./progress"
 import { Trail, useTrail } from "./Trail"
@@ -19,7 +19,9 @@ type Props = { store: Store; library: Library; covered: boolean; onOpen: (course
 const names = { ar: "العربية", en: "English" }
 const fields = ["physics", "chemistry", "math"]
 
-export function Courses({ store, library, covered, onOpen, onClose }: Props) {
+export const Courses = memo(Page, (before, after) => before.covered && after.covered)
+
+function Page({ store, library, covered, onOpen, onClose }: Props) {
   const words = useWords()
   const say = useSubjectWords()
   const { colors, language } = useLook()
@@ -53,7 +55,8 @@ export function Courses({ store, library, covered, onOpen, onClose }: Props) {
   const stuck = !courses && problem
   const said = stuck ? say.problems[problem] : courses && !courses.length ? say.empty : say.pick
   const languages = (["ar", "en"] as const).filter(id => courses?.some(({ lang }) => lang === id))
-  const wanted = chosen || (courses?.find(({ id }) => library.holding(id))?.lang ?? language)
+  const teaching = store.setting("language") || "follow"
+  const wanted = chosen || (teaching === "follow" ? store.chats().find(chat => chat.language)?.language || language : teaching)
   const shown = languages.find(id => id === wanted) ?? languages[0]
   const most = Math.max(1, ...[...shelves.values()].map(({ length }) => length))
 
@@ -92,7 +95,6 @@ function CourseRow({ course, steps, most, onPress }: { course: Course; steps: St
   const words = useWords()
   const say = useSubjectWords()
   const { colors } = useLook()
-  const side = useSide()
   const { width: room } = useWindowDimensions()
   const width = Math.max(72, ((room - 40) * steps.length) / most)
   const drawn = { width, height: 60, size: 8 }
@@ -101,7 +103,7 @@ function CourseRow({ course, steps, most, onPress }: { course: Course; steps: St
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ paddingHorizontal: 20, paddingVertical: 14, gap: 8, backgroundColor: pressed ? colors.raised : "transparent" })}>
       <View>
-        <Txt size={17} weight="medium" lines={2} style={side}>{course.name}</Txt>
+        <Txt size={17} weight="medium" lines={2}>{course.name}</Txt>
         <View style={{ flexDirection: "row", gap: 16 }}>
           <Txt size={13} color={colors.second} style={{ flex: 1 }}>{done ? say.done(done, steps.length) : say.both(say.count("lessons", steps.length), say.count("chapters", chaptersOf(steps).length))}</Txt>
           {steps.some(step => step.done || step.begun) ? <Txt size={13} color={colors.second}>{words.continueLesson}</Txt> : null}

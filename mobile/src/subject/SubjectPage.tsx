@@ -13,7 +13,7 @@ import type { Computer } from "../live/use"
 import { useBottom } from "../screens/Reader"
 import { Sparkle } from "../sky/Stars"
 import { useLook } from "../theme"
-import { Button, Txt, useSide } from "../ui"
+import { Button, Txt } from "../ui"
 import { useWords } from "../words"
 import { pathOf, progressOf, skillsOf, trailOf, unitsOf, type Finished, type Part, type Row, type Step } from "./progress"
 import { Trail, useTrail } from "./Trail"
@@ -23,27 +23,28 @@ type Shown = Subject & { lessons?: Part[]; mathly?: { course: string }; finished
 type Item = { id: string; title: string; detail: string; lit: number; total: number; step?: { done: boolean; next: boolean }; open: () => void }
 type Props = { store: Store; computer: Computer; id?: string; offered?: Course; covered: boolean; onLesson: (id: string) => void; onOpen: (chat: LiveChat) => void; onNew: (subject: string) => void; onClose: () => void }
 
-export function SubjectPage({ store, computer: { live, library }, id: known, offered, covered, onLesson, onOpen, onNew, onClose }: Props) {
+export function SubjectPage({ store, computer: { live, library }, id: known, offered: opened, covered, onLesson, onOpen, onNew, onClose }: Props) {
   const words = useWords()
   const say = useSubjectWords()
   const { newLesson } = useLessonWords()
   const { colors } = useLook()
-  const side = useSide()
   const bottom = useBottom()
   const chats = store.allChats()
   const stars = store.stars()
+  const [courses, setCourses] = useState(() => library.courses.saved())
+  const offered = courses?.find(({ id }) => id === opened?.id) ?? opened
   const id = known ?? (offered && library.holding(offered.id)?.id) ?? ""
   const subject = store.subjects().find(kept => kept.id === id) as Shown | undefined
   const offer = useMemo(() => (offered ? (courseLessons(offered) as Part[]) : []), [offered])
   const parts = subject?.lessons ?? offer
   const course = subject?.mathly?.course ?? offered?.id
-  const summary = course ? (offered ?? library.courses.saved()?.find(kept => kept.id === course))?.summary : ""
+  const summary = course ? (offered ?? courses?.find(kept => kept.id === course))?.summary : ""
   const path = useMemo(() => pathOf(id, parts, { chats, stars, finished: subject?.finished, course: !!course }), [id, parts, chats, stars, subject?.finished, course])
   const steps = useMemo(() => trailOf(path.rows), [path])
   const [picked, setPicked] = useState("")
 
   useEffect(() => {
-    if (course && id) library.refresh(course).catch(() => {})
+    if (course) library.refresh(course).then(setCourses, () => {})
   }, [id, course])
 
   useEffect(() => {
@@ -53,6 +54,7 @@ export function SubjectPage({ store, computer: { live, library }, id: known, off
   }, [covered])
 
   const start = ({ part }: Row) => {
+    setPicked("")
     const chat = live.startLesson(id || library.add(offered!), part.id)
     if (chat) onOpen(chat)
   }
@@ -80,11 +82,11 @@ export function SubjectPage({ store, computer: { live, library }, id: known, off
         keyExtractor={item => item.id}
         stickySectionHeadersEnabled={false}
         contentContainerStyle={{ paddingBottom: 24 }}
-        ListFooterComponent={course && id ? <Button label={newLesson} kind="second" onPress={() => onNew(id)} style={{ margin: 20 }} /> : undefined}
+        ListFooterComponent={course && id && next ? <Button label={newLesson} kind="second" onPress={() => onNew(id)} style={{ margin: 20 }} /> : undefined}
         ListHeaderComponent={course ? (
           <View style={{ paddingHorizontal: 20, paddingTop: 4, gap: 8 }}>
-            <Txt size={28} weight="semibold" style={side}>{subject?.name ?? offered?.name ?? ""}</Txt>
-            {summary ? <Txt size={15} color={colors.second} style={side}>{summary}</Txt> : null}
+            <Txt size={28} weight="semibold">{subject?.name ?? offered?.name ?? ""}</Txt>
+            {summary ? <Txt size={15} color={colors.second}>{summary}</Txt> : null}
             {steps.length ? <CourseSky course={course} steps={steps} picked={picked} onPick={setPicked} /> : null}
           </View>
         ) : (
@@ -96,7 +98,7 @@ export function SubjectPage({ store, computer: { live, library }, id: known, off
         ListEmptyComponent={<Txt size={17} color={colors.second} style={{ padding: 20 }}>{say.noLessons}</Txt>}
         renderSectionHeader={({ section }) => (section.title ? (
           <View style={{ flexDirection: "row", gap: 16, paddingHorizontal: 20, paddingTop: 28, paddingBottom: 6 }}>
-            <Txt size={13} weight="medium" color={colors.second} style={[side, { flex: 1 }]}>{section.title}</Txt>
+            <Txt size={13} weight="medium" color={colors.second} style={{ flex: 1 }}>{section.title}</Txt>
             {section.share ? <Txt size={13} color={colors.faint}>{say.part(section.share, section.data.length)}</Txt> : null}
           </View>
         ) : <View style={{ height: 16 }} />)}
@@ -118,7 +120,6 @@ const skyHeight = 116
 function CourseSky({ course, steps, picked, onPick }: { course: string; steps: Step[]; picked: string; onPick: (lesson: string) => void }) {
   const say = useSubjectWords()
   const { colors } = useLook()
-  const side = useSide()
   const { width: room } = useWindowDimensions()
   const drawn = { width: room - 72, height: skyHeight, size: 11 }
   const { points, at } = useTrail({ course, steps, ...drawn })
@@ -132,7 +133,7 @@ function CourseSky({ course, steps, picked, onPick }: { course: string; steps: S
           <Trail points={points} {...drawn} picked={picked} />
         </View>
       </Pressable>
-      <Txt size={13} weight={step ? "medium" : "regular"} color={step ? colors.text : colors.second} lines={1} style={side}>{step ? readable(step.title) : size}</Txt>
+      <Txt size={13} weight={step ? "medium" : "regular"} color={step ? colors.text : colors.second} lines={1}>{step ? readable(step.title) : size}</Txt>
     </View>
   )
 }
@@ -140,7 +141,6 @@ function CourseSky({ course, steps, picked, onPick }: { course: string; steps: S
 function LessonRow({ title, detail, lit, total, step, open }: Item) {
   const { tally } = useSubjectWords()
   const { colors } = useLook()
-  const side = useSide()
   const shown = step?.done ? "" : tally(lit, total)
   return (
     <Pressable accessibilityRole="button" onPress={open} style={({ pressed }) => ({ minHeight: 60, flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 20, paddingVertical: 10, backgroundColor: pressed ? colors.raised : "transparent" })}>
@@ -150,8 +150,8 @@ function LessonRow({ title, detail, lit, total, step, open }: Item) {
         </View>
       ) : null}
       <View style={{ flex: 1 }}>
-        <Txt size={17} weight={step?.next ? "medium" : "regular"} color={!step || step.done || step.next ? colors.text : colors.second} lines={2} style={side}>{title}</Txt>
-        {detail ? <Txt size={13} color={colors.second} lines={1} style={side}>{detail}</Txt> : null}
+        <Txt size={17} weight={step?.next ? "medium" : "regular"} color={!step || step.done || step.next ? colors.text : colors.second} lines={2}>{title}</Txt>
+        {detail ? <Txt size={13} color={colors.second} lines={1}>{detail}</Txt> : null}
       </View>
       {shown ? <Txt size={13} color={lit ? colors.gold : colors.faint}>{shown}</Txt> : null}
     </Pressable>
